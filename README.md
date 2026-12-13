@@ -261,6 +261,12 @@ Four things worth knowing:
   root (CONVENTIONS), so your own `#include "yourgame/thing.h"` needs the
   directory above `yourgame/` on the include path. Labrador publishes its root,
   not yours.
+- **Optional boilerplate helpers.** `cmake/add_game.cmake` provides
+  `labrador_add_game(...)` to declare native and WebGL2 game targets, content
+  mirroring/embedding, smoke tests, and Release staging in one call;
+  `engine/app/run_app.h` provides `labrador::run_app(...)` to wrap
+  `Application` lifetime (stack on native, static on Emscripten) and startup
+  error handling.
 
 `add_subdirectory` alone does not configure. A consuming project also
 needs:

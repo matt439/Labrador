@@ -250,6 +250,7 @@ export const REFERENCE_MODULES: ReferenceModule[] = [
 		summary: 'The application shell: the window, the frame loop, and the services a game is handed.',
 		headers: [
 			['application.h', 'Application', 'game code'],
+			['run_app.h', 'run_app', 'game code'],
 			['content_root.h', 'Content paths', 'game code'],
 			['motion_preference.h', 'Motion preference', 'game code'],
 			['window.h', 'Window', 'game code'],
