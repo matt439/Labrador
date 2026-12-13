@@ -1,103 +1,137 @@
 # Labrador
 
-A 2D game engine in C++20, for Windows and a desktop browser through WebGL2.
-It is a library your game links, built from source with CMake and vcpkg: the
-game is ordinary C++ and its content is JSON and standard file formats.
+A small, readable **C++20 2D game engine** with explicit lifetimes, a `const`
+`draw()` contract, built-in split-screen multi-view rendering, and zero-window
+deterministic rules testing. Built from source with CMake and vcpkg for
+**Windows** (Direct3D 11, OpenGL 3.3, Vulkan) and **desktop browsers** (WebGL2
++ Web Audio via Emscripten). MIT-licensed.
 
-Proton, Steam Deck and Steam Remote Play Together are outside the engine's
-verified support; [the support boundary](https://labradorengine.com/why/#external-platforms-and-streaming)
-explains what that means for a game's platform and service choices.
-
-No editor, no scripting language, no hot reload, 2D only and local play
-only: [why](https://labradorengine.com/why/), and
-[what Labrador is not](https://labradorengine.com/#what-labrador-is-not).
-
-**Website and documentation: [labradorengine.com](https://labradorengine.com/).**
-New here? [Get Started](https://labradorengine.com/docs/get-started/) takes an
-empty Windows machine to a game of your own that builds against Labrador, in
-three steps, from a release's starter ZIP and with no Git needed; the first
-release to carry one is `v0.3.0`.
+- **Website & API reference:** [labradorengine.com](https://labradorengine.com/)
+- **Quick start:** [Get Started](https://labradorengine.com/docs/get-started/)
+  (starter ZIP with `build.cmd` / `test.cmd` / `play.cmd`, or CMake + Git
+  submodule)
+- **Live browser demo:** [Play LineSweeper](https://mattharding.dev/demo/linesweeper/)
+  (a complete falling-block sample built on Labrador)
 
 <img src="website/src/assets/captures/linesweeper-play.png" width="1280" height="720" alt="LineSweeper: a scripted October 2026 frame with a yellow square above a multicoloured block stack, beside hold and next-piece slots and a score of 4694.">
 
-LineSweeper, the sample game: a scripted 1280x720 D3D11 Release frame from the
-[reviewed October 2026 capture set](docs/website-plan.md), made with
-[LineSweeperCapture](tools/linesweeper_capture/README.md).
+*LineSweeper: a scripted 1280×720 D3D11 Release frame from the
+[reviewed capture set](docs/website-plan.md), made with
+[LineSweeperCapture](tools/linesweeper_capture/README.md).*
 
-The engine is the point, but an engine with no client is a library of guesses.
-Labrador has one: ColourWars, a split-screen paint-shooter that consumes this
-repository as a submodule and is the thing that keeps saying "this API is
-awkward" loudly enough to be worth fixing. It used to live in this tree. It
-does not any more, and that is the point of the arrangement rather than an
-accident of it — see [The wall](#the-wall).
+## What a game looks like
 
-*([ColourWars](https://github.com/matt439/ColourWars) is a public repository
-of its own. Nothing here depends on it: this repository builds, tests and
-benchmarks standalone.)*
+```cpp
+#include "engine/app/application.h"
+#include "engine/render/label.h"
+#include "engine/scene/scene.h"
 
-Six samples come with it, and they answer different questions.
-`samples/minimal` is about 960 lines of C++, its test, start-up check and
-browser entry point included, and is the answer to "how do I start a project on this" — copy it. `samples/linesweeper` is a falling-block game and
-is the answer to "what does a finished game look like on this engine" — read
-it, and read [its README](samples/linesweeper/README.md) for the decisions
-behind it. [Play LineSweeper in a desktop browser](https://mattharding.dev/demo/linesweeper/)
-before building anything: the hosted demo starts on a click and plays with a
-keyboard. Phones are a planned phase, so a phone gets a poster and a recording
-of the game to tap and watch, not the game itself, until real iPhone checks and
-the host page's phone layout pass. Android remains unverified.
+using namespace labrador;
 
-`samples/collision`, `samples/audio` and `samples/local_multiplayer` are
-focused examples for the website's guides: a collision arena, a playable
-sound bank and two players sharing a world through separate views. Each has
-its own README with controls and build commands.
+class PlayState : public State
+{
+public:
+	void init() override
+	{
+		scene_ = std::make_unique<Scene>(nullptr, nullptr);
+		greeting_ = scene_->add<Label>(
+			L"Hello from Labrador.", "body", Vector2F(120.0f, 120.0f),
+			app_->render_resources(), Colour::white);
+	}
 
-`samples/components` has an option row, a slider, a nine-slice panel,
-a sprite-strip animation preview, a bounded desktop text field and held touch
-controls, each with its source and tests.
-A game copies these pieces into its own tree rather than links them; a
-gallery shows them running. [Its README](samples/components/README.md)
-says why they are copied, and when one would move into the engine.
+	void update(float dt) override
+	{
+		const Keyboard& kb = *app_->keyboard();
+		if (kb.pressed(Key::escape)) { app_->quit(); return; }
+		Vector2F pos = greeting_->position();
+		if (kb.held(Key::right)) { pos.x += 240.0f * dt; }
+		greeting_->set_position(pos);
+		scene_->update(dt);
+		scene_->end_tick();
+	}
+
+	void draw(Renderer& renderer) const override
+	{
+		const Viewport vp = app_->viewport_manager()->full_screen();
+		scene_->set_views({ { vp, Camera::default_camera } });
+		scene_->draw(renderer);
+	}
+
+private:
+	std::unique_ptr<Scene> scene_;
+	Label* greeting_ = nullptr;
+};
+```
+
+## How Labrador compares
+
+| | Labrador | Raylib | SDL3 | SFML 3 | Godot |
+|---|---|---|---|---|---|
+| **Model** | C++20 static library, explicit ownership, `const draw()` | C immediate-mode global state | C platform/window/input/GPU primitives | C++20 window, 2D graphics, audio | Full visual editor + GDScript/C# |
+| **Multi-view / split-screen** | Built-in `Scene` multi-camera view fan-out | Manual render-texture / camera loops | DIY | Multiple `sf::View`s | SubViewports in scene tree |
+| **Headless rules testing** | First-class (`LabradorMath` has zero deps; null render/audio backends) | Manual | Manual | Manual | Headless CLI / scene runner |
+| **Platforms today** | Windows + WebGL2 (Linux/macOS via SDL3 planned) | Desktop, Web, Mobile | Desktop, Web, Mobile, Consoles | Desktop, Mobile | Desktop, Web, Mobile |
+| **Non-goals** | No editor, no scripting, no 3D, no online | No editor | Not an engine | No editor | Batteries-included |
+
+Choose Labrador when you want ordinary C++20, explicit data ownership, a
+readable ~44k-line engine you can step into in a debugger, and deterministic
+unit-testable game rules. Choose Godot if you want a visual editor or scripting;
+see [Why Labrador?](https://labradorengine.com/why/) and
+[What Labrador is not](https://labradorengine.com/#what-labrador-is-not).
+
+## Samples and real client
+
+Labrador's API is pressure-tested by
+[ColourWars](https://github.com/matt439/ColourWars), a separate split-screen
+paint-shooter that consumes this repository as a Git submodule (nothing in this
+repository depends on it — see [The wall](#the-wall)).
+
+Six samples ship in this repository:
+- `samples/minimal` — starter template (~960 lines of C++ including rules
+  tests, smoke test, and WebGL2 entry point).
+- `samples/linesweeper` — complete falling-block game with a zero-dependency
+  rules library tested byte-for-byte in `ctest` ([README](samples/linesweeper/README.md)).
+- `samples/collision`, `samples/audio`, `samples/local_multiplayer` — focused
+  examples for collision layers/contacts, sound banks, and split-screen views.
+- `samples/components` — copyable UI/input components (option row, slider,
+  nine-slice panel, animation preview, text field, touch controls) with tests
+  ([README](samples/components/README.md)).
 
 ```
-engine/    ~44k lines   the engine: ten modules with a fixed dependency direction
-samples/                the starter template, LineSweeper, three focused guide examples and components to copy
-tests/     ~42k lines   doctest, run by ctest with the entries that sit beside their samples
-bench/                  throughput, run by ctest alongside them
-docs/                   the design documents, and the reviews that argued with them
-website/                the public site, built with npm from this same checkout
+engine/    ~44k lines   ten modules with a fixed dependency direction
+samples/                starter template, LineSweeper, focused examples, copyable components
+tests/     ~42k lines   doctest unit, pixel, and browser suites run by ctest
+bench/                  complexity-class benchmarks run by ctest
+docs/                   design docs, backlog, port plans, and live review ledgers
+website/                public docs and API reference, built from this checkout
 ```
 
-- **[docs/design/PHILOSOPHY.md](docs/design/PHILOSOPHY.md)** — what this engine
-  is and what it refuses to be. Start here if you want to know why anything is
-  the way it is.
-- **[docs/design/ARCHITECTURE.md](docs/design/ARCHITECTURE.md)** — the module
-  table, the dependency rules, and how the build enforces them.
+- **[docs/design/PHILOSOPHY.md](docs/design/PHILOSOPHY.md)** — tenets T1–T12
+  and permanent non-goals.
+- **[docs/design/ARCHITECTURE.md](docs/design/ARCHITECTURE.md)** — module
+  table, dependency rules, and build enforcement.
 - **[docs/design/CONVENTIONS.md](docs/design/CONVENTIONS.md)** — naming, file
-  layout, and what a comment is for.
+  layout, and comment rules.
 
 ## Building
 
-**Windows, and a desktop browser.** The renderer has five backends, chosen by
-`LABRADOR_RENDER_BACKEND` at configure time: Direct3D 11 (the default on
-Windows), Direct3D 12, OpenGL 3.3 core (WebGL2 in a browser, and the default
-there, where Direct3D 11, Direct3D 12 and Vulkan are refused at configure),
-Vulkan, and a null one with no graphics API that records what it was asked to
-draw. The first four are held to the same pixel tests and the same checked-in
-images of every frame they draw. Audio is a seam
-of its own: XAudio2, Web Audio in a browser, or a null one that records what it
-was asked to play. The `wasm-debug` and `wasm-release` presets build the engine
-and the samples for a browser with Emscripten, drawing through WebGL2 with the
-OpenGL backend. All six samples run there, checked in headless Chrome,
-headless Firefox and desktop Safari 26.6 on a hosted macOS runner, and a
-starter's page in Edge. LineSweeper's live demo has been loaded and played
-briefly in Safari 27.0.1 on macOS 27.
-Phones are a planned phase, not a platform.
+**Windows and desktop browsers today** (SDL3 cross-platform desktop support for
+Windows/Linux/macOS is planned in Phase 3; see
+[BACKLOG.md](docs/product/BACKLOG.md)). The renderer has five compile-time
+backends selected via `LABRADOR_RENDER_BACKEND`: Direct3D 11 (default on
+Windows), Direct3D 12 (scheduled for removal), OpenGL 3.3 core (WebGL2 in a
+browser), Vulkan, and a null backend that records draw calls with no graphics
+API. Audio is a separate seam: XAudio2, Web Audio, or null. All rasterizing
+backends share the same pixel-test suite and checked-in golden images.
 
-Ordinary Direct3D Release builds refuse known software adapters. The explicit
-`LABRADOR_D3D_SOFTWARE_TEST=ON` configuration forces Microsoft WARP for
-software CI and installed-game tests; it stays OFF in ordinary presets.
-[Its contract](docs/render-software-tests.md) distinguishes default refusal,
-software drawing and hardware qualification. Debug retains WARP fallback.
+*Platform notes:* Proton, Steam Deck, Steam Remote Play Together, and mobile
+phones are outside verified support today
+([support boundary](https://labradorengine.com/why/#external-platforms-and-streaming),
+[web port](docs/port/web.md), [Android plan](docs/port/android.md)).
+Ordinary Direct3D Release builds refuse known software adapters;
+`LABRADOR_D3D_SOFTWARE_TEST=ON` explicitly enables Microsoft WARP for software
+CI ([Direct3D software-test policy](docs/render-software-tests.md)). Debug
+retains WARP fallback.
 
 Why each backend exists is in [ARCHITECTURE](docs/design/ARCHITECTURE.md),
 *Modules*; where the browser build stands is in

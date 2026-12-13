@@ -20,24 +20,24 @@ hero:
 ---
 
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
-import SourceFile from '~/components/SourceFile.astro';
 import Capture from '~/components/Capture.astro';
 import LineSweeperFootage from '~/components/LineSweeperFootage.astro';
 import play from '~/assets/captures/linesweeper-play.png';
 import clear from '~/assets/captures/linesweeper-clear.png';
 
 <p class="welcome">
-New to programming or to C++? <a href="/docs/get-started/">Get started</a> is written for you: it
-takes a Windows PC with nothing installed to a small game of your own that runs, with every command
-to copy. Going further than that means learning C++.
+Built for C++20 developers who want explicit lifetimes, zero-window deterministic rules testing,
+and multi-view 2D rendering without an editor or scripting layer. Start with the
+<a href="/docs/get-started/">starter project or Git submodule guide</a>, or read
+<a href="/docs/concepts/">Concepts</a> for the engine's architecture.
 </p>
 
 <ul class="facts">
-	<li><strong>Windows</strong>, and a <strong>desktop browser</strong> through WebGL2</li>
-	<li><strong>C++20</strong>, built with CMake and vcpkg</li>
-	<li>Direct3D 11, Direct3D 12, OpenGL 3.3 and Vulkan renderers</li>
+	<li><strong>Windows</strong> and <strong>desktop browsers</strong> (WebGL2); cross-platform SDL3 planned</li>
+	<li><strong>C++20</strong> static library, built with CMake and vcpkg</li>
+	<li>Direct3D 11, OpenGL 3.3, Vulkan, and null renderers</li>
 	<li><strong>MIT</strong> licence</li>
-	<li>Early: 0.x releases, no compatibility promised yet</li>
+	<li>0.x releases (<code>v0.4.0</code> current) with explicit migration records</li>
 </ul>
 
 <section class="home-section">
@@ -130,16 +130,55 @@ way of others, so each comes with its price.
 
 <section class="home-section">
 
-## A whole game's entry point
+## A state and an entry point
 
 <p class="lead">
-These lines are the heart of <code>main.cpp</code> in the minimal sample, the project you copy to
-start a game. They start the engine, load the content and hand it a first state. Above them the
-file names the window; below them it reports a failed start. Everything it leaves out belongs to
-the engine.
+A game is a stack of states driving a <code>Scene</code>. <code>update()</code> writes game state;
+<code>draw()</code> is <code>const</code> and fans out across every active view. Everything outside
+your game's rules stays in ordinary C++.
 </p>
 
-<SourceFile path="samples/minimal/main.cpp" from="Application app(std::move(options));" to="return app.run(std::move(first_state));" />
+```cpp
+#include "engine/app/application.h"
+#include "engine/render/label.h"
+#include "engine/scene/scene.h"
+
+using namespace labrador;
+
+class PlayState : public State
+{
+public:
+	void init() override
+	{
+		scene_ = std::make_unique<Scene>(nullptr, nullptr);
+		greeting_ = scene_->add<Label>(
+			L"Hello from Labrador.", "body", Vector2F(120.0f, 120.0f),
+			app_->render_resources(), Colour::white);
+	}
+
+	void update(float dt) override
+	{
+		const Keyboard& kb = *app_->keyboard();
+		if (kb.pressed(Key::escape)) { app_->quit(); return; }
+		Vector2F pos = greeting_->position();
+		if (kb.held(Key::right)) { pos.x += 240.0f * dt; }
+		greeting_->set_position(pos);
+		scene_->update(dt);
+		scene_->end_tick();
+	}
+
+	void draw(Renderer& renderer) const override
+	{
+		const Viewport vp = app_->viewport_manager()->full_screen();
+		scene_->set_views({ { vp, Camera::default_camera } });
+		scene_->draw(renderer);
+	}
+
+private:
+	std::unique_ptr<Scene> scene_;
+	Label* greeting_ = nullptr;
+};
+```
 
 </section>
 
@@ -151,14 +190,12 @@ the engine.
 Knowing these before you start will save you time.
 </p>
 
-- **Never an editor.** Content is JSON in a text editor; behaviour is C++ in your IDE.
-- **Never a scripting language.** All behaviour is C++, and every change to it is a compile.
-- **Never hot reload or reflection-driven property editing.** The loop is edit, build, run.
-- **Never 3D.** Labrador is for 2D games.
-- **Never online.** Play is local: alone, side by side or split-screen on one machine.
-- **Not cross-platform yet.** Windows and a desktop browser only.
-- **Not every gamepad.** XInput-compatible pads on Windows; standard-layout pads in a browser.
-- **Not big yet.** A small community, no asset store, and a 0.x API.
+- **No visual editor.** Content is JSON and standard files; behaviour is C++ in your IDE.
+- **No scripting language or hot reload.** Every behaviour change is a fast C++ compile.
+- **2D only.** No 3D pipeline, scene graph, or camera projection.
+- **Local play only.** Single-player, couch co-op, or split-screen; no networking stack.
+- **Windows and WebGL2 today.** Linux and macOS desktop support is planned via SDL3.
+- **0.x API.** Breaking changes are documented with migration diffs in `CHANGES.md`.
 
 If you need any of these, [Godot or Unreal](/why/#with-godot-and-unreal) is the better choice,
 and the Why page compares them. The [design documents](/docs/design/) say where
