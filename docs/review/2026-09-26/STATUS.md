@@ -1,19 +1,19 @@
 # September 26 review status
 
-The findings in [README.md](README.md) describe revision
+The findings in `README.md` (archived at tag `archive/reviews-2026`) describe revision
 `03c3b96f58345191a340b7db664401510a09c1d4`. This file is the live ledger.
 The review itself made no product changes. All 23 findings are implemented
-and verified by the follow-up based on `cbe3dad`. [FIXES.md](FIXES.md) maps
-each change to its regressions and records
+and verified by the follow-up based on `cbe3dad`. `FIXES.md` (archived at tag
+`archive/reviews-2026`) maps each change to its regressions and records
 compatibility changes, all 138 passing CTest entries across ten presets, 50
 offline tooling tests, Unicode installation checks, and Vulkan synchronization
 validation. The resolution commit is the commit introducing `FIXES.md`, titled
 `Fix all September 26 review findings`.
 
-The [extended review](SUPPLEMENT.md) rechecked these findings at `0cef654`
+The extended review (`SUPPLEMENT.md`, archived at tag `archive/reviews-2026`) rechecked these findings at `0cef654`
 (unchanged production source), expanded validation to all ten presets, and
 added R26-16 through R26-23. Its reproduction evidence is in
-[EXTENDED_EVIDENCE.md](EXTENDED_EVIDENCE.md).
+`EXTENDED_EVIDENCE.md` (archived at tag `archive/reviews-2026`).
 
 Update each row in the same commit as its resolution. Record the commit and
 regression evidence, or a reasoned rejection/deferment with a re-entry condition.

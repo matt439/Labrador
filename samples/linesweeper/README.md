@@ -221,7 +221,7 @@ records passing Windows `x64-debug`, `x64-debug-null`, `x64-debug-gl`,
 historical results, not a fresh qualification of every current configuration.
 The native presets are Windows-only. The wasm presets were built once on
 WSL 2 Ubuntu, where their Node tests passed and no page ran
-([record](../../docs/review/2026-11-10/2026-11-13-wsl-wasm-build.md)); no CI
+(`docs/review/2026-11-10/2026-11-13-wsl-wasm-build.md`, archived at tag `archive/reviews-2026`); no CI
 job builds there, and macOS remains unverified. Having no wasm host
 restriction is not evidence of a passing run elsewhere. Node runs the rules
 binary without a browser or WebGL.
@@ -773,7 +773,7 @@ missed burst on a rare frame is a cost worth paying; a burst on the wrong row
 is not." The second half of that sentence was the actual failure. A horizontal
 I rotated and hard-dropped in one tick locks vertically and clears row 21; the
 horizontal shadow completed row 20; two hundred and twenty sparks came out of a
-row that was still on the board (`docs/review/gpt6/README.md`, G6-11).
+row that was still on the board (`docs/review/INDEX.md`, G6-11; frozen review on tag `archive/reviews-2026`).
 
 **The exact answer was priced and refused, by the same assert that priced a
 rule out once already — and then bought another way.** A field on `World`

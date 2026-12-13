@@ -1,8 +1,8 @@
 # Status — what has been done about the five-backend sweep
 
 > **This is the one document in this folder that IS updated as findings are
-> fixed.** The other five are the sweep as written, frozen at `ca5b2e3`, and say
-> so in their own headers. This one is the ledger, and it exists because the
+> fixed.** The other five are the sweep as written, frozen at `ca5b2e3` (archived
+> at tag `archive/reviews-2026`), and say so in their own headers. This one is the ledger, and it exists because the
 > sweep found that the 2026-08-19 audit had been almost entirely worked through
 > without anybody being able to tell — 26 of its 28 drift claims were already
 > amended and no document recorded it. That is the failure this file prevents.

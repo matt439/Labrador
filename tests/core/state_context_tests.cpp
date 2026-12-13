@@ -579,7 +579,7 @@ TEST_CASE("leaving scope destroys the live states from the top down too")
 	// clear() on its behalf, and a defaulted destructor let the vector go
 	// front to back: "menu", then "match", then "pause", each one destroyed
 	// before the state above it that borrowed from it had finished
-	// (docs/review/gpt6/README.md, G6-02).
+	// (docs/review/INDEX.md, G6-02; frozen review on tag archive/reviews-2026).
 	std::vector<std::string> log;
 	{
 		StateContext context;

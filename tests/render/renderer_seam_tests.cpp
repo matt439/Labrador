@@ -95,7 +95,7 @@ TEST_CASE("CONTRACT: a texture loaded before there is a device is refused, by na
 
 TEST_CASE("CONTRACT: a view capacity below one is refused, and it is invalid_argument")
 {
-	// TEST-GAP.md's A1, and what it is for is the ratchet rather than the
+	// Backend-equivalence TEST-GAP (docs/review/INDEX.md, archive/reviews-2026) A1, and what it is for is the ratchet rather than the
 	// behaviour: every backend's create_device has to make the shared check
 	// (engine/render/renderer_checks.h) before anything else. A backend written
 	// next year that skips it does so silently - a capacity of zero
@@ -119,7 +119,7 @@ TEST_CASE("CONTRACT: a view capacity below one is refused, and it is invalid_arg
 
 TEST_CASE("CONTRACT: a renderer with no device has no views")
 {
-	// TEST-GAP.md's A5, and the smallest claim in this file: the answer falls
+	// Backend-equivalence TEST-GAP (docs/review/INDEX.md, archive/reviews-2026) A5, and the smallest claim in this file: the answer falls
 	// out of a default-initialised member rather than out of a hand-written
 	// guard per backend, so there is no copy to drift. What it pins is that
 	// view() refuses rather than answering with a fullscreen pane, which is
@@ -184,7 +184,7 @@ TEST_CASE("CONTRACT: vsync is on until asked otherwise, and is legal before ther
 
 TEST_CASE("CONTRACT: window_size_changed before there is a device rebuilds nothing")
 {
-	// TEST-GAP.md's A4. A shell can be sent a WM_SIZE between making its window
+	// Backend-equivalence TEST-GAP (docs/review/INDEX.md, archive/reviews-2026) A4. A shell can be sent a WM_SIZE between making its window
 	// and making its device - Win32 allows it and nothing in engine/app/
 	// forbids it - and a backend must not walk a path with a null device in
 	// it. The seam says the answer is false, and this is where the five are
@@ -202,7 +202,7 @@ TEST_CASE("CONTRACT: window_size_changed before there is a device rebuilds nothi
 
 TEST_CASE("CONTRACT: a marker is legal before there is a device")
 {
-	// TEST-GAP.md's A2, and it is the executable half of the decision
+	// Backend-equivalence TEST-GAP (docs/review/INDEX.md, archive/reviews-2026) A2, and it is the executable half of the decision
 	// docs/review/backend-equivalence-2/ asked for: markers stay on the seam
 	// and renderer.h calls them advisory. An advisory call that
 	// access-violates on one backend is not advisory. On d3d11 the

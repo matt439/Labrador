@@ -224,7 +224,7 @@ TEST_CASE("CONTRACT: a frame that is never submitted contributes nothing")
 	// letting an exception out of its draw walk and carrying on; every sample
 	// exits instead, so nothing in the tree reaches it, which is why the
 	// backends were free to disagree about it. See
-	// docs/review/backend-equivalence/README.md, defect B.
+	// docs/review/INDEX.md (backend-equivalence defect B; frozen on tag archive/reviews-2026).
 
 	std::ignore = harness.begin();
 	harness.end();
@@ -270,7 +270,7 @@ TEST_CASE("CONTRACT: read_back_buffer hands back exactly back_buffer_size")
 		// image that comes back is correct; on a shrink the readback runs off
 		// the end of the framebuffer, which GL leaves undefined rather than
 		// wrong. Nothing inside this seam can assert on the window's real
-		// pixels - see docs/review/backend-equivalence/TEST-GAP.md. What is
+		// pixels - see docs/review/INDEX.md (backend-equivalence TEST-GAP, frozen on tag archive/reviews-2026). What is
 		// assertable is that the two answers agree, which is what makes the
 		// size above a fact about the buffer rather than about a cache.
 		harness.resize_window(buffer_side, buffer_side - 16);

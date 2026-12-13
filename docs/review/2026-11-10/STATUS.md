@@ -1,6 +1,6 @@
 # Review of 2026-11-10: status
 
-The live ledger for [the review](README.md). Record each resolution here in the commit that makes it: the commit and its evidence, the story the owner made of it, or the reason it was declined. The row leaves [TODO.md](../../../TODO.md) in the same commit. A finding is a question until its fix proves it.
+The live ledger for the 2026-11-10 review (`README.md` and `FINDINGS.md` archived at tag `archive/reviews-2026`). Record each resolution here in the commit that makes it: the commit and its evidence, the story the owner made of it, or the reason it was declined. The row leaves [TODO.md](../../../TODO.md) in the same commit. A finding is a question until its fix proves it.
 
 On 2026-11-16 the owner accepted the recommendations recorded below as selected stories, explicit deferrals or retained policies. Selection records the scope and next step; implementation and qualification remain open in [BACKLOG.md](../../product/BACKLOG.md). A settled policy is recorded without claiming that new public wording or implementation has landed.
 

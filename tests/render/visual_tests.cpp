@@ -26,7 +26,7 @@
 // destination rectangle: the two agree only when the frame has no authored
 // origin, the caller gave none, and nothing is turned, and a box that ignored
 // any of those would cull a sprite from a view it is drawn inside
-// (docs/review/gpt6/README.md, G6-04). The arithmetic is sprite_geometry.h's
+// (docs/review/INDEX.md, G6-04; frozen review on tag archive/reviews-2026). The arithmetic is sprite_geometry.h's
 // and is held to the quad there; what these say is that Visual reaches it
 // with the frame's origin and its own.
 

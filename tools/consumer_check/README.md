@@ -377,7 +377,7 @@ non-default tool paths, project paths with spaces and shell characters,
 environment activation, both output streams, renamed-game selection and
 each failure's actual exit code. It installs nothing. The installed-tool
 desktop run and the retired Sandbox attempt are recorded in
-[OCA-97's qualification](../../docs/review/2026-11-10-first-run/2026-11-17-starter-helpers.md).
+OCA-97's qualification (`docs/review/2026-11-10-first-run/2026-11-17-starter-helpers.md`, archived at tag `archive/reviews-2026`).
 
 ## Compiled guide pilot
 
@@ -424,7 +424,7 @@ and its existing binary cache. The initial pilot has no browser build,
 visual or physical-input acceptance, does not qualify the released v0.3.0
 starter, and does not check every intermediate or optional edit. Its measured
 cost and expansion boundary are in the
-[2026-11-17 record](../../docs/review/2026-11-12-work-audit/2026-11-17-guide-pilot.md).
+2026-11-17 record (`docs/review/2026-11-12-work-audit/2026-11-17-guide-pilot.md`, archived at tag `archive/reviews-2026`).
 
 ## Direct PCM WAV assets
 

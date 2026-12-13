@@ -802,7 +802,7 @@ TEST_SUITE("ShapeIntersect")
 		// endpoints are outside and every crossing is at a vertex, which the
 		// proper segment primitive excludes by contract - so a
 		// containment-plus-crossing test answers false to a traversal
-		// (docs/review/gpt6/README.md, G6-05). Each of the three shape
+		// (docs/review/INDEX.md, G6-05; frozen review on tag archive/reviews-2026). Each of the three shape
 		// routines, each direction.
 		const Segment across(Point2F(-5.0f, -5.0f), Point2F(15.0f, 15.0f));
 		const Segment back(Point2F(15.0f, 15.0f), Point2F(-5.0f, -5.0f));
