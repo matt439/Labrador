@@ -124,13 +124,12 @@ this page runs in the x64 Native Tools Command Prompt, one box at a time, in ord
    renderer, the part that turns drawing requests into an image. Its output is in
    `out\build\x64-debug`. [Setup words](/docs/get-started/glossary/) explains these terms.
 
-   The first time, vcpkg downloads and builds the libraries the engine uses: DirectX Tool Kit
-   and the DirectXMath library it uses, the XAudio2 redistributable, the lodepng image library
-   and the doctest test framework. If Git is not installed, it prints
+   The first time, vcpkg downloads and builds the libraries the engine uses: SDL3, the lodepng
+   image library, stb and the doctest test framework. If Git is not installed, it prints
    `A suitable version of git was not found` and downloads a private copy of Git, about 60 MB,
    which it uses only to read its list of package versions. That is expected, and you never run
-   Git yourself. With nothing cached, on a fast desktop, this configure took 2 minutes 8
-   seconds, a minute of it building DirectX Tool Kit, and downloaded about 400 MB. A slower
+   Git yourself. With nothing cached, on a fast desktop, the October 2026 walkthrough configure
+   took 2 minutes 8 seconds and downloaded about 400 MB. A slower
    machine can take much longer; leave the window alone until the prompt comes back. vcpkg
    keeps what it downloaded and built, so later configures are quick.
 

@@ -25,10 +25,10 @@ It suits you if:
 - you would like to test your game's rules the way you test any other code.
 
 It does not suit you if you want a visual editor, a scripting language, 3D or online play. Those
-four are permanent decisions, explained below. It does not suit you yet if you need a platform
-beyond Windows and a desktop browser (phones among them): that one is provisional. Nor does it
-suit a game that must take any controller a player owns: on Windows it reads only
-XInput-compatible gamepads, and in a browser only those the browser maps to its standard layout.
+four are permanent decisions, explained below. It does not suit you yet if you need mobile
+platforms (phones remain unverified): that one is provisional. Desktop builds use SDL3 for
+windowing, audio and gamepads across Windows, Linux and macOS (supporting Xbox and non-Xbox
+controllers mapped by SDL3), while browsers use the Gamepad API's standard layout.
 And it is a small project, with no asset store and no years of answered questions.
 
 It does have a real game built on it: the engine is developed against
@@ -47,8 +47,8 @@ It covers building the game, testing it, running it while you work on it and shi
 names the sources, puts the rules in a library with a test, links the engine and its settings,
 registers a start-up check and copies the content beside the program, and the `EMSCRIPTEN` branch
 builds the same game as a page with the content packed into it. The install rules at the end of the
-Windows half stage the folder a player gets: the program, the DLLs the engine uses on Windows,
-DirectXTK and the XAudio2 redistributable, the MSVC runtime, the content and the licence notices,
+Windows half stage the folder a player gets: the program, the runtime DLLs the engine uses on
+Windows (`SDL3.dll`), the MSVC runtime, the content and the licence notices,
 and nothing from the build tree. [Ship a Windows release](/docs/guides/windows-release/) explains
 them.
 
@@ -110,8 +110,8 @@ focus shows up in three places.
   be drawn on worker threads at the same time if a game asks for it.
 - **Input.** Four gamepad slots, with deadzones the game applies and press edges that ignore a
   pad that was not connected on both frames. Keyboard and mouse have the same shape, and a stick
-  or a d-pad can be turned into menu directions with repeat. On Windows the slots are filled
-  through XInput, so a controller that is not XInput-compatible does not appear; in a browser
+  or a d-pad can be turned into menu directions with repeat. On desktop platforms the slots are
+  filled through SDL3's gamepad mapping (covering Xbox and non-Xbox controllers); in a browser
   they are filled from the Gamepad API, by pads the browser gives its standard mapping
   ([Gamepads](/docs/guides/input/#gamepads)).
 - **Interface.** A small widget set with focus and directional navigation, so menus work with a
@@ -132,17 +132,20 @@ design, not by omission
 Within 2D the engine is narrow as well, and these are worth knowing before a design depends on
 them:
 
-- **Drawing** is textured sprites and bitmap-font text through one fixed sprite shader.
-  A game can [write an HLSL post-processing shader](/docs/guides/your-shader/) for the
-  processed scene; it cannot change an individual sprite's shader or draw into its own
-  texture. A sprite can be rotated; a camera pans and zooms but does not turn.
-- **Text** is one glyph for each character, left to right, from an atlas made ahead of time.
-  That puts Latin, Greek, Cyrillic, Chinese, Japanese and Korean in reach, given an atlas that
-  holds the characters, though only ASCII has been drawn so far. Arabic, Hebrew, the Indic
-  scripts, Thai and emoji are out of reach
+- **Drawing** covers textured sprites, filled triangles and polygons (`draw_triangles`,
+  `draw_polygon`), scissor clip rectangles, game-owned offscreen render targets, and
+  [game-authored HLSL post-processing shaders](/docs/guides/your-shader/). It does not support
+  custom per-sprite shaders; a sprite can be rotated, while a camera pans and zooms without
+  turning.
+- **Text** is one glyph for each character, left to right, from either a pre-baked bitmap font
+  atlas or a TrueType (`.ttf`) font baked to an atlas at load time via `stb_truetype`.
+  That puts Latin, Greek, Cyrillic, Chinese, Japanese and Korean in reach, given an atlas or
+  configured codepoint ranges, while complex shaping scripts (Arabic, Hebrew, Indic, Thai) and
+  colour emoji are out of reach
   ([Which languages the text path can draw](/docs/guides/sprites-and-text/#which-languages-the-text-path-can-draw)).
-- **Sound** is wave banks made from WAV files and held whole in memory. There is no streamed
-  music and no reader for OGG or MP3 ([Audio](/docs/guides/audio/)).
+- **Sound** covers in-memory wave banks, direct PCM WAV assets, and streamed Ogg Vorbis music
+  across SDL3, Web Audio, and null backends ([Audio](/docs/guides/audio/)). MP3 decoding and
+  DSP effects graphs are not built in.
 
 ## Rules you can test without a window
 
@@ -212,9 +215,9 @@ them. What Labrador adds is the structure above the drawing calls:
 - **resources** named in a manifest and resolved to handles once, at load;
 - **views and cameras** for split-screen, and a **widget set** with controller navigation.
 
-**The cost**, measured against them: more structure to learn and accept, two platforms where
-they reach many (Windows, and a desktop browser through WebGL2), a far smaller community, and
-C++ only, with no bindings for other languages.
+**The cost**, measured against them: more structure to learn and accept, desktop (Windows,
+Linux, macOS via SDL3) and desktop browsers (WebGL2) rather than consoles or mobile today, a far
+smaller community, and C++ only, with no bindings for other languages.
 
 ## The engineering behind it
 
@@ -241,10 +244,12 @@ low-tier target (an integrated Radeon GPU at 1280×720 held to four cores), whic
 
 ## Platform support
 
-Labrador runs on **Windows** and in a **desktop browser**. The Windows build uses the
-[tools in Get Started](/docs/get-started/prerequisites/); its OpenGL renderer reaches the
-browser as WebGL2, through Emscripten.
-All six samples run there today. Each desktop browser has been checked this far, and no further:
+Labrador targets **Windows, Linux, and macOS** (through SDL3 for windowing, input, and audio,
+with Direct3D 11 on Windows and OpenGL 3.3 / Vulkan across desktop) and **desktop browsers**
+(WebGL2 + Web Audio through Emscripten). Windows and desktop browsers carry the deepest
+real-device verification today; Linux and macOS build and run headless/software CI presets
+(`linux-*`, `macos-*`), while real-device desktop qualification on those two OSes remains ahead.
+All six samples run in a desktop browser today. Each desktop browser has been checked this far, and no further:
 
 - **Chrome**: the full CI sweep loads each of the six samples' pages in headless Chrome and quits
   it the sample's own way, and CI's `wasm-consumer` job builds a starter project as a page and
@@ -271,16 +276,13 @@ emulation, never on a real phone, so the hosted demo gives a phone a poster and 
 the game to tap and watch, not the game itself, until real iPhone checks and the host page's
 phone layout pass. Android remains unverified.
 
-The Vulkan renderer exists because Vulkan is the graphics interface that reaches Android, Linux
-and, through MoltenVK, Apple's platforms, but none of those are supported or built today. Treat
-Vulkan as the route to them, not as support for them.
+The Vulkan and OpenGL 3.3 renderers alongside the SDL3 window, input, and audio backends reach
+Linux and macOS in CI presets (`linux-*`, `macos-*`), and Vulkan remains the planned graphics
+route to Android. The <RepoLink path="docs/port/android.md">Android port plan</RepoLink> is
+scoping: no Android port has been built. It places iOS after Android and ends at "the engine
+runs", with packaging and store work outside its scope.
 
-The <RepoLink path="docs/port/android.md">Android port plan</RepoLink> is scoping:
-no Android port has been built. It places iOS after Android and ends at "the engine runs",
-with packaging and store work outside its scope. There is no Linux or macOS port plan in
-this repository.
-
-An additional native platform is called supported when all five conditions hold:
+An additional native platform is called fully supported when all five conditions hold:
 
 - A game needs that platform.
 - A maintained build preset runs in CI.
