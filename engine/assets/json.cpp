@@ -3,8 +3,13 @@
 
 #include <rapidjson/document.h>
 #include <rapidjson/error/en.h>
+#include <rapidjson/prettywriter.h>
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
 
 #include <cmath>
+#include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <limits>
 #include <memory>
@@ -328,6 +333,42 @@ namespace labrador
 		return std::string(value.GetString(), value.GetStringLength());
 	}
 
+	int JsonValue::as_integer() const
+	{
+		const rapidjson::Value& value = value_of(this->value_);
+		if (!value.IsInt())
+		{
+			this->fail("is not a whole number");
+		}
+		return value.GetInt();
+	}
+
+	float JsonValue::as_number() const
+	{
+		const rapidjson::Value& value = value_of(this->value_);
+		if (!value.IsNumber())
+		{
+			this->fail("is not a number");
+		}
+		const double wide = value.GetDouble();
+		if (!std::isfinite(wide) ||
+			std::fabs(wide) > static_cast<double>((std::numeric_limits<float>::max)()))
+		{
+			this->fail("is out of range for a float");
+		}
+		return static_cast<float>(wide);
+	}
+
+	bool JsonValue::as_boolean() const
+	{
+		const rapidjson::Value& value = value_of(this->value_);
+		if (!value.IsBool())
+		{
+			this->fail("is not true or false");
+		}
+		return value.GetBool();
+	}
+
 	JsonDocument::JsonDocument(std::unique_ptr<Impl> impl) :
 		impl_(std::move(impl))
 	{
@@ -348,5 +389,288 @@ namespace labrador
 	const std::string& JsonDocument::source_path() const
 	{
 		return this->impl_->source_path;
+	}
+
+	struct JsonWriter::Impl
+	{
+		enum class Container
+		{
+			object,
+			array,
+		};
+
+		explicit Impl(bool pretty_mode) :
+			pretty(pretty_mode),
+			pretty_writer(buffer),
+			compact_writer(buffer)
+		{
+		}
+
+		void require_value_slot(const char* caller)
+		{
+			if (this->finished)
+			{
+				throw std::logic_error(std::string("JsonWriter::") + caller +
+					" - writer has already finished.");
+			}
+			if (this->stack.empty())
+			{
+				if (this->root_written)
+				{
+					throw std::logic_error(std::string("JsonWriter::") + caller +
+						" - document already has a root value.");
+				}
+				this->root_written = true;
+				return;
+			}
+			if (this->stack.back() == Container::object)
+			{
+				if (!this->has_key)
+				{
+					throw std::logic_error(std::string("JsonWriter::") + caller +
+						" - expected key() before writing an object member value.");
+				}
+				this->has_key = false;
+			}
+		}
+
+		bool pretty = true;
+		rapidjson::StringBuffer buffer;
+		rapidjson::PrettyWriter<rapidjson::StringBuffer> pretty_writer;
+		rapidjson::Writer<rapidjson::StringBuffer> compact_writer;
+		std::vector<Container> stack;
+		bool has_key = false;
+		bool root_written = false;
+		bool finished = false;
+	};
+
+	JsonWriter::JsonWriter(bool pretty) :
+		impl_(std::make_unique<Impl>(pretty))
+	{
+	}
+
+	JsonWriter::~JsonWriter() = default;
+	JsonWriter::JsonWriter(JsonWriter&&) noexcept = default;
+	JsonWriter& JsonWriter::operator=(JsonWriter&&) noexcept = default;
+
+	void JsonWriter::begin_object()
+	{
+		this->impl_->require_value_slot("begin_object");
+		const bool ok = this->impl_->pretty
+			? this->impl_->pretty_writer.StartObject()
+			: this->impl_->compact_writer.StartObject();
+		if (!ok)
+		{
+			throw std::logic_error("JsonWriter::begin_object failed.");
+		}
+		this->impl_->stack.push_back(Impl::Container::object);
+	}
+
+	void JsonWriter::end_object()
+	{
+		if (this->impl_->finished || this->impl_->stack.empty() ||
+			this->impl_->stack.back() != Impl::Container::object ||
+			this->impl_->has_key)
+		{
+			throw std::logic_error(
+				"JsonWriter::end_object - no complete object is open.");
+		}
+		const bool ok = this->impl_->pretty
+			? this->impl_->pretty_writer.EndObject()
+			: this->impl_->compact_writer.EndObject();
+		if (!ok)
+		{
+			throw std::logic_error("JsonWriter::end_object failed.");
+		}
+		this->impl_->stack.pop_back();
+	}
+
+	void JsonWriter::begin_array()
+	{
+		this->impl_->require_value_slot("begin_array");
+		const bool ok = this->impl_->pretty
+			? this->impl_->pretty_writer.StartArray()
+			: this->impl_->compact_writer.StartArray();
+		if (!ok)
+		{
+			throw std::logic_error("JsonWriter::begin_array failed.");
+		}
+		this->impl_->stack.push_back(Impl::Container::array);
+	}
+
+	void JsonWriter::end_array()
+	{
+		if (this->impl_->finished || this->impl_->stack.empty() ||
+			this->impl_->stack.back() != Impl::Container::array)
+		{
+			throw std::logic_error(
+				"JsonWriter::end_array - no array is open.");
+		}
+		const bool ok = this->impl_->pretty
+			? this->impl_->pretty_writer.EndArray()
+			: this->impl_->compact_writer.EndArray();
+		if (!ok)
+		{
+			throw std::logic_error("JsonWriter::end_array failed.");
+		}
+		this->impl_->stack.pop_back();
+	}
+
+	void JsonWriter::key(std::string_view name)
+	{
+		if (this->impl_->finished || this->impl_->stack.empty() ||
+			this->impl_->stack.back() != Impl::Container::object ||
+			this->impl_->has_key)
+		{
+			throw std::logic_error(
+				"JsonWriter::key - key() is only valid inside an object before a value.");
+		}
+		const rapidjson::SizeType length =
+			static_cast<rapidjson::SizeType>(name.size());
+		const bool ok = this->impl_->pretty
+			? this->impl_->pretty_writer.Key(name.data(), length)
+			: this->impl_->compact_writer.Key(name.data(), length);
+		if (!ok)
+		{
+			throw std::logic_error("JsonWriter::key failed.");
+		}
+		this->impl_->has_key = true;
+	}
+
+	void JsonWriter::string(std::string_view value)
+	{
+		this->impl_->require_value_slot("string");
+		const rapidjson::SizeType length =
+			static_cast<rapidjson::SizeType>(value.size());
+		const bool ok = this->impl_->pretty
+			? this->impl_->pretty_writer.String(value.data(), length)
+			: this->impl_->compact_writer.String(value.data(), length);
+		if (!ok)
+		{
+			throw std::logic_error("JsonWriter::string failed.");
+		}
+	}
+
+	void JsonWriter::integer(std::int64_t value)
+	{
+		this->impl_->require_value_slot("integer");
+		const bool ok = this->impl_->pretty
+			? this->impl_->pretty_writer.Int64(value)
+			: this->impl_->compact_writer.Int64(value);
+		if (!ok)
+		{
+			throw std::logic_error("JsonWriter::integer failed.");
+		}
+	}
+
+	void JsonWriter::uinteger(std::uint64_t value)
+	{
+		this->impl_->require_value_slot("uinteger");
+		const bool ok = this->impl_->pretty
+			? this->impl_->pretty_writer.Uint64(value)
+			: this->impl_->compact_writer.Uint64(value);
+		if (!ok)
+		{
+			throw std::logic_error("JsonWriter::uinteger failed.");
+		}
+	}
+
+	void JsonWriter::number(double value)
+	{
+		if (!std::isfinite(value))
+		{
+			throw std::invalid_argument(
+				"JsonWriter::number - JSON numbers must be finite.");
+		}
+		this->impl_->require_value_slot("number");
+		const bool ok = this->impl_->pretty
+			? this->impl_->pretty_writer.Double(value)
+			: this->impl_->compact_writer.Double(value);
+		if (!ok)
+		{
+			throw std::logic_error("JsonWriter::number failed.");
+		}
+	}
+
+	void JsonWriter::boolean(bool value)
+	{
+		this->impl_->require_value_slot("boolean");
+		const bool ok = this->impl_->pretty
+			? this->impl_->pretty_writer.Bool(value)
+			: this->impl_->compact_writer.Bool(value);
+		if (!ok)
+		{
+			throw std::logic_error("JsonWriter::boolean failed.");
+		}
+	}
+
+	void JsonWriter::null_value()
+	{
+		this->impl_->require_value_slot("null_value");
+		const bool ok = this->impl_->pretty
+			? this->impl_->pretty_writer.Null()
+			: this->impl_->compact_writer.Null();
+		if (!ok)
+		{
+			throw std::logic_error("JsonWriter::null_value failed.");
+		}
+	}
+
+	std::string JsonWriter::finish()
+	{
+		if (this->impl_->finished)
+		{
+			throw std::logic_error("JsonWriter::finish - writer has already finished.");
+		}
+		if (!this->impl_->root_written || !this->impl_->stack.empty() ||
+			this->impl_->has_key)
+		{
+			throw std::logic_error(
+				"JsonWriter::finish - JSON document is incomplete.");
+		}
+		this->impl_->finished = true;
+		return std::string(this->impl_->buffer.GetString(),
+			this->impl_->buffer.GetSize());
+	}
+
+	void write_json_file(const char* path, std::string_view json)
+	{
+		if (path == nullptr || *path == '\0')
+		{
+			throw std::invalid_argument(
+				"write_json_file - path must not be null or empty.");
+		}
+		const std::filesystem::path target = path_from_utf8(path);
+		const std::filesystem::path parent = target.parent_path();
+		if (!parent.empty())
+		{
+			std::error_code error;
+			std::filesystem::create_directories(parent, error);
+			if (error)
+			{
+				throw std::runtime_error(
+					std::string("write_json_file - could not create directory for '") +
+					path + "': " + error.message());
+			}
+		}
+
+		std::ofstream output(target, std::ios::binary | std::ios::trunc);
+		if (!output.is_open())
+		{
+			throw std::runtime_error(
+				std::string("write_json_file - could not open '") + path +
+				"' for writing.");
+		}
+		if (!json.empty())
+		{
+			output.write(json.data(), static_cast<std::streamsize>(json.size()));
+		}
+		output.flush();
+		if (!output.good())
+		{
+			throw std::runtime_error(
+				std::string("write_json_file - failed while writing '") + path +
+				"'.");
+		}
 	}
 }

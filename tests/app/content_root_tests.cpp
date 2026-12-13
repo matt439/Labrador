@@ -213,3 +213,26 @@ TEST_CASE("UTF-8 manifest and binary content load under non-ANSI directory names
 		manifest.entries[0].directory + "tile.bin");
 	CHECK(std::string(bytes.begin(), bytes.end()) == "binary payload");
 }
+
+TEST_CASE("user_save_directory rejects invalid app names and creates a writable folder")
+{
+	CHECK_THROWS_AS(labrador::user_save_directory(""), std::invalid_argument);
+	CHECK_THROWS_AS(labrador::user_save_directory("."), std::invalid_argument);
+	CHECK_THROWS_AS(labrador::user_save_directory(".."), std::invalid_argument);
+	CHECK_THROWS_AS(labrador::user_save_directory("a/b"), std::invalid_argument);
+	CHECK_THROWS_AS(labrador::user_save_directory("a\\b"), std::invalid_argument);
+	CHECK_THROWS_AS(labrador::user_save_directory("a:b"), std::invalid_argument);
+	CHECK_THROWS_AS(labrador::user_save_directory(std::string_view("a\0b", 3)),
+		std::invalid_argument);
+
+	const std::string directory =
+		labrador::user_save_directory("LabradorSaveDirUnitTest");
+	REQUIRE_FALSE(directory.empty());
+	const std::filesystem::path path = labrador::path_from_utf8(directory);
+	CHECK(std::filesystem::exists(path));
+	CHECK(std::filesystem::is_directory(path));
+	labrador::sync_user_save_directory();
+
+	std::error_code cleanup_error;
+	std::filesystem::remove_all(path, cleanup_error);
+}
