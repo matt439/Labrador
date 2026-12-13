@@ -122,13 +122,16 @@ website/                public docs and API reference, built from this checkout
 
 ## Building
 
-**Windows and desktop browsers today** (SDL3 cross-platform desktop support for
-Windows/Linux/macOS is planned in Phase 3; see
-[BACKLOG.md](docs/product/BACKLOG.md)). The renderer has four compile-time
-backends selected via `LABRADOR_RENDER_BACKEND`: Direct3D 11 (default on
-Windows), OpenGL 3.3 core (WebGL2 in a browser), Vulkan, and a null backend
-that records draw calls with no graphics API. Audio is a separate seam: SDL3, Web Audio, or null. All rasterizing
-backends share the same pixel-test suite and checked-in golden images.
+**Windows, Linux, macOS, and desktop browsers** (SDL3 desktop window, input,
+and audio on Windows/Linux/macOS; see [BACKLOG.md](docs/product/BACKLOG.md)).
+The renderer has four compile-time backends selected via
+`LABRADOR_RENDER_BACKEND`: Direct3D 11 (default on Windows), OpenGL 3.3 core
+(WebGL2 in a browser), Vulkan, and a null backend that records draw calls with
+no graphics API — with scissor clip rects, filled triangles/polygons,
+game-owned offscreen render targets, and load-time TrueType font baking. Audio
+is a separate seam: SDL3, Web Audio, or null, covering sound banks, WAV assets,
+and streamed Ogg Vorbis music. All rasterizing backends share the same
+pixel-test suite and checked-in golden images.
 
 *Platform notes:* Proton, Steam Deck, Steam Remote Play Together, and mobile
 phones are outside verified support today

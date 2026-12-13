@@ -5,6 +5,7 @@
 #include "engine/assets/truetype_font_loader.h"
 #include "engine/audio/audio_device.h"
 #include "engine/audio/audio_resources.h"
+#include "engine/audio/music_stream.h"
 #include "engine/audio/wav_file.h"
 #include "engine/core/diagnostic.h"
 #include "engine/render/render_resources.h"
@@ -87,6 +88,15 @@ namespace labrador
 					bool optional)
 				{
 					this->load_wave(optional, directory, name);
+				},
+				nullptr
+			});
+		this->register_kind("music",
+			{
+				[this](const std::string& directory, const std::string& name,
+					bool optional)
+				{
+					this->load_music(optional, directory, name);
 				},
 				nullptr
 			});
@@ -267,5 +277,48 @@ namespace labrador
 
 		this->audio_resources_->add_sound_bank(name,
 			build_sound_bank(this->audio_device_, wave_bank, definition));
+	}
+
+	void ResourceLoader::load_music(bool optional,
+		const std::string& directory, const std::string& name)
+	{
+		const std::string path = directory + name + ".ogg";
+		const auto unavailable = [this, optional, &name](const std::exception& error)
+		{
+			if (!optional)
+			{
+				return false;
+			}
+			report_diagnostic(std::string("no audio: ") + error.what() +
+				". The manifest marks this music optional, so it plays "
+				"nothing. See the repository's README, 'Audio'.\n");
+			this->audio_resources_->add_music(name, MusicStream::silent());
+			return true;
+		};
+
+		AudioDevice::StreamHandle stream;
+		try
+		{
+			stream = this->audio_device_->open_music_stream(path);
+		}
+		catch (const std::out_of_range& missing)
+		{
+			if (!unavailable(missing))
+			{
+				throw;
+			}
+			return;
+		}
+		catch (const std::runtime_error& unread)
+		{
+			if (!unavailable(unread))
+			{
+				throw;
+			}
+			return;
+		}
+
+		this->audio_resources_->add_music(name,
+			std::make_unique<MusicStream>(this->audio_device_, stream));
 	}
 }

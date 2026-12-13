@@ -852,3 +852,43 @@ TEST_CASE("Web Audio bridge counts are checked before signed narrowing without l
 	CHECK_THROWS_AS(detail::check_web_audio_wave_counts(limit, loop_limit + 1, 1, "bank", "wave"), std::runtime_error);
 	CHECK_THROWS_AS(detail::check_web_audio_wave_counts(limit, 0, loop_limit + 1, "bank", "wave"), std::runtime_error);
 }
+
+TEST_CASE("Web Audio music stream unlocks without any sound bank and schedules stereo chunks on update")
+{
+	const FakeWebAudio fake;
+	AudioDevice device;
+
+	// Stream-only device: no banks opened at all.
+	const AudioDevice::StreamHandle music =
+		device.open_music_stream("./content/tone.ogg");
+	CHECK(device.stream_state(music) == SoundState::stopped);
+
+	// Playing before gesture records playing state without creating nodes yet.
+	device.play_stream(music, true, 0.5f);
+	CHECK(device.stream_state(music) == SoundState::playing);
+	CHECK(device.is_stream_looping(music));
+	CHECK(test_source_count() == 0);
+
+	// First user gesture unlocks AudioContext even with zero sound banks.
+	test_send_key(0);
+	device.update();
+	REQUIRE(test_source_count() >= 1);
+	CHECK(test_gain_value(0) == doctest::Approx(0.5));
+	CHECK(test_non_finite_levels() == 0);
+
+	device.set_stream_volume(music, 0.25f);
+	CHECK(test_gain_value(0) == doctest::Approx(0.25));
+
+	device.pause_stream(music);
+	CHECK(device.stream_state(music) == SoundState::paused);
+	CHECK(test_source_stopped(0) == 1);
+
+	device.resume_stream(music);
+	CHECK(device.stream_state(music) == SoundState::playing);
+	CHECK(test_source_count() >= 2);
+
+	device.stop_stream(music);
+	CHECK(device.stream_state(music) == SoundState::stopped);
+	CHECK_FALSE(device.is_stream_looping(music));
+	CHECK(test_non_finite_levels() == 0);
+}

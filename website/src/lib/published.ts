@@ -215,6 +215,7 @@ export const REFERENCE_MODULES: ReferenceModule[] = [
 		summary: 'Sound banks and voices, behind the AudioDevice seam.',
 		headers: [
 			['sound_bank.h', 'SoundBank', 'game code'],
+			['music_stream.h', 'MusicStream', 'game code'],
 			['audio_resources.h', 'AudioResources', 'game code'],
 			['sound_group.h', 'SoundGroup', 'game code'],
 			['audio_device.h', 'AudioDevice', 'game code'],
@@ -310,6 +311,10 @@ export const UNPUBLISHED_HEADERS: [source: string, reason: string][] = [
 	[
 		'engine/audio/wave_data_checks.h',
 		'Load-time validation shared by audio backends; caller contracts are in wave_data.h and audio_device.h.',
+	],
+	[
+		'engine/audio/ogg_vorbis_stream.h',
+		'Ogg Vorbis streaming decoder private to the SDL3, Web Audio and null audio backends; game code plays streamed music through music_stream.h and audio_resources.h.',
 	],
 	[
 		'engine/input/vibration_output.h',

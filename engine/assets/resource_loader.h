@@ -86,9 +86,9 @@ namespace labrador
 
 		// Teaches the loader a kind of asset a manifest may name. The engine
 		// registers "texture", "font", "truetype_font", "sprite_sheet",
-		// "sound_bank" and "wave" at construction; anything else is the game's
-		// to register, before it loads a manifest that names one. Registering
-		// a kind twice replaces it.
+		// "sound_bank", "wave" and "music" at construction; anything else is
+		// the game's to register, before it loads a manifest that names one.
+		// Registering a kind twice replaces it.
 		void register_kind(const std::string& kind, AssetKind asset_kind);
 
 		// Loads every asset the manifest names, in the order it names them, and
@@ -148,6 +148,8 @@ namespace labrador
 		void load_sound_bank(bool optional, const std::string& directory,
 			const std::string& name);
 		void load_wave(bool optional, const std::string& directory,
+			const std::string& name);
+		void load_music(bool optional, const std::string& directory,
 			const std::string& name);
 	};
 }

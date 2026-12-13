@@ -50,7 +50,12 @@ namespace labrador
 		resume_voice,
 		set_voice_volume,
 		set_voice_pitch,
-		set_voice_pan
+		set_voice_pan,
+		play_stream,
+		stop_stream,
+		pause_stream,
+		resume_stream,
+		set_stream_volume
 	};
 
 	// One call, exactly as the seam received it.
@@ -67,6 +72,7 @@ namespace labrador
 		int wave = -1;
 
 		AudioDevice::VoiceHandle voice;
+		AudioDevice::StreamHandle stream;
 		bool loop = false;
 		bool immediate = false;
 

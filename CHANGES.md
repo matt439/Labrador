@@ -130,6 +130,22 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-13 — Phase 4.6: add streamed Ogg Vorbis music across SDL3, Web Audio, and null backends (GAP#2)
+
+**Additive streamed Ogg Vorbis music.**
+Added `AudioDevice::StreamHandle` and stream verbs (`open_music_stream`,
+`play_stream`, `stop_stream`, `pause_stream`, `resume_stream`,
+`set_stream_volume`, `stream_state`, `is_stream_looping`) in
+`engine/audio/audio_device.h`, `engine/audio/music_stream.h` (`MusicStream`
+with sound-group volume integration and `MusicStream::silent()`), music
+registry methods in `engine/audio/audio_resources.h`, and the built-in
+`"music"` manifest kind (`<directory><name>.ogg`) in `ResourceLoader`.
+Implemented incremental Ogg Vorbis decoding via `stb_vorbis.c` across SDL3
+(ring-buffered 48 kHz mixing with decoding in `AudioDevice::update()`), Web
+Audio (chunked `AudioBufferSourceNode` scheduling, fixing `AudioContext`
+unlock for stream-only apps), and Null (validated stream recording). Existing
+consumers require no changes.
+
 ### 2026-12-13 — Phase 4.5: add stb and load-time TrueType font atlas baking (GAP#12)
 
 **New vcpkg dependency (`stb`) and additive TrueType font atlas baking.**
