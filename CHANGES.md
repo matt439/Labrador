@@ -43,6 +43,7 @@ review's and the release audit's.
 | `cmake/compile_shaders.cmake` | Configures the selected backend's shader compilation. |
 | `cmake/add_material.cmake` | Defines the optional game-authored material build commands. |
 | `cmake/embed_material.cmake` | Runs those material commands' byte/source embedding step. |
+| `cmake/add_game.cmake` | Defines the optional `labrador_add_game` helper for consumer game targets. |
 | `cmake/check_engine_includes.cmake` | Enforces the engine include wall on top-level Labrador builds. |
 | `engine/app/web/window_dependencies.js` | Declares the browser window's private JavaScript/native link dependencies. |
 
@@ -128,6 +129,15 @@ the release heading. Use `not consumer-visible` for that bookkeeping change.
 and build against the release.
 
 ## Unreleased
+
+### 2026-12-13 — Phase 2 (B4): add labrador_add_game CMake helper and labrador::run_app
+
+**Additive consumer build helper (`cmake/add_game.cmake`).** Consumers that add
+Labrador as a subdirectory now receive the `labrador_add_game(...)` CMake
+function (handling Windows and Emscripten targets, content mirroring/embedding,
+optional smoke test registration, and optional Release staging) alongside the
+platform-neutral `labrador::run_app(...)` entry helper in `engine/app/run_app.h`.
+Existing CMake files continue to work unchanged.
 
 ### 2026-12-13 — Phase 1 (A5): apply API and performance paper cuts
 

@@ -25,6 +25,7 @@ include(cmake/settings.cmake)
 include(cmake/dependencies.cmake)
 include(cmake/sanitizers.cmake)
 include(cmake/compile_shaders.cmake)
+include(cmake/add_game.cmake)
 
 add_subdirectory(engine)
 

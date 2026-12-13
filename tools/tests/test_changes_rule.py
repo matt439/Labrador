@@ -28,7 +28,8 @@ class RuleTests(unittest.TestCase):
                      "cmake/version.cmake", "cmake/version_values.h.in", "cmake/release_identity.txt",
                      "cmake/dependencies.cmake", "cmake/d3d_software_test.cmake",
                      "cmake/compile_shaders.cmake", "cmake/add_material.cmake",
-                     "cmake/embed_material.cmake", "cmake/check_engine_includes.cmake",
+                     "cmake/embed_material.cmake", "cmake/add_game.cmake",
+                     "cmake/check_engine_includes.cmake",
                      "cmake/native_release_ipo.cmake", "cmake/sanitizers.cmake",
                      "engine/app/web/window_dependencies.js"):
             with self.subTest(path=path):

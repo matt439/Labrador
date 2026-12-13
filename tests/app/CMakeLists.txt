@@ -10,6 +10,7 @@ labrador_add_test_suite(AppTests
         frame_timer_tests.cpp
         native_process_observation_tests.cpp
         motion_preference_tests.cpp
+        run_app_tests.cpp
         web/dom_events_tests.cpp
     LINKS LabradorEngine
 )
