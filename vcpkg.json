@@ -9,6 +9,21 @@
       ],
       "platform": "windows"
     },
+    {
+      "name": "sdl3",
+      "features": [
+        "vulkan"
+      ],
+      "platform": "windows | osx"
+    },
+    {
+      "name": "sdl3",
+      "features": [
+        "vulkan",
+        "alsa"
+      ],
+      "platform": "linux"
+    },
     "doctest",
     "lodepng"
   ],

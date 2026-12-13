@@ -253,6 +253,11 @@ namespace labrador
 				"Application::initialize().");
 		}
 
+		// Start the simulation clock when the loop begins rather than
+		// billing initialize() and manifest-loading time as owed updates.
+		// Keep it before first_state->init() so a state's own init() cost
+		// is still seen by the first tick.
+		this->timer_.ResetElapsedTime();
 		this->transition_to(std::move(first_state));
 
 		this->window_->pump_until_quit();

@@ -78,6 +78,14 @@ const NOTICES: Notice[] = [
 		builds: 'every Windows build',
 	},
 	{
+		component: 'SDL3',
+		licence: 'zlib (with bundled MIT, Apache-2.0 and BSD-3-Clause notices)',
+		carried: 'SDL3.dll',
+		file: 'notices/SDL3.txt, from vcpkg\'s share/sdl3/copyright',
+		builds: 'every desktop build',
+		ports: ['sdl3', 'sdl3[vulkan]', 'sdl3[alsa]'],
+	},
+	{
 		component: 'lodepng',
 		licence: 'zlib',
 		carried: 'compiled into the game; the engine decodes PNG textures with it',

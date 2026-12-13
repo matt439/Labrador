@@ -53,7 +53,7 @@ class BackendRefusalTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, output)
 
     def test_input_backends_are_refused_where_their_api_does_not_exist(self):
-        self.check_axis("INPUT", "xinput", "web", [])
+        self.check_axis("INPUT", "sdl3", "web", [])
 
     def test_audio_backends_are_refused_where_their_api_does_not_exist(self):
         self.check_axis("AUDIO", "xaudio2", "webaudio", ["null"])
