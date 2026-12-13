@@ -229,10 +229,15 @@ C++ only, with no bindings for other languages.
 - **Benchmarks check scaling, not stopwatch times**: a step that is linear in the number of
   objects has to stay linear when the count quadruples, on any machine.
 
-Labrador does not publish frame-time figures yet. Its low-end target is named (an integrated
-Radeon GPU at 1280×720, with the game held to four CPU cores) and has not been measured. When
-figures appear here, each will state the workload, the hardware, the configuration and how it
-was measured.
+A scoped desktop Release capture (<RepoLink path="docs/performance/2026-12-13-desktop-benchmarks.md">2026-12-13 benchmark report</RepoLink>,
+Windows 11 x64, `x64-release` Direct3D 11 with IPO, Ryzen 9 9950X3D held to four physical cores
+at affinity `0xFF`, RTX 5080, 1280×720 presentation-paced) recorded `LineSweeperFrameBench`
+(10,000-particle workload, 3,600 retained frames) at **0.028 ms p50 / 0.163 ms p99** for CPU
+`update_ns` and **0.347 ms p50 / 0.535 ms p99** for CPU `record_submit_ns`, with `LabradorBench`
+building **65,536 upright sprite quads in 471 us** (7.2 ns/sprite) and resolving 4,096 broad-phase
+bodies in **442 us** (148.5× faster than an all-pairs sweep). Those CPU phase figures do not
+measure GPU execution time or display scan-out, and they do not replace Labrador's separate
+low-tier target (an integrated Radeon GPU at 1280×720 held to four cores), which remains unmeasured.
 
 ## Platform support
 
