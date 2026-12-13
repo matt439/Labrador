@@ -167,6 +167,7 @@ export const REFERENCE_MODULES: ReferenceModule[] = [
 			['sprite_frame.h', 'SpriteFrame', 'game code'],
 			['animation_strip.h', 'AnimationStrip', 'game code'],
 			['draw_object.h', 'DrawObject', 'game code'],
+			['sprite.h', 'Sprite', 'game code'],
 			['visual.h', 'Visual', 'game code'],
 			['border_thickness.h', 'BorderThickness', 'game code'],
 			['viewport_manager.h', 'ViewportManager', 'game code'],

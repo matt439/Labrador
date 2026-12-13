@@ -232,6 +232,14 @@ namespace labrador
 			rotation, origin, flip);
 	}
 
+	void DrawList::draw_rect(const RectangleF& destination,
+		const Colour& colour, float rotation, const Vector2F& origin)
+	{
+		this->draw_sprite(this->view_->owner->resources->white_texture(),
+			RectangleI(0, 0, 1, 1), destination, colour, rotation, origin,
+			SpriteFlip::none, 0.0f);
+	}
+
 	void DrawList::draw_text(FontHandle font,
 		const std::wstring& text,
 		const Vector2F& position,

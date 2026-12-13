@@ -59,6 +59,7 @@ add_library(LabradorEngine STATIC
     render/renderer_checks.cpp
     render/resolution_manager.cpp
     render/resource_factory.cpp
+    render/sprite.cpp
     render/sprite_font_file.cpp
     render/sprite_frame.cpp
     render/sprite_geometry.cpp
