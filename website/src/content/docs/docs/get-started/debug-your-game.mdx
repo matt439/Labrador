@@ -638,7 +638,7 @@ optimized lines and locals can differ from what stepping in Debug shows.
 
 ## Direct3D diagnostics
 
-<GuideVersionNote feature="standard-error routing of the Direct3D debug-device notice" releaseGuide="docs/get-started/debug-your-game/" />
+<GuideVersionNote feature="standard-error routing of the Direct3D debug-device notice" firstRelease="v0.4.0" releaseGuide="docs/get-started/debug-your-game/" />
 
 With `v0.3.0`, that notice goes to Visual Studio's **Output** window through
 `OutputDebugStringA`, so the `2>` redirection below does not capture it. Its optional-bank
@@ -679,7 +679,7 @@ Debug layer and can make stepping harder because the compiler optimizes the code
 
 ## Capture engine notices
 
-<GuideVersionNote feature="engine/core/diagnostic.h and replaceable engine-notice callbacks" releaseGuide="docs/get-started/debug-your-game/" />
+<GuideVersionNote feature="engine/core/diagnostic.h and replaceable engine-notice callbacks" firstRelease="v0.4.0" releaseGuide="docs/get-started/debug-your-game/" />
 
 An optional sound bank that cannot be opened, an engine graphics-backend notice and an
 exception from a browser owner's final `on_closed` callback are non-fatal diagnostics.

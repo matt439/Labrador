@@ -27,7 +27,7 @@ behind them. If a build fails after you change your drawing code,
 | Font | `.spritefont` | `MakeSpriteFont` from Microsoft's DirectX Tool Kit, which renders an installed font into an atlas (below). |
 | Sprite sheet | `.dds` or `.png`, and `.json`, with the same name | A texture, plus a JSON file naming rectangles in it (below). |
 
-<GuideVersionNote feature="PNG texture loading" releaseGuide="docs/guides/sprites-and-text/" />
+<GuideVersionNote feature="PNG texture loading" firstRelease="v0.4.0" releaseGuide="docs/guides/sprites-and-text/" />
 
 A PNG is read in whatever colour type it was saved, decoded to 32-bit colour and premultiplied
 as it loads. Its gamma and colour-profile chunks are not applied. It costs four bytes a pixel on
@@ -379,7 +379,7 @@ objects, so `orgin` is an error instead of silently choosing a zero origin.
 Correct misspellings and remove unsupported fields from these fixed definitions;
 your game's own metadata can use its own JSON reader.
 
-<GuideVersionNote feature="atlas-bound validation, RenderResources::texture_size and the three-argument read_sprite_sheet reader" releaseGuide="docs/guides/sprites-and-text/" />
+<GuideVersionNote feature="atlas-bound validation, RenderResources::texture_size and the three-argument read_sprite_sheet reader" firstRelease="v0.4.0" releaseGuide="docs/guides/sprites-and-text/" />
 
 The loader also checks the rectangles against the loaded atlas dimensions.
 For each axis, both endpoints (`x` and `x + w`, or `y` and `y + h`) must be

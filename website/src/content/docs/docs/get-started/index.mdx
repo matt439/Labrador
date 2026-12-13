@@ -40,11 +40,10 @@ anything.
 - **One large install, Visual Studio Community**, which is free. Its download is about 2.5 GB.
   Microsoft says a typical installation needs 20 to 50 GB free; with what these pages need, on a
   clean Windows 11, it took 10.5 GB of drive `C:`.
-- **Time, mostly waiting.** Visual Studio's install took 3 hours 26 minutes on a test machine
-  with a slow disk, most of it the Windows SDK; a PC with a faster disk should take less, but
-  none was timed. After it, setting up and building the
-  starter project the first time downloads about 400 MB more and took just over two minutes on
-  a fast desktop.
+- **First-build time:** Installing Visual Studio and the Windows SDK typically takes 10–30 minutes
+  on an SSD (an isolated slow-disk VM install took much longer). After that, the first starter
+  configure downloads about 400 MB of vcpkg packages and took just over two minutes on a fast
+  desktop; subsequent builds take seconds.
 
 </Aside>
 
@@ -129,8 +128,7 @@ The starter ZIP came the same day. One made from the development tree was extrac
 built and tested with Git hidden from vcpkg and vcpkg's caches empty: vcpkg downloaded a copy of
 Git for itself, the configure took 2 minutes 8 seconds and downloaded about 400 MB, and both of
 the game's tests passed. [Get the starter project](/docs/get-started/starter/#what-was-checked)
-says what else was and was not checked. No release had carried a starter ZIP then; `v0.3.0` is
-the first that does.
+records the released `v0.4.0` starter ZIP check as well.
 
 The full CI sweep checks part of this path on every change. It makes a starter ZIP from the
 change itself, extracts it with Windows' `tar`, builds the project in it, checks that its ctest

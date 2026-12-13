@@ -19,8 +19,9 @@ When a build fails after you change your game,
 ## Step by step in your starter project
 
 These pages are in a suggested order, and each one says at its top how long it takes and which
-pages it needs done first. Put a picture, Animate a sprite sheet, Fonts and text and the second
-part of Play a sound need [Install the content tools](/docs/guides/content-tools/) first.
+pages it needs done first. Animate a sprite sheet (for DDS), Fonts and text and Play sounds from an
+XWB bank need [Install the content tools](/docs/guides/content-tools/) first. Put a picture in your
+game and Play a sound in your game work directly with PNG and WAV files without extra tools.
 Write a post-processing shader explains the extra tools its browser build uses; the other
 pages need no tools beyond the ones you already installed.
 
@@ -37,7 +38,7 @@ pages need no tools beyond the ones you already installed.
 	/>
 	<LinkCard
 		title="Put a picture in your game"
-		description="Convert a PNG, list it, copy it beside the game and draw it in the starter project, step by step."
+		description="Put a PNG in your project, list it, copy it beside the game and draw it in the starter project, step by step."
 		href="/docs/guides/your-picture/"
 	/>
 	<LinkCard
@@ -54,6 +55,11 @@ pages need no tools beyond the ones you already installed.
 		title="Play a sound in your game"
 		description="Load a PCM WAV and play it on a key, without a bank-packing tool."
 		href="/docs/guides/your-sound/"
+	/>
+	<LinkCard
+		title="Play sounds from an XWB bank"
+		description="Copy the audio sample's sounds into the starter project and play them on keys, then pack a WAV with xwbtool."
+		href="/docs/guides/your-sound-xwb/"
 	/>
 	<LinkCard
 		title="Colours, the window and the background"
@@ -227,6 +233,11 @@ explains the parts behind it.
 		href="/docs/guides/input/"
 	/>
 	<LinkCard
+		title="Copy keyboard rebinding into your game"
+		description="A game-owned two-action table and capture row with duplicate refusal, opener release, cancel and reset."
+		href="/docs/guides/rebinding/"
+	/>
+	<LinkCard
 		title="Menus"
 		description="Widgets, a focus group, directional navigation with repeat, and a menu that returns a choice."
 		href="/docs/guides/menus/"
@@ -235,6 +246,11 @@ explains the parts behind it.
 		title="Settings and saves"
 		description="Per-user Windows settings, browser IDBFS storage, and an awaited save that survives a reload."
 		href="/docs/guides/settings-and-saves/"
+	/>
+	<LinkCard
+		title="Recover a failed save"
+		description="Copy a game-owned versioned settings example that keeps prior data, reports failed saves, and retries explicitly."
+		href="/docs/guides/save-recovery/"
 	/>
 	<LinkCard
 		title="Content and the manifest"
@@ -267,13 +283,28 @@ explains the parts behind it.
 		href="/docs/guides/ci/"
 	/>
 	<LinkCard
+		title="Check your browser build in CI"
+		description="An optional workflow that builds and tests the starter's browser game, checks it in Chrome and keeps a downloadable artifact."
+		href="/docs/guides/browser-ci/"
+	/>
+	<LinkCard
 		title="Ship a Windows release"
 		description="The folder a player gets, built by cmake --install: DLLs, the MSVC runtime, notices, which renderer, and what players need."
 		href="/docs/guides/windows-release/"
 	/>
 	<LinkCard
+		title="Keep matching Release symbols"
+		description="An optional native MSVC Release recipe that keeps optimization, verifies a full PDB and retains matching symbols privately."
+		href="/docs/guides/release-symbols/"
+	/>
+	<LinkCard
 		title="Put your game on a web host"
 		description="The files to upload and what the server must send: the wasm MIME type, a CSP, compression and caching."
 		href="/docs/guides/web-host/"
+	/>
+	<LinkCard
+		title="Embed the LineSweeper bundle"
+		description="The createLineSweeper factory, its canvas and callbacks, the bundle files and build record, and the contract for hosting on another site."
+		href="/docs/guides/linesweeper-bundle/"
 	/>
 </CardGrid>
