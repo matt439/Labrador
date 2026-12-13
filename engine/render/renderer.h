@@ -471,6 +471,24 @@ namespace labrador
 		int view_count() const;
 		DrawList view(int index) const;
 
+		// Routes view `index` to draw into `target` (created with
+		// add_render_target) instead of the back buffer or post scene target.
+		// Passing an invalid handle restores the default target.
+		//
+		// Legal inside a frame before submit(), with 0 <= index < view_count(),
+		// and before anything has been drawn into view `index` (std::logic_error
+		// otherwise). Throws std::out_of_range for an invalid index or
+		// unresolved handle, and std::invalid_argument if `target` is not a
+		// render target. Sets the view's default viewport to the target's size
+		// and clears its clip rectangle. Each target clears once per frame to
+		// transparent black on its first bound use. Drawing into a view while
+		// sampling its own target throws std::logic_error.
+		void set_view_target(int index, TextureHandle target);
+
+		// The game render target bound to view `index`, or an invalid handle
+		// when the view draws to the default back buffer / post scene target.
+		TextureHandle view_target(int index) const;
+
 		// CONSTRAINT: whatever a view recorded into, closing it is the seam's job
 		// and not a caller's.
 		//

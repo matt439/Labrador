@@ -136,4 +136,16 @@ namespace labrador
 
 		resources.add_font(name, std::move(font));
 	}
+
+	void restore_render_targets(const Renderer& renderer,
+		RenderResources& resources)
+	{
+		const std::vector<RenderResources::RenderTargetDescriptor> descriptors =
+			resources.render_target_descriptors();
+		for (const RenderResources::RenderTargetDescriptor& entry : descriptors)
+		{
+			static_cast<void>(add_render_target(renderer, resources, entry.name,
+				entry.width, entry.height));
+		}
+	}
 }

@@ -66,8 +66,14 @@ namespace labrador
 		return this->impl_->texture(texture)->texel_size();
 	}
 
+	bool RenderResources::is_render_target(TextureHandle texture) const
+	{
+		return this->impl_->texture(texture)->is_render_target();
+	}
+
 	void RenderResources::release_texture(TextureHandle texture)
 	{
+		this->forget_render_target(texture);
 		this->impl_->textures.release(texture_slot(texture));
 	}
 

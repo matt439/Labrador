@@ -130,6 +130,18 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-13 — Phase 4.4: add game-owned offscreen render targets across all render backends (GAP#3)
+
+**Additive game-owned offscreen render targets.**
+Added `add_render_target` and `restore_render_targets` in
+`engine/render/resource_factory.h`, `RenderResources::is_render_target` in
+`engine/render/render_resources.h`, and `Renderer::set_view_target` /
+`view_target` in `engine/render/renderer.h` across Direct3D 11, OpenGL 3.3 /
+WebGL2, Vulkan, and Null renderers. A view bound to a render target clears
+transparent (`(0, 0, 0, 0)`), draws in top-row-first pixel coordinates, and can
+be sampled by subsequent views in the same frame. Existing consumers require no
+changes.
+
 ### 2026-12-13 — Phase 4.3: add DrawList::draw_triangles and draw_polygon across all render backends (GAP#6)
 
 **Additive filled untextured primitives.**

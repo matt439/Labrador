@@ -260,7 +260,11 @@ namespace labrador
 	void Scene::draw(Renderer& renderer, const ViewOverlay& overlay) const
 	{
 		const int count = static_cast<int>(this->views_.size());
-		const int offset = std::max(0, renderer.view_count() - 1);
+		const int current_views = renderer.view_count();
+		const int offset = (current_views > 0 &&
+			renderer.view_target(current_views - 1).valid())
+			? current_views
+			: std::max(0, current_views - 1);
 		if (count == 0) return;
 		renderer.set_view_count(offset + count);
 

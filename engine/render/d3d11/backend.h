@@ -57,13 +57,25 @@ namespace labrador
 	{
 	public:
 		D3D11Texture(Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view,
-			int width, int height)
-			: view_(std::move(view)), width_(width), height_(height) {}
+			int width, int height,
+			Microsoft::WRL::ComPtr<ID3D11RenderTargetView> render_target = nullptr)
+			: view_(std::move(view)),
+			render_target_(std::move(render_target)),
+			width_(width),
+			height_(height) {}
 
 		D3D11Texture(const D3D11Texture&) = delete;
 		D3D11Texture& operator=(const D3D11Texture&) = delete;
 
 		ID3D11ShaderResourceView* view() const { return this->view_.Get(); }
+		ID3D11RenderTargetView* render_target() const
+		{
+			return this->render_target_.Get();
+		}
+		bool is_render_target() const
+		{
+			return this->render_target_ != nullptr;
+		}
 
 		Vector2I texel_size() const
 		{
@@ -78,6 +90,7 @@ namespace labrador
 
 	private:
 		Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view_;
+		Microsoft::WRL::ComPtr<ID3D11RenderTargetView> render_target_;
 		int width_ = 0;
 		int height_ = 0;
 	};
@@ -175,6 +188,8 @@ namespace labrador
 		// viewport recorded into the list beside it.
 		Viewport viewport;
 		std::optional<RectangleI> clip_rect;
+		TextureHandle target_handle;
+		ID3D11ShaderResourceView* target_srv = nullptr;
 
 		// Whether anything has been recorded into this view this frame. It is
 		// what makes a dropped view detectable: a caller that declares four
@@ -325,6 +340,7 @@ namespace labrador
 		// The first overlay view's index this frame, or -1 before
 		// begin_overlay. Views from it on bind the back buffer.
 		int overlay_start = -1;
+		std::vector<TextureHandle> cleared_targets;
 
 		Microsoft::WRL::ComPtr<ID3D11Texture2D> scene_texture;
 		Microsoft::WRL::ComPtr<ID3D11RenderTargetView> scene_target;

@@ -77,6 +77,7 @@ namespace labrador
 		this->camera = Camera::default_camera;
 		this->filter = TextureFilter::point;
 		this->clip_rect.reset();
+		this->target_handle = TextureHandle();
 		this->sprites.clear();
 		this->triangles.clear();
 		this->touched = false;
@@ -138,6 +139,12 @@ namespace labrador
 		// THE SAME GEOMETRY THE REAL BACKENDS RUN, which is what makes a
 		// recording worth asserting on. The recording keeps the handle, and
 		// the size comes from the texture it names.
+		if (this->view_->target_handle.valid() &&
+			texture == this->view_->target_handle)
+		{
+			throw std::logic_error(
+				"DrawList::draw_sprite - a view cannot sample the render target it is drawing into.");
+		}
 		const Vector2F size =
 			this->view_->owner->resources->impl()->texture(texture)->size();
 
@@ -394,6 +401,48 @@ namespace labrador
 	{
 		check_view_index(index, this->impl_->view_count);
 		return DrawList(this->impl_->views[static_cast<size_t>(index)].get());
+	}
+
+	void Renderer::set_view_target(int index, TextureHandle target)
+	{
+		check_view_target_call(this->impl_->frame_begun,
+			this->impl_->frame_submitted, index, this->impl_->view_count,
+			index >= 0 && index < this->impl_->view_count &&
+				this->impl_->views[static_cast<size_t>(index)]->touched);
+
+		DrawList::View& view = *this->impl_->views[static_cast<size_t>(index)];
+		if (!target.valid())
+		{
+			view.target_handle = TextureHandle();
+			view.viewport = Viewport(0.0f, 0.0f,
+				static_cast<float>(this->impl_->width),
+				static_cast<float>(this->impl_->height));
+			view.clip_rect.reset();
+			return;
+		}
+		if (this->impl_->resources == nullptr)
+		{
+			throw std::logic_error(
+				"Renderer::set_view_target - no RenderResources attached.");
+		}
+		const NullTexture* resolved =
+			this->impl_->resources->impl()->texture(target);
+		if (!resolved->is_render_target())
+		{
+			throw std::invalid_argument(
+				"Renderer::set_view_target - handle does not name a render target.");
+		}
+		view.target_handle = target;
+		const Vector2I size = resolved->texel_size();
+		view.viewport = Viewport(0.0f, 0.0f,
+			static_cast<float>(size.x), static_cast<float>(size.y));
+		view.clip_rect.reset();
+	}
+
+	TextureHandle Renderer::view_target(int index) const
+	{
+		check_view_index(index, this->impl_->view_count);
+		return this->impl_->views[static_cast<size_t>(index)]->target_handle;
 	}
 
 	void Renderer::submit()

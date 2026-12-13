@@ -1112,3 +1112,74 @@ TEST_CASE("DrawList::draw_triangles and draw_polygon validate, transform, and re
 	CHECK(tris[1].vertices[0].colour == Colour::gold);
 	CHECK(tris[2].vertices[2].position == Vector2F(0.0f, 10.0f));
 }
+
+TEST_CASE("Game-owned offscreen render targets: creation, view binding, validation, and restore")
+{
+	Harness harness;
+	Renderer& renderer = harness.renderer();
+	RenderResources& resources = harness.resources();
+
+	// Invalid dimensions and empty names are rejected.
+	CHECK_THROWS_AS(
+		add_render_target(renderer, resources, "bad_w", 0, 32),
+		std::invalid_argument);
+	CHECK_THROWS_AS(
+		add_render_target(renderer, resources, "bad_h", 32, 0),
+		std::invalid_argument);
+	CHECK_THROWS_AS(
+		add_render_target(renderer, resources, "", 32, 32),
+		std::invalid_argument);
+
+	// Ordinary textures are not render targets.
+	CHECK_FALSE(resources.is_render_target(harness.quad));
+
+	const TextureHandle target = add_render_target(renderer, resources,
+		"minimap", 32, 24);
+	CHECK(resources.is_render_target(target));
+	CHECK(resources.texture_size(target) == Vector2I(32, 24));
+
+	// set_view_target requires an open frame and a valid render target.
+	CHECK_THROWS_AS(renderer.set_view_target(0, target), std::logic_error);
+	CHECK_THROWS_AS(std::ignore = renderer.view_target(0), std::out_of_range);
+
+	harness.begin(2);
+	CHECK(renderer.view_target(0) == TextureHandle{});
+	CHECK_THROWS_AS(renderer.set_view_target(0, harness.quad),
+		std::invalid_argument);
+	CHECK_THROWS_AS(renderer.set_view_target(2, target), std::out_of_range);
+
+	renderer.set_view_target(0, target);
+	CHECK(renderer.view_target(0) == target);
+
+	// Sampling a view's own render target is rejected.
+	CHECK_THROWS_AS(
+		renderer.view(0).draw_sprite(target, Harness::whole(),
+			RectangleF(0.0f, 0.0f, 16.0f, 16.0f)),
+		std::logic_error);
+
+	// Drawing another texture into the target and sampling the target from a
+	// later view succeeds.
+	renderer.view(0).draw_sprite(harness.quad, Harness::whole(),
+		RectangleF(0.0f, 0.0f, 16.0f, 16.0f));
+	renderer.view(1).draw_sprite(target, Harness::whole(),
+		RectangleF(0.0f, 0.0f, 32.0f, 24.0f));
+
+	const std::vector<RecordedSprite> draws = harness.end();
+	REQUIRE(draws.size() == 2);
+	CHECK(draws[0].view == 0);
+	CHECK(draws[0].texture == harness.quad);
+	CHECK(draws[1].view == 1);
+	CHECK(draws[1].texture == target);
+	renderer.end_frame();
+
+	// View targets reset on the next frame.
+	harness.begin(1);
+	CHECK(renderer.view_target(0) == TextureHandle{});
+	std::ignore = harness.end();
+	renderer.end_frame();
+
+	// restore_render_targets recreates the target under the same handle.
+	restore_render_targets(renderer, resources);
+	CHECK(resources.is_render_target(target));
+	CHECK(resources.texture_size(target) == Vector2I(32, 24));
+}

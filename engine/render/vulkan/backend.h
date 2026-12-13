@@ -92,15 +92,23 @@ namespace labrador
 	{
 	public:
 		VulkanTexture(std::shared_ptr<VulkanDevice> owner, VkImage image,
-			VkDeviceMemory memory, VkImageView view, int width, int height)
+			VkDeviceMemory memory, VkImageView view, int width, int height,
+			VkFramebuffer framebuffer = VK_NULL_HANDLE)
 			: owner_(std::move(owner)), image_(image), memory_(memory),
-			  view_(view), width_(width), height_(height) {}
+			  view_(view), framebuffer_(framebuffer), width_(width),
+			  height_(height) {}
 		~VulkanTexture();
 
 		VulkanTexture(const VulkanTexture&) = delete;
 		VulkanTexture& operator=(const VulkanTexture&) = delete;
 
+		VkImage image() const { return this->image_; }
 		VkImageView view() const { return this->view_; }
+		VkFramebuffer framebuffer() const { return this->framebuffer_; }
+		bool is_render_target() const
+		{
+			return this->framebuffer_ != VK_NULL_HANDLE;
+		}
 		Vector2I texel_size() const
 		{
 			return Vector2I(this->width_, this->height_);
@@ -113,6 +121,7 @@ namespace labrador
 		VkImage image_ = VK_NULL_HANDLE;
 		VkDeviceMemory memory_ = VK_NULL_HANDLE;
 		VkImageView view_ = VK_NULL_HANDLE;
+		VkFramebuffer framebuffer_ = VK_NULL_HANDLE;
 		int width_ = 0;
 		int height_ = 0;
 	};
@@ -139,10 +148,18 @@ namespace labrador
 	{
 	public:
 		Renderer::Impl* owner = nullptr;
+		TextureHandle target_handle;
+		const VulkanTexture* target_texture = nullptr;
 
 		void draw(const VulkanTexture& texture, const SpriteVertex* corners);
 		void draw_triangle(const VulkanTexture& texture,
 			const SpriteVertex* triangle);
+		void reset()
+		{
+			RunRecorder<const VulkanTexture*>::reset();
+			this->target_handle = TextureHandle();
+			this->target_texture = nullptr;
+		}
 	};
 
 	// The device, the swapchain, the views, and everything a draw call needs
@@ -162,6 +179,7 @@ namespace labrador
 		std::optional<std::uint32_t> texture_limit;
 
 		std::vector<std::unique_ptr<DrawList::View>> views;
+		std::vector<const VulkanTexture*> cleared_targets;
 		int view_count = 0;
 
 		// BETWEEN begin_frame AND end_frame, WHICH IS THE INTERVAL renderer.h

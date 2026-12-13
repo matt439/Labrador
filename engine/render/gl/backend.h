@@ -86,14 +86,19 @@ namespace labrador
 	class GlTexture
 	{
 	public:
-		GlTexture(GLuint name, int width, int height)
-			: name_(name), width_(width), height_(height) {}
+		GlTexture(GLuint name, int width, int height, GLuint framebuffer = 0)
+			: name_(name),
+			framebuffer_(framebuffer),
+			width_(width),
+			height_(height) {}
 		~GlTexture();
 
 		GlTexture(const GlTexture&) = delete;
 		GlTexture& operator=(const GlTexture&) = delete;
 
 		GLuint name() const { return this->name_; }
+		GLuint framebuffer() const { return this->framebuffer_; }
+		bool is_render_target() const { return this->framebuffer_ != 0; }
 		Vector2I texel_size() const
 		{
 			return Vector2I(this->width_, this->height_);
@@ -103,6 +108,7 @@ namespace labrador
 
 	private:
 		GLuint name_ = 0;
+		GLuint framebuffer_ = 0;
 		int width_ = 0;
 		int height_ = 0;
 	};
@@ -131,10 +137,22 @@ namespace labrador
 	{
 	public:
 		Renderer::Impl* owner = nullptr;
+		TextureHandle target_handle;
+		GLuint target_texture = 0;
+		GLuint target_framebuffer = 0;
+		int target_height = 0;
 
 		void draw(const GlTexture& texture, const SpriteVertex* corners);
 		void draw_triangle(const GlTexture& texture,
 			const SpriteVertex* triangle);
+		void reset()
+		{
+			RunRecorder<GLuint>::reset();
+			this->target_handle = TextureHandle();
+			this->target_texture = 0;
+			this->target_framebuffer = 0;
+			this->target_height = 0;
+		}
 	};
 
 	// The context, the window or canvas it draws into, and every GL object
@@ -389,6 +407,7 @@ namespace labrador
 		// The flip height is a parameter rather than a member because every
 		// pane of one frame must be placed against the same one - submit()
 		// reads it once and hands the same number to every view.
-		void replay(const DrawList::View& view, int drawable_height);
+		void replay(const DrawList::View& view, int target_height,
+			bool top_row_first = false);
 	};
 }

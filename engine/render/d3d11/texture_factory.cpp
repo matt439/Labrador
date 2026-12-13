@@ -148,4 +148,48 @@ namespace labrador
 		resources.impl()->add_texture(name, std::make_unique<D3D11Texture>(
 			std::move(view), texture.width, texture.height));
 	}
+
+	TextureHandle add_render_target(const Renderer& renderer,
+		RenderResources& resources,
+		const std::string& name,
+		int width,
+		int height)
+	{
+		check_render_target_request(name, width, height,
+			renderer.impl()->has_device(), renderer.impl()->frame_begun,
+			renderer.texture_dimension_limit());
+
+		D3D11_TEXTURE2D_DESC description = {};
+		description.Width = static_cast<UINT>(width);
+		description.Height = static_cast<UINT>(height);
+		description.MipLevels = 1;
+		description.ArraySize = 1;
+		description.Format = back_buffer_format;
+		description.SampleDesc.Count = 1;
+		description.Usage = D3D11_USAGE_DEFAULT;
+		description.BindFlags =
+			D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+
+		ID3D11Device1* device = device_of(renderer);
+		ComPtr<ID3D11Texture2D> texture_2d;
+		ThrowIfFailed(device->CreateTexture2D(&description, nullptr,
+			texture_2d.GetAddressOf()),
+			("Render target '" + name + "' texture could not be created").c_str());
+
+		ComPtr<ID3D11ShaderResourceView> srv;
+		ThrowIfFailed(device->CreateShaderResourceView(texture_2d.Get(),
+			nullptr, srv.GetAddressOf()),
+			("Render target '" + name + "' shader resource view could not be created").c_str());
+
+		ComPtr<ID3D11RenderTargetView> rtv;
+		ThrowIfFailed(device->CreateRenderTargetView(texture_2d.Get(),
+			nullptr, rtv.GetAddressOf()),
+			("Render target '" + name + "' render target view could not be created").c_str());
+
+		resources.impl()->add_texture(name, std::make_unique<D3D11Texture>(
+			std::move(srv), width, height, std::move(rtv)));
+		const TextureHandle handle = resources.resolve_texture(name);
+		resources.record_render_target(name, handle, width, height);
+		return handle;
+	}
 }

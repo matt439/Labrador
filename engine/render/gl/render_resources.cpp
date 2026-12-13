@@ -33,6 +33,11 @@ namespace labrador
 		// the table outlives the renderer), finds no context current, so the
 		// question answers false and nothing is deleted - which a delete would
 		// not have done either, the context having taken its names with it.
+		if (this->framebuffer_ != 0 &&
+			glIsFramebuffer(this->framebuffer_) == GL_TRUE)
+		{
+			glDeleteFramebuffers(1, &this->framebuffer_);
+		}
 		if (this->name_ != 0 && glIsTexture(this->name_) == GL_TRUE)
 		{
 			glDeleteTextures(1, &this->name_);
@@ -92,8 +97,14 @@ namespace labrador
 		return this->impl_->texture(texture)->texel_size();
 	}
 
+	bool RenderResources::is_render_target(TextureHandle texture) const
+	{
+		return this->impl_->texture(texture)->is_render_target();
+	}
+
 	void RenderResources::release_texture(TextureHandle texture)
 	{
+		this->forget_render_target(texture);
 		this->impl_->textures.release(texture_slot(texture));
 	}
 

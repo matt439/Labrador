@@ -374,6 +374,12 @@ namespace labrador
 
 		const GlTexture& device_texture =
 			*this->view_->owner->resources->impl()->texture(texture);
+		if (this->view_->target_framebuffer != 0 &&
+			device_texture.name() == this->view_->target_texture)
+		{
+			throw std::logic_error(
+				"DrawList::draw_sprite - a view cannot sample the render target it is drawing into.");
+		}
 
 		const ResolvedTexture<const GlTexture&> resolved{
 			device_texture, device_texture.size() };
@@ -943,7 +949,8 @@ namespace labrador
 		this->tell_host_restored();
 	}
 
-	void Renderer::Impl::replay(const DrawList::View& view, int drawable_height)
+	void Renderer::Impl::replay(const DrawList::View& view, int target_height,
+		bool top_row_first)
 	{
 		if (view.runs.empty())
 		{
@@ -975,8 +982,11 @@ namespace labrador
 					continue;
 				}
 				glEnable(GL_SCISSOR_TEST);
+				const int scissor_y = top_row_first
+					? clipped.y
+					: target_height - (clipped.y + clipped.height);
 				glScissor(static_cast<GLint>(clipped.x),
-					static_cast<GLint>(drawable_height - (clipped.y + clipped.height)),
+					static_cast<GLint>(scissor_y),
 					static_cast<GLsizei>(clipped.width),
 					static_cast<GLsizei>(clipped.height));
 			}
@@ -985,25 +995,26 @@ namespace labrador
 				glDisable(GL_SCISSOR_TEST);
 			}
 
-			// GL'S WINDOW ORIGIN IS AT THE BOTTOM LEFT AND THE SEAM'S IS AT THE
-			// TOP, so a viewport's y is measured from the other end. This is
-			// the only place in the backend where that conversion happens - the
-			// vertex positions do not need it, because the clip-space y flip in
-			// the shader and GL's origin cancel exactly.
-			//
-			// AND THIS IS THE ONE PLACE A BACKEND DECIDES WHERE A PIXEL GOES,
-			// which is why the height it subtracts from is the framebuffer's
-			// own (Impl::drawable_size) and not a number the shell last
-			// mentioned. Anything else displaces the whole frame, every pane
-			// and every glyph, by the difference between the two.
+			// Game-owned render targets render top-row-first (docs/effects.md#4.4)
+			// so row 0 lands at texture v=0 and draw_sprite samples them right-side
+			// up with the shared sprite geometry. Default framebuffer 0 and the
+			// post scene target render bottom-row-first as GL expects.
+			const int viewport_y = top_row_first
+				? pixels.y
+				: target_height - (pixels.y + pixels.height);
 			glViewport(static_cast<GLint>(pixels.x),
-				static_cast<GLint>(drawable_height - (pixels.y + pixels.height)),
+				static_cast<GLint>(viewport_y),
 				static_cast<GLsizei>(pixels.width),
 				static_cast<GLsizei>(pixels.height));
 
-			const PixelsToClip transform = pixels_to_clip(
+			PixelsToClip transform = pixels_to_clip(
 				static_cast<float>(pixels.width),
 				static_cast<float>(pixels.height));
+			if (top_row_first)
+			{
+				transform.y_scale = -transform.y_scale;
+				transform.y_offset = -transform.y_offset;
+			}
 			glUniform4f(this->transform_uniform, transform.x_scale,
 				transform.y_scale, transform.x_offset, transform.y_offset);
 
@@ -1213,6 +1224,54 @@ namespace labrador
 		return DrawList(this->impl_->views[static_cast<std::size_t>(index)].get());
 	}
 
+	void Renderer::set_view_target(int index, TextureHandle target)
+	{
+		Impl& impl = *this->impl_;
+		check_view_target_call(impl.frame_begun, impl.frame_submitted, index,
+			impl.view_count,
+			index >= 0 && index < impl.view_count &&
+				impl.views[static_cast<std::size_t>(index)]->touched);
+
+		DrawList::View& view = *impl.views[static_cast<std::size_t>(index)];
+		view.clip_rect.reset();
+		if (!target.valid())
+		{
+			view.target_handle = TextureHandle();
+			view.target_texture = 0;
+			view.target_framebuffer = 0;
+			view.target_height = 0;
+			const Vector2I drawable = impl.drawable_size();
+			view.viewport = Viewport(0.0f, 0.0f,
+				static_cast<float>(drawable.x),
+				static_cast<float>(drawable.y));
+			return;
+		}
+		if (impl.resources == nullptr)
+		{
+			throw std::logic_error(
+				"Renderer::set_view_target - no RenderResources attached.");
+		}
+		const GlTexture* resolved = impl.resources->impl()->texture(target);
+		if (!resolved->is_render_target())
+		{
+			throw std::invalid_argument(
+				"Renderer::set_view_target - handle does not name a render target.");
+		}
+		const Vector2I size = resolved->texel_size();
+		view.target_handle = target;
+		view.target_texture = resolved->name();
+		view.target_framebuffer = resolved->framebuffer();
+		view.target_height = size.y;
+		view.viewport = Viewport(0.0f, 0.0f,
+			static_cast<float>(size.x), static_cast<float>(size.y));
+	}
+
+	TextureHandle Renderer::view_target(int index) const
+	{
+		check_view_index(index, this->impl_->view_count);
+		return this->impl_->views[static_cast<std::size_t>(index)]->target_handle;
+	}
+
 	void Renderer::submit()
 	{
 		// ONCE PER FRAME, AND A SECOND CALL ADDS NOTHING (renderer.h). Cleared
@@ -1267,6 +1326,7 @@ namespace labrador
 		// In view order, which is the only ordering guarantee the seam makes -
 		// and here it is the only ordering there is, because a view's recording
 		// is a vector rather than a command list.
+		std::vector<GLuint> cleared_fbos;
 		for (int i = 0; i < impl.view_count; i++)
 		{
 			if (chain && !post_drawn && i == post_at)
@@ -1277,7 +1337,27 @@ namespace labrador
 
 			DrawList::View& view = *impl.views[static_cast<std::size_t>(i)];
 			view.close_run();
-			impl.replay(view, drawable_height);
+
+			if (view.target_framebuffer != 0)
+			{
+				glBindTexture(GL_TEXTURE_2D, 0);
+				glBindFramebuffer(GL_FRAMEBUFFER_, view.target_framebuffer);
+				if (std::find(cleared_fbos.begin(), cleared_fbos.end(),
+					view.target_framebuffer) == cleared_fbos.end())
+				{
+					glDisable(GL_SCISSOR_TEST);
+					glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+					glClear(GL_COLOR_BUFFER_BIT);
+					cleared_fbos.push_back(view.target_framebuffer);
+				}
+				impl.replay(view, view.target_height, true);
+				glBindFramebuffer(GL_FRAMEBUFFER_,
+					(chain && !post_drawn) ? impl.scene_framebuffer : 0);
+			}
+			else
+			{
+				impl.replay(view, drawable_height, false);
+			}
 		}
 
 		if (chain && !post_drawn)
