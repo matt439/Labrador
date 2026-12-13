@@ -160,5 +160,10 @@ function(labrador_add_game target_name)
             install(FILES "${sdl3_copyright}"
                 DESTINATION notices RENAME SDL3.txt)
         endif()
+        set(stb_copyright "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/stb/copyright")
+        if(EXISTS "${stb_copyright}")
+            install(FILES "${stb_copyright}"
+                DESTINATION notices RENAME stb.txt)
+        endif()
     endif()
 endfunction()

@@ -318,3 +318,35 @@ out of your build. You get the engine and nothing else, and your ctest runs your
 and none of Labrador's. To check every push in GitHub Actions, copy the workflow in
 [Check your game in CI](/docs/guides/ci/).
 </Aside>
+
+## Alternative: CMake FetchContent
+
+If you prefer not to keep Labrador as a Git submodule, you can pull a tagged release directly
+with CMake's `FetchContent` module and declare your executable with `labrador_add_game`:
+
+```cmake title="CMakeLists.txt"
+cmake_minimum_required(VERSION 3.24)
+project(MyGame LANGUAGES CXX)
+
+enable_testing()
+
+include(FetchContent)
+FetchContent_Declare(
+    labrador
+    GIT_REPOSITORY https://github.com/matt439/Labrador.git
+    GIT_TAG        v0.4.0
+)
+FetchContent_MakeAvailable(labrador)
+
+include("${labrador_SOURCE_DIR}/cmake/add_game.cmake")
+labrador_add_game(MyGame
+    NATIVE_MAIN main.cpp
+    SMOKE_TEST
+)
+```
+
+You still need your own top-level `vcpkg.json` (copying Labrador's dependencies and
+`builtin-baseline`) and a `CMakePresets.json` chaining the vcpkg toolchain file, because vcpkg
+reads only the top-level manifest. As with `add_subdirectory`, Labrador's own tests, samples,
+and benchmarks stay behind `PROJECT_IS_TOP_LEVEL`, so only your project's targets appear in
+`ctest`.

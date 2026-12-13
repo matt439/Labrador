@@ -130,6 +130,16 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-13 — Phase 5.1: verify CMake FetchContent consumption and document adoption routes (REV#65)
+
+**Additive Release notice installation in `cmake/add_game.cmake` and verified `FetchContent` support.**
+`labrador_add_game(... INSTALL_RELEASE)` in `cmake/add_game.cmake` now also copies
+`${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/stb/copyright` to
+`notices/stb.txt` when present, matching the `stb` dependency added in Phase 4.5.
+Added `tools/consumer_check/fetchcontent_check.py` to verify offline and end-to-end
+CMake `FetchContent` consumption without leaking engine tests or samples. Existing
+consumers require no changes.
+
 ### 2026-12-13 — Phase 4.6: add streamed Ogg Vorbis music across SDL3, Web Audio, and null backends (GAP#2)
 
 **Additive streamed Ogg Vorbis music.**

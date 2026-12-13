@@ -9,8 +9,8 @@ Emscripten). MIT-licensed.
 
 - **Website & API reference:** [labradorengine.com](https://labradorengine.com/)
 - **Quick start:** [Get Started](https://labradorengine.com/docs/get-started/)
-  (starter ZIP with `build.cmd` / `test.cmd` / `play.cmd`, or CMake + Git
-  submodule)
+  (starter ZIP with `build.cmd` / `test.cmd` / `play.cmd`, Git submodule, or
+  CMake `FetchContent`)
 - **Live browser demo:** [Play LineSweeper](https://mattharding.dev/demo/linesweeper/)
   (a complete falling-block sample built on Labrador)
 
@@ -184,7 +184,7 @@ authored materials, so configure
 them with `-DVCPKG_MANIFEST_FEATURES=materials` unless those host tools are
 already installed. This does not change a starter project's default build.
 
-Everything else — DirectX Tool Kit, doctest, lodepng — is in `vcpkg.json` and is fetched
+Everything else — SDL3, doctest, lodepng, stb — is in `vcpkg.json` and is fetched
 at configure time. rapidjson is vendored in `external/`.
 
 ### Configure, build, test
@@ -231,22 +231,47 @@ If `cmake` is not on your `PATH`, the copy inside Visual Studio is at
 
 ## Using Labrador in a project
 
-Add it as a submodule and `add_subdirectory` it before the target that links
-it:
+Pick the integration route that fits your workflow:
 
-```cmake
-add_subdirectory(external/labrador)   # defines LabradorEngine, LabradorMath and labrador_settings
+1. **Starter ZIP (no Git required):** Download `labrador-starter-vX.Y.Z.zip`
+   from a GitHub release, extract it, and run `build.cmd` / `test.cmd` /
+   `play.cmd` (or CMake presets directly).
+   [Get the starter project](https://labradorengine.com/docs/get-started/starter/).
+2. **Git submodule (`add_subdirectory`):** Pin Labrador as a submodule at
+   `external/labrador` and add it before the target that links it:
 
-target_link_libraries(YourGame PRIVATE LabradorEngine labrador_settings)
-target_include_directories(YourGame PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/..")
-```
+   ```cmake
+   add_subdirectory(external/labrador)   # defines LabradorEngine, LabradorMath and labrador_settings
 
-Four things worth knowing:
+   target_link_libraries(YourGame PRIVATE LabradorEngine labrador_settings)
+   target_include_directories(YourGame PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/..")
+   ```
+
+3. **CMake `FetchContent`:** Pull a tagged release (or local checkout) directly
+   from CMake without a submodule, and optionally use `labrador_add_game`:
+
+   ```cmake
+   include(FetchContent)
+   FetchContent_Declare(
+       labrador
+       GIT_REPOSITORY https://github.com/matt439/Labrador.git
+       GIT_TAG        v0.4.0
+   )
+   FetchContent_MakeAvailable(labrador)
+
+   include("${labrador_SOURCE_DIR}/cmake/add_game.cmake")
+   labrador_add_game(YourGame NATIVE_MAIN main.cpp SMOKE_TEST)
+   ```
+
+   (`tools/consumer_check/fetchcontent_check.py --execute` verifies this route
+   offline and end to end, including zero leaked engine tests.)
+
+Five things worth knowing:
 
 - **You get the library and nothing else.** The tests, the benchmark and the
-  samples are behind `PROJECT_IS_TOP_LEVEL`, so consuming Labrador does not put
-  this repository's test targets into your `ctest`, or its executables into
-  your build.
+  samples are behind `PROJECT_IS_TOP_LEVEL`, so consuming Labrador via
+  `add_subdirectory` or `FetchContent` does not put this repository's test
+  targets into your `ctest`, or its executables into your build.
 - **`labrador_settings` comes from here, and only from here.** It carries the
   mandatory C++20, `/utf-8`, `/fp:precise` (or `-ffp-contract=off`), Emscripten
   and Win32 settings every linked target needs (ARCHITECTURE, The build).
@@ -254,12 +279,11 @@ Four things worth knowing:
   `LabradorEngine`/`LabradorMath`), so consumer games choose their own warning
   policy or link `labrador_strict_warnings` explicitly. Do not define your own
   `labrador_settings` target — CMake will fail on the duplicate name.
-- **JSON is read for you; writing it is yours.** `engine/assets/json.h`'s
-  `read_json_file` and `parse_json` read a file or string into checked
-  `JsonValue`s. rapidjson, the parser behind them, is `PRIVATE` to
-  `LabradorEngine` and no engine header names it, so it is not on your include
-  path. A game that writes JSON, a save file say, brings its own writer from
-  vcpkg or vendored.
+- **Checked JSON reading and writing are built in.** `engine/assets/json.h`
+  provides `read_json_file` and `parse_json` into checked `JsonValue`s, and
+  `engine/assets/json_writer.h` provides `JsonWriter` and `write_json_file`
+  alongside `engine/app/user_save_directory.h` for save paths. rapidjson is
+  `PRIVATE` to `LabradorEngine` and no engine header names it.
 - **You need your own include root.** Includes are written from the repository
   root (CONVENTIONS), so your own `#include "yourgame/thing.h"` needs the
   directory above `yourgame/` on the include path. Labrador publishes its root,
@@ -271,8 +295,8 @@ Four things worth knowing:
   `Application` lifetime (stack on native, static on Emscripten) and startup
   error handling.
 
-`add_subdirectory` alone does not configure. A consuming project also
-needs:
+`add_subdirectory` or `FetchContent` alone does not configure. A consuming
+project also needs:
 
 - **A top-level `vcpkg.json` naming the engine's dependencies.** vcpkg reads
   the manifest of the top-level project only, so Labrador's own
