@@ -20,6 +20,16 @@
       "bytes": 9794917,
       "sha256": "471f159e7905f9276f12736fd094747aae4c5f7aa63c829913d65c456c80e411",
       "published": "2026-11-17"
+    },
+    {
+      "tag": "v0.5.0",
+      "commit": "f2a5429abd6f7223cabf6d67ac0b7fee8e3ffaa6",
+      "sourceDate": "2026-12-13",
+      "path": "/versions/v0.5.0/",
+      "asset": "labrador-docs-v0.5.0.tar.gz",
+      "bytes": 10002178,
+      "sha256": "8ae9ba946e1653f3e43452a559ca634f386efc9882fba5a4d0f571b79242017b",
+      "published": "2026-12-13"
     }
   ],
   "errata": [

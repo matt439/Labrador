@@ -9,8 +9,9 @@ Emscripten). MIT-licensed.
 
 - **Website & API reference:** [labradorengine.com](https://labradorengine.com/)
 - **Quick start:** [Get Started](https://labradorengine.com/docs/get-started/)
-  (starter ZIP with `build.cmd` / `test.cmd` / `play.cmd`, Git submodule, or
-  CMake `FetchContent`)
+  (starter ZIP with `build.cmd` / `test.cmd` / `play.cmd`,
+  [GitHub template repository](https://github.com/matt439/labrador-starter-template),
+  Git submodule, or CMake `FetchContent`)
 - **Live browser demo:** [Play LineSweeper](https://mattharding.dev/demo/linesweeper/)
   (a complete falling-block sample built on Labrador)
 
