@@ -74,7 +74,7 @@ TEST_CASE("the view capacity is a layout number, and independent of the pool")
 	// does not move when the machine changes. A build on a 32-thread part and a
 	// build on a 2-thread part size their per-view recording state identically.
 	const ApplicationOptions options;
-	CHECK(options.view_capacity == 4);
+	CHECK(options.view_capacity == 1);
 }
 
 TEST_CASE("a view capacity below one is rejected, naming the field")

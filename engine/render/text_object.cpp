@@ -73,6 +73,10 @@ namespace labrador
 	}
 	void TextObject::set_text(const std::wstring& text)
 	{
+		if (this->text_ == text)
+		{
+			return;
+		}
 		this->text_ = text;
 		this->remeasure();
 	}

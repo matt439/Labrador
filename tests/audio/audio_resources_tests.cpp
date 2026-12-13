@@ -218,3 +218,16 @@ TEST_CASE("a bank with no content checks a group above its content, and keeps no
 	CHECK_NOTHROW(bank->play_wave(wave));
 	CHECK_NOTHROW(bank->play_effect(effect, true));
 }
+
+TEST_CASE("resolve_wave resolves a single-wave bank and rejects missing names")
+{
+	AudioResources resources;
+	resources.add_sound_bank("ping", SoundBank::silent());
+
+	const AudioResources::ResolvedWave resolved = resources.resolve_wave("ping");
+	CHECK(resolved.bank == resources.sound_bank("ping"));
+	CHECK(resolved.wave.valid());
+	CHECK_NOTHROW(resolved.bank->play_wave(resolved.wave));
+
+	CHECK_THROWS_AS(resources.resolve_wave("missing"), std::out_of_range);
+}

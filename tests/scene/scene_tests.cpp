@@ -731,3 +731,17 @@ TEST_CASE("asking twice is asking once, and a pointer the scene does not hold th
 		elsewhere.add(std::make_unique<LoggingObject>(2, &log, &destroyed));
 	CHECK_THROWS_AS(scene.remove(foreign), std::invalid_argument);
 }
+
+TEST_CASE("default-constructed Scene works single-threaded and removes pending objects")
+{
+	std::vector<int> log;
+	int destroyed = 0;
+	Scene scene;
+
+	LoggingObject* pending =
+		scene.add(std::make_unique<LoggingObject>(7, &log, &destroyed));
+	scene.remove(pending);
+	scene.end_tick();
+	CHECK(destroyed == 1);
+	CHECK_THROWS_AS(scene.remove(pending), std::invalid_argument);
+}

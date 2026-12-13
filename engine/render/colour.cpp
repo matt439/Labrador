@@ -292,6 +292,7 @@ namespace labrador
 	const Colour Colour::white_smoke(0xf5, 0xf5, 0xf5);
 	const Colour Colour::yellow(0xff, 0xff, 0x00);
 	const Colour Colour::yellow_green(0x9a, 0xcd, 0x32);
+	const Colour Colour::transparent(0.0f, 0.0f, 0.0f, 0.0f);
 
 	namespace
 	{

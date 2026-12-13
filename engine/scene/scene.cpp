@@ -17,19 +17,6 @@ namespace labrador
 {
 	namespace
 	{
-		// Whether one of the scene's lists owns `object`, compared as the
-		// GameObject remove() was handed.
-		template <typename T>
-		bool owns(const std::vector<std::unique_ptr<T>>& list,
-			const GameObject* object)
-		{
-			return std::any_of(list.begin(), list.end(),
-				[object](const std::unique_ptr<T>& held)
-				{
-					return static_cast<const GameObject*>(held.get()) == object;
-				});
-		}
-
 		// Erases from `list` what `sorted` names, keeping the order of the
 		// rest.
 		template <typename T>
@@ -55,11 +42,7 @@ namespace labrador
 
 	void Scene::remove(const GameObject* object)
 	{
-		if (object == nullptr ||
-			(!owns(this->objects_, object) &&
-			!owns(this->collision_objects_, object) &&
-			!owns(this->pending_objects_, object) &&
-			!owns(this->pending_collision_objects_, object)))
+		if (object == nullptr || !this->owned_.contains(object))
 		{
 			throw std::invalid_argument("Scene::remove: the object is not in "
 				"this scene - it was never added, or an earlier end_tick() "
@@ -199,9 +182,15 @@ namespace labrador
 		// layering, so a removal must not reorder later draws. Stable erasure
 		// preserves the pass's linear complexity.
 		std::erase_if(this->collision_objects_,
-			[](const std::unique_ptr<CollisionObject>& object)
+			[this](const std::unique_ptr<CollisionObject>& object)
 			{
-				return object->for_deletion();
+				if (object->for_deletion())
+				{
+					this->owned_.erase(
+						static_cast<const GameObject*>(object.get()));
+					return true;
+				}
+				return false;
 			});
 
 		// The removals. Sorted once so each list is one pass of binary
@@ -210,6 +199,10 @@ namespace labrador
 		// before the adds below could admit it.
 		if (!this->removals_.empty())
 		{
+			for (const GameObject* removed : this->removals_)
+			{
+				this->owned_.erase(removed);
+			}
 			erase_named(this->objects_, this->removals_);
 			erase_named(this->collision_objects_, this->removals_);
 			erase_named(this->pending_objects_, this->removals_);

@@ -296,3 +296,19 @@ TEST_CASE("a turned label reports the box around the turned string")
 	CHECK(box.width == doctest::Approx(20.0f).epsilon(0.001));
 	CHECK(box.height == doctest::Approx(20.0f).epsilon(0.001));
 }
+
+TEST_CASE("set_text with the same string keeps text and bounds unchanged")
+{
+	Content content;
+	Label label(L"AB", "font", Vector2F(10.0f, 20.0f),
+		&content.resources, labrador::Colour::white);
+	const RectangleF before = label.bounds();
+
+	label.set_text(L"AB");
+	CHECK(label.text() == L"AB");
+	CHECK(label.bounds() == before);
+
+	label.set_text(L"ABAB");
+	CHECK(label.text() == L"ABAB");
+	CHECK(label.bounds().width > before.width);
+}

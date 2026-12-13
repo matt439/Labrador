@@ -83,7 +83,7 @@ namespace multiplayer
 		rectangle(RectangleF(850.0f, 520.0f, 100.0f, 40.0f), landmark_colour);
 		for (size_t player = 0; player < player_count; ++player)
 		{
-			rectangle(RectangleF(this->positions_[player], player_half_size, player_half_size),
+			rectangle(RectangleF::from_center(this->positions_[player], player_half_size, player_half_size),
 				player_colour(player));
 		}
 	}

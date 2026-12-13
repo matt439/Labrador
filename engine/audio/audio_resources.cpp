@@ -16,6 +16,13 @@ namespace labrador
 		return this->sound_banks_.resolve(sound_bank_name);
 	}
 
+	AudioResources::ResolvedWave AudioResources::resolve_wave(
+		const std::string& wave_name) const
+	{
+		SoundBank* loaded = this->sound_bank(wave_name);
+		return ResolvedWave{ loaded, loaded->resolve_wave(wave_name) };
+	}
+
 	SoundBank* AudioResources::sound_bank(SoundBankHandle sound_bank) const
 	{
 		return this->sound_banks_.get(sound_bank);

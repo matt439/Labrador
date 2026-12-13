@@ -285,7 +285,7 @@ namespace components
 		rectangle(list, this->white_, RectangleF(centre.x - 1, stick_region.y, 2, stick_region.height), Colour::gray);
 		const float size = this->b_.held() ? 64.0f : 32.0f;
 		const Vector2F marker = centre + this->stick_.value() * (this->stick_.radius() - size * 0.5f);
-		rectangle(list, this->white_, RectangleF(marker, size * 0.5f, size * 0.5f),
+		rectangle(list, this->white_, RectangleF::from_center(marker, size * 0.5f, size * 0.5f),
 			this->a_.held() ? a_colour : Colour::white);
 		rectangle(list, this->white_, this->a_.region(), this->a_.held() ? a_colour : inactive);
 		rectangle(list, this->white_, this->b_.region(), this->b_.held() ? b_colour : inactive);

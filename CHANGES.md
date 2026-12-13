@@ -129,6 +129,35 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-13 — Phase 1 (A5): apply API and performance paper cuts
+
+**Source break (`RectangleF::from_center`).** The 3-argument constructor
+`RectangleF(const Vector2F& center, float half_width, float half_height)` is
+replaced by the named static factory
+`RectangleF::from_center(const Vector2F& center, float half_width, float half_height)`
+to prevent confusion with `RectangleF(position, size)` and
+`RectangleF(x, y, width, height)`. Migrate callers as in
+`samples/local_multiplayer/arena.cpp`:
+
+```diff
+-RectangleF(this->positions_[player], player_half_size, player_half_size)
++RectangleF::from_center(this->positions_[player], player_half_size, player_half_size)
+```
+
+**Source break (`SoundBank` mutators).** Playback and control methods on
+`SoundBank` (`play_wave`, `play_effect`, `stop_effect`, `pause_effect`,
+`resume_effect`, `set_effect_volume`, `set_effect_pitch`, `set_effect_pan`) are
+no longer `const`. Callers holding a `const SoundBank*` to play or adjust audio
+should use `SoundBank*` (already returned by `AudioResources::sound_bank`).
+Query methods (`audible`, `resolve_wave`, `resolve_effect`, `effect_state`,
+`is_effect_looping`) remain `const`.
+
+**Behaviour change (`ApplicationOptions::view_capacity`).**
+`ApplicationOptions::view_capacity` now defaults to `1` instead of `4`.
+Single-view games no longer need to override it; multi-view or split-screen
+games that previously relied on the default of `4` must set
+`options.view_capacity` explicitly to their maximum simultaneous view count.
+
 ### 2026-12-13 — Phase 1 (A4): decouple consumer CMake settings, auto-locate fxc, and clean up DirectXMath/json buffer
 
 **Build behaviour change.** `labrador_settings` now carries only mandatory

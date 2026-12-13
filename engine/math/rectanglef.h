@@ -25,7 +25,10 @@ namespace labrador
 			x(x), y(y), width(width), height(height) {}
 		RectangleF(const Vector2F& position,
 							const Vector2F& size);
-		RectangleF(const Vector2F& center, float half_width,
+
+		// Builds a rectangle centred on `center` with extents
+		// `2 * half_width` by `2 * half_height`.
+		static RectangleF from_center(const Vector2F& center, float half_width,
 			float half_height);
 
 		RectangleF bounding_box() const override;

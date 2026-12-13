@@ -256,7 +256,7 @@ namespace linesweeper
 					bounds.width * 0.5f + row_tap_margin);
 
 				targets[index] = PointerTarget{
-					RectangleF(centre, half_width, row_spacing * 0.5f), true };
+					RectangleF::from_center(centre, half_width, row_spacing * 0.5f), true };
 			}
 			if (const std::optional<size_t> hit = hit_pointer_target(targets, tap))
 			{
