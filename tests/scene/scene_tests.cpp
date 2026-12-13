@@ -745,3 +745,39 @@ TEST_CASE("default-constructed Scene works single-threaded and removes pending o
 	CHECK(destroyed == 1);
 	CHECK_THROWS_AS(scene.remove(pending), std::invalid_argument);
 }
+
+TEST_CASE("Scene forwards segment_cast, raycast and query_region over live colliders")
+{
+	Scene scene;
+	StubCollider* wall = scene.add(std::make_unique<StubCollider>(
+		RectangleF(30.0f, 0.0f, 10.0f, 20.0f), wall_layer, player_layer, 1));
+	StubCollider* player = scene.add(std::make_unique<StubCollider>(
+		RectangleF(10.0f, 0.0f, 10.0f, 20.0f), player_layer, wall_layer, 2));
+
+	// Pending objects are not yet in the world until end_tick().
+	CHECK_FALSE(scene.segment_cast(Vector2F(0.0f, 10.0f), Vector2F(50.0f, 10.0f)).has_value());
+
+	scene.end_tick();
+
+	const std::optional<labrador::RayHit> hit =
+		scene.segment_cast(Vector2F(0.0f, 10.0f), Vector2F(50.0f, 10.0f));
+	REQUIRE(hit.has_value());
+	CHECK(hit->object == player);
+
+	const std::optional<labrador::RayHit> wall_hit =
+		scene.raycast(Vector2F(0.0f, 10.0f), Vector2F(1.0f, 0.0f), 50.0f, wall_layer);
+	REQUIRE(wall_hit.has_value());
+	CHECK(wall_hit->object == wall);
+
+	std::vector<CollisionObject*> overlapping;
+	scene.query_region(RectangleF(0.0f, 0.0f, 50.0f, 20.0f), overlapping);
+	REQUIRE(overlapping.size() == 2);
+	CHECK(overlapping[0] == wall);
+	CHECK(overlapping[1] == player);
+
+	scene.remove(player);
+	scene.end_tick();
+	scene.query_region(RectangleF(0.0f, 0.0f, 50.0f, 20.0f), overlapping);
+	REQUIRE(overlapping.size() == 1);
+	CHECK(overlapping[0] == wall);
+}

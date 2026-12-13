@@ -63,6 +63,11 @@ namespace labrador
 		}
 	}
 
+	void AudioResources::release_sound_bank(SoundBankHandle sound_bank)
+	{
+		this->sound_banks_.release(sound_bank);
+	}
+
 	AudioResources::SoundGroupHandle AudioResources::add_sound_group(
 		const std::string& group_name)
 	{

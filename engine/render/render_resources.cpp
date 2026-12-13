@@ -32,6 +32,16 @@ namespace labrador
 		this->fonts_.add(font_name, std::move(font));
 	}
 
+	void RenderResources::release_font(FontHandle font)
+	{
+		this->fonts_.release(font);
+	}
+
+	void RenderResources::release_sprite_sheet(SpriteSheetHandle sprite_sheet)
+	{
+		this->sprite_sheets_.release(sprite_sheet);
+	}
+
 	FontHandle RenderResources::resolve_sprite_font(
 		const std::string& font_name) const
 	{

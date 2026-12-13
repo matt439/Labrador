@@ -25,6 +25,7 @@ add_library(LabradorEngine STATIC
     collision/collision_object.cpp
     collision/contacts.cpp
     collision/narrow_phase.cpp
+    collision/queries.cpp
     collision/resolve.cpp
     core/byte_reader.cpp
     core/diagnostic.cpp

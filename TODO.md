@@ -142,7 +142,6 @@ implementation scopes are stories in the batches above.
 
 | id | status | pri | size | item |
 |---|---|---|---|---|
-| `IDEA#8` | DEFERRED | could | M | Until a concrete hitscan or region-query caller; circle collision has landed, but nearest-hit geometry and spatial queries still need design. [Decision](docs/feature-candidates.md#idea8-scene-queries-segment-hit-and-region-overlap). |
 | `IDEA#9` | DEFERRED | could | S | Until a second client needs contact begin/end edges and their lifetime contract; the current sample transition stays local. [Decision](docs/feature-candidates.md). |
 | `IDEA#12` | DEFERRED | could | M | Until a client supplies a nonuniform or exported animation needing a wider schema; keep the uniform-strip tool bounded. [Decision](docs/feature-candidates.md). |
 | `IDEA#14` | DEFERRED | could | S | Until an unfocused-but-visible cost measurement or client need justifies a render cap; vsync and minimised sleeping do not settle it. [Decision](docs/feature-candidates.md). |
@@ -170,7 +169,7 @@ implementation scopes are stories in the batches above.
 | `REV#71` | DEFERRED | could | L | Until a concrete race investigation or selected native port justifies a Linux/TSan path; ASan is not race-freedom evidence. [Decision](docs/review/2026-11-10/STATUS.md). |
 | `REV#75` | OPEN | should | S | Selected 2026-12-13 (C4, Phase 5): publish explicitly scoped desktop and sprite-stress benchmark numbers alongside low-tier records. [Decision](docs/review/2026-11-10/STATUS.md). |
 | `REV#77` | DEFERRED | could | S | Until a borrowed-slice caller or measured allocation cost justifies public text-parameter changes; retain current callers meanwhile. [Decision](docs/review/2026-11-10/STATUS.md). |
-| `REV#78` | DEFERRED | could | M | `ResourceLoader::load_manifest` loads everything in one blocking call with no progress report, and no resource type has an unload verb; waits for a client with a long load or level-scoped content. |
+| `REV#78` | DEFERRED | could | M | Explicit single-resource release (`Registry::release`, `RenderResources::release_*`, `AudioResources::release_sound_bank`) landed in Phase 2; non-blocking manifest loading with progress reporting waits for a client with a long load. |
 | `REV#79` | DEFERRED | could | M | Until a client needs a specific additional collision shape with concrete geometry, allocation and lifetime requirements. [Decision](docs/review/2026-11-10/STATUS.md). |
 | `REV#81` | DEFERRED | could | S | Revisit contact-point data when a caller needs it. PI-25's accepted callback change excludes contact points. [Scope](docs/review/colourwars-reports/contact.md). |
 | `REV#83` | DEFERRED | could | M | Select individual window options only for a caller's need; title/icon work does not select size, position, monitor or maximised-start policy. [Decision](docs/review/2026-11-10/STATUS.md). |

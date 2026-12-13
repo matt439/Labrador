@@ -57,6 +57,28 @@ namespace labrador
 		return this->collidables_;
 	}
 
+	std::optional<RayHit> Scene::segment_cast(const Point2F& start,
+		const Point2F& end, CollisionMask layer_mask) const
+	{
+		return labrador::segment_cast(this->collidables_, start, end,
+			layer_mask);
+	}
+
+	std::optional<RayHit> Scene::raycast(const Point2F& origin,
+		const Vector2F& direction, float max_distance,
+		CollisionMask layer_mask) const
+	{
+		return labrador::raycast(this->collidables_, origin, direction,
+			max_distance, layer_mask);
+	}
+
+	void Scene::query_region(const RectangleF& region,
+		std::vector<CollisionObject*>& results,
+		CollisionMask layer_mask) const
+	{
+		labrador::query_region(this->collidables_, region, results, layer_mask);
+	}
+
 	void Scene::clear_views()
 	{
 		this->views_.clear();

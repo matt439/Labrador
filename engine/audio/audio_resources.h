@@ -74,6 +74,11 @@ namespace labrador
 		void add_sound_bank(const std::string& sound_bank_name,
 			std::unique_ptr<SoundBank> sound_bank);
 
+		// Releases a single sound bank slot while keeping its name mapping.
+		// Throws std::out_of_range for an unresolved handle. Stop any active
+		// effects on the bank before releasing it.
+		void release_sound_bank(SoundBankHandle sound_bank);
+
 		// SOUND GROUPS. A group is a volume a game sets once for many sounds -
 		// the music slider and the effects slider of a settings screen. A bank
 		// is told at load which of its waves and effects belong to which group

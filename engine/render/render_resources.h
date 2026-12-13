@@ -69,6 +69,18 @@ namespace labrador
 		void add_font(const std::string& font_name,
 			std::unique_ptr<Font> font);
 
+		// Releases a single resource slot while keeping its name mapping, so
+		// existing handles still name the slot and throw std::out_of_range on
+		// read until refilled. Throws std::out_of_range for an unresolved
+		// handle.
+		//
+		// PRECONDITION for release_texture: call between frames when the GPU
+		// is no longer sampling the texture (for example, during a level or
+		// state transition).
+		void release_texture(TextureHandle texture);
+		void release_font(FontHandle font);
+		void release_sprite_sheet(SpriteSheetHandle sprite_sheet);
+
 		// A game does not call this; the shell's device-loss callback does.
 		//
 		// Drops everything the device owns, leaving the names - and therefore

@@ -231,3 +231,23 @@ TEST_CASE("resolve_wave resolves a single-wave bank and rejects missing names")
 
 	CHECK_THROWS_AS(resources.resolve_wave("missing"), std::out_of_range);
 }
+
+TEST_CASE("release_sound_bank empties one slot and group volume updates skip it")
+{
+	AudioResources resources;
+	const AudioResources::SoundGroupHandle music =
+		resources.add_sound_group("music");
+	resources.add_sound_bank("effects", SoundBank::silent());
+	const AudioResources::SoundBankHandle handle =
+		resources.resolve_sound_bank("effects");
+
+	resources.release_sound_bank(handle);
+	CHECK_THROWS_AS(std::ignore = resources.sound_bank(handle), std::out_of_range);
+	CHECK_NOTHROW(resources.set_group_volume(music, 0.5f));
+	CHECK_THROWS_AS(resources.release_sound_bank(AudioResources::SoundBankHandle()),
+		std::out_of_range);
+
+	// Re-adding refills the same slot.
+	resources.add_sound_bank("effects", SoundBank::silent());
+	CHECK(resources.sound_bank(handle) == resources.sound_bank("effects"));
+}

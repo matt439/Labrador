@@ -140,6 +140,7 @@ export const REFERENCE_MODULES: ReferenceModule[] = [
 			['narrow_phase.h', 'Narrow phase', 'game code'],
 			['resolve.h', 'Resolution', 'game code'],
 			['broad_phase.h', 'BroadPhase', 'game code'],
+			['queries.h', 'Spatial queries', 'game code'],
 			['tunnelling.h', 'Tunnelling', 'game code'],
 		],
 	},
