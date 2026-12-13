@@ -10,6 +10,8 @@
 #include "engine/render/post_effect.h"
 #include "engine/render/render_resources.h"
 #include "engine/render/renderer.h"
+#include "engine/render/resource_factory.h"
+#include "engine/render/sprite.h"
 #include "engine/render/sprite_frame.h"
 #include "engine/render/sprite_sheet.h"
 #include "engine/render/viewport.h"
@@ -949,4 +951,41 @@ TEST_CASE("POST: a neutral CRT is recorded as the identity a device draws")
 	harness.begin();
 	std::ignore = harness.end();
 	CHECK(recorded_passes(renderer)[0].effect == PostEffect::crt);
+}
+
+TEST_CASE("draw_rect, defaulted draw_sprite and Sprite record expected quads")
+{
+	Harness harness;
+	Renderer& renderer = harness.renderer();
+	RenderResources& resources = harness.resources();
+
+	// draw_rect throws loudly if add_white_texture was never called.
+	harness.begin();
+	CHECK_THROWS_AS(
+		renderer.view(0).draw_rect(RectangleF(0.0f, 0.0f, 10.0f, 10.0f),
+			Colour::red),
+		std::out_of_range);
+	std::ignore = harness.end();
+	renderer.end_frame();
+
+	add_white_texture(renderer, resources);
+	Sprite sprite("quad", Vector2F(10.0f, 20.0f), &resources, Colour::white,
+		4.0f);
+	CHECK(sprite.texture() == harness.quad);
+	CHECK(sprite.size() == Vector2F(8.0f, 8.0f));
+
+	DrawList list = harness.begin();
+	list.draw_rect(RectangleF(4.0f, 8.0f, 20.0f, 12.0f), Colour::blue);
+	list.draw_sprite(harness.quad, Harness::whole(),
+		RectangleF(0.0f, 0.0f, 16.0f, 16.0f));
+	sprite.draw(list);
+	const std::vector<RecordedSprite> draws = harness.end();
+
+	REQUIRE(draws.size() == 3);
+	CHECK(draws[0].texture == resources.white_texture());
+	CHECK(draws[0].corners[0].colour == Colour::blue);
+	CHECK(draws[1].texture == harness.quad);
+	CHECK(draws[1].corners[0].colour == Colour::white);
+	CHECK(draws[2].texture == harness.quad);
+	CHECK(draws[2].corners[3].position == Vector2F(18.0f, 28.0f));
 }

@@ -297,6 +297,12 @@ namespace labrador
 		size_t first_unrenderable(FontHandle font,
 			std::wstring_view text) const;
 
+		// The white texture's handle, cached by add_white_texture so
+		// DrawList::draw_rect can draw solid rectangles without a per-frame
+		// name lookup. Unresolved until add_white_texture runs.
+		TextureHandle white_texture() const { return this->white_texture_; }
+		void set_white_texture(TextureHandle texture) { this->white_texture_ = texture; }
+
 		// The texture table, for the resource factory that fills it. Declared in
 		// the backend's own header rather than here - see the class comment.
 		class Impl;
@@ -308,6 +314,7 @@ namespace labrador
 		// atlas, which is a texture handle, and a sheet's is the same.
 		Registry<Font> fonts_{ "Font" };
 		Registry<SpriteSheet> sprite_sheets_{ "SpriteSheet" };
+		TextureHandle white_texture_;
 
 		std::unique_ptr<Impl> impl_;
 	};

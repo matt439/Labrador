@@ -212,11 +212,19 @@ namespace labrador
 		void draw_sprite(TextureHandle texture,
 			const RectangleI& source,
 			const RectangleF& destination,
-			const Colour& tint,
-			float rotation,
-			const Vector2F& origin,
-			SpriteFlip flip,
-			float layer_depth);
+			const Colour& tint = Colour::white,
+			float rotation = 0.0f,
+			const Vector2F& origin = Vector2F::zero,
+			SpriteFlip flip = SpriteFlip::none,
+			float layer_depth = 0.0f);
+
+		// Draws a solid coloured rectangle using the engine's built-in white
+		// texture (`engine:white`). Throws std::out_of_range if
+		// add_white_texture was never called on the attached RenderResources.
+		void draw_rect(const RectangleF& destination,
+			const Colour& colour = Colour::white,
+			float rotation = 0.0f,
+			const Vector2F& origin = Vector2F::zero);
 
 		// CONSTRAINT: the text entry point is wide, and there is no narrow
 		// overload (SEAM.md#6).
@@ -237,11 +245,11 @@ namespace labrador
 		void draw_text(FontHandle font,
 			const std::wstring& text,
 			const Vector2F& position,
-			const Colour& tint,
-			float scale,
-			float rotation,
-			const Vector2F& origin,
-			float layer_depth);
+			const Colour& tint = Colour::white,
+			float scale = 1.0f,
+			float rotation = 0.0f,
+			const Vector2F& origin = Vector2F::zero,
+			float layer_depth = 0.0f);
 
 	private:
 		friend class Renderer;

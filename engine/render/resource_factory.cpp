@@ -107,6 +107,8 @@ namespace labrador
 		texture.levels.push_back(texture_level(texture.format, 1, 1, 0));
 		texture.pixels.assign(4, 255);
 		add_texture_asset(renderer, resources, white_texture_name, texture);
+		resources.set_white_texture(
+			resources.resolve_texture(white_texture_name));
 	}
 
 	void load_font_asset(const Renderer& renderer,
