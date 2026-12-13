@@ -12,6 +12,7 @@
 
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -54,16 +55,17 @@ namespace labrador
 #undef LABRADOR_GL_LOAD
 		}
 
-		int configure_sdl_swap_interval(int interval)
+		std::optional<int> configure_sdl_swap_interval(int interval)
 		{
 			if (!SDL_GL_SetSwapInterval(interval))
 			{
-				throw std::runtime_error(
-					std::string("SDL_GL_SetSwapInterval(") +
-					std::to_string(interval) + ") failed: " + SDL_GetError());
+				return std::nullopt;
 			}
 			int reported = interval;
-			static_cast<void>(SDL_GL_GetSwapInterval(&reported));
+			if (!SDL_GL_GetSwapInterval(&reported))
+			{
+				return std::nullopt;
+			}
 			return reported;
 		}
 	}

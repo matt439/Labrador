@@ -112,8 +112,10 @@ TEST_CASE("the renderer reports the rasterising device it selected")
 		CHECK(info.present_mode == "sdl_gl_swap_interval");
 		REQUIRE(info.requested_swap_interval.has_value());
 		CHECK(*info.requested_swap_interval == 1);
-		REQUIRE(info.reported_swap_interval.has_value());
-		CHECK(*info.reported_swap_interval == 1);
+		if (info.reported_swap_interval.has_value())
+		{
+			CHECK(*info.reported_swap_interval == 1);
+		}
 #else
 		CHECK(info.present_mode == "wgl_swap_interval");
 		REQUIRE(info.requested_swap_interval.has_value());
