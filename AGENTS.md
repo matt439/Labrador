@@ -107,9 +107,9 @@ standalone policy and consumer boundary.
 
 | Preset pair | Render / audio | ctest entries and device requirements |
 |---|---|---|
-| `x64-debug`, `x64-release` | D3D11 / XAudio2 | 22; Debug permits WARP fallback |
-| `x64-debug-gl`, `x64-release-gl` | desktop GL / XAudio2 | 22; needs a GL device |
-| `x64-debug-vulkan`, `x64-release-vulkan` | Vulkan / XAudio2 | 22; needs a Vulkan device and SDK |
+| `x64-debug`, `x64-release` | D3D11 / SDL3 | 22; Debug permits WARP fallback |
+| `x64-debug-gl`, `x64-release-gl` | desktop GL / SDL3 | 22; needs a GL device |
+| `x64-debug-vulkan`, `x64-release-vulkan` | Vulkan / SDL3 | 22; needs a Vulkan device and SDK |
 | `x64-debug-null`, `x64-release-null` | null / null | 23; no graphics/audio API |
 | `x64-debug-null-asan` | null / null | 24; MSVC AddressSanitizer with a detection probe |
 | `wasm-debug`, `wasm-release` | WebGL2 / Web Audio | 41 Debug / 42 Release with Chromium, 11 more with Firefox, 20 without either browser |
@@ -154,7 +154,7 @@ contract. Record what actually ran and what still needs qualification.
   adapters. [Direct3D software-test policy](docs/render-software-tests.md)
 - Null configurations record draw/audio calls and cover scene fan-out.
   Rasterizing pixel and native sample smoke checks create a hidden graphics
-  device. The native XAudio2 smoke needs an output endpoint.
+  device. The native SDL3 audio smoke needs an output endpoint.
   [Verification obligations](docs/verification.md#reading-the-remaining-obligations) ·
   [Audio sample and listening checks](samples/audio/README.md)
 - Keep browser `Application` static because `run()` unwinds the stack

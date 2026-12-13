@@ -31,13 +31,12 @@ namespace labrador
 	// not built is a missing symbol rather than a run-time answer (T5), a
 	// vtable is a tax nothing has asked to pay (T8), and promoting a concrete
 	// class to an interface later is mechanical and changes no call site. The
-	// XAudio2/DirectXTK implementation is engine/audio/xaudio2/, the browser's
-	// Web Audio one is engine/audio/webaudio/, the headless one is
-	// engine/audio/null/, and nothing outside those folders names an audio
-	// API.
+	// SDL3 implementation is engine/audio/sdl3/, the browser's Web Audio one
+	// is engine/audio/webaudio/, the headless one is engine/audio/null/, and
+	// nothing outside those folders names an audio API.
 	//
 	// IT IS WHAT MAKES THE MODULE TABLE TRUE. ARCHITECTURE has `audio`
-	// depending on core and math, with XAudio2 inside xaudio2/ only, so the
+	// depending on core and math, with SDL3 inside sdl3/ only, so the
 	// engine's own vocabulary is spelt in its own types - a bank is a
 	// WaveBankHandle, a persistent voice a VoiceHandle, and what a voice is
 	// doing the SoundState above - and no header outside a backend folder
@@ -107,10 +106,8 @@ namespace labrador
 		// naming the wave: an encoding the backend's reader refuses, or, in a
 		// browser, a sample rate that browser's Web Audio will not hold - the
 		// standard promises only 8000 to 96000 Hz, and each browser takes its
-		// own wider range. Under XAudio2 a streaming bank is the same throw
-		// again, naming the file, because DirectXTK plays only an in-memory
-		// one. Running out of memory is not a missing container and
-		// propagates as std::bad_alloc.
+		// own wider range. Running out of memory is not a missing container
+		// and propagates as std::bad_alloc.
 		//
 		// Throws std::out_of_range naming the wave if the container is there
 		// and does not hold a name `wave_names` lists. That is a content bug
@@ -137,9 +134,9 @@ namespace labrador
 		// Moving transfers that implementation, but does not redirect a
 		// SoundBank's borrowed pointer to its original AudioDevice object.
 		//
-		// Final sample payload is 2 bytes per sample on null/XAudio2 and 4 on
-		// Web Audio, plus backend overhead. XAudio2/Web Audio conversion also
-		// holds the input's 2-byte samples temporarily; an lvalue retains its
+		// Final sample payload is 2 bytes per sample on null/SDL3 and 4 on
+		// Web Audio, plus backend overhead. Web Audio conversion also holds
+		// the input's 2-byte samples temporarily; an lvalue retains its
 		// additional caller copy. Null also retains unused vector capacity.
 		// No streaming or compressed input is implied.
 		//
@@ -181,7 +178,7 @@ namespace labrador
 		// The shell's three, and the whole of what app/ knows about audio.
 		//
 		// update() processes audio once a frame, after the states have updated.
-		// XAudio2 retries an unavailable default output once a second while
+		// SDL3 retries an unavailable default output once a second while
 		// active, with an immediate attempt on the next update after resume().
 		// Recovery drops one-shots and stops persistent voices; their handles
 		// remain valid, and the game may play them again. Other reset failures

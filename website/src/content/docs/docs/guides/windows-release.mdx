@@ -77,13 +77,13 @@ tar -a -c -f C:\dev\mygame-release.zip -C C:\dev mygame-release
 <SourceFile
 	path="website/src/walkthrough/game-CMakeLists.txt"
 	from="# The release folder a player gets"
-	to="DESTINATION notices RENAME XAudio2Redist.txt)"
+	to="DESTINATION notices RENAME SDL3.txt)"
 	title="game/CMakeLists.txt"
 />
 
 - `install(TARGETS ...)` copies the program.
 - `$<TARGET_RUNTIME_DLLS:MyGame>` is every DLL that a library the game links was built as:
-  DirectXTK and the XAudio2 redistributable, which vcpkg built for the engine. CMake works the
+  `SDL3.dll`, which vcpkg built for the engine. CMake works the
   list out from the targets, so it does not depend on what happens to be in the build folder.
 - `InstallRequiredSystemLibraries` finds the MSVC runtime in Visual Studio's redist folder;
   the next section says why it is copied.
@@ -149,7 +149,7 @@ qualification applies; no new physical DPI support is claimed by the icon recipe
 
 ## The MSVC runtime
 
-The game and `DirectXTK.dll` are built with Visual Studio, and they load its runtime:
+The game and `SDL3.dll` are built with Visual Studio, and they load its runtime:
 `MSVCP140.dll`, `VCRUNTIME140.dll` and `VCRUNTIME140_1.dll`. Windows does not include these. A
 player who has never installed the Visual C++ Redistributable sees Windows refuse to start the
 game, with a message that `VCRUNTIME140.dll` was not found, before any of your code or the
@@ -161,7 +161,7 @@ engine's runs. There are three ways to get the runtime to them:
 - **Have the player install the Visual C++ Redistributable** (`vc_redist.x64.exe`). This suits a
   game that already has an installer or a store that installs dependencies.
 - **Link the runtime statically.** Every library the game links would then have to be built the
-  same way, vcpkg's packages included, and the XAudio2 redistributable would still be a DLL.
+  same way, vcpkg's packages included.
 
 The template copies it, so that the folder runs as it is unzipped and the player has nothing else
 to install. Of the three it is the simplest for both of you: no installer step for the player, and
@@ -205,28 +205,24 @@ carries its notice. Every one is in the release folder the install rules make.
 
 What the files ask of you, in short, and not as legal advice:
 
-- **MIT** (Labrador, Microsoft's sample code in the engine, rapidjson, DirectX Tool Kit,
-  DirectXMath): the copyright notice and the licence go with every copy of the program, which the
-  `notices` folder does. Labrador's `LICENSE` covers the engine except what its `NOTICE` records
-  as not Labrador's to license, so both go: `Labrador.txt` and `Labrador-NOTICE.txt`.
+- **MIT** (Labrador, Microsoft's sample code in the engine, rapidjson): the copyright notice and
+  the licence go with every copy of the program, which the `notices` folder does. Labrador's
+  `LICENSE` covers the engine except what its `NOTICE` records as not Labrador's to license, so
+  both go: `Labrador.txt` and `Labrador-NOTICE.txt`.
+- **SDL3** (`notices/SDL3.txt`): zlib licence along with bundled MIT, Apache-2.0 and BSD-3-Clause
+  notices carried with `SDL3.dll`.
 - ***Real-Time Collision Detection*** (Christer Ericson): the engine's closest-point and
   intersection routines are adapted from the book's code, which its author provides for use in
   readers' own software. `Labrador-NOTICE.txt` attributes it; before selling a game, read the
   book's own terms, as that file says.
 - **SIL Open Font License** (JetBrains Mono): the licence goes with the font, and the font may not
   be sold on its own. A game with a font of its own replaces both the atlas and `OFL.txt`.
-- **Microsoft's terms for the XAudio2 redistributable**: you may distribute the DLL with a program
-  that adds significant primary functionality to it, the terms you give players must protect it
-  and Microsoft at least as much as Microsoft's own terms do, and you indemnify Microsoft. The
-  terms are in `notices/XAudio2Redist.txt`.
 - **The MSVC runtime** is redistributed under the *Distributable Code* terms of your Visual Studio
-  edition's licence, which ask much the same as XAudio2's. They need no notice file in the
-  folder.
+  edition's licence. They need no notice file in the folder.
 
 **Other configurations.** The other render backends change nothing in the list. OpenGL comes with Windows and the graphics driver, and Vulkan's `vulkan-1.dll` comes with the
 player's graphics driver and is not shipped. The audio backend does not change it either:
-`DirectXTK.dll` also runs the gamepad, so a Windows build has it, and the XAudio2
-redistributable it loads, whichever audio backend it uses. A browser build carries Labrador with
+`SDL3.dll` also runs the gamepad, so a desktop build carries it whichever audio backend it uses. A browser build carries Labrador with
 its `NOTICE`, the collision routines, `step_timer.h` of Microsoft's sample code, rapidjson and the
 font, none of the Windows rows, and the Emscripten runtime and system libraries
 that <RepoLink path="NOTICE">NOTICE</RepoLink> lists under *Linked into a

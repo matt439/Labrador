@@ -133,7 +133,7 @@ namespace audio
 #if defined(LABRADOR_AUDIO_SAMPLE_NULL)
 		std::puts("AudioSample smoke passed (null audio: recorded calls, no playback).");
 #else
-		std::puts("AudioSample smoke passed (XAudio2 XWB/WAV banks and playback lifecycle).");
+		std::puts("AudioSample smoke passed (SDL3 XWB/WAV banks and playback lifecycle).");
 #endif
 	}
 }

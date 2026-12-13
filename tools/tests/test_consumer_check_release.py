@@ -24,7 +24,7 @@ class CheckReleaseTests(unittest.TestCase):
 
     def test_walkthrough_list_names_the_program_and_its_dlls(self):
         listed = check_release.listed_files((REPOSITORY / check_release.LIST).read_text(encoding="utf-8"))
-        for name in ("mygame.exe", "directxtk.dll", "xaudio2_9redist.dll", "vcruntime140.dll",
+        for name in ("mygame.exe", "sdl3.dll", "vcruntime140.dll",
                      "vcruntime140_1.dll", "msvcp140.dll", "manifest.json"):
             self.assertIn(name, listed)
 

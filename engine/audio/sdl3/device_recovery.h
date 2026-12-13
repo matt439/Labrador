@@ -4,8 +4,8 @@
 
 namespace labrador::detail
 {
-	// DirectXTK clears its critical-error flag even when Reset finds no output.
-	// Retry silent mode at a bounded rate, including a launch without a device.
+	// Retries silent audio output at a bounded rate, including a launch
+	// without an active playback endpoint or after device loss.
 	class DeviceRecovery
 	{
 	public:
@@ -47,7 +47,7 @@ namespace labrador::detail
 		}
 
 		// Between suspend() and resume(), which is also when a one-shot is
-		// dropped rather than started on a stopped engine (audio_device.h).
+		// dropped rather than started on a suspended device (audio_device.h).
 		bool suspended() const noexcept
 		{
 			return this->suspended_;

@@ -1,7 +1,7 @@
-# No find_package for DirectXTK here. No public engine header names a
-# DirectX:: type, DirectXTK is PRIVATE on LabradorEngine, and nothing in this
-# folder includes an audio API's header, so a headless test of the audio
-# module compiles no platform header.
+# No find_package for SDL3 here. No public engine header names an SDL_ type,
+# SDL3 is PRIVATE on LabradorEngine, and nothing in this folder includes an
+# audio API's header, so a headless test of the audio module compiles no
+# platform header.
 labrador_add_test_suite(AudioTests
     SOURCES
         audio_resources_tests.cpp
@@ -62,11 +62,10 @@ if(LABRADOR_AUDIO_BACKEND STREQUAL "null")
     target_compile_definitions(AudioTests PRIVATE LABRADOR_TEST_NULL_AUDIO)
 endif()
 
-# Deterministic retry and wave-bank policy (device_recovery.h,
-# wave_bank_policy.h) against stand-ins; no endpoint, DirectXTK graph or
-# WaveBank is created.
-if(LABRADOR_AUDIO_BACKEND STREQUAL "xaudio2")
-    target_sources(AudioTests PRIVATE xaudio2/xaudio2_recovery_tests.cpp)
+# Deterministic software mixer, retry policy, and AudioDevice bank-loading
+# checks (engine/audio/sdl3/mixer.h, device_recovery.h).
+if(LABRADOR_AUDIO_BACKEND STREQUAL "sdl3")
+    target_sources(AudioTests PRIVATE sdl3/sdl_mixer_tests.cpp)
 endif()
 
 # The Web Audio backend's, by the same rule. It is a browser build's, whose

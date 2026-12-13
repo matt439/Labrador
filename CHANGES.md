@@ -130,6 +130,32 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-13 — Phase 3.3: replace XAudio2 audio backend with SDL3 and retire DirectXTK
+
+**Backend replacement & removed dependency (`LABRADOR_AUDIO_BACKEND=sdl3`, removed `directxtk[xaudio2redist]`).**
+The XAudio2/DirectXTK audio backend (`engine/audio/xaudio2/`) has been replaced
+by `engine/audio/sdl3/`, powered by `SDL3::SDL3` pull-mode audio streams and a
+deterministic stereo 48 kHz software mixer. `LABRADOR_AUDIO_BACKEND` now
+defaults to `sdl3` on desktop (`webaudio` on Emscripten); `xaudio2` is no longer
+a valid backend value, and `directxtk` (with `xaudio2redist`) has been removed
+from `vcpkg.json`.
+
+Migration: remove any explicit `-DLABRADOR_AUDIO_BACKEND=xaudio2` override (or
+change it to `sdl3`), remove `directxtk` from your consumer `vcpkg.json` (keeping
+`sdl3`), and replace the `DirectXTK.txt`, `DirectXMath.txt`, and
+`XAudio2Redist.txt` install notice rules with `notices/SDL3.txt`:
+
+```diff
+-install(FILES "${vcpkg_share}/directxtk/copyright"
+-    DESTINATION notices RENAME DirectXTK.txt)
+-install(FILES "${vcpkg_share}/directxmath/copyright"
+-    DESTINATION notices RENAME DirectXMath.txt)
+-install(FILES "${vcpkg_share}/xaudio2redist/copyright"
+-    DESTINATION notices RENAME XAudio2Redist.txt)
++install(FILES "${vcpkg_share}/sdl3/copyright"
++    DESTINATION notices RENAME SDL3.txt)
+```
+
 ### 2026-12-13 — Phase 3.2: replace XInput gamepad backend with SDL3
 
 **Backend replacement & new dependency (`LABRADOR_INPUT_BACKEND=sdl3`, `sdl3` in `vcpkg.json`).**

@@ -370,25 +370,26 @@ endif()
 if(EMSCRIPTEN)
     set(labrador_default_audio_backend "webaudio")
 else()
-    set(labrador_default_audio_backend "xaudio2")
+    set(labrador_default_audio_backend "sdl3")
 endif()
 set(LABRADOR_AUDIO_BACKEND "${labrador_default_audio_backend}" CACHE STRING
-    "The audio backend to build: xaudio2, webaudio or null")
-set_property(CACHE LABRADOR_AUDIO_BACKEND PROPERTY STRINGS xaudio2 webaudio null)
+    "The audio backend to build: sdl3, webaudio or null")
+set_property(CACHE LABRADOR_AUDIO_BACKEND PROPERTY STRINGS sdl3 webaudio null)
 
-if(LABRADOR_AUDIO_BACKEND STREQUAL "xaudio2" AND EMSCRIPTEN)
+if(LABRADOR_AUDIO_BACKEND STREQUAL "sdl3" AND EMSCRIPTEN)
     message(FATAL_ERROR
-        "LABRADOR_AUDIO_BACKEND is xaudio2 in a browser build, which has no "
-        "XAudio2. It must be webaudio or null here.")
+        "LABRADOR_AUDIO_BACKEND is sdl3 in a browser build, which uses Web "
+        "Audio. It must be webaudio or null here.")
 elseif(LABRADOR_AUDIO_BACKEND STREQUAL "webaudio" AND NOT EMSCRIPTEN)
     message(FATAL_ERROR
         "LABRADOR_AUDIO_BACKEND is webaudio, which only a browser build "
-        "(Emscripten) has. It must be xaudio2 or null here.")
+        "(Emscripten) has. It must be sdl3 or null here.")
 endif()
 
-if(LABRADOR_AUDIO_BACKEND STREQUAL "xaudio2")
+if(LABRADOR_AUDIO_BACKEND STREQUAL "sdl3")
     target_sources(LabradorEngine PRIVATE
-        audio/xaudio2/audio_device.cpp
+        audio/sdl3/audio_device.cpp
+        audio/sdl3/mixer.cpp
     )
 elseif(LABRADOR_AUDIO_BACKEND STREQUAL "webaudio")
     target_sources(LabradorEngine PRIVATE
@@ -401,7 +402,7 @@ elseif(LABRADOR_AUDIO_BACKEND STREQUAL "null")
 else()
     message(FATAL_ERROR
         "LABRADOR_AUDIO_BACKEND is '${LABRADOR_AUDIO_BACKEND}'. "
-        "It must be xaudio2, webaudio or null - a backend is a folder in "
+        "It must be sdl3, webaudio or null - a backend is a folder in "
         "engine/audio/ holding audio_device.cpp.")
 endif()
 
@@ -472,21 +473,11 @@ target_link_libraries(LabradorEngine
 
 # SDL3 IS PRIVATE. Linked PUBLIC, it would put <SDL3/SDL.h> on the command
 # line of every sample, every test and every downstream game. No public engine
-# header names an SDL_ type: the input seam (engine/input/gamepad_reader.h)
-# keeps it behind backend folders.
-if(LABRADOR_INPUT_BACKEND STREQUAL "sdl3")
+# header names an SDL_ type: the audio seam (engine/audio/audio_device.h) and
+# input seam (engine/input/gamepad_reader.h) keep it behind backend folders.
+# A browser build selects neither and has no SDL3 to find.
+if(LABRADOR_AUDIO_BACKEND STREQUAL "sdl3" OR
+    LABRADOR_INPUT_BACKEND STREQUAL "sdl3")
     labrador_find_package(SDL3 PORT sdl3)
     target_link_libraries(LabradorEngine PRIVATE SDL3::SDL3)
-endif()
-
-# DirectXTK IS PRIVATE. Linked PUBLIC, it would put <Audio.h> on the command
-# line of every sample, every test and every downstream game. No public engine
-# header names a DirectX:: type: the audio seam (engine/audio/audio_device.h)
-# keeps it behind audio/xaudio2/.
-if(LABRADOR_AUDIO_BACKEND STREQUAL "xaudio2")
-    # xaudio2redist first: directxtk's config references
-    # Microsoft::XAudio2Redist but does not find it itself.
-    labrador_find_package(xaudio2redist PORT directxtk FEATURE xaudio2redist)
-    labrador_find_package(directxtk PORT directxtk FEATURE xaudio2redist)
-    target_link_libraries(LabradorEngine PRIVATE Microsoft::DirectXTK)
 endif()
