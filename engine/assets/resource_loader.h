@@ -85,9 +85,10 @@ namespace labrador
 		ResourceLoader& operator=(const ResourceLoader&) = delete;
 
 		// Teaches the loader a kind of asset a manifest may name. The engine
-		// registers "texture", "font", "sprite_sheet", "sound_bank" and "wave" at
-		// construction; anything else is the game's to register, before it loads a
-		// manifest that names one. Registering a kind twice replaces it.
+		// registers "texture", "font", "truetype_font", "sprite_sheet",
+		// "sound_bank" and "wave" at construction; anything else is the game's
+		// to register, before it loads a manifest that names one. Registering
+		// a kind twice replaces it.
 		void register_kind(const std::string& kind, AssetKind asset_kind);
 
 		// Loads every asset the manifest names, in the order it names them, and
@@ -139,6 +140,8 @@ namespace labrador
 		void load_texture(const std::string& directory,
 			const std::string& name);
 		void load_sprite_font(const std::string& directory,
+			const std::string& name);
+		void load_truetype_font(const std::string& directory,
 			const std::string& name);
 		void load_sprite_sheet(const std::string& directory,
 			const std::string& name);

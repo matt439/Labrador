@@ -183,6 +183,7 @@ export const REFERENCE_MODULES: ReferenceModule[] = [
 			['png_file.h', 'PNG files', 'renderer writer'],
 			['block_decode.h', 'Block decoding', 'renderer writer'],
 			['sprite_font_file.h', 'SpriteFontFile', 'renderer writer'],
+			['truetype_font_file.h', 'TrueTypeFontFile', 'game code'],
 			[
 				'resource_factory.h', 'Resource factory', 'renderer writer',
 				'Game code can use <code>white_texture_name</code>; the factories are renderer implementation helpers.',
@@ -243,6 +244,7 @@ export const REFERENCE_MODULES: ReferenceModule[] = [
 			['asset_manifest_loader.h', 'Reading a manifest', 'game code'],
 			['sprite_sheet_loader.h', 'Reading a sprite sheet', 'game code'],
 			['sound_bank_loader.h', 'Reading a sound bank', 'game code'],
+			['truetype_font_loader.h', 'Reading a TrueType font', 'game code'],
 		],
 	},
 	{

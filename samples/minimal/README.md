@@ -174,6 +174,10 @@ carry it.
   lines below the `Module` object (`loading`, `loadFailed` and the two
   listeners), `onAbort: loadFailed` in `Module`, and `loading = false;` at
   the top of `onRuntimeInitialized`. The console still shows the reason.
+- **2026-12-13, Phase 4.5.** The engine bakes TrueType fonts (and streams Ogg
+  Vorbis music) using `stb`, so `vcpkg.json` names `"stb"` beside `"lodepng"`.
+  A copy adds `"stb"` to its `dependencies` when moving its engine pin; without
+  it, configure stops at `find_package(Stb)` with manifest advice.
 - **2026-11-05, `d2c36e5`.** `HelloState` sets a touch marker's text only when its
   finger changes, as `engine/render/label.h` asks of a caller that would
   otherwise re-measure every frame: `touch_marker_ids_` in `hello_state.h`

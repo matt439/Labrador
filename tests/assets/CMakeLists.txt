@@ -10,11 +10,13 @@ labrador_add_test_suite(AssetsTests
         sound_bank_loader_tests.cpp
         sprite_sheet_loader_tests.cpp
         string_table_text_tests.cpp
+        truetype_font_loader_tests.cpp
     LINKS LabradorEngine
 )
 target_compile_definitions(AssetsTests PRIVATE
     LABRADOR_GRID_SHEET_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/grid_sheet/"
     LABRADOR_GRID_ANIMATION_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/../../samples/components/content/textures/"
+    LABRADOR_RENDER_TEST_CONTENT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../render/content/"
 )
 
 # Drawing recordings and loaded-atlas integration use null render only.
