@@ -12,6 +12,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -89,6 +90,7 @@ namespace labrador
 		Camera camera = Camera::default_camera;
 		TextureFilter filter = TextureFilter::point;
 		Viewport viewport;
+		std::optional<RectangleI> clip_rect;
 
 		// Whether anything has been recorded this frame - what makes a dropped
 		// view detectable. See Renderer::set_view_count.

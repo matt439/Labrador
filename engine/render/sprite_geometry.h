@@ -8,6 +8,8 @@
 #include "engine/render/renderer.h"
 #include "engine/render/sprite_vertex.h"
 
+#include <algorithm>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -266,14 +268,34 @@ namespace labrador
 	// list instead. `TextureKey` is what a run compares to decide whether the
 	// next sprite joins it: a GL texture name, or a pointer to a Vulkan
 	// texture.
+	// Intersects `viewport_pixels` with an optional clip rectangle, clamping
+	// non-positive extents to zero.
+	inline RectangleI intersect_clip_rect(const RectangleI& viewport_pixels,
+		const std::optional<RectangleI>& clip_rect)
+	{
+		if (!clip_rect.has_value())
+		{
+			return viewport_pixels;
+		}
+		const int left = (std::max)(viewport_pixels.x, clip_rect->x);
+		const int top = (std::max)(viewport_pixels.y, clip_rect->y);
+		const int right = (std::min)(viewport_pixels.x + viewport_pixels.width,
+			clip_rect->x + (std::max)(0, clip_rect->width));
+		const int bottom = (std::min)(viewport_pixels.y + viewport_pixels.height,
+			clip_rect->y + (std::max)(0, clip_rect->height));
+		return RectangleI(left, top, (std::max)(0, right - left),
+			(std::max)(0, bottom - top));
+	}
+
 	template <typename TextureKey>
 	struct RunRecorder
 	{
 		// A run of sprites that share everything a draw call fixes. Closed
-		// and pushed when any of the three changes, or at the end of the view.
+		// and pushed when any of them changes, or at the end of the view.
 		struct Run
 		{
 			Viewport viewport;
+			std::optional<RectangleI> clip_rect;
 			TextureKey texture{};
 			TextureFilter filter = TextureFilter::point;
 			int first_sprite = 0;
@@ -297,6 +319,7 @@ namespace labrador
 		Camera camera = Camera::default_camera;
 		TextureFilter filter = TextureFilter::point;
 		Viewport viewport;
+		std::optional<RectangleI> clip_rect;
 
 		// Whether anything has been recorded into this view this frame. It
 		// is what makes a dropped view detectable - see
@@ -304,12 +327,7 @@ namespace labrador
 		bool touched = false;
 
 		// Appends one sprite's four corners, joining the open run when the
-		// texture, filter and viewport all match it and it has room.
-		//
-		// The viewport term never answers false today: DrawList::set_viewport
-		// closes the run before it writes the new pane, and the other writes
-		// follow a reset(). It is kept so that the join is the whole
-		// predicate, not one that relies on its callers.
+		// texture, filter, viewport and clip rect all match it and it has room.
 		void record(TextureKey texture, const SpriteVertex* corners)
 		{
 			const int first = static_cast<int>(this->vertices.size()) /
@@ -319,12 +337,14 @@ namespace labrador
 				this->open.texture == texture &&
 				this->open.filter == this->filter &&
 				this->open.viewport == this->viewport &&
+				this->open.clip_rect == this->clip_rect &&
 				this->open.sprites < max_run_sprites;
 
 			if (!joins)
 			{
 				this->close_run();
 				this->open.viewport = this->viewport;
+				this->open.clip_rect = this->clip_rect;
 				this->open.texture = texture;
 				this->open.filter = this->filter;
 				this->open.first_sprite = first;
@@ -348,11 +368,12 @@ namespace labrador
 			this->open_valid = false;
 		}
 
-		// Forgets the frame: every sprite and run, the camera and the filter.
+		// Forgets the frame: every sprite and run, the camera, filter and clip.
 		void reset()
 		{
 			this->camera = Camera::default_camera;
 			this->filter = TextureFilter::point;
+			this->clip_rect.reset();
 			this->vertices.clear();
 			this->runs.clear();
 			this->open_valid = false;

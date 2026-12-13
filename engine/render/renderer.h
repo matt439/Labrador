@@ -146,6 +146,20 @@ namespace labrador
 		// Viewport(0, 0, width, height). Valid only on a valid() list.
 		const Viewport& viewport() const;
 
+		// Restricts subsequent draws to `rect`, in target/back-buffer pixels,
+		// intersected with the active viewport. A rectangle with non-positive
+		// width or height clips out all subsequent draws until changed or
+		// cleared. Changing the clip rectangle mid-list flushes the open batch.
+		void set_clip_rect(const RectangleI& rect);
+
+		// Removes any active clip rectangle so subsequent draws clip only to
+		// the active viewport. Changing it mid-list flushes the open batch.
+		void clear_clip_rect();
+
+		// The active clip rectangle, or empty when unclipped. Valid only on a
+		// valid() list. Reset to empty at the start of every frame.
+		std::optional<RectangleI> clip_rect() const;
+
 		// World to view, for every draw recorded after it. Changing it mid-list
 		// is ordinary: a view draws the world through its camera and then the
 		// HUD over it in screen space.

@@ -247,6 +247,7 @@ namespace labrador
 			0xFFFFFFFFu);
 		this->context->OMSetDepthStencilState(owner_impl.depth.Get(), 0);
 		this->context->RSSetState(owner_impl.rasterizer.Get());
+		this->apply_scissor();
 
 		this->context->DrawIndexed(
 			static_cast<UINT>(sprites * indices_per_sprite),
@@ -268,6 +269,20 @@ namespace labrador
 		this->context->Unmap(this->transform.Get(), 0);
 	}
 
+	void DrawList::View::apply_scissor()
+	{
+		const RectangleI clipped =
+			intersect_clip_rect(this->viewport.pixel_rect(), this->clip_rect);
+		const LONG left = static_cast<LONG>((std::max)(0, clipped.x));
+		const LONG top = static_cast<LONG>((std::max)(0, clipped.y));
+		const LONG right = static_cast<LONG>(
+			(std::max)(static_cast<int>(left), clipped.x + clipped.width));
+		const LONG bottom = static_cast<LONG>(
+			(std::max)(static_cast<int>(top), clipped.y + clipped.height));
+		const D3D11_RECT rect = { left, top, right, bottom };
+		this->context->RSSetScissorRects(1, &rect);
+	}
+
 	void DrawList::View::bind(ID3D11RenderTargetView* render_target,
 		const D3D11_VIEWPORT& pane)
 	{
@@ -281,6 +296,7 @@ namespace labrador
 		this->set_transform(pane);
 		this->viewport = Viewport(pane.TopLeftX, pane.TopLeftY, pane.Width,
 			pane.Height, pane.MinDepth, pane.MaxDepth);
+		this->apply_scissor();
 		this->bound = true;
 	}
 
@@ -288,6 +304,7 @@ namespace labrador
 	{
 		this->camera = Camera::default_camera;
 		this->filter = TextureFilter::point;
+		this->clip_rect.reset();
 		this->batch.clear();
 		this->batch_texture = nullptr;
 		this->buffer_position = 0;
@@ -352,6 +369,34 @@ namespace labrador
 		this->view_->context->RSSetViewports(1, &d3d_viewport);
 		this->view_->set_transform(d3d_viewport);
 		this->view_->viewport = viewport;
+		this->view_->apply_scissor();
+	}
+
+	void DrawList::set_clip_rect(const RectangleI& rect)
+	{
+		if (this->view_->clip_rect == rect)
+		{
+			return;
+		}
+		this->view_->flush();
+		this->view_->clip_rect = rect;
+		this->view_->apply_scissor();
+	}
+
+	void DrawList::clear_clip_rect()
+	{
+		if (!this->view_->clip_rect.has_value())
+		{
+			return;
+		}
+		this->view_->flush();
+		this->view_->clip_rect.reset();
+		this->view_->apply_scissor();
+	}
+
+	std::optional<RectangleI> DrawList::clip_rect() const
+	{
+		return this->view_->clip_rect;
 	}
 
 	void DrawList::set_camera(const Camera& camera)
@@ -588,6 +633,7 @@ namespace labrador
 		rasterizer_description.FillMode = D3D11_FILL_SOLID;
 		rasterizer_description.CullMode = D3D11_CULL_NONE;
 		rasterizer_description.DepthClipEnable = TRUE;
+		rasterizer_description.ScissorEnable = TRUE;
 		rasterizer_description.MultisampleEnable = TRUE;
 		ThrowIfFailed(device->CreateRasterizerState(&rasterizer_description,
 			this->rasterizer.ReleaseAndGetAddressOf()),
@@ -865,6 +911,10 @@ namespace labrador
 
 		immediate->OMSetRenderTargets(1, &back_buffer, nullptr);
 		immediate->RSSetViewports(1, &viewport);
+		const D3D11_RECT post_scissor = { 0, 0,
+			static_cast<LONG>(viewport.Width),
+			static_cast<LONG>(viewport.Height) };
+		immediate->RSSetScissorRects(1, &post_scissor);
 		immediate->RSSetState(this->rasterizer.Get());
 		immediate->IASetInputLayout(nullptr);
 		immediate->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);

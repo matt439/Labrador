@@ -41,6 +41,7 @@ namespace labrador
 		sprite.texture = texture;
 		sprite.filter = this->filter;
 		sprite.viewport = this->viewport;
+		sprite.clip_rect = this->clip_rect;
 		for (std::size_t i = 0; i < std::size(sprite.corners); i++)
 		{
 			sprite.corners[i] = corners[i];
@@ -60,6 +61,7 @@ namespace labrador
 	{
 		this->camera = Camera::default_camera;
 		this->filter = TextureFilter::point;
+		this->clip_rect.reset();
 		this->sprites.clear();
 		this->touched = false;
 	}
@@ -69,6 +71,21 @@ namespace labrador
 	void DrawList::set_viewport(const Viewport& viewport)
 	{
 		this->view_->viewport = viewport;
+	}
+
+	void DrawList::set_clip_rect(const RectangleI& rect)
+	{
+		this->view_->clip_rect = rect;
+	}
+
+	void DrawList::clear_clip_rect()
+	{
+		this->view_->clip_rect.reset();
+	}
+
+	std::optional<RectangleI> DrawList::clip_rect() const
+	{
+		return this->view_->clip_rect;
 	}
 
 	void DrawList::set_camera(const Camera& camera)

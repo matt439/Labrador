@@ -1,9 +1,11 @@
 #pragma once
 
+#include "engine/math/rectanglei.h"
 #include "engine/render/renderer.h"
 #include "engine/render/sprite_vertex.h"
 #include "engine/render/viewport.h"
 
+#include <optional>
 #include <vector>
 
 // The null backend's submitted sprites, for headless tests and benchmarks.
@@ -29,6 +31,7 @@ namespace labrador
 		TextureHandle texture;
 		TextureFilter filter = TextureFilter::point;
 		Viewport viewport;
+		std::optional<RectangleI> clip_rect;
 		SpriteVertex corners[4] = {};
 	};
 
