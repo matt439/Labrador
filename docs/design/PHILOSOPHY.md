@@ -179,10 +179,10 @@ supplying engine rather than platform.
 platform-edge library behind `Window`, `GamepadReader` and `AudioDevice` to
 unlock native Windows, Linux and macOS desktop builds, non-Xbox controllers
 and zero-DLL audio (retiring `DirectXTK` and `xaudio2redist`). `render/d3d12`
-is selected for removal so the active render backend roster moves from five
-to four (Direct3D 11, OpenGL 3.3 / WebGL2, Vulkan, Null). Until Phase 3 lands
-and CI verifies Linux and macOS, Windows and desktop browsers remain the
-currently verified platforms.
+has been removed so the active render backend roster is four (Direct3D 11,
+OpenGL 3.3 / WebGL2, Vulkan, Null). Until Phase 3 lands and CI verifies Linux
+and macOS, Windows and desktop browsers remain the currently verified
+platforms.
 
 ### T10. One language over a scripting layer
 

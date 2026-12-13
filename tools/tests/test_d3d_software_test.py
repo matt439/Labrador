@@ -40,14 +40,14 @@ class Direct3dSoftwareTestPolicyTests(unittest.TestCase):
         return result, root / "build"
 
     def test_every_backend_defaults_off(self):
-        for backend in ("d3d11", "d3d12", "gl", "vulkan", "null"):
+        for backend in ("d3d11", "gl", "vulkan", "null"):
             with self.subTest(backend=backend):
                 result, build = self.configure(backend=backend)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual((build / "selection.txt").read_text(), "OFF")
 
     def test_explicit_native_direct3d_selection_is_supported_for_consumers_too(self):
-        for backend in ("d3d11", "d3d12"):
+        for backend in ("d3d11",):
             for child in (False, True):
                 with self.subTest(backend=backend, child=child):
                     result, build = self.configure(enabled="ON", backend=backend, child=child)
@@ -55,12 +55,12 @@ class Direct3dSoftwareTestPolicyTests(unittest.TestCase):
                     self.assertEqual((build / "selection.txt").read_text(), "ON")
 
     def test_explicit_selection_refuses_every_other_platform_or_backend(self):
-        for options in ({"windows": False}, {"browser": True}, {"backend": "gl"},
-                        {"backend": "vulkan"}, {"backend": "null"}):
+        for options in ({"windows": False}, {"browser": True}, {"backend": "d3d12"},
+                        {"backend": "gl"}, {"backend": "vulkan"}, {"backend": "null"}):
             with self.subTest(options=options):
                 result, _ = self.configure(enabled="ON", **options)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn("LABRADOR_D3D_SOFTWARE_TEST requires native Windows d3d11 or d3d12",
+                self.assertIn("LABRADOR_D3D_SOFTWARE_TEST requires native Windows d3d11",
                               result.stdout + result.stderr)
 
     def test_an_explicit_cache_selection_survives_reconfigure(self):

@@ -115,7 +115,7 @@ TEST_CASE("the renderer reports the rasterising device it selected")
 		CHECK(*info.reported_swap_interval == 1);
 #endif
 	}
-	else if (info.backend == "d3d11" || info.backend == "d3d12")
+	else if (info.backend == "d3d11")
 	{
 		CHECK(info.present_mode == "dxgi_sync_interval");
 		REQUIRE(info.requested_swap_interval.has_value());
@@ -165,7 +165,7 @@ TEST_CASE("the renderer reports the presentation policy set_vsync configured")
 		CHECK(info.reported_swap_interval.has_value());
 #endif
 	}
-	else if (info.backend == "d3d11" || info.backend == "d3d12")
+	else if (info.backend == "d3d11")
 	{
 		REQUIRE(info.requested_swap_interval.has_value());
 		CHECK(*info.requested_swap_interval == 0);

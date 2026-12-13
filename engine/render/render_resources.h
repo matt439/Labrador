@@ -106,20 +106,6 @@ namespace labrador
 		// the shell - which learns from DeviceNotify that a device it has never
 		// heard of has gone away. Making the shell say which *kinds* of resource a
 		// loss takes would be the seam telling it what a texture is.
-		//
-		// Calling it on a live device and reloading without recreating the device
-		// costs a descriptor-heap slot per name on the D3D12 backend, out of a fixed
-		// 256: its bump counter has no free list. Renderer device-loss teardown and
-		// device-resource creation reset it; this method only releases texture
-		// payloads. A slot the GPU may still be reading cannot be handed out again,
-		// and a device loss is the one moment nothing is reading. A
-		// PRECONDITION RATHER THAN A FREE LIST (T1, T3): a free list would buy
-		// back 256 slots for a call nothing in this repository makes, and would
-		// have to be told when the GPU had finished with each one - which is the
-		// frames-in-flight bookkeeping d3d12/backend.h keeps below the seam,
-		// arriving at the seam. If a client ever needs to drop content on a live
-		// device, that is a different entry point and it should be asked for by
-		// name.
 		void release_device_resources();
 
 		// CONSTRAINT: A RenderResources OUTLIVES THE Renderer IT WAS FILLED
@@ -133,13 +119,11 @@ namespace labrador
 		// For renderer writers:
 		//
 		// This class holds whatever a backend calls a texture, and on some
-		// backends that is a resource the GPU may still be reading - an
-		// ID3D12Resource on d3d12, a VkImage on vulkan - whose only wait is
-		// ~Renderer::Impl, so a shell that declares its table after its renderer
-		// releases every texture ahead of the one wait on the whole shutdown path.
-		// The D3D12 debug layer calls that OBJECT_DELETED_WHILE_STILL_IN_USE and
-		// engine/render/d3d12/device_resources.cpp asks it to break on one; the
-		// Vulkan validation layers report the same thing about a VkImage.
+		// backends that is a resource the GPU may still be reading - a VkImage
+		// on vulkan - whose only wait is ~Renderer::Impl, so a shell that
+		// declares its table after its renderer releases every texture ahead of
+		// the one wait on the whole shutdown path. The Vulkan validation layers
+		// report that as destroying a VkImage while it is still in use.
 		//
 		// It is stated here rather than only kept, because breaking it costs
 		// nothing on any other backend, so a shell built against one of those

@@ -19,21 +19,21 @@ import shutil
 import sys
 
 REPOSITORY = Path(__file__).resolve().parents[1]
-NATIVE = ("x64-debug", "x64-debug-d3d12", "x64-debug-gl", "x64-debug-vulkan", "x64-debug-null")
+NATIVE = ("x64-debug", "x64-debug-gl", "x64-debug-vulkan", "x64-debug-null")
 NATIVE_PRESETS = (*NATIVE, *(name.replace("-debug", "-release") for name in NATIVE))
 NATIVE_HOST_CONDITION = {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows"}
 # Each planned configuration and the render backend it selects, in sweep order.
-RENDER_BACKENDS = {"x64-debug": "d3d11", "x64-debug-d3d12": "d3d12", "x64-debug-gl": "gl",
+RENDER_BACKENDS = {"x64-debug": "d3d11", "x64-debug-gl": "gl",
                    "x64-debug-vulkan": "vulkan", "x64-debug-null": "null",
                    "wasm-debug": "gl", "wasm-release-null": "null"}
 CONFIGURATIONS = tuple(RENDER_BACKENDS)
 BACKENDS = tuple(RENDER_BACKENDS.values())
-D3D_PRESETS = tuple(name for name, render in RENDER_BACKENDS.items() if render in {"d3d11", "d3d12"})
+D3D_PRESETS = tuple(name for name, render in RENDER_BACKENDS.items() if render == "d3d11")
 WASM_CONFIGURATIONS = tuple(name for name in CONFIGURATIONS if name.startswith("wasm-"))
 # Each modeled area's tracks, in sweep order. Audio and input have one backend
 # per native/browser side, so the default native preset, native null (recorded
 # audio, synthetic input with hidden windows) and both browser tracks cover them.
-# The window and application loop reach every render backend, so app keeps all seven.
+# The window and application loop reach every render backend, so app keeps all six.
 AUDIO_INPUT_TRACKS = ("x64-debug", "x64-debug-null", "wasm-debug", "wasm-release-null")
 COLLISION_SCENE_TRACKS = ("x64-debug", "x64-debug-null", "wasm-release-null")
 AREAS = {"render": CONFIGURATIONS, "audio": AUDIO_INPUT_TRACKS, "input": AUDIO_INPUT_TRACKS, "app": CONFIGURATIONS,
@@ -89,8 +89,6 @@ def required_tests(area: str, name: str, render: str) -> list[str]:
         names = ["RenderTests", "SceneTests", "AudioTests"]
         if native and render != "null":
             names += ["RenderPixelTests", "RenderPixelTestsThroughPost", "MinimalSmokeTests", "CollisionSmokeTests"]
-        if render == "d3d12":
-            names.append("D3D12SynchronizationTests")
         return names
     if area == "audio":
         return ["AudioTests", "AudioSampleTests"] + (["AudioSmokeTests"] if name == "x64-debug-null" else [])

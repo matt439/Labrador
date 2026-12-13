@@ -267,7 +267,7 @@ export const UNPUBLISHED_HEADERS: [source: string, reason: string][] = [
 	],
 	[
 		'engine/render/direct3d_startup.h',
-		"Startup-only HRESULT classification private to the Direct3D backends; callers catch RenderDeviceUnavailable from device_unavailable.h.",
+		"Startup-only HRESULT classification private to the Direct3D 11 backend; callers catch RenderDeviceUnavailable from device_unavailable.h.",
 	],
 	[
 		'engine/render/material_table.h',
@@ -283,7 +283,7 @@ export const UNPUBLISHED_HEADERS: [source: string, reason: string][] = [
 	],
 	[
 		'engine/render/dxgi_device_kind.h',
-		"The two Direct3D backends' shared adapter classification, private to them; the reference documents what a caller sees as RenderDeviceKind in renderer.h.",
+		"Direct3D 11 adapter classification, private to it; the reference documents what a caller sees as RenderDeviceKind in renderer.h.",
 	],
 	[
 		'engine/assets/json_object_keys.h',

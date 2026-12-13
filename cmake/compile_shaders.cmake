@@ -78,12 +78,12 @@ function(compile_hlsl target source profile entry symbol output)
     )
     if(NOT FXC_EXECUTABLE)
         message(FATAL_ERROR
-            "No Direct3D shader compiler (fxc). The Direct3D 11 and Direct3D "
-            "12 renderers, which the x64-debug, x64-release and *-d3d12 "
-            "presets build, compile ${source} with fxc.exe from the Windows "
-            "SDK, looked for in installed Windows 10/11 SDK folders and on "
-            "PATH. Add the Windows 10/11 SDK in the Visual Studio Installer "
-            "under Desktop development with C++, or pass "
+            "No Direct3D shader compiler (fxc). The Direct3D 11 renderer, "
+            "which the x64-debug and x64-release presets build, compiles "
+            "${source} with fxc.exe from the Windows SDK, looked for in "
+            "installed Windows 10/11 SDK folders and on PATH. Add the Windows "
+            "10/11 SDK in the Visual Studio Installer under Desktop "
+            "development with C++, or pass "
             "-DFXC_EXECUTABLE=<path-to-fxc.exe>. Then configure again.")
     endif()
 

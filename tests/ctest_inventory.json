@@ -2,8 +2,6 @@
   "configurations": [
     "x64-debug",
     "x64-release",
-    "x64-debug-d3d12",
-    "x64-release-d3d12",
     "x64-debug-gl",
     "x64-release-gl",
     "x64-debug-vulkan",
@@ -62,8 +60,6 @@
     "CollisionSmokeTests": [
       "x64-debug",
       "x64-release",
-      "x64-debug-d3d12",
-      "x64-release-d3d12",
       "x64-debug-gl",
       "x64-release-gl",
       "x64-debug-vulkan",
@@ -91,10 +87,6 @@
       "wasm-debug",
       "wasm-release",
       "wasm-release-null"
-    ],
-    "D3D12SynchronizationTests": [
-      "x64-debug-d3d12",
-      "x64-release-d3d12"
     ],
     "FirefoxAudioPageTests": [
       "wasm-debug",
@@ -194,8 +186,6 @@
     "MinimalSmokeTests": [
       "x64-debug",
       "x64-release",
-      "x64-debug-d3d12",
-      "x64-release-d3d12",
       "x64-debug-gl",
       "x64-release-gl",
       "x64-debug-vulkan",
@@ -220,8 +210,6 @@
     "RenderPixelTests": [
       "x64-debug",
       "x64-release",
-      "x64-debug-d3d12",
-      "x64-release-d3d12",
       "x64-debug-gl",
       "x64-release-gl",
       "x64-debug-vulkan",
@@ -232,8 +220,6 @@
     "RenderPixelTestsThroughPost": [
       "x64-debug",
       "x64-release",
-      "x64-debug-d3d12",
-      "x64-release-d3d12",
       "x64-debug-gl",
       "x64-release-gl",
       "x64-debug-vulkan",

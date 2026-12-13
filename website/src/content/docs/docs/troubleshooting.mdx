@@ -350,7 +350,7 @@ use what vcpkg kept.
 ### `No Direct3D shader compiler (fxc)`
 
 Configure stops with this when it cannot find `fxc.exe`, the Windows SDK's shader compiler,
-which the Direct3D 11 and Direct3D 12 renderers, and so the default `x64-debug` preset, need.
+which the Direct3D 11 renderer, and so the default `x64-debug` preset, needs.
 The usual cause is the wrong window: only the x64 Native Tools Command Prompt puts the Windows
 SDK on the path ([the wrong command prompt](#the-wrong-command-prompt)). If `where fxc` finds
 nothing in that prompt either, the SDK is missing: add a Windows 11 SDK in the Visual Studio

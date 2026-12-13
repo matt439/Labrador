@@ -75,24 +75,11 @@ They remain recognisably Microsoft's, with no engine-authored code in them
 beyond those two readers and that adapter test, which is upstream's loop body
 moved into a function.
 
-**`engine/render/d3d12/device_resources.{h,cpp}` is not one of them**, and the
-shared filename is the reason to say so here rather than only in the file. It
-is Labrador's own, written for the Direct3D 12 backend and following this
-repository's conventions rather than the sample's - snake_case methods,
-trailing-underscore members, no `m_` - which is the visible difference between
-the two files if you open them side by side. It solves the same problem for a
-different API and borrows no code from the D3D12 flavour of Microsoft's sample;
-what it does keep is the name `D3DDeviceNotify`, so that the two backends spell
-the same idea the same way.
-
 **`engine/render/vulkan/device_resources.{h,cpp}` is not one of them either**,
-and it shares that filename with two files rather than one now, which is a
-further reason to say so. It is Labrador's own, written for the Vulkan backend
-and following this repository's conventions; it borrows no code from LunarG's
-or Khronos' samples. It keeps the shape of the D3D12 file next door on purpose
-- a timeline semaphore is an `ID3D12Fence` spelt differently - and the naming it
-keeps from that one is `VulkanDeviceNotify` beside `D3DDeviceNotify`, so that
-three backends spell the same idea the same way.
+even though it shares that filename with `d3d11/device_resources`. It is
+Labrador's own, written for the Vulkan backend and following this repository's
+conventions; it borrows no code from LunarG's or Khronos' samples. It keeps the
+naming `VulkanDeviceNotify` beside `D3DDeviceNotify`.
 
 ### Christer Ericson — Real-Time Collision Detection
 

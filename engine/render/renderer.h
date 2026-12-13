@@ -396,8 +396,8 @@ namespace labrador
 		//
 		// AND THE TEARDOWN ORDER IS FIXED THE OTHER WAY AGAIN. The table outlives
 		// the renderer, because on some backends it holds resources the GPU may
-		// still be reading - an ID3D12Resource on d3d12, a VkImage on vulkan -
-		// and the only wait for them is inside this class's destructor.
+		// still be reading - a VkImage on vulkan - and the only wait for them is
+		// inside this class's destructor.
 		// render_resources.h states it beside release_device_resources, where the
 		// resources in question are.
 		void set_resources(const RenderResources* resources);

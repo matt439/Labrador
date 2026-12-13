@@ -123,11 +123,10 @@ website/                public docs and API reference, built from this checkout
 
 **Windows and desktop browsers today** (SDL3 cross-platform desktop support for
 Windows/Linux/macOS is planned in Phase 3; see
-[BACKLOG.md](docs/product/BACKLOG.md)). The renderer has five compile-time
+[BACKLOG.md](docs/product/BACKLOG.md)). The renderer has four compile-time
 backends selected via `LABRADOR_RENDER_BACKEND`: Direct3D 11 (default on
-Windows), Direct3D 12 (scheduled for removal), OpenGL 3.3 core (WebGL2 in a
-browser), Vulkan, and a null backend that records draw calls with no graphics
-API. Audio is a separate seam: XAudio2, Web Audio, or null. All rasterizing
+Windows), OpenGL 3.3 core (WebGL2 in a browser), Vulkan, and a null backend
+that records draw calls with no graphics API. Audio is a separate seam: XAudio2, Web Audio, or null. All rasterizing
 backends share the same pixel-test suite and checked-in golden images.
 
 *Platform notes:* Proton, Steam Deck, Steam Remote Play Together, and mobile
@@ -149,7 +148,7 @@ Why each backend exists is in [ARCHITECTURE](docs/design/ARCHITECTURE.md),
 - **Visual Studio 2022 or newer**, with the "Desktop development with C++"
   workload. Ninja and CMake come with it.
 - **The Windows 10/11 SDK**, for `d3d11.h` and friends, and for `fxc` — the
-  two Direct3D backends compile their shader at build time and the build fails
+  Direct3D 11 backend compiles its shaders at build time and the build fails
   without it. OpenGL's built-in shaders need no offline compiler.
 - **The [Vulkan SDK](https://vulkan.lunarg.com/)**, with `VULKAN_SDK` set, and
   **only for the two Vulkan presets**. It does not come with Visual Studio or
@@ -200,7 +199,7 @@ ctest --preset x64-debug
 ```
 
 Each backend has a Debug and a Release preset: the unqualified pair selects
-Direct3D 11, and `-d3d12`, `-gl`, `-vulkan` and `-null` select the other four.
+Direct3D 11, and `-gl`, `-vulkan` and `-null` select the other three.
 The `-null` pair takes no graphics API and no audio API, so it runs end to end
 on a machine with neither. A backend is chosen at compile time, so asking for
 one that was not built is a missing symbol at link.
@@ -340,7 +339,7 @@ Ten modules, each depending only on modules above it in the table
 | `math` | Vectors, shapes, intersection, 2D affine transforms. Depends on nothing and links nothing. |
 | `core` | Game objects, handles, registries, the state stack, the thread pool. |
 | `collision` | Layers and masks, a broad phase, a narrow phase, analytic resolution. |
-| `render` | The renderer seam, cameras, viewports, sprites, text. Each graphics API lives in a folder of its own — `render/d3d11/` and the four beside it. |
+| `render` | The renderer seam, cameras, viewports, sprites, text. Each graphics API lives in a folder of its own — `render/d3d11/` and the three beside it. |
 | `scene` | One object list, one collision sweep, one per-view render fan-out. |
 | `input` | Keyboard, mouse, touch and gamepads; deadzones, press edges, menu directions. XInput lives in `input/xinput/` and the browser's Gamepad API in `input/web/`; the keyboard, the mouse and touch are fed by the window. |
 | `audio` | Sound banks and effect instances, behind `AudioDevice`. XAudio2 lives in `audio/xaudio2/` and Web Audio in `audio/webaudio/`; `audio/null/` records what it was asked to play. |
@@ -373,7 +372,6 @@ What to check is `ctest`'s last line, `100% tests passed, 0 tests failed out
 of N`. N is 22 on the Direct3D 11, OpenGL and Vulkan presets: eighteen
 doctest targets, the pixel tests run a second time through the post stage, the
 minimal and collision samples' start-up checks and the benchmark. The
-Direct3D 12 presets have 23, with a synchronization test of their own. The
 `-null` presets have 23: the pixel tests need a device and are left out, and
 the local multiplayer and audio samples' start-up checks, which record calls
 instead of drawing or playing, and the minimal sample's states driven by keys

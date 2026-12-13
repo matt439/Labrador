@@ -50,7 +50,6 @@ namespace labrador
 				valid = bytes.empty();
 				break;
 			case MaterialKind::d3d11:
-			case MaterialKind::d3d12:
 				valid = bytes.size() >= 4 && bytes[0] == 'D' && bytes[1] == 'X' &&
 					bytes[2] == 'B' && bytes[3] == 'C';
 				break;

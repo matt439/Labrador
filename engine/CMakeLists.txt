@@ -146,16 +146,15 @@ endif()
 # is made, and it is the whole of what selecting a backend involves - three
 # translation units, at most one more for the part of the API that is not about
 # drawing (device_resources.cpp, or for gl/ one of its two context files, chosen
-# by platform below; docs/port/web.md, D1), d3d12/'s sprite_pipeline.cpp for its
-# root signature and pipeline state, and whatever that backend needs to build
-# its shader.
+# by platform below; docs/port/web.md, D1), and whatever that backend needs to
+# build its shader.
 #
-# Nothing outside engine/render/<backend>/ names any of the five folders, which
+# Nothing outside engine/render/<backend>/ names any of the four folders, which
 # is what makes this a list of files rather than a set of #ifdefs.
 #
 # gl IS THE DEFAULT IN A BROWSER BUILD, as webaudio is for audio below: WebGL2
 # is the only graphics API a page has, so a browser preset that names no
-# backend gets the one that draws there. The three whose API a browser does
+# backend gets the one that draws there. The two whose API a browser does
 # not have are refused there by name, because asking for one would otherwise
 # surface as a missing header or library long after configure (T5, T6).
 if(EMSCRIPTEN)
@@ -164,11 +163,11 @@ else()
     set(labrador_default_render_backend "d3d11")
 endif()
 set(LABRADOR_RENDER_BACKEND "${labrador_default_render_backend}" CACHE STRING
-    "The render backend to build: d3d11, d3d12, gl, vulkan or null")
+    "The render backend to build: d3d11, gl, vulkan or null")
 set_property(CACHE LABRADOR_RENDER_BACKEND PROPERTY STRINGS
-    d3d11 d3d12 gl vulkan null)
+    d3d11 gl vulkan null)
 
-if(EMSCRIPTEN AND LABRADOR_RENDER_BACKEND MATCHES "^(d3d11|d3d12|vulkan)$")
+if(EMSCRIPTEN AND LABRADOR_RENDER_BACKEND MATCHES "^(d3d11|vulkan)$")
     message(FATAL_ERROR
         "LABRADOR_RENDER_BACKEND is ${LABRADOR_RENDER_BACKEND} in a browser "
         "build (Emscripten), which has neither Direct3D nor Vulkan. It must "
@@ -195,11 +194,10 @@ if(LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
     # header reads exactly the same for a generated one.
     #
     # THE SOURCE IS render/sprite.hlsl AND THE PROFILE IS THIS BACKEND'S, which
-    # is the whole of the split. Three backends compile that one file and none
-    # of them owns it - d3d11 here at 4_0_level_9_1, d3d12 below at 5_1, and
-    # vulkan at 6_0 through the Vulkan SDK's dxc; what each owns is the profile
-    # it asks for and the header the bytes land in. That file says why it is
-    # not three files.
+    # is the whole of the split. Two backends compile that one file and neither
+    # of them owns it - d3d11 here at 4_0_level_9_1 and vulkan at 6_0 through
+    # the Vulkan SDK's dxc; what each owns is the profile it asks for and the
+    # header the bytes land in. That file says why it is not two files.
     compile_hlsl(LabradorEngine
         "${CMAKE_CURRENT_SOURCE_DIR}/render/sprite.hlsl"
         vs_4_0_level_9_1 vertex_main sprite_vertex_shader
@@ -227,48 +225,6 @@ if(LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
         "${CMAKE_CURRENT_SOURCE_DIR}/render/materials/crt.hlsl"
         ps_4_0 post_pixel_main post_crt_bytecode
         "engine/render/d3d11/post_crt_pixel_shader.h"
-        "${CMAKE_CURRENT_SOURCE_DIR}/render/post_frame.hlsli")
-elseif(LABRADOR_RENDER_BACKEND STREQUAL "d3d12")
-    target_sources(LabradorEngine PRIVATE
-        render/d3d12/device_resources.cpp
-        render/d3d12/render_resources.cpp
-        render/d3d12/renderer.cpp
-        render/d3d12/sprite_pipeline.cpp
-        render/d3d12/texture_factory.cpp
-    )
-    target_link_libraries(LabradorEngine PUBLIC d3d12 dxgi dxguid)
-
-    # The same source as the backend above, with 5_1 selected for D3D12.
-    # This is a selected shader profile, not an API minimum; the creation-only
-    # probe in docs/review/d3d12/STATUS.md records what was measured.
-    # The generated headers land
-    # under engine/render/d3d12/, so the two backends never share a byte array
-    # even though they share every line that produced it.
-    compile_hlsl(LabradorEngine
-        "${CMAKE_CURRENT_SOURCE_DIR}/render/sprite.hlsl"
-        vs_5_1 vertex_main sprite_vertex_shader
-        "engine/render/d3d12/sprite_vertex_shader.h")
-    compile_hlsl(LabradorEngine
-        "${CMAKE_CURRENT_SOURCE_DIR}/render/sprite.hlsl"
-        ps_5_1 pixel_main sprite_pixel_shader
-        "engine/render/d3d12/sprite_pixel_shader.h")
-
-    # The post stage (docs/effects.md): the frame's full-screen triangle and
-    # the identity and CRT materials, at the sprite shader's 5_1.
-    compile_hlsl(LabradorEngine
-        "${CMAKE_CURRENT_SOURCE_DIR}/render/materials/identity.hlsl"
-        vs_5_1 post_vertex_main post_vertex_bytecode
-        "engine/render/d3d12/post_vertex_shader.h"
-        "${CMAKE_CURRENT_SOURCE_DIR}/render/post_frame.hlsli")
-    compile_hlsl(LabradorEngine
-        "${CMAKE_CURRENT_SOURCE_DIR}/render/materials/identity.hlsl"
-        ps_5_1 post_pixel_main post_identity_bytecode
-        "engine/render/d3d12/post_identity_pixel_shader.h"
-        "${CMAKE_CURRENT_SOURCE_DIR}/render/post_frame.hlsli")
-    compile_hlsl(LabradorEngine
-        "${CMAKE_CURRENT_SOURCE_DIR}/render/materials/crt.hlsl"
-        ps_5_1 post_pixel_main post_crt_bytecode
-        "engine/render/d3d12/post_crt_pixel_shader.h"
         "${CMAKE_CURRENT_SOURCE_DIR}/render/post_frame.hlsli")
 elseif(LABRADOR_RENDER_BACKEND STREQUAL "gl")
     target_sources(LabradorEngine PRIVATE
@@ -317,8 +273,8 @@ elseif(LABRADOR_RENDER_BACKEND STREQUAL "vulkan")
     )
 
     # THE ONLY BACKEND WHOSE DEPENDENCY IS NOT ALREADY ON THE MACHINE, and
-    # docs/port/android.md said so before it was written: fxc and the two
-    # Direct3D libraries come with the Visual Studio install and opengl32 comes
+    # docs/port/android.md said so before it was written: fxc and the
+    # Direct3D 11 library come with the Visual Studio install and opengl32 comes
     # with Windows, where this needs the Vulkan SDK for its headers, its import
     # library and - the part that actually cost something - a dxc that can emit
     # SPIR-V. CMake's own FindVulkan reads VULKAN_SDK, which is the variable the
@@ -385,7 +341,7 @@ elseif(LABRADOR_RENDER_BACKEND STREQUAL "null")
 else()
     message(FATAL_ERROR
         "LABRADOR_RENDER_BACKEND is '${LABRADOR_RENDER_BACKEND}'. "
-        "It must be d3d11, d3d12, gl, vulkan or null - a backend is a folder "
+        "It must be d3d11, gl, vulkan or null - a backend is a folder "
         "in engine/render/ holding renderer.cpp, render_resources.cpp and "
         "texture_factory.cpp.")
 endif()

@@ -41,7 +41,7 @@ identifies what shipped.
 | id | status | pri | size | item |
 |---|---|---|---|---|
 | `OCA-108` | BLOCKED | should | L | Qualify a bought platform pad backend with a real non-Xbox pad once one is available. [Scope](docs/product/BACKLOG.md#oca-108). |
-| `SM-89` | WAITING | could | M | Retain the first hosted results for all five configurations of the published weekly workflow. [Qualification](docs/verification-weekly.md). |
+| `SM-89` | WAITING | could | M | Retain the first hosted results for all four configurations of the published weekly workflow. [Qualification](docs/verification-weekly.md). |
 | `SM-92` | WAITING | should | M | Retain hosted execution on the reviewed Action pins for the weekly and sanitizer workflows and the optional starter browser recipe. [Qualification](docs/action-runtime-updates.md#hosted-qualification-2026-11-20). |
 | `OCA-119` | BLOCKED | could | S | Record actual Escape behaviour from a trusted key in a headed browser. [Attempt](docs/port/2026-11-17-browser-escape-attempt.md). [Scope](docs/product/BACKLOG.md#oca-119). |
 | `SM-95` | BLOCKED | could | XS | Add the AI-use disclosure when the owner supplies public wording and review/authorship claims. [Scope](docs/product/BACKLOG.md#sm-95). |
@@ -73,7 +73,7 @@ identifies what shipped.
 | id | status | pri | size | item |
 |---|---|---|---|---|
 | `SM-01` | BLOCKED | should | S | Owner attends Radeon firmware/driver setup, then adapter and display-path proof before SM-07 measurements; other hardware acceptance is unchanged. [Scope](docs/product/BACKLOG.md#next). |
-| `SM-07` | BLOCKED | should | M | Low-tier CPU-phase and cadence p99s plus separate pipeline-latency evidence under the four-core hold (D3D12/Vulkan). Needs `SM-01`'s run on the Radeon; EC2 runs do not count. See the held Vulkan pairing in [the procedure](docs/performance/local-frame-bench.md). |
+| `SM-07` | BLOCKED | should | M | Low-tier CPU-phase and cadence p99s plus separate pipeline-latency evidence under the four-core hold (D3D11/Vulkan). Needs `SM-01`'s run on the Radeon; EC2 runs do not count. See the held Vulkan pairing in [the procedure](docs/performance/local-frame-bench.md). |
 
 ## Browsers, phones and hardware
 

@@ -109,7 +109,7 @@ TEST_CASE("MATERIAL: source kind checks happen before backend shader creation")
 {
 	MaterialTable table;
 	const unsigned char bad_bytes[] = { 'b', 'a', 'd', '\0' };
-	for (const MaterialKind kind : { MaterialKind::d3d11, MaterialKind::d3d12,
+	for (const MaterialKind kind : { MaterialKind::d3d11,
 		MaterialKind::spirv, MaterialKind::glsl })
 	{
 		CAPTURE(static_cast<int>(kind));

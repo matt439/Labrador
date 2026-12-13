@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$BundleRoot,
     [Parameter(Mandatory = $true)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ReleaseSHA256,
-    [Parameter(Mandatory = $true)][ValidateSet('d3d11', 'd3d12', 'gl', 'vulkan')][string]$Backend,
+    [Parameter(Mandatory = $true)][ValidateSet('d3d11', 'gl', 'vulkan')][string]$Backend,
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
     [ValidateSet('software', 'presentation')][string]$Pacing = 'software',
     [ValidateRange(1, 100000)][int]$Warmup = 1800,

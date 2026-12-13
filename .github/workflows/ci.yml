@@ -271,11 +271,6 @@ jobs:
     # fixtures before the full opted-in pixel suite. Both kinds of evidence
     # remain present, and no required job name changes.
     #
-    # THE D3D12 PRESET IS THE SAME RASTERISER AS D3D11. Both request WARP
-    # explicitly and assert its reported name and software kind, so this runner rasterises
-    # the pixel contract twice on one rasteriser, against one set of images. If
-    # the two ever disagree, this job is where it shows.
-    #
     # THE VULKAN PRESET DRAWS ON SWIFTSHADER, WHICH THE RUNNER ALREADY HAS:
     # Chrome ships it as a Vulkan driver beside itself, the rasteriser the wasm
     # job's pages already draw on. A runner's loader finds no device without
@@ -322,12 +317,6 @@ jobs:
             refusal_preset: x64-release
             vulkan_sdk: false
             probes: ''
-          - preset: x64-debug-d3d12
-            software_device: Basic
-            d3d_software_test: true
-            refusal_preset: x64-release-d3d12
-            vulkan_sdk: false
-            probes: 'D3D12DestructionProbe D3D12PresentedSlotsProbe D3D12DescriptorQueryProbe D3D12DescriptorCountProbe'
           - preset: x64-debug-gl
             software_device: llvmpipe
             d3d_software_test: false

@@ -26,7 +26,7 @@ target_link_libraries(LabradorBench PRIVATE
 #
 # One of the two always compiles, never both. Unlike RenderPixelTests, whose
 # absence shows up as a missing ctest entry, this one would be a silently
-# shorter table - so the other four configurations get a file whose whole job
+# shorter table - so the other three configurations get a file whose whole job
 # is to say the case is elsewhere.
 if(LABRADOR_RENDER_BACKEND STREQUAL "null")
     target_sources(LabradorBench PRIVATE fanout_bench_null.cpp)
@@ -78,86 +78,4 @@ if(WIN32)
     # from a private copy beside this executable.
     linesweeper_add_content_copy(linesweeper_frame_bench_content
         LineSweeperFrameBench)
-
-    if(LABRADOR_RENDER_BACKEND STREQUAL "d3d12")
-        # Optional investigation tools, outside ALL and ctest. Timing links the
-        # ordinary engine; the separate census replaces only renderer.cpp with
-        # an instrumented wrapper and runs the real frame-benchmark workload
-        # through measure_frames (linesweeper_frame_bench.h) with its own main.
-        # Its timings are explicitly labelled as instrumented, not acceptance.
-        add_executable(D3D12DescriptorQueryProbe EXCLUDE_FROM_ALL
-            d3d12_descriptor_query_probe.cpp
-            "${CMAKE_CURRENT_SOURCE_DIR}/../tests/render/win32/test_window.cpp"
-        )
-        target_link_libraries(D3D12DescriptorQueryProbe PRIVATE
-            LabradorEngine labrador_settings
-        )
-        add_executable(D3D12DescriptorCountProbe EXCLUDE_FROM_ALL
-            d3d12_descriptor_count_main.cpp
-            d3d12_descriptor_count_renderer.cpp
-            frame_pacer.cpp
-            frame_statistics.cpp
-            linesweeper_frame_bench.cpp
-            linesweeper_frame_result.cpp
-            "${CMAKE_CURRENT_SOURCE_DIR}/../samples/linesweeper/presentation/board_view.cpp"
-            "${CMAKE_CURRENT_SOURCE_DIR}/../samples/linesweeper/presentation/particles.cpp"
-            "${CMAKE_CURRENT_SOURCE_DIR}/../samples/linesweeper/presentation/top_out_banner.cpp"
-            "${CMAKE_CURRENT_SOURCE_DIR}/../samples/linesweeper/web/pacing_fixture.cpp"
-        )
-        target_link_libraries(D3D12DescriptorCountProbe PRIVATE
-            LineSweeperRules LabradorEngine labrador_settings
-        )
-        labrador_apply_d3d_software_test(D3D12DescriptorCountProbe)
-        target_include_directories(D3D12DescriptorCountProbe SYSTEM PRIVATE
-            "${CMAKE_CURRENT_SOURCE_DIR}/../external/rapidjson/include"
-        )
-        add_dependencies(D3D12DescriptorCountProbe
-            LabradorEngine linesweeper_frame_bench_content
-        )
-        # The probes print these digests as the provenance of the source they
-        # measured, and the preload check below reads renderer.cpp's includes.
-        # Both run at configure time, so each file read is a configure
-        # dependency: an edit reconfigures before the probe rebuilds, rather
-        # than compiling new code beside an old digest or a stale preload.
-        set(descriptor_renderer_source
-            "${CMAKE_CURRENT_SOURCE_DIR}/../engine/render/d3d12/renderer.cpp")
-        set(descriptor_device_source
-            "${CMAKE_CURRENT_SOURCE_DIR}/../engine/render/d3d12/device_resources.cpp")
-        set(descriptor_preload_source
-            "${CMAKE_CURRENT_SOURCE_DIR}/d3d12_descriptor_count_renderer.cpp")
-        cmake_path(NORMAL_PATH descriptor_renderer_source)
-        cmake_path(NORMAL_PATH descriptor_device_source)
-        cmake_path(NORMAL_PATH descriptor_preload_source)
-        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-            "${descriptor_renderer_source}" "${descriptor_device_source}"
-            "${descriptor_preload_source}")
-
-        # The renderer wrapper preloads renderer.cpp's headers before its
-        # instrumenting macros; a header renderer.cpp gains without a matching
-        # preload would be first included with its names rewritten.
-        file(STRINGS "${descriptor_renderer_source}"
-            descriptor_renderer_includes REGEX "^#include ")
-        file(STRINGS "${descriptor_preload_source}"
-            descriptor_preload_includes REGEX "^#include ")
-        list(TRANSFORM descriptor_renderer_includes STRIP)
-        list(TRANSFORM descriptor_preload_includes STRIP)
-        foreach(descriptor_include IN LISTS descriptor_renderer_includes)
-            if(NOT descriptor_include IN_LIST descriptor_preload_includes)
-                message(FATAL_ERROR "bench/d3d12_descriptor_count_renderer.cpp "
-                    "does not preload '${descriptor_include}', which "
-                    "engine/render/d3d12/renderer.cpp includes. Add it above "
-                    "the instrumenting macros.")
-            endif()
-        endforeach()
-        file(SHA256 "${descriptor_renderer_source}" descriptor_renderer_sha256)
-        file(SHA256 "${descriptor_device_source}" descriptor_device_sha256)
-        foreach(descriptor_probe IN ITEMS
-                D3D12DescriptorQueryProbe D3D12DescriptorCountProbe)
-            target_compile_definitions(${descriptor_probe} PRIVATE
-                LABRADOR_DESCRIPTOR_SOURCE_REVISION="${LABRADOR_SOURCE_REVISION}"
-                LABRADOR_DESCRIPTOR_RENDERER_SHA256="${descriptor_renderer_sha256}"
-                LABRADOR_DESCRIPTOR_DEVICE_SHA256="${descriptor_device_sha256}"
-            )
-        endforeach()
-    endif()
 endif()
