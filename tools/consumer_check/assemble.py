@@ -33,6 +33,38 @@ ENGINE = Path("external/labrador")
 SAMPLE = PurePosixPath("samples/minimal")
 INCLUDE_FROM = '#include "samples/minimal/'
 INCLUDE_TO = '#include "game/'
+ENGINE_ROOT_FILES = frozenset({
+    "CMakeLists.txt",
+    "LICENSE",
+    "NOTICE",
+    "CHANGES.md",
+    "vcpkg.json",
+    "samples/minimal/README.md",
+    "samples/minimal/game_icon.rc",
+    "samples/minimal/dpi_aware.manifest",
+    "samples/audio/source/ping.wav",
+    "samples/audio/content/sounds/tones.json",
+    "samples/audio/content/sounds/tones.xwb",
+    "tools/grid_sheet.py",
+    "tools/input_drive/hold_key.ps1",
+    "tools/web_bundle/Microsoft-LICENSE.txt",
+    "tools/consumer_check/save_fixture.py",
+    "website/src/walkthrough/game-CMakeLists.txt",
+    "website/acceptance/server.mjs",
+    "website/scripts/snapshot-source.mjs",
+    "tests/render/web/run_page.mjs",
+    "tests/render/web/devtools.mjs",
+    "tests/render/web/page_harness.mjs",
+    "tests/render/web/sample_key.mjs",
+    "tests/render/web/webgl_extension.mjs",
+})
+ENGINE_DIR_PREFIXES = (
+    "cmake/",
+    "engine/",
+    "external/rapidjson/",
+    "samples/components/",
+    "tools/save_check/",
+)
 
 # Walkthrough file -> where the page puts it (website/src/walkthrough/README.md).
 WALKTHROUGH = PurePosixPath("website/src/walkthrough")
@@ -80,8 +112,20 @@ def tree_files(engine: Path) -> list[Path]:
     return sorted({Path(name) for name in git_local.tree_files(engine) if (engine / name).is_file()})
 
 
+def engine_package_files(engine: Path, files: list[Path] | None = None) -> list[Path]:
+    """The subset of the engine tree a consumer project needs under external/labrador/."""
+    if files is None:
+        files = tree_files(engine)
+    selected: list[Path] = []
+    for relative in files:
+        posix = relative.as_posix()
+        if posix in ENGINE_ROOT_FILES or posix.startswith(ENGINE_DIR_PREFIXES):
+            selected.append(relative)
+    return selected
+
+
 def copy_engine(engine: Path, destination: Path) -> None:
-    files = tree_files(engine)
+    files = engine_package_files(engine)
     for relative in files:
         target = destination / relative
         target.parent.mkdir(parents=True, exist_ok=True)

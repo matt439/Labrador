@@ -320,8 +320,12 @@ class PlanTests(unittest.TestCase):
         self.assertEqual({name for name in index if name.startswith("x64-")}, {"x64-debug", "x64-release"})
         for name in ("x64-debug", "x64-release"):
             self.assertEqual(planner.configure_preset(index, name)["condition"], planner.NATIVE_HOST_CONDITION)
+        expected_emsdk_condition = {"type": "notEquals", "lhs": "$env{EMSDK}", "rhs": ""}
+        self.assertEqual(index["wasm-base"].get("condition"), expected_emsdk_condition)
+        self.assertNotIn("hostSystemName", json.dumps(index["wasm-base"].get("condition")))
         for name in ("wasm-debug", "wasm-release"):
-            self.assertNotIn("condition", planner.configure_preset(index, name))
+            self.assertEqual(index[name].get("inherits"), "wasm-base")
+            self.assertNotIn("condition", index[name])
 
     def test_missing_native_gate_and_release_overrides_fail_before_forming_a_plan(self):
         original = (self.root / "CMakePresets.json").read_bytes()

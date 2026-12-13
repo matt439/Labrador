@@ -105,6 +105,11 @@ this page runs in the x64 Native Tools Command Prompt, one box at a time, in ord
 
    The prompt ends `C:\dev\mygame>`. Every later command runs in this folder.
 
+   **Shortcut from any prompt:** If you want to configure, build, test and run without opening
+   the x64 Native Tools Command Prompt, the starter includes `build.cmd`, `test.cmd` and
+   `play.cmd` (see [Optional commands from an ordinary prompt](#optional-commands-from-an-ordinary-prompt)
+   below). The explicit `cmake` and `ctest` steps below show what each step does.
+
 5. **Configure the build:**
 
    Configure prepares the build: it checks the tools, obtains the libraries the project
@@ -282,10 +287,12 @@ sample.
 The guides that add a source file to the game say to list it in `game\CMakeLists.txt`, the one
 under `game`, not the one beside `CMakePresets.json`.
 
-There is also a look-alike `external\labrador\samples\minimal\` inside the engine tree. Follow
-game guides in `game\`, for example `game\states\hello_state.cpp`. `game\README.md` is a concise
-map of your game's files and targets with `MyGame` names; the full original template README and
-its change list stay at `external\labrador\samples\minimal\README.md`.
+`external\labrador\` holds the engine package (`engine/`, `cmake/`, `vcpkg.json`, `CHANGES.md`,
+notices, copyable components/assets and consumer helper scripts) without the full repository's
+docs, tests or sample games. Follow game guides in `game\`, for example
+`game\states\hello_state.cpp`. `game\README.md` is a concise map of your game's files and targets
+with `MyGame` names; the full original template README and its change list stay at
+`external\labrador\samples\minimal\README.md`.
 
 [Start your own project](/docs/get-started/your-project/) explains each of these files, since
 it makes them one at a time. Everything you change is in `game`. Leave `external\labrador` as

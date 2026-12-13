@@ -35,7 +35,7 @@ set_tests_properties(MyGameSaveTests PROPERTIES TIMEOUT 60)
 """
 
 
-def prepare(project: Path) -> None:
+def prepare(project: Path, source_engine: Path | None = None) -> None:
     root = project / "CMakeLists.txt"
     original = root.read_text(encoding="utf-8")
     if original.count("add_subdirectory(game)") != 1:
@@ -45,7 +45,8 @@ def prepare(project: Path) -> None:
     destination = project / "game/save_example"
     if destination.exists():
         raise ValueError(f"Refusing to overwrite game-owned files at {destination}")
-    source = project / "external/labrador/tools/save_check"
+    engine_root = source_engine if source_engine is not None else project / "external/labrador"
+    source = engine_root / "tools/save_check"
     contents = {}
     for name in FILES:
         data = (source / name).read_bytes()
@@ -61,8 +62,11 @@ def prepare(project: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
+    parser.add_argument("--source", type=Path, default=None,
+                        help="Labrador repository root holding tools/save_check/ (default: project/external/labrador)")
     options = parser.parse_args()
-    prepare(options.project.resolve())
+    source_engine = options.source.resolve() if options.source is not None else None
+    prepare(options.project.resolve(), source_engine)
     print("Added game/save_example and MyGameSaveTests; no user save was opened.")
     return 0
 

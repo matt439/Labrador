@@ -59,6 +59,21 @@ class SaveFixtureTests(unittest.TestCase):
                 fixture.prepare(root)
             self.assertEqual(marker.read_text(), "reader data")
 
+    def test_explicit_source_engine_works_when_starter_prunes_tools(self):
+        with tempfile.TemporaryDirectory() as name:
+            base = Path(name)
+            project = base / "mygame"
+            engine = base / "repo"
+            (project / "game").mkdir(parents=True)
+            (project / "CMakeLists.txt").write_text("add_subdirectory(game)\n")
+            source = engine / "tools/save_check"
+            source.mkdir(parents=True)
+            for filename in fixture.FILES:
+                (source / filename).write_text('#include "tools/save_check/recovery_settings.h"\n')
+            fixture.prepare(project, source_engine=engine)
+            copied = project / "game/save_example/recovery_settings.cpp"
+            self.assertIn('#include "game/save_example/recovery_settings.h"', copied.read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

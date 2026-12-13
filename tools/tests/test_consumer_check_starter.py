@@ -166,12 +166,16 @@ class StarterZipTests(unittest.TestCase):
             self.assertEqual({name.split("/")[0] for name in names}, {"mygame"})
             engine = sorted(name[len("mygame/external/labrador/"):] for name in names
                             if name.startswith("mygame/external/labrador/"))
-            self.assertEqual(engine, sorted(FIXTURE))
+            expected_engine = sorted(
+                name for name in FIXTURE
+                if name in assemble.ENGINE_ROOT_FILES or name.startswith(assemble.ENGINE_DIR_PREFIXES)
+            )
+            self.assertEqual(engine, expected_engine)
             self.assertNotIn("mygame/external/labrador/out/build.log", names)
+            self.assertNotIn("mygame/external/labrador/samples/minimal/main.cpp", names)
+            self.assertNotIn("mygame/external/labrador/website/src/walkthrough/game-README.md", names)
             self.assertIn("mygame/README.txt", names)
             self.assertEqual(archive.read("mygame/game/main.cpp").splitlines()[0], b'#include "game/states/hello.h"')
-            self.assertEqual(archive.read("mygame/external/labrador/samples/minimal/main.cpp"),
-                             FIXTURE["samples/minimal/main.cpp"])
             self.assertEqual(archive.read("mygame/external/labrador/samples/minimal/README.md"),
                              FIXTURE["samples/minimal/README.md"])
             self.assertEqual(archive.read("mygame/game/README.md"),
@@ -191,6 +195,7 @@ class StarterZipTests(unittest.TestCase):
         with zipfile.ZipFile(self.write("release.zip", "v0.3.0")) as archive:
             text = archive.read("mygame/README.txt").decode("ascii")
         self.assertIn("Labrador version: v0.3.0\r\n", text)
+        self.assertIn("    build.cmd\r\n", text)
         self.assertIn(r"game\states\hello_state.cpp", text)
         self.assertIn(r"external\labrador\samples\minimal\README.md", text)
         self.assertIn("    https://labradorengine.com/versions/v0.3.0/docs/get-started/\r\n", text)
