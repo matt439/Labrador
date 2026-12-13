@@ -312,3 +312,14 @@ TEST_CASE("set_text with the same string keeps text and bounds unchanged")
 	CHECK(label.text() == L"ABAB");
 	CHECK(label.bounds().width > before.width);
 }
+
+TEST_CASE("Label accepts UTF-8 string_view on construction and set_text")
+{
+	Content content;
+	Label label("AB", "font", Vector2F(10.0f, 20.0f),
+		&content.resources, labrador::Colour::white);
+	CHECK(label.text() == L"AB");
+
+	label.set_text("BA");
+	CHECK(label.text() == L"BA");
+}

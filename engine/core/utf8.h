@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
+#include <string_view>
 
 namespace labrador
 {
@@ -12,4 +14,10 @@ namespace labrador
 	// The keyboard's typed text and render/text_encoding.h's narrowing share
 	// this one encoder, so the two cannot disagree about a byte.
 	void append_utf8(std::string& text, char32_t code_point);
+
+	// Decodes one UTF-8 code point starting at `utf8[index]` and advances
+	// `index` past the consumed sequence (at least one byte when
+	// `index < utf8.size()`). Ill-formed sequences yield U+FFFD following the
+	// maximal-subpart boundaries shared with render/text_encoding.h's widen().
+	char32_t next_utf8_code_point(std::string_view utf8, std::size_t& index);
 }

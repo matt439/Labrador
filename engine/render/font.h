@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/utf8.h"
 #include "engine/math/rectanglei.h"
 #include "engine/math/vector2f.h"
 #include "engine/render/renderer.h"
@@ -131,8 +132,10 @@ namespace labrador
 		void set_stand_in(char32_t character);
 
 		// The unscaled extent of `text`: the width of the longest line, and the
-		// bottom of the lowest one.
+		// bottom of the lowest one. Both wide and zero-allocation UTF-8 views
+		// use the same glyph walk.
 		Vector2F measure(std::wstring_view text) const;
+		Vector2F measure(std::string_view utf8) const;
 
 		// An owned copy with selected U+0020 spaces replaced by LF so each line
 		// fits width under measure(), except a word with no space that is wider
@@ -147,10 +150,11 @@ namespace labrador
 		// Glyph lookup uses drawn()'s stand-in or throw behavior, as measure does.
 		// Recompute when text, font or width changes, rather than every frame.
 		std::wstring wrap(std::wstring_view text, float width) const;
+		std::string wrap(std::string_view utf8, float width) const;
 
-		// Where the first character with no glyph of its own is, or
-		// std::wstring_view::npos. Per UTF-16 unit, so a character outside the
-		// basic plane is two and reports at the first of them.
+		// Where the first character with no glyph of its own is, or npos.
+		// The wide overload reports the UTF-16 unit index; the UTF-8 overload
+		// reports the starting byte index of the unrenderable code point.
 		//
 		// LAYOUT CONTROLS ARE NOT LOOKED UP, HERE OR ANYWHERE. No atlas holds
 		// a glyph for U+000A, because the walk below answers a line feed
@@ -159,6 +163,7 @@ namespace labrador
 		// caller asking "will this string draw" about text it has laid out in
 		// two lines wants "yes", which is also the truth.
 		size_t first_unrenderable(std::wstring_view text) const;
+		size_t first_unrenderable(std::string_view utf8) const;
 
 		// The pen walk measure() above and every draw_text share. first_
 		// unrenderable does not: it walks the string against the glyph table
@@ -185,6 +190,22 @@ namespace labrador
 			{
 				const char32_t character =
 					static_cast<char32_t>(text[i]);
+				this->walk_glyph(character, x, y, action);
+			}
+		}
+
+		// Zero-allocation UTF-8 overload: decodes each UTF-8 sequence directly
+		// to char32_t via next_utf8_code_point() without widening to wstring.
+		template <typename Action>
+		void for_each_glyph(std::string_view utf8, Action action) const
+		{
+			float x = 0.0f;
+			float y = 0.0f;
+			std::size_t index = 0;
+
+			while (index < utf8.size())
+			{
+				const char32_t character = next_utf8_code_point(utf8, index);
 				this->walk_glyph(character, x, y, action);
 			}
 		}

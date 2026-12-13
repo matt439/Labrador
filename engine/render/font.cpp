@@ -134,6 +134,36 @@ namespace labrador
 		return extent;
 	}
 
+	Vector2F Font::measure(std::string_view utf8) const
+	{
+		Vector2F extent = Vector2F::zero;
+
+		this->for_each_glyph(utf8,
+			[&extent, this](const Glyph& glyph, const Vector2F& pen)
+			{
+				const float width = static_cast<float>(glyph.subrect.width);
+				float height = static_cast<float>(glyph.subrect.height) +
+					glyph.y_offset;
+				height = is_blank(glyph.character)
+					? this->line_spacing_
+					: (height > this->line_spacing_ ? height
+						: this->line_spacing_);
+
+				const float right = pen.x + width;
+				const float bottom = pen.y + height;
+				if (right > extent.x)
+				{
+					extent.x = right;
+				}
+				if (bottom > extent.y)
+				{
+					extent.y = bottom;
+				}
+			});
+
+		return extent;
+	}
+
 	std::wstring Font::wrap(std::wstring_view text, float width) const
 	{
 		if (!std::isfinite(width) || width <= 0.0f)
@@ -193,6 +223,61 @@ namespace labrador
 		return wrapped;
 	}
 
+	std::string Font::wrap(std::string_view utf8, float width) const
+	{
+		if (!std::isfinite(width) || width <= 0.0f)
+		{
+			throw std::invalid_argument(
+				"Text wrap width must be finite and greater than zero.");
+		}
+
+		std::string wrapped(utf8);
+		float x = 0.0f;
+		float y = 0.0f;
+		float line_right = 0.0f;
+		size_t last_space = std::string_view::npos;
+		size_t index = 0;
+		auto measure_right = [&line_right](const Glyph& glyph,
+			const Vector2F& pen)
+			{
+				const float right = pen.x +
+					static_cast<float>(glyph.subrect.width);
+				if (right > line_right)
+				{
+					line_right = right;
+				}
+			};
+
+		while (index < wrapped.size())
+		{
+			const size_t char_start = index;
+			const char32_t character = next_utf8_code_point(wrapped, index);
+			if (character == U' ')
+			{
+				last_space = char_start;
+			}
+			this->walk_glyph(character, x, y, measure_right);
+
+			if (character == U'\n')
+			{
+				x = 0.0f;
+				y = 0.0f;
+				line_right = 0.0f;
+				last_space = std::string_view::npos;
+			}
+			else if (line_right > width && last_space != std::string_view::npos)
+			{
+				wrapped[last_space] = '\n';
+				index = last_space + 1;
+				x = 0.0f;
+				y = 0.0f;
+				line_right = 0.0f;
+				last_space = std::string_view::npos;
+			}
+		}
+		return wrapped;
+	}
+
 	size_t Font::first_unrenderable(std::wstring_view text) const
 	{
 		for (size_t i = 0; i < text.size(); i++)
@@ -210,5 +295,24 @@ namespace labrador
 			}
 		}
 		return std::wstring_view::npos;
+	}
+
+	size_t Font::first_unrenderable(std::string_view utf8) const
+	{
+		size_t index = 0;
+		while (index < utf8.size())
+		{
+			const size_t char_start = index;
+			const char32_t character = next_utf8_code_point(utf8, index);
+			if (is_layout_control(character))
+			{
+				continue;
+			}
+			if (this->find(character) == nullptr)
+			{
+				return char_start;
+			}
+		}
+		return std::string_view::npos;
 	}
 }

@@ -381,6 +381,27 @@ namespace labrador
 			scale, rotation, origin);
 	}
 
+	void DrawList::draw_text(FontHandle font,
+		std::string_view text,
+		const Vector2F& position,
+		const Colour& tint,
+		float scale,
+		float rotation,
+		const Vector2F& origin,
+		float layer_depth)
+	{
+		std::ignore = layer_depth;
+
+		const RenderResources& resources = *this->view_->owner->resources;
+		const Font& the_font = *resources.font(font);
+		const GlTexture& atlas = *resources.impl()->texture(the_font.atlas());
+
+		const ResolvedTexture<const GlTexture&> resolved{
+			atlas, atlas.size() };
+		record_text(*this->view_, the_font, resolved, text, position, tint,
+			scale, rotation, origin);
+	}
+
 	// --- Renderer::Impl ------------------------------------------------------
 	//
 	// The members a context has nothing to do with. The ones it does - the

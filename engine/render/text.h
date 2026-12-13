@@ -5,6 +5,7 @@
 #include "engine/math/vector2f.h"
 
 #include <string>
+#include <string_view>
 
 namespace labrador
 {
@@ -34,6 +35,16 @@ namespace labrador
 			const Vector2F& origin = Vector2F::zero,
 			float layer_depth = 0.0f);
 
+		Text(std::string_view utf8_text,
+			const std::string& font_name,
+			const Vector2F& position,
+			RenderResources* render_resources,
+			const Colour& colour = Colour::white,
+			float scale = 1.0f,
+			float rotation = 0.0f,
+			const Vector2F& origin = Vector2F::zero,
+			float layer_depth = 0.0f);
+
 		// What the string says and what colour it is drawn in, readable by
 		// anyone who can set them. A widget built from text - a settings row
 		// whose value changes, a focus group's paint - has to be checkable
@@ -43,6 +54,7 @@ namespace labrador
 		using DrawObject::colour;
 
 		void set_text(const std::wstring& text) override;
+		void set_text(std::string_view utf8_text);
 		void set_colour(const Colour& colour) override;
 		void set_scale(float scale) override;
 		void set_position(const Vector2F& position) override;

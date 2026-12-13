@@ -144,6 +144,27 @@ namespace labrador
 			scale, rotation, origin);
 	}
 
+	void DrawList::draw_text(FontHandle font,
+		std::string_view text,
+		const Vector2F& position,
+		const Colour& tint,
+		float scale,
+		float rotation,
+		const Vector2F& origin,
+		float layer_depth)
+	{
+		std::ignore = layer_depth;
+
+		const RenderResources& resources = *this->view_->owner->resources;
+		const Font& the_font = *resources.font(font);
+		const TextureHandle atlas = the_font.atlas();
+		const Vector2F atlas_size = resources.impl()->texture(atlas)->size();
+
+		const ResolvedTexture<TextureHandle> resolved{ atlas, atlas_size };
+		record_text(*this->view_, the_font, resolved, text, position, tint,
+			scale, rotation, origin);
+	}
+
 	// --- Renderer ------------------------------------------------------------
 
 	Renderer::Renderer() : impl_(std::make_unique<Impl>())
