@@ -89,6 +89,11 @@ namespace labrador
 		struct Voice;
 		using VoiceHandle = Handle<Voice>;
 
+		// A streamed Ogg Vorbis music track, decoded incrementally as update()
+		// runs rather than decoded into RAM at load time.
+		struct Stream;
+		using StreamHandle = Handle<Stream>;
+
 		AudioDevice();
 		~AudioDevice();
 
@@ -174,6 +179,27 @@ namespace labrador
 		void set_voice_pan(VoiceHandle voice, float pan) const;
 		SoundState voice_state(VoiceHandle voice) const;
 		bool is_voice_looping(VoiceHandle voice) const;
+
+		// Load-time. Opens an Ogg Vorbis file at UTF-8 `path` for incremental
+		// streaming. Throws std::out_of_range naming `path` if the file does
+		// not exist, and std::runtime_error naming `path` if it cannot be
+		// opened, decoded, or has unsupported channel count / sample rate.
+		StreamHandle open_music_stream(const std::string& path);
+
+		// Stream playback verbs. Levels arrive clamped in [0, 1]. Throws
+		// std::out_of_range for an invalid handle.
+		//
+		// play_stream starts from the beginning when stopped, resumes when
+		// paused, and updates volume when already playing. stop_stream stops
+		// immediately and rewinds to the start. AudioDevice::update() refills
+		// active streams each frame on desktop and browser backends.
+		void play_stream(StreamHandle stream, bool loop, float volume) const;
+		void stop_stream(StreamHandle stream) const;
+		void pause_stream(StreamHandle stream) const;
+		void resume_stream(StreamHandle stream) const;
+		void set_stream_volume(StreamHandle stream, float volume) const;
+		SoundState stream_state(StreamHandle stream) const;
+		bool is_stream_looping(StreamHandle stream) const;
 
 		// The shell's three, and the whole of what app/ knows about audio.
 		//

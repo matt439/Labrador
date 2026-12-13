@@ -5,6 +5,8 @@
 labrador_add_test_suite(AudioTests
     SOURCES
         audio_resources_tests.cpp
+        music_stream_tests.cpp
+        ogg_vorbis_tests.cpp
         sound_bank_tests.cpp
         wave_tables_tests.cpp
         wave_data_tests.cpp
@@ -39,6 +41,7 @@ add_custom_command(TARGET audio_test_content POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/content/ping_adpcm.xwb"
         "${CMAKE_CURRENT_SOURCE_DIR}/content/loop_region.xwb"
+        "${CMAKE_CURRENT_SOURCE_DIR}/content/tone.ogg"
         "${PROJECT_SOURCE_DIR}/samples/audio/content/sounds/tones.xwb"
         "${PROJECT_SOURCE_DIR}/samples/audio/source/ping.wav"
         "${PROJECT_SOURCE_DIR}/samples/audio/source/chime.wav"

@@ -378,3 +378,74 @@ TEST_CASE("SDL3 AudioDevice opens XWB and memory banks and reports missing conta
 	device.stop_voice(mem_voice, true);
 	CHECK(device.voice_state(mem_voice) == SoundState::stopped);
 }
+
+TEST_CASE("SoftwareMixer mixes ring-buffered music streams, respects pause/stop, and drains EOF")
+{
+	detail::SoftwareMixer mixer;
+	const int stream = mixer.add_stream(8);
+	CHECK(mixer.stream_state(stream) == SoundState::stopped);
+
+	mixer.play_stream(stream, false, 0.5f);
+	const std::uint64_t gen = mixer.stream_generation(stream);
+	CHECK(mixer.stream_state(stream) == SoundState::playing);
+	CHECK(mixer.stream_writable_frames(stream) == 8);
+
+	const float samples[8] = {
+		0.4f, 0.8f,
+		0.6f, 0.2f,
+		0.2f, 0.4f,
+		0.8f, 0.6f
+	};
+	// Stale generation is silently discarded.
+	mixer.push_stream_frames(stream, samples, 4, false, gen + 99u);
+	CHECK(mixer.stream_writable_frames(stream) == 8);
+
+	// Matching generation writes 4 stereo frames and marks EOF.
+	mixer.push_stream_frames(stream, samples, 4, true, gen);
+	CHECK(mixer.stream_writable_frames(stream) == 4);
+
+	float out[4] = {};
+	mixer.mix(out, 2);
+	CHECK(out[0] == doctest::Approx(0.2f));
+	CHECK(out[1] == doctest::Approx(0.4f));
+	CHECK(out[2] == doctest::Approx(0.3f));
+	CHECK(out[3] == doctest::Approx(0.1f));
+	CHECK(mixer.stream_state(stream) == SoundState::playing);
+
+	mixer.pause_stream(stream);
+	mixer.mix(out, 2);
+	CHECK(out[0] == doctest::Approx(0.0f));
+	CHECK(mixer.stream_state(stream) == SoundState::paused);
+
+	mixer.resume_stream(stream);
+	mixer.set_stream_volume(stream, 1.0f);
+	mixer.mix(out, 2);
+	CHECK(out[0] == doctest::Approx(0.2f));
+	CHECK(out[1] == doctest::Approx(0.4f));
+	CHECK(out[2] == doctest::Approx(0.8f));
+	CHECK(out[3] == doctest::Approx(0.6f));
+	// Ring drained after EOF -> auto-stopped.
+	CHECK(mixer.stream_state(stream) == SoundState::stopped);
+}
+
+TEST_CASE("SDL3 AudioDevice opens and pumps streamed Ogg Vorbis music")
+{
+	AudioDevice device;
+	const AudioDevice::StreamHandle music =
+		device.open_music_stream("./content/tone.ogg");
+	CHECK(device.stream_state(music) == SoundState::stopped);
+
+	device.play_stream(music, true, 0.0f);
+	CHECK(device.stream_state(music) == SoundState::playing);
+	CHECK(device.is_stream_looping(music));
+	device.update();
+	CHECK(device.stream_state(music) == SoundState::playing);
+
+	device.pause_stream(music);
+	CHECK(device.stream_state(music) == SoundState::paused);
+	device.resume_stream(music);
+	CHECK(device.stream_state(music) == SoundState::playing);
+	device.stop_stream(music);
+	CHECK(device.stream_state(music) == SoundState::stopped);
+	CHECK_FALSE(device.is_stream_looping(music));
+}

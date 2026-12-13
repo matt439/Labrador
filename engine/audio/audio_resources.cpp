@@ -68,6 +68,54 @@ namespace labrador
 		this->sound_banks_.release(sound_bank);
 	}
 
+	AudioResources::MusicHandle AudioResources::resolve_music(
+		const std::string& music_name) const
+	{
+		return this->music_streams_.resolve(music_name);
+	}
+
+	MusicStream* AudioResources::music(MusicHandle music) const
+	{
+		return this->music_streams_.get(music);
+	}
+
+	MusicStream* AudioResources::music(const std::string& music_name) const
+	{
+		return this->music_streams_.get(music_name);
+	}
+
+	void AudioResources::add_music(const std::string& music_name,
+		std::unique_ptr<MusicStream> music)
+	{
+		if (music != nullptr)
+		{
+			music->group_volumes_ = this->group_volumes_.get();
+		}
+		const bool append_order = std::find(this->music_order_.begin(),
+			this->music_order_.end(), music_name) == this->music_order_.end();
+		if (append_order)
+		{
+			this->music_order_.push_back(music_name);
+		}
+		try
+		{
+			this->music_streams_.add(music_name, std::move(music));
+		}
+		catch (...)
+		{
+			if (append_order)
+			{
+				this->music_order_.pop_back();
+			}
+			throw;
+		}
+	}
+
+	void AudioResources::release_music(MusicHandle music)
+	{
+		this->music_streams_.release(music);
+	}
+
 	AudioResources::SoundGroupHandle AudioResources::add_sound_group(
 		const std::string& group_name)
 	{
@@ -123,6 +171,13 @@ namespace labrador
 			if (this->sound_banks_.contains(bank))
 			{
 				this->sound_banks_.get(bank)->apply_group_volume(group);
+			}
+		}
+		for (const std::string& track : this->music_order_)
+		{
+			if (this->music_streams_.contains(track))
+			{
+				this->music_streams_.get(track)->apply_group_volume(group);
 			}
 		}
 	}

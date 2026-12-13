@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/audio/music_stream.h"
 #include "engine/audio/sound_bank.h"
 #include "engine/audio/sound_group.h"
 #include "engine/core/registry.h"
@@ -20,6 +21,7 @@ namespace labrador
 	{
 	public:
 		using SoundBankHandle = Handle<SoundBank>;
+		using MusicHandle = Handle<MusicStream>;
 		using SoundGroupHandle = labrador::SoundGroupHandle;
 
 		// A single-wave asset resolved to its bank pointer and wave handle.
@@ -79,6 +81,14 @@ namespace labrador
 		// effects on the bank before releasing it.
 		void release_sound_bank(SoundBankHandle sound_bank);
 
+		// Streamed Ogg Vorbis music tracks, managed by name like sound banks.
+		MusicHandle resolve_music(const std::string& music_name) const;
+		MusicStream* music(MusicHandle music) const;
+		MusicStream* music(const std::string& music_name) const;
+		void add_music(const std::string& music_name,
+			std::unique_ptr<MusicStream> music);
+		void release_music(MusicHandle music);
+
 		// SOUND GROUPS. A group is a volume a game sets once for many sounds -
 		// the music slider and the effects slider of a settings screen. A bank
 		// is told at load which of its waves and effects belong to which group
@@ -128,11 +138,13 @@ namespace labrador
 			std::make_unique<std::vector<float>>();
 
 		Registry<SoundBank> sound_banks_{ "SoundBank" };
+		Registry<MusicStream> music_streams_{ "MusicStream" };
 
 		// Every bank's name, in the order it was first added, so a group's
 		// volume can reach every bank: Registry has no iteration. A name rather
 		// than a pointer, because re-adding a name replaces the bank behind it.
 		std::vector<std::string> bank_order_;
+		std::vector<std::string> music_order_;
 
 		std::map<std::string, int> group_indices_;
 	};

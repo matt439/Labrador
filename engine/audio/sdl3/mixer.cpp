@@ -168,6 +168,140 @@ namespace labrador::detail
 		return this->voices_[static_cast<std::size_t>(voice_index)].looping;
 	}
 
+	int SoftwareMixer::add_stream(int ring_capacity_frames)
+	{
+		StreamSlot slot;
+		slot.capacity_frames = std::max(1, ring_capacity_frames);
+		slot.ring.assign(
+			static_cast<std::size_t>(slot.capacity_frames) *
+			static_cast<std::size_t>(mixer_channels), 0.0f);
+		this->streams_.push_back(std::move(slot));
+		return static_cast<int>(this->streams_.size()) - 1;
+	}
+
+	void SoftwareMixer::play_stream(int stream_index, bool loop, float volume)
+	{
+		StreamSlot& slot =
+			this->streams_[static_cast<std::size_t>(stream_index)];
+		slot.volume = volume;
+		if (slot.state == SoundState::paused)
+		{
+			slot.state = SoundState::playing;
+		}
+		else if (slot.state == SoundState::stopped)
+		{
+			slot.state = SoundState::playing;
+			slot.looping = loop;
+			slot.eof_reached = false;
+			slot.read_pos = 0;
+			slot.buffered_frames = 0;
+			slot.generation++;
+		}
+	}
+
+	void SoftwareMixer::stop_stream(int stream_index)
+	{
+		StreamSlot& slot =
+			this->streams_[static_cast<std::size_t>(stream_index)];
+		slot.state = SoundState::stopped;
+		slot.looping = false;
+		slot.eof_reached = false;
+		slot.read_pos = 0;
+		slot.buffered_frames = 0;
+		slot.generation++;
+	}
+
+	void SoftwareMixer::pause_stream(int stream_index)
+	{
+		StreamSlot& slot =
+			this->streams_[static_cast<std::size_t>(stream_index)];
+		if (slot.state == SoundState::playing)
+		{
+			slot.state = SoundState::paused;
+		}
+	}
+
+	void SoftwareMixer::resume_stream(int stream_index)
+	{
+		StreamSlot& slot =
+			this->streams_[static_cast<std::size_t>(stream_index)];
+		if (slot.state == SoundState::paused)
+		{
+			slot.state = SoundState::playing;
+		}
+	}
+
+	void SoftwareMixer::set_stream_volume(int stream_index, float volume)
+	{
+		this->streams_[static_cast<std::size_t>(stream_index)].volume = volume;
+	}
+
+	SoundState SoftwareMixer::stream_state(int stream_index) const
+	{
+		return this->streams_[static_cast<std::size_t>(stream_index)].state;
+	}
+
+	bool SoftwareMixer::is_stream_looping(int stream_index) const
+	{
+		return this->streams_[static_cast<std::size_t>(stream_index)].looping;
+	}
+
+	int SoftwareMixer::stream_writable_frames(int stream_index) const
+	{
+		const StreamSlot& slot =
+			this->streams_[static_cast<std::size_t>(stream_index)];
+		return slot.capacity_frames - slot.buffered_frames;
+	}
+
+	std::uint64_t SoftwareMixer::stream_generation(int stream_index) const
+	{
+		return this->streams_[static_cast<std::size_t>(stream_index)].generation;
+	}
+
+	void SoftwareMixer::push_stream_frames(int stream_index,
+		const float* interleaved_stereo, int frame_count, bool reached_eof,
+		std::uint64_t expected_generation)
+	{
+		StreamSlot& slot =
+			this->streams_[static_cast<std::size_t>(stream_index)];
+		if (slot.generation != expected_generation ||
+			slot.state == SoundState::stopped)
+		{
+			return;
+		}
+
+		const int writable = slot.capacity_frames - slot.buffered_frames;
+		const int to_write = std::min(std::max(0, frame_count), writable);
+		if (to_write > 0 && interleaved_stereo != nullptr)
+		{
+			int write_pos =
+				(slot.read_pos + slot.buffered_frames) % slot.capacity_frames;
+			for (int i = 0; i < to_write; ++i)
+			{
+				const std::size_t dst =
+					static_cast<std::size_t>(write_pos) * 2u;
+				const std::size_t src = static_cast<std::size_t>(i) * 2u;
+				slot.ring[dst] = interleaved_stereo[src];
+				slot.ring[dst + 1u] = interleaved_stereo[src + 1u];
+				write_pos++;
+				if (write_pos >= slot.capacity_frames)
+				{
+					write_pos = 0;
+				}
+			}
+			slot.buffered_frames += to_write;
+		}
+
+		if (reached_eof && !slot.looping)
+		{
+			slot.eof_reached = true;
+			if (slot.buffered_frames == 0)
+			{
+				slot.state = SoundState::stopped;
+			}
+		}
+	}
+
 	void SoftwareMixer::suspend()
 	{
 		this->suspended_ = true;
@@ -198,6 +332,15 @@ namespace labrador::detail
 			voice.state = SoundState::stopped;
 			voice.looping = false;
 			voice.cursor = 0.0;
+		}
+		for (StreamSlot& slot : this->streams_)
+		{
+			slot.state = SoundState::stopped;
+			slot.looping = false;
+			slot.eof_reached = false;
+			slot.read_pos = 0;
+			slot.buffered_frames = 0;
+			slot.generation++;
 		}
 	}
 
@@ -253,6 +396,36 @@ namespace labrador::detail
 			{
 				voice.state = SoundState::stopped;
 				voice.cursor = 0.0;
+			}
+		}
+
+		for (StreamSlot& slot : this->streams_)
+		{
+			if (slot.state != SoundState::playing)
+			{
+				continue;
+			}
+			const int frames_to_mix = std::min(output_frames,
+				slot.buffered_frames);
+			for (int i = 0; i < frames_to_mix; ++i)
+			{
+				const std::size_t src =
+					static_cast<std::size_t>(slot.read_pos) * 2u;
+				const std::size_t dst = static_cast<std::size_t>(i) * 2u;
+				interleaved_stereo[dst] += slot.ring[src] * slot.volume;
+				interleaved_stereo[dst + 1u] +=
+					slot.ring[src + 1u] * slot.volume;
+				slot.read_pos++;
+				if (slot.read_pos >= slot.capacity_frames)
+				{
+					slot.read_pos = 0;
+				}
+			}
+			slot.buffered_frames -= frames_to_mix;
+			if (slot.buffered_frames == 0 && slot.eof_reached)
+			{
+				slot.state = SoundState::stopped;
+				slot.eof_reached = false;
 			}
 		}
 

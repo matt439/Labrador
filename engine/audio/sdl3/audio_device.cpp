@@ -1,4 +1,5 @@
 #include "engine/audio/audio_device.h"
+#include "engine/audio/ogg_vorbis_stream.h"
 #include "engine/audio/sdl3/device_recovery.h"
 #include "engine/audio/sdl3/mixer.h"
 #include "engine/audio/wave_data.h"
@@ -10,6 +11,7 @@
 #include <SDL3/SDL_init.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <mutex>
@@ -65,12 +67,161 @@ namespace labrador
 
 	struct AudioDevice::Impl
 	{
+		struct StreamDecoder
+		{
+			detail::OggVorbisStream decoder;
+			int source_rate = detail::mixer_sample_rate;
+			double resample_phase = 0.0;
+			bool eof_reached = false;
+			std::mutex decode_mutex;
+		};
+
 		bool audio_initialized = false;
 		SDL_AudioStream* stream = nullptr;
 		mutable std::mutex mutex;
 		WaveTables tables;
 		detail::SoftwareMixer mixer;
+		std::vector<std::unique_ptr<StreamDecoder>> stream_decoders;
 		detail::DeviceRecovery recovery;
+
+		void check_stream(StreamHandle handle) const
+		{
+			if (!handle.valid() ||
+				static_cast<std::size_t>(handle.index()) >=
+					this->stream_decoders.size())
+			{
+				throw std::out_of_range(
+					"AudioDevice stream handle is out of range.");
+			}
+		}
+
+		void refill_stream(int index, std::uint64_t expected_generation)
+		{
+			StreamDecoder& entry =
+				*this->stream_decoders[static_cast<std::size_t>(index)];
+			const std::lock_guard<std::mutex> decode_lock(entry.decode_mutex);
+
+			int writable = 0;
+			bool looping = false;
+			{
+				const std::lock_guard<std::mutex> lock(this->mutex);
+				if (this->mixer.stream_state(index) != SoundState::playing ||
+					this->mixer.stream_generation(index) != expected_generation)
+				{
+					return;
+				}
+				writable = this->mixer.stream_writable_frames(index);
+				looping = this->mixer.is_stream_looping(index);
+			}
+
+			if (writable < 2048 || entry.eof_reached)
+			{
+				return;
+			}
+
+			constexpr int chunk_frames = 2048;
+			std::vector<float> decoded(
+				static_cast<std::size_t>(chunk_frames) * 2u, 0.0f);
+			std::vector<float> output;
+			output.reserve(static_cast<std::size_t>(writable) * 2u);
+
+			int produced = 0;
+			const double ratio = static_cast<double>(entry.source_rate) /
+				static_cast<double>(detail::mixer_sample_rate);
+
+			while (produced < writable && !entry.eof_reached)
+			{
+				const int want_out = std::min(writable - produced, chunk_frames);
+				if (entry.source_rate == detail::mixer_sample_rate)
+				{
+					int got = entry.decoder.read_interleaved_stereo_float(
+						decoded.data(), want_out);
+					if (got == 0)
+					{
+						if (looping)
+						{
+							entry.decoder.rewind();
+							got = entry.decoder.read_interleaved_stereo_float(
+								decoded.data(), want_out);
+							if (got == 0)
+							{
+								entry.eof_reached = true;
+								break;
+							}
+						}
+						else
+						{
+							entry.eof_reached = true;
+							break;
+						}
+					}
+					output.insert(output.end(), decoded.begin(),
+						decoded.begin() + static_cast<std::ptrdiff_t>(got) * 2);
+					produced += got;
+				}
+				else
+				{
+					const int want_src = std::max(2,
+						std::min(chunk_frames,
+							static_cast<int>(std::ceil(
+								static_cast<double>(want_out) * ratio)) + 2));
+					int got = entry.decoder.read_interleaved_stereo_float(
+						decoded.data(), want_src);
+					if (got == 0)
+					{
+						if (looping)
+						{
+							entry.decoder.rewind();
+							entry.resample_phase = 0.0;
+							got = entry.decoder.read_interleaved_stereo_float(
+								decoded.data(), want_src);
+							if (got == 0)
+							{
+								entry.eof_reached = true;
+								break;
+							}
+						}
+						else
+						{
+							entry.eof_reached = true;
+							break;
+						}
+					}
+
+					double pos = entry.resample_phase;
+					while (produced < writable &&
+						pos < static_cast<double>(got))
+					{
+						const int i0 = static_cast<int>(pos);
+						const int i1 = std::min(i0 + 1, got - 1);
+						const float frac =
+							static_cast<float>(pos - static_cast<double>(i0));
+						const std::size_t off0 =
+							static_cast<std::size_t>(i0) * 2u;
+						const std::size_t off1 =
+							static_cast<std::size_t>(i1) * 2u;
+						const float l = decoded[off0] +
+							(decoded[off1] - decoded[off0]) * frac;
+						const float r = decoded[off0 + 1u] +
+							(decoded[off1 + 1u] - decoded[off0 + 1u]) * frac;
+						output.push_back(l);
+						output.push_back(r);
+						produced++;
+						pos += ratio;
+					}
+					entry.resample_phase = pos - static_cast<double>(got);
+					if (entry.resample_phase < 0.0)
+					{
+						entry.resample_phase = 0.0;
+					}
+				}
+			}
+
+			const std::lock_guard<std::mutex> lock(this->mutex);
+			this->mixer.push_stream_frames(index,
+				output.empty() ? nullptr : output.data(), produced,
+				entry.eof_reached, expected_generation);
+		}
 
 		~Impl()
 		{
@@ -352,11 +503,127 @@ namespace labrador
 		return this->impl_->mixer.is_voice_looping(voice.index());
 	}
 
+	AudioDevice::StreamHandle AudioDevice::open_music_stream(
+		const std::string& path)
+	{
+		detail::OggVorbisStream decoded =
+			detail::OggVorbisStream::open_file(path);
+		auto entry = std::make_unique<Impl::StreamDecoder>();
+		entry->source_rate = decoded.sample_rate();
+		entry->decoder = std::move(decoded);
+
+		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
+		const int index = this->impl_->mixer.add_stream();
+		this->impl_->stream_decoders.push_back(std::move(entry));
+		return StreamHandle(index);
+	}
+
+	void AudioDevice::play_stream(StreamHandle stream, bool loop,
+		float volume) const
+	{
+		bool started_fresh = false;
+		std::uint64_t generation = 0;
+		{
+			const std::lock_guard<std::mutex> lock(this->impl_->mutex);
+			this->impl_->check_stream(stream);
+			started_fresh =
+				this->impl_->mixer.stream_state(stream.index()) ==
+					SoundState::stopped;
+			this->impl_->mixer.play_stream(stream.index(), loop, volume);
+			generation = this->impl_->mixer.stream_generation(stream.index());
+		}
+
+		if (started_fresh)
+		{
+			Impl::StreamDecoder& entry =
+				*this->impl_->stream_decoders[
+					static_cast<std::size_t>(stream.index())];
+			{
+				const std::lock_guard<std::mutex> decode_lock(
+					entry.decode_mutex);
+				entry.decoder.rewind();
+				entry.resample_phase = 0.0;
+				entry.eof_reached = false;
+			}
+			this->impl_->refill_stream(stream.index(), generation);
+		}
+	}
+
+	void AudioDevice::stop_stream(StreamHandle stream) const
+	{
+		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
+		this->impl_->check_stream(stream);
+		this->impl_->mixer.stop_stream(stream.index());
+	}
+
+	void AudioDevice::pause_stream(StreamHandle stream) const
+	{
+		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
+		this->impl_->check_stream(stream);
+		this->impl_->mixer.pause_stream(stream.index());
+	}
+
+	void AudioDevice::resume_stream(StreamHandle stream) const
+	{
+		std::uint64_t generation = 0;
+		{
+			const std::lock_guard<std::mutex> lock(this->impl_->mutex);
+			this->impl_->check_stream(stream);
+			this->impl_->mixer.resume_stream(stream.index());
+			generation = this->impl_->mixer.stream_generation(stream.index());
+		}
+		this->impl_->refill_stream(stream.index(), generation);
+	}
+
+	void AudioDevice::set_stream_volume(StreamHandle stream, float volume) const
+	{
+		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
+		this->impl_->check_stream(stream);
+		this->impl_->mixer.set_stream_volume(stream.index(), volume);
+	}
+
+	SoundState AudioDevice::stream_state(StreamHandle stream) const
+	{
+		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
+		this->impl_->check_stream(stream);
+		return this->impl_->mixer.stream_state(stream.index());
+	}
+
+	bool AudioDevice::is_stream_looping(StreamHandle stream) const
+	{
+		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
+		this->impl_->check_stream(stream);
+		return this->impl_->mixer.is_stream_looping(stream.index());
+	}
+
 	void AudioDevice::update()
 	{
 		SdlOutputAdapter adapter{ this->impl_.get() };
 		this->impl_->recovery.update(adapter,
 			detail::DeviceRecovery::Clock::now());
+
+		std::size_t stream_count = 0;
+		{
+			const std::lock_guard<std::mutex> lock(this->impl_->mutex);
+			stream_count = this->impl_->stream_decoders.size();
+		}
+		for (std::size_t i = 0; i < stream_count; ++i)
+		{
+			const int index = static_cast<int>(i);
+			bool playing = false;
+			std::uint64_t generation = 0;
+			{
+				const std::lock_guard<std::mutex> lock(this->impl_->mutex);
+				playing =
+					this->impl_->mixer.stream_state(index) ==
+						SoundState::playing;
+				generation = this->impl_->mixer.stream_generation(index);
+			}
+			if (playing)
+			{
+				this->impl_->refill_stream(index, generation);
+			}
+		}
 	}
 
 	void AudioDevice::suspend()

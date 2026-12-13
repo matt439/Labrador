@@ -18,6 +18,8 @@ add_library(LabradorEngine STATIC
     assets/sprite_sheet_loader.cpp
     assets/truetype_font_loader.cpp
     audio/audio_resources.cpp
+    audio/music_stream.cpp
+    audio/ogg_vorbis_stream.cpp
     audio/sound_bank.cpp
     audio/wave_data.cpp
     audio/wav_file.cpp
@@ -532,14 +534,11 @@ if(NOT Stb_INCLUDE_DIR)
 endif()
 
 add_library(LabradorStb STATIC
+    audio/stb_vorbis_impl.cpp
     render/stb_truetype_impl.cpp
 )
 target_include_directories(LabradorStb SYSTEM PRIVATE "${Stb_INCLUDE_DIR}")
 target_link_libraries(LabradorStb PRIVATE labrador_settings)
-target_compile_options(LabradorStb PRIVATE
-    $<$<CXX_COMPILER_ID:MSVC>:/W0 /WX- /sdl->
-    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-w -Wno-error>
-)
 
 target_include_directories(LabradorEngine SYSTEM PRIVATE "${Stb_INCLUDE_DIR}")
 

@@ -53,6 +53,20 @@ namespace labrador::detail
 		SoundState voice_state(int voice_index) const;
 		bool is_voice_looping(int voice_index) const;
 
+		int add_stream(int ring_capacity_frames = 24000);
+		void play_stream(int stream_index, bool loop, float volume);
+		void stop_stream(int stream_index);
+		void pause_stream(int stream_index);
+		void resume_stream(int stream_index);
+		void set_stream_volume(int stream_index, float volume);
+		SoundState stream_state(int stream_index) const;
+		bool is_stream_looping(int stream_index) const;
+		int stream_writable_frames(int stream_index) const;
+		std::uint64_t stream_generation(int stream_index) const;
+		void push_stream_frames(int stream_index,
+			const float* interleaved_stereo, int frame_count,
+			bool reached_eof, std::uint64_t expected_generation);
+
 		void suspend();
 		void resume();
 		bool suspended() const noexcept;
@@ -86,12 +100,26 @@ namespace labrador::detail
 			float pan = 0.0f;
 		};
 
+		struct StreamSlot
+		{
+			SoundState state = SoundState::stopped;
+			bool looping = false;
+			bool eof_reached = false;
+			float volume = 1.0f;
+			std::uint64_t generation = 0;
+			int capacity_frames = 0;
+			int read_pos = 0;
+			int buffered_frames = 0;
+			std::vector<float> ring;
+		};
+
 		void mix_source(const MixerWave& wave, double& cursor, bool looping,
 			float volume, float pitch, float pan, float* interleaved_stereo,
 			int output_frames, bool& finished) const;
 
 		std::vector<MixerBank> banks_;
 		std::vector<Voice> voices_;
+		std::vector<StreamSlot> streams_;
 		std::array<OneShot, max_one_shots> one_shots_ = {};
 		std::uint64_t next_generation_ = 1;
 		bool suspended_ = false;

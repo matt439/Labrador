@@ -1,9 +1,11 @@
 #include "engine/audio/audio_device.h"
 #include "engine/audio/null/recording.h"
+#include "engine/audio/ogg_vorbis_stream.h"
 #include "engine/audio/wave_data_checks.h"
 #include "engine/audio/wave_tables.h"
 
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -37,14 +39,33 @@ namespace labrador
 	// cannot be reproduced here and why.
 	struct AudioDevice::Impl
 	{
+		struct StreamRecord
+		{
+			SoundState state = SoundState::stopped;
+			bool looping = false;
+			float volume = 1.0f;
+		};
+
 		WaveTables tables;
 		std::vector<std::unique_ptr<WaveBankData>> memory_banks;
+		std::vector<StreamRecord> streams;
 		std::vector<RecordedSound> recording;
 		bool suspended = false;
 
 		VoiceRecord& voice(VoiceHandle handle)
 		{
 			return this->tables.voice(handle);
+		}
+
+		StreamRecord& stream(StreamHandle handle)
+		{
+			if (!handle.valid() ||
+				static_cast<size_t>(handle.index()) >= this->streams.size())
+			{
+				throw std::out_of_range(
+					"AudioDevice stream handle is out of range.");
+			}
+			return this->streams[static_cast<size_t>(handle.index())];
 		}
 
 		void record(const RecordedSound& call)
@@ -275,6 +296,102 @@ namespace labrador
 	bool AudioDevice::is_voice_looping(VoiceHandle voice) const
 	{
 		return this->impl_->voice(voice).looping;
+	}
+
+	AudioDevice::StreamHandle AudioDevice::open_music_stream(
+		const std::string& path)
+	{
+		// Validate the Ogg Vorbis file identically to raster/playback backends
+		// so missing or corrupt files fail consistently under null audio.
+		static_cast<void>(detail::OggVorbisStream::open_file(path));
+		const int index = static_cast<int>(this->impl_->streams.size());
+		this->impl_->streams.push_back(Impl::StreamRecord{});
+		return StreamHandle(index);
+	}
+
+	void AudioDevice::play_stream(StreamHandle stream, bool loop,
+		float volume) const
+	{
+		Impl::StreamRecord& state = this->impl_->stream(stream);
+		state.volume = volume;
+		if (state.state == SoundState::paused)
+		{
+			state.state = SoundState::playing;
+		}
+		else if (state.state == SoundState::stopped)
+		{
+			state.state = SoundState::playing;
+			state.looping = loop;
+		}
+
+		RecordedSound call;
+		call.call = SoundCall::play_stream;
+		call.stream = stream;
+		call.loop = loop;
+		call.volume = volume;
+		this->impl_->record(call);
+	}
+
+	void AudioDevice::stop_stream(StreamHandle stream) const
+	{
+		Impl::StreamRecord& state = this->impl_->stream(stream);
+		state.state = SoundState::stopped;
+		state.looping = false;
+
+		RecordedSound call;
+		call.call = SoundCall::stop_stream;
+		call.stream = stream;
+		this->impl_->record(call);
+	}
+
+	void AudioDevice::pause_stream(StreamHandle stream) const
+	{
+		Impl::StreamRecord& state = this->impl_->stream(stream);
+		if (state.state == SoundState::playing)
+		{
+			state.state = SoundState::paused;
+		}
+
+		RecordedSound call;
+		call.call = SoundCall::pause_stream;
+		call.stream = stream;
+		this->impl_->record(call);
+	}
+
+	void AudioDevice::resume_stream(StreamHandle stream) const
+	{
+		Impl::StreamRecord& state = this->impl_->stream(stream);
+		if (state.state == SoundState::paused)
+		{
+			state.state = SoundState::playing;
+		}
+
+		RecordedSound call;
+		call.call = SoundCall::resume_stream;
+		call.stream = stream;
+		this->impl_->record(call);
+	}
+
+	void AudioDevice::set_stream_volume(StreamHandle stream, float volume) const
+	{
+		Impl::StreamRecord& state = this->impl_->stream(stream);
+		state.volume = volume;
+
+		RecordedSound call;
+		call.call = SoundCall::set_stream_volume;
+		call.stream = stream;
+		call.volume = volume;
+		this->impl_->record(call);
+	}
+
+	SoundState AudioDevice::stream_state(StreamHandle stream) const
+	{
+		return this->impl_->stream(stream).state;
+	}
+
+	bool AudioDevice::is_stream_looping(StreamHandle stream) const
+	{
+		return this->impl_->stream(stream).looping;
 	}
 
 	void AudioDevice::update()

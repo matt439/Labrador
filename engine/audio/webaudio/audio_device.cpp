@@ -1,4 +1,5 @@
 #include "engine/audio/audio_device.h"
+#include "engine/audio/ogg_vorbis_stream.h"
 #include "engine/audio/wave_data_checks.h"
 #include "engine/audio/webaudio/wave_limits.h"
 #include "engine/audio/wave_data.h"
@@ -230,11 +231,35 @@ EM_JS(void, labrador_audio_install, (), {
 		});
 	}
 
+	function detach_stream_sources(stream) {
+		for (const source of stream.sources) {
+			source.onended = null;
+			try {
+				source.stop();
+			} catch (refused) {
+				if (refused.name !== "InvalidStateError") {
+					throw refused;
+				}
+			}
+			source.disconnect();
+		}
+		stream.sources = [];
+		stream.next_time = 0;
+	}
+
+	function detach_stream(stream) {
+		detach_stream_sources(stream);
+		if (stream.gain) {
+			stream.gain.disconnect();
+			stream.gain = null;
+		}
+	}
+
 	function unlock(device) {
 		if (device.closing) {
 			return;
 		}
-		if (device.banks.length === 0) {
+		if (device.banks.length === 0 && device.streams.length === 0) {
 			return;
 		}
 		if (!device.context) {
@@ -265,6 +290,7 @@ EM_JS(void, labrador_audio_install, (), {
 				banks: [],
 				bank_error: null,
 				voices: [],
+				streams: [],
 				listener: null,
 			};
 			if (usable && typeof window !== "undefined") {
@@ -295,6 +321,12 @@ EM_JS(void, labrador_audio_install, (), {
 			for (const voice of device.voices) {
 				try {
 					detach(voice);
+				} catch (ignored) {
+				}
+			}
+			for (const stream of device.streams) {
+				try {
+					detach_stream(stream);
 				} catch (ignored) {
 				}
 			}
@@ -488,6 +520,136 @@ EM_JS(void, labrador_audio_install, (), {
 				resume_context(device);
 			}
 		},
+
+		add_stream(id, sample_rate) {
+			const device = this.devices[id];
+			const stream = {
+				gain: null,
+				sources: [],
+				next_time: 0,
+				sample_rate: sample_rate,
+				volume: 1.0,
+				active: false,
+				paused: false,
+				eof: false,
+			};
+			device.streams.push(stream);
+			if (device.listener && typeof navigator !== "undefined" &&
+				navigator.userActivation && navigator.userActivation.hasBeenActive) {
+				unlock(device);
+			}
+			return device.streams.length - 1;
+		},
+
+		stream_play(id, index, volume) {
+			const device = this.devices[id];
+			const stream = device.streams[index];
+			stream.volume = volume;
+			stream.active = true;
+			stream.paused = false;
+			stream.eof = false;
+			if (stream.gain) {
+				stream.gain.gain.value = volume;
+			}
+		},
+
+		stream_stop(id, index) {
+			const stream = this.devices[id].streams[index];
+			detach_stream_sources(stream);
+			stream.active = false;
+			stream.paused = false;
+			stream.eof = false;
+		},
+
+		stream_pause(id, index) {
+			const stream = this.devices[id].streams[index];
+			detach_stream_sources(stream);
+			stream.paused = true;
+		},
+
+		stream_resume(id, index) {
+			const stream = this.devices[id].streams[index];
+			stream.paused = false;
+			stream.next_time = 0;
+		},
+
+		stream_volume(id, index, volume) {
+			const stream = this.devices[id].streams[index];
+			stream.volume = volume;
+			if (stream.gain) {
+				stream.gain.gain.value = volume;
+			}
+		},
+
+		stream_needs_frames(id, index) {
+			const device = this.devices[id];
+			const stream = device.streams[index];
+			if (!device.context || device.suspended || !stream.active ||
+				stream.paused || stream.eof) {
+				return 0;
+			}
+			return (stream.next_time - device.context.currentTime) < 0.25 ? 1 : 0;
+		},
+
+		stream_push(id, index, left_ptr, right_ptr, frames, is_eof) {
+			const device = this.devices[id];
+			const stream = device.streams[index];
+			if (!device.context || !stream.active || stream.paused) {
+				return;
+			}
+			const context = device.context;
+			if (!stream.gain) {
+				stream.gain = new GainNode(context, { gain: stream.volume });
+				stream.gain.connect(context.destination);
+			}
+			if (frames > 0) {
+				const buffer = new AudioBuffer({
+					length: frames,
+					numberOfChannels: 2,
+					sampleRate: stream.sample_rate,
+				});
+				const left_index = left_ptr >> 2;
+				const right_index = right_ptr >> 2;
+				buffer.getChannelData(0).set(
+					HEAPF32.subarray(left_index, left_index + frames));
+				buffer.getChannelData(1).set(
+					HEAPF32.subarray(right_index, right_index + frames));
+				const source = new AudioBufferSourceNode(context, {
+					buffer: buffer,
+					playbackRate: 1.0,
+					loop: false,
+					loopStart: 0,
+					loopEnd: 0,
+				});
+				source.connect(stream.gain);
+				const start_time = Math.max(context.currentTime + 0.01,
+					stream.next_time);
+				stream.next_time = start_time + frames / stream.sample_rate;
+				stream.sources.push(source);
+				source.onended = () => {
+					const pos = stream.sources.indexOf(source);
+					if (pos >= 0) {
+						stream.sources.splice(pos, 1);
+					}
+					source.disconnect();
+					if (stream.eof && stream.sources.length === 0) {
+						stream.active = false;
+					}
+				};
+				source.start(start_time);
+			}
+			if (is_eof) {
+				stream.eof = true;
+				if (stream.sources.length === 0) {
+					stream.active = false;
+				}
+			}
+		},
+
+		stream_finished(id, index) {
+			const stream = this.devices[id].streams[index];
+			return (!stream.active && stream.eof) ? 1 : 0;
+		},
 	};
 });
 
@@ -576,6 +738,45 @@ EM_JS(void, labrador_audio_resume, (int device), {
 	Module.labradorAudio.resume_device(device);
 });
 
+EM_JS(int, labrador_audio_add_stream, (int device, int sample_rate), {
+	return Module.labradorAudio.add_stream(device, sample_rate);
+});
+
+EM_JS(void, labrador_audio_stream_play, (int device, int stream, double volume), {
+	Module.labradorAudio.stream_play(device, stream, volume);
+});
+
+EM_JS(void, labrador_audio_stream_stop, (int device, int stream), {
+	Module.labradorAudio.stream_stop(device, stream);
+});
+
+EM_JS(void, labrador_audio_stream_pause, (int device, int stream), {
+	Module.labradorAudio.stream_pause(device, stream);
+});
+
+EM_JS(void, labrador_audio_stream_resume, (int device, int stream), {
+	Module.labradorAudio.stream_resume(device, stream);
+});
+
+EM_JS(void, labrador_audio_stream_volume, (int device, int stream,
+	double volume), {
+	Module.labradorAudio.stream_volume(device, stream, volume);
+});
+
+EM_JS(int, labrador_audio_stream_needs_frames, (int device, int stream), {
+	return Module.labradorAudio.stream_needs_frames(device, stream);
+});
+
+EM_JS(void, labrador_audio_stream_push, (int device, int stream,
+	const float* left, const float* right, int frames, int is_eof), {
+	Module.labradorAudio.stream_push(device, stream, left, right, frames,
+		is_eof);
+});
+
+EM_JS(int, labrador_audio_stream_finished, (int device, int stream), {
+	return Module.labradorAudio.stream_finished(device, stream);
+});
+
 namespace labrador
 {
 	namespace
@@ -621,6 +822,91 @@ namespace labrador
 		// hold its three-valued state and loop flag (VoiceRecord), so that
 		// what a game is told does not depend on a promise settling.
 		WaveTables tables;
+
+		struct WebStream
+		{
+			detail::OggVorbisStream decoder;
+			SoundState state = SoundState::stopped;
+			bool looping = false;
+			float volume = 1.0f;
+			bool eof_pushed = false;
+		};
+
+		std::vector<WebStream> streams;
+
+		WebStream& stream(StreamHandle handle)
+		{
+			if (!handle.valid() ||
+				static_cast<size_t>(handle.index()) >= this->streams.size())
+			{
+				throw std::out_of_range(
+					"AudioDevice stream handle is out of range.");
+			}
+			return this->streams[static_cast<size_t>(handle.index())];
+		}
+
+		void pump_stream(int index)
+		{
+			WebStream& entry = this->streams[static_cast<size_t>(index)];
+			if (entry.state != SoundState::playing)
+			{
+				return;
+			}
+			if (labrador_audio_stream_finished(this->device, index) != 0)
+			{
+				entry.state = SoundState::stopped;
+				entry.eof_pushed = false;
+				return;
+			}
+
+			constexpr int chunk_frames = 4096;
+			std::vector<float> interleaved(
+				static_cast<size_t>(chunk_frames) * 2u, 0.0f);
+			std::vector<float> left(static_cast<size_t>(chunk_frames), 0.0f);
+			std::vector<float> right(static_cast<size_t>(chunk_frames), 0.0f);
+
+			while (labrador_audio_stream_needs_frames(this->device, index) != 0)
+			{
+				int got = entry.decoder.read_interleaved_stereo_float(
+					interleaved.data(), chunk_frames);
+				bool reached_eof = false;
+				if (got == 0)
+				{
+					if (entry.looping)
+					{
+						entry.decoder.rewind();
+						got = entry.decoder.read_interleaved_stereo_float(
+							interleaved.data(), chunk_frames);
+						if (got == 0)
+						{
+							reached_eof = true;
+						}
+					}
+					else
+					{
+						reached_eof = true;
+					}
+				}
+				for (int i = 0; i < got; ++i)
+				{
+					left[static_cast<size_t>(i)] =
+						interleaved[static_cast<size_t>(i) * 2u];
+					right[static_cast<size_t>(i)] =
+						interleaved[static_cast<size_t>(i) * 2u + 1u];
+				}
+				labrador_audio_stream_push(this->device, index,
+					left.data(), right.data(), got, reached_eof ? 1 : 0);
+				if (reached_eof)
+				{
+					entry.eof_pushed = true;
+					if (labrador_audio_stream_finished(this->device, index) != 0)
+					{
+						entry.state = SoundState::stopped;
+					}
+					break;
+				}
+			}
+		}
 
 		std::string bank_failure() const
 		{
@@ -875,10 +1161,111 @@ namespace labrador
 		return this->impl_->voice(voice).looping;
 	}
 
+	AudioDevice::StreamHandle AudioDevice::open_music_stream(
+		const std::string& path)
+	{
+		detail::OggVorbisStream decoded =
+			detail::OggVorbisStream::open_file(path);
+		const int rate = decoded.sample_rate();
+		const int index = labrador_audio_add_stream(this->impl_->device, rate);
+		Impl::WebStream entry;
+		entry.decoder = std::move(decoded);
+		this->impl_->streams.push_back(std::move(entry));
+		return StreamHandle(index);
+	}
+
+	void AudioDevice::play_stream(StreamHandle stream, bool loop,
+		float volume) const
+	{
+		Impl::WebStream& entry = this->impl_->stream(stream);
+		entry.volume = volume;
+		if (entry.state == SoundState::paused)
+		{
+			entry.state = SoundState::playing;
+			labrador_audio_stream_volume(this->impl_->device, stream.index(),
+				volume);
+			labrador_audio_stream_resume(this->impl_->device, stream.index());
+			this->impl_->pump_stream(stream.index());
+		}
+		else if (entry.state == SoundState::stopped)
+		{
+			entry.decoder.rewind();
+			entry.state = SoundState::playing;
+			entry.looping = loop;
+			entry.eof_pushed = false;
+			labrador_audio_stream_play(this->impl_->device, stream.index(),
+				volume);
+			this->impl_->pump_stream(stream.index());
+		}
+		else
+		{
+			labrador_audio_stream_volume(this->impl_->device, stream.index(),
+				volume);
+		}
+	}
+
+	void AudioDevice::stop_stream(StreamHandle stream) const
+	{
+		Impl::WebStream& entry = this->impl_->stream(stream);
+		entry.state = SoundState::stopped;
+		entry.looping = false;
+		entry.eof_pushed = false;
+		entry.decoder.rewind();
+		labrador_audio_stream_stop(this->impl_->device, stream.index());
+	}
+
+	void AudioDevice::pause_stream(StreamHandle stream) const
+	{
+		Impl::WebStream& entry = this->impl_->stream(stream);
+		if (entry.state == SoundState::playing)
+		{
+			entry.state = SoundState::paused;
+			labrador_audio_stream_pause(this->impl_->device, stream.index());
+		}
+	}
+
+	void AudioDevice::resume_stream(StreamHandle stream) const
+	{
+		Impl::WebStream& entry = this->impl_->stream(stream);
+		if (entry.state == SoundState::paused)
+		{
+			entry.state = SoundState::playing;
+			labrador_audio_stream_resume(this->impl_->device, stream.index());
+			this->impl_->pump_stream(stream.index());
+		}
+	}
+
+	void AudioDevice::set_stream_volume(StreamHandle stream, float volume) const
+	{
+		Impl::WebStream& entry = this->impl_->stream(stream);
+		entry.volume = volume;
+		labrador_audio_stream_volume(this->impl_->device, stream.index(),
+			volume);
+	}
+
+	SoundState AudioDevice::stream_state(StreamHandle stream) const
+	{
+		Impl::WebStream& entry = this->impl_->stream(stream);
+		if (entry.state == SoundState::playing &&
+			labrador_audio_stream_finished(this->impl_->device,
+				stream.index()) != 0)
+		{
+			entry.state = SoundState::stopped;
+		}
+		return entry.state;
+	}
+
+	bool AudioDevice::is_stream_looping(StreamHandle stream) const
+	{
+		return this->impl_->stream(stream).looping;
+	}
+
 	void AudioDevice::update()
 	{
-		// Nothing to pump: the browser mixes on its own thread, and a voice
-		// that has finished is noticed when somebody asks about it.
+		for (size_t i = 0; i < this->impl_->streams.size(); ++i)
+		{
+			this->impl_->pump_stream(static_cast<int>(i));
+		}
 	}
 
 	void AudioDevice::suspend()
