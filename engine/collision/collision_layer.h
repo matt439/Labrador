@@ -17,6 +17,9 @@ namespace labrador
 	// a legitimate and useful answer, and the one a dead player gives.
 	using CollisionMask = std::uint32_t;
 
+	// Matches every collision layer bit in spatial queries and masks.
+	inline constexpr CollisionMask all_collision_layers = 0xFFFFFFFFu;
+
 	// The game's own classification, carried through the engine untouched.
 	//
 	// Nothing in engine/ reads this. It exists so a response can recover what

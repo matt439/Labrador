@@ -372,3 +372,38 @@ TEST_CASE("a sheet pair resolved before release_device_resources draws after the
 	CHECK(drawn[0].corners[3].position.x - drawn[0].corners[0].position.x ==
 		doctest::Approx(8.0f));
 }
+
+TEST_CASE("RenderResources::release_texture, release_font and release_sprite_sheet empty single slots")
+{
+	Harness harness;
+
+	NameTable<SpriteFrame> frames("sprite frame");
+	frames.add("whole", SpriteFrame(Harness::whole()));
+	harness.resources().add_sprite_sheet("sheet",
+		std::make_unique<SpriteSheet>(harness.quad, std::move(frames),
+			NameTable<AnimationStrip>("animation strip")));
+	const RenderResources::SpriteSheetHandle sheet =
+		harness.resources().resolve_sprite_sheet("sheet");
+
+	harness.resources().release_sprite_sheet(sheet);
+	CHECK_THROWS_AS(std::ignore = harness.resources().sprite_sheet(sheet),
+		std::out_of_range);
+	CHECK_THROWS_AS(harness.resources().release_sprite_sheet(
+		RenderResources::SpriteSheetHandle()), std::out_of_range);
+
+	harness.resources().release_font(harness.font);
+	CHECK_THROWS_AS(std::ignore = harness.resources().font(harness.font),
+		std::out_of_range);
+	CHECK_THROWS_AS(harness.resources().release_font(FontHandle()),
+		std::out_of_range);
+
+	harness.resources().release_texture(harness.quad);
+	CHECK_THROWS_AS(std::ignore = harness.resources().texture_size(harness.quad),
+		std::out_of_range);
+	CHECK_THROWS_AS(harness.resources().release_texture(TextureHandle()),
+		std::out_of_range);
+
+	// Reloading refills the same texture slot.
+	load_texture_asset(harness.renderer(), harness.resources(), "./content/", "quad");
+	CHECK(harness.resources().texture_size(harness.quad) == Vector2I(2, 2));
+}

@@ -66,6 +66,11 @@ namespace labrador
 		return this->impl_->texture(texture)->texel_size();
 	}
 
+	void RenderResources::release_texture(TextureHandle texture)
+	{
+		this->impl_->textures.release(texture_slot(texture));
+	}
+
 	// Textures, and this backend has no second kind. The fonts and the sheets
 	// stay: each one's device half is a texture handle, and that slot is
 	// refilled by the reload rather than remade.

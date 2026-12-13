@@ -142,6 +142,21 @@ namespace labrador
 				nullptr;
 		}
 
+		// Empties a single slot while keeping its name mapping, so any handle
+		// resolved before release continues to name that slot. Calling get() on
+		// a released handle throws std::out_of_range until add() refills it.
+		// Throws std::out_of_range if the handle is unresolved or out of range.
+		void release(handle resource_handle)
+		{
+			const size_t index = static_cast<size_t>(resource_handle.index());
+			if (!resource_handle.valid() || index >= this->entries_.size())
+			{
+				throw std::out_of_range(std::string(this->kind_) +
+					" was released through an unresolved handle.");
+			}
+			this->entries_[index].resource = Storage{};
+		}
+
 		// Empties every slot and keeps every name, so handles survive the round
 		// trip through a device loss. Until the reload refills them, get() on any
 		// of these throws saying the resource was released - which is the honest

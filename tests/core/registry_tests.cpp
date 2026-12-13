@@ -216,6 +216,31 @@ TEST_SUITE("RegistryTests")
 		}
 	}
 
+	TEST_CASE("release empties one slot while preserving siblings and handle identity")
+	{
+		Registry<Resource> registry("Texture");
+		registry.add("first", make(1));
+		registry.add("second", make(2));
+		const Handle<Resource> first = registry.resolve("first");
+		const Handle<Resource> second = registry.resolve("second");
+
+		registry.release(first);
+		CHECK_FALSE(registry.contains("first"));
+		CHECK(registry.contains("second"));
+		CHECK(registry.get(second)->id == 2);
+		CHECK_THROWS_AS(registry.get(first), std::out_of_range);
+
+		// Name mapping stays; re-adding refills the same handle slot.
+		CHECK(registry.resolve("first") == first);
+		registry.add("first", make(10));
+		CHECK(registry.contains("first"));
+		CHECK(registry.get(first)->id == 10);
+
+		const Handle<Resource> unresolved;
+		CHECK_THROWS_AS(registry.release(unresolved), std::out_of_range);
+		CHECK_THROWS_AS(registry.release(Handle<Resource>(99)), std::out_of_range);
+	}
+
 	// A handle carries the resource type, so this is a compile-time
 	// property rather than a runtime one - but the registry alias is what
 	// callers actually spell, so pin that it is the type it should be, where

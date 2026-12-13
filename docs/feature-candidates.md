@@ -280,7 +280,16 @@ supported pairs.
 
 ## IDEA#8. Scene queries: segment hit and region overlap
 
-**Result, 2026-11-16:** deferred until a concrete hitscan or region-query
+**Result, 2026-12-13:** implemented in Phase 2 of the adoption roadmap.
+[queries.h](../engine/collision/queries.h) supplies `segment_cast_shape`,
+`shape_intersects_rectangle`, `segment_cast`, `raycast`, and `query_region`
+over all engine `ShapeType`s with layer-mask filtering and caller-owned output
+storage, and [scene.h](../engine/scene/scene.h) exposes `Scene::segment_cast`,
+`Scene::raycast`, and `Scene::query_region` over live collision objects. The
+earlier 2026-11-16 deferral and original proposal below are preserved as
+context.
+
+**Earlier deferral, 2026-11-16:** deferred until a concrete hitscan or region-query
 caller supplies the need and required semantics. Circle collision has landed,
 but that alone does not select these additional query mechanisms. The
 original proposal below remains unimplemented.

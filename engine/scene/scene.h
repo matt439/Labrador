@@ -3,6 +3,7 @@
 #include "engine/collision/broad_phase.h"
 #include "engine/collision/collision_object.h"
 #include "engine/collision/contacts.h"
+#include "engine/collision/queries.h"
 #include "engine/core/game_object.h"
 #include "engine/math/rectanglef.h"
 #include "engine/render/camera.h"
@@ -189,6 +190,19 @@ namespace labrador
 		// scene destruction. A copied pointer borrows its particular object
 		// until that object is removed, retired or destroyed with the scene.
 		std::span<CollisionObject* const> collision_objects() const;
+
+		// Spatial queries against this scene's live collision objects
+		// (engine/collision/queries.h).
+		std::optional<RayHit> segment_cast(const Point2F& start,
+			const Point2F& end,
+			CollisionMask layer_mask = all_collision_layers) const;
+		std::optional<RayHit> raycast(const Point2F& origin,
+			const Vector2F& direction,
+			float max_distance,
+			CollisionMask layer_mask = all_collision_layers) const;
+		void query_region(const RectangleF& region,
+			std::vector<CollisionObject*>& results,
+			CollisionMask layer_mask = all_collision_layers) const;
 
 		// The view list, refilled by the game each tick.
 		//
