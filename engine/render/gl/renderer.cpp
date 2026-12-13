@@ -290,6 +290,12 @@ namespace labrador
 		this->record(texture.name(), corners);
 	}
 
+	void DrawList::View::draw_triangle(const GlTexture& texture,
+		const SpriteVertex* triangle)
+	{
+		this->record_triangle(texture.name(), triangle);
+	}
+
 	// --- DrawList ------------------------------------------------------------
 
 	void DrawList::set_viewport(const Viewport& viewport)
@@ -381,6 +387,31 @@ namespace labrador
 		this->draw_sprite(this->view_->owner->resources->white_texture(),
 			RectangleI(0, 0, 1, 1), destination, colour, rotation, origin,
 			SpriteFlip::none, 0.0f);
+	}
+
+	void DrawList::draw_triangles(std::span<const PrimitiveVertex> vertices)
+	{
+		if (vertices.empty())
+		{
+			return;
+		}
+		const GlTexture& white =
+			*this->view_->owner->resources->impl()->texture(
+				this->view_->owner->resources->white_texture());
+		record_triangles(*this->view_, white, vertices);
+	}
+
+	void DrawList::draw_polygon(std::span<const Vector2F> points,
+		const Colour& colour)
+	{
+		if (points.size() < 3)
+		{
+			return;
+		}
+		const GlTexture& white =
+			*this->view_->owner->resources->impl()->texture(
+				this->view_->owner->resources->white_texture());
+		record_polygon(*this->view_, white, points, colour);
 	}
 
 	void DrawList::draw_text(FontHandle font,
@@ -979,11 +1010,19 @@ namespace labrador
 			glBindTexture(GL_TEXTURE_2D, run.texture);
 			glBindSampler(0, this->sampler(run.filter));
 
-			point_attributes(static_cast<std::size_t>(run.first_sprite) *
-				vertices_per_sprite);
-			glDrawElements(GL_TRIANGLES,
-				static_cast<GLsizei>(run.sprites * indices_per_sprite),
-				GL_UNSIGNED_SHORT, nullptr);
+			point_attributes(static_cast<std::size_t>(run.first_vertex));
+			if (run.topology == RunTopology::quads)
+			{
+				const int sprites = run.vertex_count / vertices_per_sprite;
+				glDrawElements(GL_TRIANGLES,
+					static_cast<GLsizei>(sprites * indices_per_sprite),
+					GL_UNSIGNED_SHORT, nullptr);
+			}
+			else
+			{
+				glDrawArrays(GL_TRIANGLES, 0,
+					static_cast<GLsizei>(run.vertex_count));
+			}
 		}
 		glDisable(GL_SCISSOR_TEST);
 	}

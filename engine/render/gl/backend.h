@@ -133,6 +133,8 @@ namespace labrador
 		Renderer::Impl* owner = nullptr;
 
 		void draw(const GlTexture& texture, const SpriteVertex* corners);
+		void draw_triangle(const GlTexture& texture,
+			const SpriteVertex* triangle);
 	};
 
 	// The context, the window or canvas it draws into, and every GL object

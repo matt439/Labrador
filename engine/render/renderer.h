@@ -70,6 +70,15 @@ namespace labrador
 		linear,
 	};
 
+	// One vertex for untextured filled primitives (DrawList::draw_triangles).
+	// `position` is in world space and mapped through the list's active camera;
+	// `colour` is premultiplied (SEAM.md#5).
+	struct PrimitiveVertex
+	{
+		Vector2F position;
+		Colour colour = Colour::white;
+	};
+
 	// What kind of device the selected backend actually created.
 	//
 	// `null_device` is not a software rasteriser. It means the null backend,
@@ -240,6 +249,21 @@ namespace labrador
 			const Colour& colour = Colour::white,
 			float rotation = 0.0f,
 			const Vector2F& origin = Vector2F::zero);
+
+		// Draws untextured filled triangles using the engine's built-in white
+		// texture (`engine:white`) and premultiplied per-vertex colours.
+		//
+		// Vertex positions are in world space and mapped through the active
+		// camera. An empty span draws nothing; a count that is not a multiple
+		// of three throws std::invalid_argument. Throws std::out_of_range if
+		// add_white_texture was never called on the attached RenderResources.
+		void draw_triangles(std::span<const PrimitiveVertex> vertices);
+
+		// Draws a filled convex polygon as a triangle fan anchored at
+		// `points[0]`, using the engine's built-in white texture. Fewer than
+		// three points draws nothing.
+		void draw_polygon(std::span<const Vector2F> points,
+			const Colour& colour = Colour::white);
 
 		// Draws `text` with `font`. Both wide (`std::wstring`) and
 		// zero-allocation UTF-8 (`std::string_view`) overloads decode directly

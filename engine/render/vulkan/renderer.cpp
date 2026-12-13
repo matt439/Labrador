@@ -172,6 +172,12 @@ namespace labrador
 		this->record(&texture, corners);
 	}
 
+	void DrawList::View::draw_triangle(const VulkanTexture& texture,
+		const SpriteVertex* triangle)
+	{
+		this->record_triangle(&texture, triangle);
+	}
+
 	// --- DrawList ------------------------------------------------------------
 
 	void DrawList::set_viewport(const Viewport& viewport)
@@ -263,6 +269,31 @@ namespace labrador
 		this->draw_sprite(this->view_->owner->resources->white_texture(),
 			RectangleI(0, 0, 1, 1), destination, colour, rotation, origin,
 			SpriteFlip::none, 0.0f);
+	}
+
+	void DrawList::draw_triangles(std::span<const PrimitiveVertex> vertices)
+	{
+		if (vertices.empty())
+		{
+			return;
+		}
+		const VulkanTexture& white =
+			*this->view_->owner->resources->impl()->texture(
+				this->view_->owner->resources->white_texture());
+		record_triangles(*this->view_, white, vertices);
+	}
+
+	void DrawList::draw_polygon(std::span<const Vector2F> points,
+		const Colour& colour)
+	{
+		if (points.size() < 3)
+		{
+			return;
+		}
+		const VulkanTexture& white =
+			*this->view_->owner->resources->impl()->texture(
+				this->view_->owner->resources->white_texture());
+		record_polygon(*this->view_, white, points, colour);
 	}
 
 	void DrawList::draw_text(FontHandle font,
@@ -1622,12 +1653,21 @@ namespace labrador
 
 				const int32_t base_vertex = static_cast<int32_t>(
 					view_vertex_base +
-					static_cast<size_t>(run.first_sprite) *
-						vertices_per_sprite);
+					static_cast<size_t>(run.first_vertex));
 
-				vkCmdDrawIndexed(commands,
-					static_cast<uint32_t>(run.sprites * indices_per_sprite), 1,
-					0, base_vertex, 0);
+				if (run.topology == RunTopology::quads)
+				{
+					const int sprites = run.vertex_count / vertices_per_sprite;
+					vkCmdDrawIndexed(commands,
+						static_cast<uint32_t>(sprites * indices_per_sprite), 1,
+						0, base_vertex, 0);
+				}
+				else
+				{
+					vkCmdDraw(commands,
+						static_cast<uint32_t>(run.vertex_count), 1,
+						static_cast<uint32_t>(base_vertex), 0);
+				}
 			}
 		}
 	}

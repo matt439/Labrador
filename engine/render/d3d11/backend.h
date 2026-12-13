@@ -8,6 +8,7 @@
 #include "engine/render/material_table.h"
 #include "engine/render/renderer.h"
 #include "engine/render/render_resources.h"
+#include "engine/render/sprite_geometry.h"
 #include "engine/render/sprite_vertex.h"
 
 #include <wrl/client.h>
@@ -150,19 +151,19 @@ namespace labrador
 		// to change it mid-list.
 		Microsoft::WRL::ComPtr<ID3D11Buffer> transform;
 
-		// Where the next batch is written in `vertices`, in sprites. Wraps to
+		// Where the next batch is written in `vertices`, in vertices. Wraps to
 		// zero when a batch will not fit, which is the moment DISCARD is asked
 		// for; anything else is a NO_OVERWRITE append.
 		int buffer_position = 0;
 
-		// The sprites recorded since the last flush, four corners each. Built
-		// on the CPU and copied in one go, because a Map per sprite is a
-		// round trip per sprite.
+		// The vertices recorded since the last flush. Built on the CPU and
+		// copied in one go, because a Map per draw is a round trip per draw.
 		std::vector<SpriteVertex> batch;
 
-		// What `batch` is drawn with. A change to either is what a flush is
-		// for: one texture and one sampler per draw call.
+		// What `batch` is drawn with. A change to texture or topology is what
+		// a flush is for.
 		ID3D11ShaderResourceView* batch_texture = nullptr;
+		RunTopology batch_topology = RunTopology::quads;
 
 		// Reset at the top of every frame, not carried across one.
 		Camera camera = Camera::default_camera;
@@ -197,9 +198,14 @@ namespace labrador
 		bool bound = false;
 
 		// Appends one sprite's four corners, flushing first if it cannot join
-		// what is already there - a different texture, or a full buffer.
+		// what is already there - a different texture, topology, or full buffer.
 		void draw(ID3D11ShaderResourceView* texture,
 			const SpriteVertex* corners);
+
+		// Appends one triangle's three vertices, flushing first if it cannot
+		// join what is already there.
+		void draw_triangle(ID3D11ShaderResourceView* texture,
+			const SpriteVertex* triangle);
 
 		// Records one draw call for everything appended since the last flush,
 		// and nothing at all when nothing has been. Called on a texture change,

@@ -141,6 +141,8 @@ namespace labrador
 		Renderer::Impl* owner = nullptr;
 
 		void draw(const VulkanTexture& texture, const SpriteVertex* corners);
+		void draw_triangle(const VulkanTexture& texture,
+			const SpriteVertex* triangle);
 	};
 
 	// The device, the swapchain, the views, and everything a draw call needs

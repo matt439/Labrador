@@ -154,21 +154,37 @@ namespace labrador
 	void DrawList::View::draw(ID3D11ShaderResourceView* texture,
 		const SpriteVertex* corners)
 	{
-		// ONE TEXTURE PER DRAW CALL, so a run of sprites sharing one is one
-		// call and a change is a flush. That is the whole of the batching: the
-		// paint tiles of a level, the glyphs of a HUD line and the frames of a
-		// sheet each share a texture and each collapse into a single draw,
-		// which is why a scene with thousands of sprites has tens of calls.
+		const size_t max_quad_vertices =
+			static_cast<size_t>(max_batch_sprites) * vertices_per_sprite;
 		if (texture != this->batch_texture ||
-			this->batch.size() >= static_cast<size_t>(max_batch_sprites) *
-				vertices_per_sprite)
+			this->batch_topology != RunTopology::quads ||
+			this->batch.size() + vertices_per_sprite > max_quad_vertices)
 		{
 			this->flush();
 			this->batch_texture = texture;
+			this->batch_topology = RunTopology::quads;
 		}
 
 		this->batch.insert(this->batch.end(), corners,
 			corners + vertices_per_sprite);
+		this->touched = true;
+	}
+
+	void DrawList::View::draw_triangle(ID3D11ShaderResourceView* texture,
+		const SpriteVertex* triangle)
+	{
+		const size_t max_triangle_vertices =
+			((static_cast<size_t>(max_batch_sprites) * vertices_per_sprite) / 3) * 3;
+		if (texture != this->batch_texture ||
+			this->batch_topology != RunTopology::triangles ||
+			this->batch.size() + 3 > max_triangle_vertices)
+		{
+			this->flush();
+			this->batch_texture = texture;
+			this->batch_topology = RunTopology::triangles;
+		}
+
+		this->batch.insert(this->batch.end(), triangle, triangle + 3);
 		this->touched = true;
 	}
 
@@ -179,8 +195,8 @@ namespace labrador
 			return;
 		}
 
-		const int sprites =
-			static_cast<int>(this->batch.size()) / vertices_per_sprite;
+		const int vertex_count = static_cast<int>(this->batch.size());
+		const int max_vertices = max_batch_sprites * vertices_per_sprite;
 
 		// DISCARD ON A WRAP OR AT THE TOP OF A FRAME, NO_OVERWRITE OTHERWISE,
 		// and the distinction is what keeps a flush from stalling. NO_OVERWRITE
@@ -193,7 +209,7 @@ namespace labrador
 		// has just happened or a frame that has just started, and both want the
 		// same answer for the same reason.
 		D3D11_MAP how = D3D11_MAP_WRITE_NO_OVERWRITE;
-		if (this->buffer_position + sprites > max_batch_sprites)
+		if (this->buffer_position + vertex_count > max_vertices)
 		{
 			this->buffer_position = 0;
 			how = D3D11_MAP_WRITE_DISCARD;
@@ -209,7 +225,7 @@ namespace labrador
 			"A view's vertex buffer could not be mapped");
 		SpriteVertex* destination =
 			static_cast<SpriteVertex*>(mapped.pData) +
-			static_cast<size_t>(this->buffer_position) * vertices_per_sprite;
+			static_cast<size_t>(this->buffer_position);
 		std::memcpy(destination, this->batch.data(),
 			this->batch.size() * sizeof(SpriteVertex));
 		this->context->Unmap(this->vertices.Get(), 0);
@@ -249,11 +265,20 @@ namespace labrador
 		this->context->RSSetState(owner_impl.rasterizer.Get());
 		this->apply_scissor();
 
-		this->context->DrawIndexed(
-			static_cast<UINT>(sprites * indices_per_sprite),
-			static_cast<UINT>(this->buffer_position * indices_per_sprite), 0);
+		if (this->batch_topology == RunTopology::quads)
+		{
+			const int sprites = vertex_count / vertices_per_sprite;
+			this->context->DrawIndexed(
+				static_cast<UINT>(sprites * indices_per_sprite), 0,
+				static_cast<INT>(this->buffer_position));
+		}
+		else
+		{
+			this->context->Draw(static_cast<UINT>(vertex_count),
+				static_cast<UINT>(this->buffer_position));
+		}
 
-		this->buffer_position += sprites;
+		this->buffer_position += vertex_count;
 		this->batch.clear();
 	}
 
@@ -307,6 +332,7 @@ namespace labrador
 		this->clip_rect.reset();
 		this->batch.clear();
 		this->batch_texture = nullptr;
+		this->batch_topology = RunTopology::quads;
 		this->buffer_position = 0;
 		this->touched = false;
 		this->bound = false;
@@ -455,6 +481,31 @@ namespace labrador
 		this->draw_sprite(this->view_->owner->resources->white_texture(),
 			RectangleI(0, 0, 1, 1), destination, colour, rotation, origin,
 			SpriteFlip::none, 0.0f);
+	}
+
+	void DrawList::draw_triangles(std::span<const PrimitiveVertex> vertices)
+	{
+		if (vertices.empty())
+		{
+			return;
+		}
+		const D3D11Texture* white =
+			this->view_->owner->resources->impl()->texture(
+				this->view_->owner->resources->white_texture());
+		record_triangles(*this->view_, white->view(), vertices);
+	}
+
+	void DrawList::draw_polygon(std::span<const Vector2F> points,
+		const Colour& colour)
+	{
+		if (points.size() < 3)
+		{
+			return;
+		}
+		const D3D11Texture* white =
+			this->view_->owner->resources->impl()->texture(
+				this->view_->owner->resources->white_texture());
+		record_polygon(*this->view_, white->view(), points, colour);
 	}
 
 	void DrawList::draw_text(FontHandle font,
