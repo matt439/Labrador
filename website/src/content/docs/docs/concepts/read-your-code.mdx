@@ -288,7 +288,7 @@ This is a **lambda**, a function written where it is used. `[this]` lets it reac
 The `v0.3.0` starter puts this same question-and-answer code directly inside `update` rather
 than in the separate helper. The screen stays alive while the question is above it.
 
-<GuideVersionNote feature="the native close-request hook used below" releaseGuide="docs/concepts/states/" />
+<GuideVersionNote feature="the native close-request hook used below" firstRelease="v0.4.0" releaseGuide="docs/concepts/states/" />
 
 The development-only `on_close_requested` then opens the same question and returns `false`
 so the native window waits for the answer. Older starters have no such function: their

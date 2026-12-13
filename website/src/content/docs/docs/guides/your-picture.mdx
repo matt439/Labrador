@@ -1,6 +1,6 @@
 ---
 title: Put a picture in your game
-description: Turn a PNG into a texture, list it in the manifest, copy it beside the game and draw it in the starter project, step by step, with what each failure means.
+description: Put a PNG in your project, list it in the manifest, copy it beside the game and draw it in the starter project, step by step, with what each failure means.
 sidebar:
   order: 0.7
 ---
@@ -19,10 +19,10 @@ Before you start:
 - Do [Make a first change](/docs/get-started/first-change/), so that you know the edit, build
   and run loop and have a copy of your game to go back to. Make a fresh copy now with that
   page's step 1 line.
-- [Install the content tools](/docs/guides/content-tools/), which puts `texconv.exe` in
-  `C:\dev\tools`.
+- No extra content tools are needed for PNG textures. If you later want compressed DDS textures,
+  see [Install the content tools](/docs/guides/content-tools/).
 
-<GuideVersionNote feature="RenderResources::texture_size, used by this page's Picture class" releaseGuide="docs/guides/your-picture/" />
+<GuideVersionNote feature="PNG texture loading and RenderResources::texture_size" firstRelease="v0.4.0" releaseGuide="docs/guides/your-picture/" />
 
 Every command runs in the x64 Native Tools Command Prompt, in your project's folder:
 
@@ -59,32 +59,33 @@ cd /d C:\dev\mygame
    the type. Keep it small to start with, a few hundred pixels across at most, because it is
    drawn at its own size in a window 1280 pixels wide.
 
-   A JPG, such as a photo from a phone, works too. Step 2's `texconv` line reads a JPG as it
-   is, with `hero.jpg` in place of `hero.png`; the *Or keep it a PNG* box under step 2 needs a
-   PNG. Paint turns any picture into one: open it, choose **File** > **Save as** > **PNG
-   picture**, and save it as `hero.png` in `C:\dev\mygame`. A picture that is too big shrinks
-   the same way: in Paint, press **Ctrl+W**, choose **Pixels**, type the width you want with
-   **Maintain aspect ratio** ticked, click **OK**, and save.
+   A JPG, such as a photo from a phone, needs to be saved as a PNG first (or converted with
+   `texconv` in the *Optional: convert to DDS* box under step 2). Paint turns any picture into a
+   PNG: open it, choose **File** > **Save as** > **PNG picture**, and save it as `hero.png` in
+   `C:\dev\mygame`. A picture that is too big shrinks the same way: in Paint, press **Ctrl+W**,
+   choose **Pixels**, type the width you want with **Maintain aspect ratio** ticked, click **OK**,
+   and save.
 
-2. **Convert it to a texture.** Make the folder the game's pictures live in, then convert:
+2. **Put it in the textures folder.** Make the folder the game's pictures live in, then copy the
+   PNG there:
 
    ```bat
    mkdir game\content\textures
+   copy /y hero.png game\content\textures\hero.png
+   ```
+
+   `mkdir` says `A subdirectory or file game\content\textures already exists.` if you run it
+   again, which is harmless. The game reads the picture's width and height directly from the loaded
+   texture in step 5.
+
+   <Aside title="Optional: convert to DDS with texconv">
+   A PNG takes four bytes a pixel and is decoded each time the game starts. For many or large
+   pictures, you can convert to `.dds` with `texconv.exe` from
+   [Install the content tools](/docs/guides/content-tools/) instead:
+
+   ```bat
    C:\dev\tools\texconv.exe -f R8G8B8A8_UNORM -m 1 -pmalpha --ignore-srgb -y -o game\content\textures hero.png
    ```
-
-   ```text title="Output"
-   Microsoft (R) DirectX Texture Converter [DirectXTex] Version 2026.5.8.1
-   Copyright (C) Microsoft Corp.
-
-   reading hero.png (64x64 B8G8R8A8_UNORM 2D) as (64x64 R8G8B8A8_UNORM 2D a:PM)
-   writing game\content\textures\hero.dds
-   ```
-
-   The two numbers after `reading hero.png (` are its width and height in pixels,
-   `64x64` here. The game reads these dimensions from the loaded texture in step 5.
-
-   This wrote `game\content\textures\hero.dds`. What the options do:
 
    | Option | Why it is there |
    | --- | --- |
@@ -95,31 +96,18 @@ cd /d C:\dev\mygame
    | `-y` | Replaces `hero.dds` if it is already there, so you can run the line again after changing the picture. |
    | `-o game\content\textures` | The folder to write to. It must already exist, which is what the `mkdir` line is for. |
 
-   `mkdir` says `A subdirectory or file game\content\textures already exists.` if you run it
-   again, which is harmless.
-
-   <GuideVersionNote feature="PNG texture loading" releaseGuide="docs/guides/your-picture/" />
-
-   <Aside title="Or keep it a PNG">
-   The engine reads a PNG too, so the `texconv` line can be left out: after the `mkdir` line,
-   `copy hero.png game\content\textures` puts the picture where the `.dds` would have gone, and
-   the rest of the page is the same with `hero.png` wherever it says `hero.dds`. The picture's
-   width and height are read by the game in the same way. Keep one of the two files in the folder, not both:
-   with both, the game stops with `Texture 'hero' has two files`. The build copies new files
-   beside the game but never removes old ones, so after changing from one to the other, delete
-   the old copy there too, here after a `hero.dds`:
+   Keep one of the two files in `game\content\textures`, not both: with both `hero.png` and
+   `hero.dds`, the game stops with `Texture 'hero' has two files`. The build copies new files
+   beside the game but never removes old ones, so after switching between PNG and DDS, delete the
+   old copy in both places:
 
    ```bat
-   del game\content\textures\hero.dds
-   del out\build\x64-debug\game\textures\hero.dds
+   del game\content\textures\hero.png
+   del out\build\x64-debug\game\textures\hero.png
    ```
 
-   Without the second line, the game still stops with `has two files`, and the two paths in the
-   message are in `out\build\x64-debug\game\textures`. Going the other way, from a PNG to a
-   `.dds`, delete `hero.png` in the same two places.
-
-   A PNG takes four bytes a pixel and is decoded each time the game starts, so for many or large pictures the compressed
-   formats [Sprites and text](/docs/guides/sprites-and-text/) describes are smaller.
+   Going the other way, from `.dds` back to `.png`, delete `hero.dds` in the same two places. See
+   [Sprites and text](/docs/guides/sprites-and-text/) for compressed DDS formats.
    </Aside>
 
 3. **List it in the manifest.** The manifest lists the pictures, fonts and sounds the engine
@@ -191,8 +179,8 @@ cd /d C:\dev\mygame
 
    The first group is the font the starter already had. The second is new: a group of kind
    `texture`, read from the `textures` folder, holding one picture called `hero`. The name is
-   the file's name without `.dds`. To add a second picture later, add its name to that list,
-   with a comma between names: `"hero", "tree"`.
+   the file's name without `.png` (or `.dds`). To add a second picture later, add its name to that
+   list, with a comma between names: `"hero", "tree"`.
 
 4. **Copy the textures folder beside the game.** The game reads its content from the folder its
    `.exe` is in, and the build copies it there. The starter's build copies only the manifest and
@@ -208,11 +196,12 @@ cd /d C:\dev\mygame
 
    ```cmake
            "${CMAKE_CURRENT_SOURCE_DIR}/content/fonts/jetbrains_mono_bold_16.spritefont"
-           "${CMAKE_CURRENT_SOURCE_DIR}/content/textures/hero.dds"
+           "${CMAKE_CURRENT_SOURCE_DIR}/content/textures/hero.png"
    ```
 
    That makes the [browser build](/docs/guides/browser/) package the page again when
-   `hero.dds` changes. It does not change the Windows game you build on this page.
+   `hero.png` changes (use `hero.dds` here if you chose the optional DDS route). It does not
+   change the Windows game you build on this page.
 
    Next, search for `content/fonts"` (with the quotation mark). You are in the block that copies
    the fonts:
@@ -439,12 +428,11 @@ cd /d C:\dev\mygame
 
 ## Changing the picture
 
-To change the picture, change `hero.png` and run the `texconv` line from step 2 again, then the
-build line from step 8. `-y` replaces the old `hero.dds`, and the build copies the new one beside
-the game. If the new picture is a different size, change the `64, 64` in step 6 to its numbers.
-To change from a `.dds` to a PNG or back, delete the old file both in `game\content\textures` and
-beside the game, as the *Or keep it a PNG* box under step 2 shows: the build never removes the
-old copy.
+To change the picture, replace `hero.png`, run the `copy` line from step 2 again, then run the
+build line from step 8. `Picture` reads the texture's width and height from `RenderResources::texture_size`
+automatically, so a new size needs no code change. To switch between `.png` and `.dds`, delete the
+old file both in `game\content\textures` and beside the game, as the *Optional: convert to DDS* box
+under step 2 shows: the build never removes the old copy.
 
 To leave the picture where it is instead of following the greeting, delete the two lines you
 added in step 7. It then stays at the position in step 6. The window is 1280 pixels wide and
@@ -515,8 +503,8 @@ The manifest names a picture the game cannot find beside itself, as either a `.d
 `.png`.
 
 The `v0.3.0` engine reads only DDS textures and names only `hero.dds` in this message.
-With that starter, follow the `texconv` route in its released picture guide; keeping a PNG
-does not load it. The PNG alternative above requires the newer engine.
+With a `v0.3.0` starter, follow the `texconv` route in its released picture guide; PNG loading
+was added in `v0.4.0`.
 
 Read the end of the first path:
 
@@ -553,10 +541,10 @@ from step 2 again and build.
 **The picture has a light fringe round its edges, or a box round it.** The `texconv` line was
 run without `-pmalpha`; see [Colours and blending](/docs/guides/sprites-and-text/#colours-and-blending).
 
-**Only part of the picture shows, or its edges are stretched into stripes.** The width and
-height in step 6 do not match the picture's. Numbers too small draw only its top-left part.
-Numbers too large repeat its last column and row to fill the extra space, which shows as stripes
-unless those edges are transparent. Use the numbers `texconv` printed in step 2.
+**Only part of the picture shows, or its edges are stretched into stripes.** If you constructed a
+`Sprite` with a custom size or source rectangle rather than using `RenderResources::texture_size`,
+check that those dimensions match the picture's actual pixel dimensions. Numbers too small draw
+only its top-left part; numbers too large repeat its last column and row to fill the extra space.
 
 [Troubleshooting](/docs/troubleshooting/#content) lists these messages too, with the others the
 engine can give about content.
@@ -565,7 +553,7 @@ engine can give about content.
 
 The browser build packs the whole `game\content` folder into the page when it links, so the
 picture needs no copy line there. The line you added in step 4 after the `.spritefont` line makes
-the page link again when `hero.dds` changes; without it, the page keeps the old picture until
+the page link again when `hero.png` changes; without it, the page keeps the old picture until
 something else changes. Each new content file the game loads needs a line like it.
 
 ## Where to go next

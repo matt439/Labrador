@@ -7,23 +7,17 @@ sidebar:
 
 import { Steps, Aside } from '@astrojs/starlight/components';
 import SourceFile from '~/components/SourceFile.astro';
+import GuideVersionNote from '~/components/GuideVersionNote.astro';
 
 This page adds one WAV file to your game and plays it when you press **Space**.
 It uses the engine's own short beep first, then shows how to replace it with
 your sound. There is no bank-packing step or XWBTool installation.
 
-<Aside type="caution" title="Development engine required">
-The `wave` asset kind is unreleased development functionality. The `v0.3.0`
-starter ZIP does not provide it. With that starter, use
-[Play sounds from an XWB bank](/docs/guides/your-sound-xwb/) instead; it keeps
-the released bank route and its step-by-step instructions.
-
-For a source/submodule project, [Move your engine pin](/docs/guides/move-pin/)
-explains updating the engine and matching its documentation. Follow this page
-once your selected engine includes direct WAV assets. A development page and
-a released starter are different versions; changing the manifest alone does
-not update the embedded engine.
-</Aside>
+<GuideVersionNote
+	feature="direct PCM WAV (`wave`) assets"
+	releaseGuide="docs/guides/your-sound/"
+	firstRelease="v0.4.0"
+/>
 
 Start from the game in [Make a first change](/docs/get-started/first-change/),
 using a fresh copy or its backup step before these edits. Space is unused by
@@ -280,10 +274,10 @@ keeps those limits separate from streaming.
 
 ## If something fails
 
-- **The startup message says kind `wave` was not registered.** Check the
-  development-version notice at the top. A `v0.3.0` engine cannot load this
-  new asset kind. The retained [XWB guide](/docs/guides/your-sound-xwb/) works
-  with that release.
+- **The startup message says kind `wave` was not registered.** Direct `wave`
+  assets shipped in `v0.4.0`. If you are on a `v0.3.0` starter, use the
+  retained [XWB guide](/docs/guides/your-sound-xwb/) or move your starter to
+  `v0.4.0`.
 - **The message names a missing `ping_wav.wav`.** Check
   `game\content\waves\ping_wav.wav`, the manifest's `./waves/` and the native
   copy command. The program reads the build directory's copy. A stale old

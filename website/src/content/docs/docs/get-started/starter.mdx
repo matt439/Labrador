@@ -255,11 +255,11 @@ sample.
     - labrador/ the engine, which you do not edit
   - game/ yours: the code and content of your game
     - CMakeLists.txt the game's build: its source files, tests, content and release
-    - README.md how the template is arranged, and what changed in it
+    - README.md concise map of your game's files and targets
     - main.cpp starts the game on Windows
     - main_web.cpp starts it in a browser
     - dpi_aware.manifest tells Windows not to stretch the window on a scaled display
-    - game_icon.rc optional native icon recipe in the development template; absent in v0.3.0
+    - game_icon.rc optional native Windows icon recipe
     - states/
       - hello_state.h the screen with the circling greeting
       - hello_state.cpp
@@ -282,13 +282,10 @@ sample.
 The guides that add a source file to the game say to list it in `game\CMakeLists.txt`, the one
 under `game`, not the one beside `CMakePresets.json`.
 
-There is also a look-alike `external\labrador\samples\minimal\` inside the complete engine
-source. Follow game guides in `game\`, for example `game\states\hello_state.cpp`.
-The `v0.3.0` ZIP's `game\README.md` is the original template README shown above. New starter
-assemblies from the development engine give that file a concise map of your game's files
-and targets and adapt copy-specific comments to `MyGame` names. Their root `README.txt`
-explains the distinction too. The full original template README and its change list stay at
-`external\labrador\samples\minimal\README.md` in both arrangements.
+There is also a look-alike `external\labrador\samples\minimal\` inside the engine tree. Follow
+game guides in `game\`, for example `game\states\hello_state.cpp`. `game\README.md` is a concise
+map of your game's files and targets with `MyGame` names; the full original template README and
+its change list stay at `external\labrador\samples\minimal\README.md`.
 
 [Start your own project](/docs/get-started/your-project/) explains each of these files, since
 it makes them one at a time. Everything you change is in `game`. Leave `external\labrador` as

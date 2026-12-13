@@ -53,7 +53,7 @@ position in the pane = (position in the world - camera.translation) × camera.sc
 
 so `translation` is the world point shown at the pane's top-left corner, and `scale` is the zoom.
 
-<GuideVersionNote feature="consistent rejection of invalid camera scales at every transform and culling boundary" releaseGuide="docs/concepts/drawing/" />
+<GuideVersionNote feature="consistent rejection of invalid camera scales at every transform and culling boundary" firstRelease="v0.4.0" releaseGuide="docs/concepts/drawing/" />
 
 The scale must be finite and greater than zero. Camera transforms, including those used by
 drawing and scene culling, throw `std::invalid_argument` when they consume a zero, negative or
