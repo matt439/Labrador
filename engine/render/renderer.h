@@ -253,8 +253,7 @@ namespace labrador
 			const Vector2F& origin = Vector2F::zero,
 			float layer_depth = 0.0f);
 
-		void draw_text(FontHandle font,
-			std::string_view text,
+		void draw_text(FontHandle font, std::string_view text,
 			const Vector2F& position,
 			const Colour& tint = Colour::white,
 			float scale = 1.0f,
