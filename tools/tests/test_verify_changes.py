@@ -609,7 +609,7 @@ class PlanTests(unittest.TestCase):
         changed = path.read_text(encoding="utf-8").replace("CMAKE_GENERATOR:STRING=Ninja", "CMAKE_GENERATOR:STRING=Other")
         changed = changed.replace("CMAKE_CACHEFILE_DIR:STRING=" + str(path.parent), "CMAKE_CACHEFILE_DIR:STRING=other-build")
         changed = changed.replace("LABRADOR_AUDIO_BACKEND:STRING=webaudio", "LABRADOR_AUDIO_BACKEND:STRING=null")
-        changed = changed.replace("LABRADOR_INPUT_BACKEND:STRING=web", "LABRADOR_INPUT_BACKEND:STRING=xinput")
+        changed = changed.replace("LABRADOR_INPUT_BACKEND:STRING=web", "LABRADOR_INPUT_BACKEND:STRING=sdl3")
         changed = changed.replace("VCPKG_TARGET_TRIPLET:STRING=wasm32-emscripten", "VCPKG_TARGET_TRIPLET:STRING=x64-windows")
         path.write_text(changed, encoding="utf-8")
         checks = self.inspect(plan, environment, tools)

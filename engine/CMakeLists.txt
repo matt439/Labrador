@@ -408,34 +408,33 @@ endif()
 # The input backend, a third axis chosen the same way. Only the pad is behind
 # it: the keyboard and the mouse are fed by the window rather than read from a
 # pad API, so they are engine code on every platform and need no backend
-# (ARCHITECTURE.md, the fed devices). xinput is DirectXTK's GamePad, and web is
+# (ARCHITECTURE.md, the fed devices). sdl3 is SDL3's SDL_Gamepad API, and web is
 # the browser Gamepad API, which is polled exactly as sample() asks. Each pad
 # API is refused where it does not exist, as the audio APIs are, so asking for
 # one fails here by name rather than as a missing package or header later.
 if(EMSCRIPTEN)
     set(labrador_default_input_backend "web")
 else()
-    set(labrador_default_input_backend "xinput")
+    set(labrador_default_input_backend "sdl3")
 endif()
 set(LABRADOR_INPUT_BACKEND "${labrador_default_input_backend}" CACHE STRING
-    "The input backend to build: xinput or web")
-set_property(CACHE LABRADOR_INPUT_BACKEND PROPERTY STRINGS xinput web)
+    "The input backend to build: sdl3 or web")
+set_property(CACHE LABRADOR_INPUT_BACKEND PROPERTY STRINGS sdl3 web)
 
-if(LABRADOR_INPUT_BACKEND STREQUAL "xinput" AND EMSCRIPTEN)
+if(LABRADOR_INPUT_BACKEND STREQUAL "sdl3" AND EMSCRIPTEN)
     message(FATAL_ERROR
-        "LABRADOR_INPUT_BACKEND is xinput in a browser build, which has no "
-        "XInput. It must be web here, the browser's Gamepad API and the "
-        "default.")
+        "LABRADOR_INPUT_BACKEND is sdl3 in a browser build, which uses the "
+        "browser Gamepad API. It must be web here, the default.")
 elseif(LABRADOR_INPUT_BACKEND STREQUAL "web" AND NOT EMSCRIPTEN)
     message(FATAL_ERROR
         "LABRADOR_INPUT_BACKEND is web, which only a browser build "
-        "(Emscripten) has. It must be xinput here.")
+        "(Emscripten) has. It must be sdl3 here.")
 endif()
 
-if(LABRADOR_INPUT_BACKEND STREQUAL "xinput")
+if(LABRADOR_INPUT_BACKEND STREQUAL "sdl3")
     target_sources(LabradorEngine PRIVATE
-        input/xinput/gamepad_reader.cpp
-        input/xinput/xinput_gamepad.cpp
+        input/sdl3/gamepad_reader.cpp
+        input/sdl3/sdl_gamepad.cpp
     )
 elseif(LABRADOR_INPUT_BACKEND STREQUAL "web")
     target_sources(LabradorEngine PRIVATE
@@ -445,7 +444,7 @@ elseif(LABRADOR_INPUT_BACKEND STREQUAL "web")
 else()
     message(FATAL_ERROR
         "LABRADOR_INPUT_BACKEND is '${LABRADOR_INPUT_BACKEND}'. "
-        "It must be xinput or web - a backend is a folder in engine/input/ "
+        "It must be sdl3 or web - a backend is a folder in engine/input/ "
         "holding gamepad_reader.cpp.")
 endif()
 
@@ -471,21 +470,20 @@ target_link_libraries(LabradorEngine
     PRIVATE labrador_settings labrador_strict_warnings lodepng
 )
 
-# DirectXTK IS PRIVATE. Linked PUBLIC, it would put <Audio.h> and <GamePad.h>
-# on the command line of every sample, every test and every downstream game.
-# No public engine header names a DirectX:: type: the audio seam
-# (engine/audio/audio_device.h) and the input seam
-# (engine/input/gamepad_reader.h) keep them behind backend folders, so nothing
-# above one needs its headers - which is the same claim the Vulkan block above
-# makes, checked the same way, and the reason cmake/check_engine_includes.cmake
-# guards the audio, input and app backend folders as well as
-# engine/render/<backend>/.
-#
-# And only the two backends that call it link it at all: audio/xaudio2/ and
-# input/xinput/. A build with neither - the browser's - has no DirectXTK to
-# find, and vcpkg.json does not install it there.
-if(LABRADOR_AUDIO_BACKEND STREQUAL "xaudio2" OR
-    LABRADOR_INPUT_BACKEND STREQUAL "xinput")
+# SDL3 IS PRIVATE. Linked PUBLIC, it would put <SDL3/SDL.h> on the command
+# line of every sample, every test and every downstream game. No public engine
+# header names an SDL_ type: the input seam (engine/input/gamepad_reader.h)
+# keeps it behind backend folders.
+if(LABRADOR_INPUT_BACKEND STREQUAL "sdl3")
+    labrador_find_package(SDL3 PORT sdl3)
+    target_link_libraries(LabradorEngine PRIVATE SDL3::SDL3)
+endif()
+
+# DirectXTK IS PRIVATE. Linked PUBLIC, it would put <Audio.h> on the command
+# line of every sample, every test and every downstream game. No public engine
+# header names a DirectX:: type: the audio seam (engine/audio/audio_device.h)
+# keeps it behind audio/xaudio2/.
+if(LABRADOR_AUDIO_BACKEND STREQUAL "xaudio2")
     # xaudio2redist first: directxtk's config references
     # Microsoft::XAudio2Redist but does not find it itself.
     labrador_find_package(xaudio2redist PORT directxtk FEATURE xaudio2redist)

@@ -130,6 +130,20 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-13 — Phase 3.2: replace XInput gamepad backend with SDL3
+
+**Backend replacement & new dependency (`LABRADOR_INPUT_BACKEND=sdl3`, `sdl3` in `vcpkg.json`).**
+The desktop `GamepadReader` backend (`engine/input/xinput/`) has been replaced
+by `engine/input/sdl3/`, powered by `SDL3::SDL3` (`sdl3` 3.4.14 in `vcpkg.json`),
+expanding desktop gamepad support beyond XInput-only controllers to DualSense,
+Switch Pro, 8BitDo, and other SDL3-mapped controllers. `LABRADOR_INPUT_BACKEND`
+now defaults to `sdl3` on desktop (`web` on Emscripten); `xinput` is no longer
+a valid backend value.
+
+Migration: remove any explicit `-DLABRADOR_INPUT_BACKEND=xinput` override (or
+change it to `sdl3`) and add `sdl3` to your consumer `vcpkg.json` if you
+maintain your own manifest.
+
 ### 2026-12-13 — Phase 3.1: remove render/d3d12 backend
 
 **Removed backend & source break (`LABRADOR_RENDER_BACKEND=d3d12`, `MaterialKind::d3d12`).**

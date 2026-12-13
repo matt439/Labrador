@@ -213,7 +213,7 @@ def read_rules(root: Path) -> tuple[dict, dict[str, dict], list[str], list[str],
                 test_preset_output(linked, name)
     engine = re.sub(r"(?m)#.*$", "", sources["engine/CMakeLists.txt"])
     for axis, browser, native in (("render", "gl", "d3d11"), ("audio", "webaudio", "xaudio2"),
-                                  ("input", "web", "xinput")):
+                                  ("input", "web", "sdl3")):
         variable = "labrador_default_" + axis + "_backend"
         pattern = (r'if\(EMSCRIPTEN\)\s*set\(' + variable + r' "' + browser +
                    r'"\)\s*else\(\)\s*set\(' + variable + r' "' + native + r'"\)\s*endif\(\)')
@@ -298,14 +298,14 @@ def build_plan(root: Path, *, paths: list[str] | None = None, areas: list[str] |
         base_audio = "webaudio" if wasm else ("null" if render == "null" else "xaudio2")
         expected = {"build_type": expected_type, "render": render,
                     "audio": "null" if name == "wasm-release-null" else base_audio,
-                    "input": "web" if wasm else "xinput"}
+                    "input": "web" if wasm else "sdl3"}
         for key, value in (("CMAKE_BUILD_TYPE", expected_type),
                            ("LABRADOR_RENDER_BACKEND", base_render),
                            ("LABRADOR_AUDIO_BACKEND", base_audio),
                            ("LABRADOR_INPUT_BACKEND", expected["input"])):
             default = {"LABRADOR_RENDER_BACKEND": "gl" if wasm else "d3d11",
                        "LABRADOR_AUDIO_BACKEND": "webaudio" if wasm else "xaudio2",
-                       "LABRADOR_INPUT_BACKEND": "web" if wasm else "xinput"}.get(key)
+                       "LABRADOR_INPUT_BACKEND": "web" if wasm else "sdl3"}.get(key)
             if cache.get(key, default) != value:
                 raise PlanError(f"{preset_name} no longer selects expected {key}={value}")
         if wasm and (cache.get("VCPKG_CHAINLOAD_TOOLCHAIN_FILE") != WASM_TOOLCHAIN

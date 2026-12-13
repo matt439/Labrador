@@ -22,13 +22,11 @@ if(LABRADOR_INPUT_BACKEND STREQUAL "web")
         web/web_vibration_tests.cpp)
 endif()
 
-# The XInput pad's translation, the part of engine/input/xinput/ that needs no
-# pad. It includes DirectXTK's GamePad.h for the state it fills, so it finds
-# the package the engine links PRIVATE: xaudio2redist first, because
-# directxtk's config references it without finding it.
-if(LABRADOR_INPUT_BACKEND STREQUAL "xinput")
-    find_package(xaudio2redist CONFIG REQUIRED)
-    find_package(directxtk CONFIG REQUIRED)
-    target_sources(InputTests PRIVATE xinput/xinput_gamepad_tests.cpp)
-    target_link_libraries(InputTests PRIVATE Microsoft::DirectXTK)
+# The SDL3 pad's translation and slot table, the parts of engine/input/sdl3/
+# that need no physical pad. It includes SDL3 headers for the SDL_Gamepad
+# constants and types, so it finds the package the engine links PRIVATE.
+if(LABRADOR_INPUT_BACKEND STREQUAL "sdl3")
+    find_package(SDL3 CONFIG REQUIRED)
+    target_sources(InputTests PRIVATE sdl3/sdl_gamepad_tests.cpp)
+    target_link_libraries(InputTests PRIVATE SDL3::SDL3)
 endif()

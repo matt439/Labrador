@@ -14,8 +14,8 @@ namespace labrador
 	// reasons engine/render/SEAM.md#2 gives for the renderer. Construction may
 	// instead select a ScriptedGamepadSource from the same library; that reader
 	// constructs and calls no platform backend. Neither path needs a vtable.
-	// The DirectXTK/XInput implementation is engine/input/xinput/, the browser
-	// Gamepad API's is engine/input/web/, and only those folders name a pad API.
+	// The SDL3 implementation is engine/input/sdl3/, the browser Gamepad API's
+	// is engine/input/web/, and only those folders name a pad API.
 	class GamepadReader
 	{
 	public:
@@ -45,9 +45,8 @@ namespace labrador
 		//
 		// Which pad is in which slot is the backend's to decide, and every
 		// backend keeps one rule: a pad holds its slot for as long as it stays
-		// connected. XInput's user index already is that; a browser numbers
-		// pads by its own count, which can pass the four slots there are, so
-		// engine/input/web/ hands each new pad the lowest free slot instead.
+		// connected. engine/input/sdl3/ and engine/input/web/ each hand a new
+		// pad the lowest free slot and hold that slot until disconnect.
 		GamepadState read(int slot) const;
 
 		// The game went into the background or came back: on Windows the
