@@ -3,6 +3,11 @@
 #include "engine/core/diagnostic.h"
 #include "engine/render/device_unavailable.h"
 
+#if defined(LABRADOR_WINDOW_SDL3)
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_vulkan.h>
+#endif
+
 #include <algorithm>
 #include <cstdint>
 #include <stdexcept>
@@ -515,8 +520,24 @@ namespace labrador
 		application.apiVersion = min_api_version;
 
 		std::vector<const char*> extensions;
+#if defined(LABRADOR_WINDOW_SDL3)
+		Uint32 sdl_extension_count = 0u;
+		const char* const* const sdl_extensions =
+			SDL_Vulkan_GetInstanceExtensions(&sdl_extension_count);
+		if (sdl_extensions == nullptr || sdl_extension_count == 0u)
+		{
+			refuse_device_requirement(startup,
+				std::string("SDL_Vulkan_GetInstanceExtensions failed: ") +
+				SDL_GetError());
+		}
+		for (Uint32 i = 0u; i < sdl_extension_count; ++i)
+		{
+			extensions.push_back(sdl_extensions[i]);
+		}
+#else
 		extensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
 		extensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
+#endif
 
 		std::vector<const char*> layers;
 
@@ -993,14 +1014,24 @@ namespace labrador
 
 		this->create_instance(startup);
 
+		VkSurfaceKHR made_surface = VK_NULL_HANDLE;
+#if defined(LABRADOR_WINDOW_SDL3)
+		if (!SDL_Vulkan_CreateSurface(static_cast<SDL_Window*>(this->window_),
+			this->owner_->instance, nullptr, &made_surface))
+		{
+			throw std::runtime_error(
+				std::string("This window could not be given a Vulkan surface (") +
+				SDL_GetError() + ").");
+		}
+#else
 		VkWin32SurfaceCreateInfoKHR surface = {};
 		surface.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
 		surface.hinstance = GetModuleHandleW(nullptr);
 		surface.hwnd = static_cast<HWND>(this->window_);
-		VkSurfaceKHR made_surface = VK_NULL_HANDLE;
 		check_vk(vkCreateWin32SurfaceKHR(this->owner_->instance, &surface,
 			nullptr, &made_surface),
 			"This window could not be given a Vulkan surface");
+#endif
 		this->surface_ = made_surface;
 
 		this->select_physical_device(startup);

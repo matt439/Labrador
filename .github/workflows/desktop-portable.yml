@@ -1,0 +1,90 @@
+# Portable desktop verification on Linux and macOS (SDL3 window, audio, and
+# input). Kept separate from the required branch-protection contexts in ci.yml
+# until promoted by the owner.
+
+name: desktop portable (linux and macos)
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux-null:
+    name: linux-debug-null
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          allow-unsafe-pr-checkout: false
+
+      - name: Install build and SDL3 system prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config xvfb \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
+            libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev \
+            libasound2-dev libgl1-mesa-dev libegl1-mesa-dev libudev-dev
+
+      - name: Configure, build and test linux-debug-null
+        env:
+          VCPKG_ROOT: /usr/local/share/vcpkg
+        run: |
+          cmake --preset linux-debug-null
+          cmake --build --preset linux-debug-null --parallel
+          xvfb-run -a ctest --preset linux-debug-null --output-on-failure --no-tests=error
+
+  linux-gl:
+    name: linux-debug-gl
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          allow-unsafe-pr-checkout: false
+
+      - name: Install build, SDL3 and Mesa prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config xvfb \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
+            libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev \
+            libasound2-dev libgl1-mesa-dev libgl1-mesa-dri libegl1-mesa-dev libudev-dev
+
+      - name: Configure, build and test linux-debug-gl
+        env:
+          VCPKG_ROOT: /usr/local/share/vcpkg
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          cmake --preset linux-debug-gl -DVCPKG_MANIFEST_FEATURES=materials
+          cmake --build --preset linux-debug-gl --parallel
+          xvfb-run -a ctest --preset linux-debug-gl --output-on-failure --no-tests=error
+
+  macos-null:
+    name: macos-debug-null
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          allow-unsafe-pr-checkout: false
+
+      - name: Install Ninja
+        run: brew install ninja
+
+      - name: Configure, build and test macos-debug-null
+        env:
+          VCPKG_ROOT: /usr/local/share/vcpkg
+        run: |
+          cmake --preset macos-debug-null
+          cmake --build --preset macos-debug-null --parallel
+          ctest --preset macos-debug-null --output-on-failure --no-tests=error

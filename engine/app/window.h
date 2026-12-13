@@ -230,10 +230,10 @@ namespace labrador
 		std::optional<CursorShape> cursor_shape = std::nullopt;
 	};
 
-	// The platform's window: a Win32 window on Windows (engine/app/win32/) and
-	// the page's canvas in a browser (engine/app/web/). Exactly one is
-	// compiled, chosen by the platform being built for rather than by a cache
-	// variable, because neither half can be built for the other's platform.
+	// The platform's window: a Win32 window on Windows (engine/app/win32/), an
+	// SDL3 window on Linux/macOS and opt-in Windows (engine/app/sdl3/), or the
+	// page's canvas in a browser (engine/app/web/). Exactly one is compiled,
+	// selected by LABRADOR_WINDOW_BACKEND.
 	//
 	// THIS HEADER IS NEUTRAL AND THE PLATFORM IS BEHIND Impl, which is the
 	// shape GamepadReader and ThreadPool have and for a reason that is not

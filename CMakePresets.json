@@ -106,6 +106,94 @@
       "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
     },
     {
+      "name": "linux-base",
+      "hidden": true,
+      "inherits": "common",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "LABRADOR_WINDOW_BACKEND": "sdl3",
+        "LABRADOR_INPUT_BACKEND": "sdl3"
+      }
+    },
+    {
+      "name": "linux-debug-gl",
+      "displayName": "Linux Debug (OpenGL)",
+      "inherits": "linux-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "LABRADOR_RENDER_BACKEND": "gl",
+        "LABRADOR_AUDIO_BACKEND": "sdl3"
+      }
+    },
+    {
+      "name": "linux-release-gl",
+      "displayName": "Linux Release (OpenGL)",
+      "inherits": "linux-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "LABRADOR_RENDER_BACKEND": "gl",
+        "LABRADOR_AUDIO_BACKEND": "sdl3"
+      }
+    },
+    {
+      "name": "linux-debug-null",
+      "displayName": "Linux Debug (null render and audio)",
+      "inherits": "linux-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "LABRADOR_RENDER_BACKEND": "null",
+        "LABRADOR_AUDIO_BACKEND": "null"
+      }
+    },
+    {
+      "name": "macos-base",
+      "hidden": true,
+      "inherits": "common",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "cacheVariables": {
+        "LABRADOR_WINDOW_BACKEND": "sdl3",
+        "LABRADOR_INPUT_BACKEND": "sdl3"
+      }
+    },
+    {
+      "name": "macos-debug-gl",
+      "displayName": "macOS Debug (OpenGL)",
+      "inherits": "macos-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "LABRADOR_RENDER_BACKEND": "gl",
+        "LABRADOR_AUDIO_BACKEND": "sdl3"
+      }
+    },
+    {
+      "name": "macos-release-gl",
+      "displayName": "macOS Release (OpenGL)",
+      "inherits": "macos-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "LABRADOR_RENDER_BACKEND": "gl",
+        "LABRADOR_AUDIO_BACKEND": "sdl3"
+      }
+    },
+    {
+      "name": "macos-debug-null",
+      "displayName": "macOS Debug (null render and audio)",
+      "inherits": "macos-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "LABRADOR_RENDER_BACKEND": "null",
+        "LABRADOR_AUDIO_BACKEND": "null"
+      }
+    },
+    {
       "name": "wasm-base",
       "hidden": true,
       "inherits": "common",
@@ -140,6 +228,12 @@
     { "name": "x64-debug-null", "configurePreset": "x64-debug-null" },
     { "name": "x64-release-null", "configurePreset": "x64-release-null" },
     { "name": "x64-debug-null-asan", "configurePreset": "x64-debug-null-asan" },
+    { "name": "linux-debug-gl", "configurePreset": "linux-debug-gl" },
+    { "name": "linux-release-gl", "configurePreset": "linux-release-gl" },
+    { "name": "linux-debug-null", "configurePreset": "linux-debug-null" },
+    { "name": "macos-debug-gl", "configurePreset": "macos-debug-gl" },
+    { "name": "macos-release-gl", "configurePreset": "macos-release-gl" },
+    { "name": "macos-debug-null", "configurePreset": "macos-debug-null" },
     { "name": "wasm-debug", "configurePreset": "wasm-debug" },
     { "name": "wasm-release", "configurePreset": "wasm-release" }
   ],
@@ -158,6 +252,12 @@
       "inherits": "test-base",
       "environment": { "ASAN_OPTIONS": "detect_container_overflow=1" }
     },
+    { "name": "linux-debug-gl", "configurePreset": "linux-debug-gl", "inherits": "test-base" },
+    { "name": "linux-release-gl", "configurePreset": "linux-release-gl", "inherits": "test-base" },
+    { "name": "linux-debug-null", "configurePreset": "linux-debug-null", "inherits": "test-base" },
+    { "name": "macos-debug-gl", "configurePreset": "macos-debug-gl", "inherits": "test-base" },
+    { "name": "macos-release-gl", "configurePreset": "macos-release-gl", "inherits": "test-base" },
+    { "name": "macos-debug-null", "configurePreset": "macos-debug-null", "inherits": "test-base" },
     { "name": "wasm-debug", "configurePreset": "wasm-debug", "inherits": "test-base" },
     { "name": "wasm-release", "configurePreset": "wasm-release", "inherits": "test-base" },
     {

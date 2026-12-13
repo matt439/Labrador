@@ -14,7 +14,7 @@ labrador_add_test_suite(AppTests
         web/dom_events_tests.cpp
     LINKS LabradorEngine
 )
-if(NOT EMSCRIPTEN)
+if(LABRADOR_WINDOW_BACKEND STREQUAL "win32")
     enable_language(RC)
     target_sources(AppTests PRIVATE
         application_order_tests.cpp
@@ -49,13 +49,22 @@ if(NOT EMSCRIPTEN)
     target_compile_definitions(AppTests PRIVATE
         LABRADOR_STARTUP_CHILD="$<TARGET_FILE:StartupInfoChild>"
     )
+elseif(LABRADOR_WINDOW_BACKEND STREQUAL "sdl3")
+    find_package(SDL3 CONFIG REQUIRED)
+    target_compile_definitions(AppTests PRIVATE LABRADOR_WINDOW_SDL3=1)
+    target_sources(AppTests PRIVATE
+        sdl3/sdl_window_tests.cpp
+        ../../engine/app/web/dom_events.cpp
+    )
+    target_link_libraries(AppTests PRIVATE SDL3::SDL3)
 endif()
 
 # Live Application tests, with a hidden window: only where the renderer and
 # audio are both null, so they need no device and no audio endpoint. The loop
 # case cannot run in a browser, where run() does not return; the resize case
 # drives a native HWND and its real size notification.
-if(NOT EMSCRIPTEN AND LABRADOR_RENDER_BACKEND STREQUAL "null"
+if(LABRADOR_WINDOW_BACKEND STREQUAL "win32"
+    AND LABRADOR_RENDER_BACKEND STREQUAL "null"
     AND LABRADOR_AUDIO_BACKEND STREQUAL "null")
     target_compile_definitions(AppTests PRIVATE LABRADOR_TEST_APP_NULL=1)
     target_sources(AppTests PRIVATE

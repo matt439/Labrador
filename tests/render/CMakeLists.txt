@@ -143,10 +143,19 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
     labrador_add_material(RenderPixelTests constant_material
         SOURCE materials/constant_material.hlsl)
 
-    # The window the device is made on, one file per platform as the engine's
-    # own platform folders are.
+    # The window the device is made on, one file per window backend.
     if(EMSCRIPTEN)
         target_sources(RenderPixelTests PRIVATE web/test_window.cpp)
+    elseif(LABRADOR_WINDOW_BACKEND STREQUAL "sdl3")
+        find_package(SDL3 CONFIG REQUIRED)
+        target_compile_definitions(RenderPixelTests PRIVATE LABRADOR_WINDOW_SDL3=1)
+        target_sources(RenderPixelTests PRIVATE sdl3/test_window.cpp)
+        target_link_libraries(RenderPixelTests PRIVATE SDL3::SDL3)
+        if(LABRADOR_RENDER_BACKEND STREQUAL "gl")
+            target_compile_definitions(RenderPixelTests PRIVATE LABRADOR_RENDER_GL=1)
+        elseif(LABRADOR_RENDER_BACKEND STREQUAL "vulkan")
+            target_compile_definitions(RenderPixelTests PRIVATE LABRADOR_RENDER_VULKAN=1)
+        endif()
     else()
         target_sources(RenderPixelTests PRIVATE
             win32/test_window.cpp
@@ -162,48 +171,53 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
     elseif(LABRADOR_RENDER_BACKEND STREQUAL "gl")
         target_sources(RenderPixelTests PRIVATE gl/texture_tests.cpp
             gl/material_tests.cpp)
-        if(NOT EMSCRIPTEN)
+        if(LABRADOR_WINDOW_BACKEND STREQUAL "win32")
             target_sources(RenderPixelTests PRIVATE gl/context_unavailable_tests.cpp)
-        else()
+        elseif(EMSCRIPTEN)
             target_sources(RenderPixelTests PRIVATE gl/web_context_unavailable_tests.cpp)
         endif()
     elseif(LABRADOR_RENDER_BACKEND STREQUAL "vulkan")
         find_package(Vulkan REQUIRED)
         target_sources(RenderPixelTests PRIVATE
             vulkan/texture_tests.cpp
-            vulkan/submit_failure_tests.cpp
             vulkan/submit_allocation_tests.cpp
-            vulkan/initialization_tests.cpp
-            vulkan/shader_failure_tests.cpp
             vulkan/pending_submission_tests.cpp
-            vulkan/cleanup_failure_tests.cpp
             vulkan/texture_limit_lifecycle_tests.cpp
         )
         target_link_libraries(RenderPixelTests PRIVATE Vulkan::Vulkan)
 
-        # Opt-in validation snapshot through actual device destruction. Its
-        # executable owns only an extra instance messenger, not the device.
-        add_executable(VulkanDestructionProbe EXCLUDE_FROM_ALL
-            vulkan/destruction_probe.cpp
-            win32/test_window.cpp
-        )
-        target_link_libraries(VulkanDestructionProbe PRIVATE
-            LabradorEngine
-            labrador_settings
-            Vulkan::Vulkan
-        )
+        if(WIN32 AND LABRADOR_WINDOW_BACKEND STREQUAL "win32")
+            target_sources(RenderPixelTests PRIVATE
+                vulkan/submit_failure_tests.cpp
+                vulkan/initialization_tests.cpp
+                vulkan/shader_failure_tests.cpp
+                vulkan/cleanup_failure_tests.cpp
+            )
 
-        # Ordinary presentation plus an exact timeline oracle. Already-retired
-        # work is unverified, so this observation is outside default CTest.
-        add_executable(VulkanPresentedSlotsProbe EXCLUDE_FROM_ALL
-            vulkan/presented_slots_probe.cpp
-            win32/test_window.cpp
-        )
-        target_link_libraries(VulkanPresentedSlotsProbe PRIVATE
-            LabradorEngine
-            labrador_settings
-            Vulkan::Vulkan
-        )
+            # Opt-in validation snapshot through actual device destruction. Its
+            # executable owns only an extra instance messenger, not the device.
+            add_executable(VulkanDestructionProbe EXCLUDE_FROM_ALL
+                vulkan/destruction_probe.cpp
+                win32/test_window.cpp
+            )
+            target_link_libraries(VulkanDestructionProbe PRIVATE
+                LabradorEngine
+                labrador_settings
+                Vulkan::Vulkan
+            )
+
+            # Ordinary presentation plus an exact timeline oracle. Already-retired
+            # work is unverified, so this observation is outside default CTest.
+            add_executable(VulkanPresentedSlotsProbe EXCLUDE_FROM_ALL
+                vulkan/presented_slots_probe.cpp
+                win32/test_window.cpp
+            )
+            target_link_libraries(VulkanPresentedSlotsProbe PRIVATE
+                LabradorEngine
+                labrador_settings
+                Vulkan::Vulkan
+            )
+        endif()
     endif()
 
     if(NOT EMSCRIPTEN)

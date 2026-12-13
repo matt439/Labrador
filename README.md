@@ -3,8 +3,9 @@
 A small, readable **C++20 2D game engine** with explicit lifetimes, a `const`
 `draw()` contract, built-in split-screen multi-view rendering, and zero-window
 deterministic rules testing. Built from source with CMake and vcpkg for
-**Windows** (Direct3D 11, OpenGL 3.3, Vulkan) and **desktop browsers** (WebGL2
-+ Web Audio via Emscripten). MIT-licensed.
+**Windows** (Direct3D 11, OpenGL 3.3, Vulkan), **Linux and macOS** (OpenGL 3.3
+and Vulkan via SDL3), and **desktop browsers** (WebGL2 + Web Audio via
+Emscripten). MIT-licensed.
 
 - **Website & API reference:** [labradorengine.com](https://labradorengine.com/)
 - **Quick start:** [Get Started](https://labradorengine.com/docs/get-started/)
@@ -76,7 +77,7 @@ private:
 | **Model** | C++20 static library, explicit ownership, `const draw()` | C immediate-mode global state | C platform/window/input/GPU primitives | C++20 window, 2D graphics, audio | Full visual editor + GDScript/C# |
 | **Multi-view / split-screen** | Built-in `Scene` multi-camera view fan-out | Manual render-texture / camera loops | DIY | Multiple `sf::View`s | SubViewports in scene tree |
 | **Headless rules testing** | First-class (`LabradorMath` has zero deps; null render/audio backends) | Manual | Manual | Manual | Headless CLI / scene runner |
-| **Platforms today** | Windows + WebGL2 (Linux/macOS via SDL3 planned) | Desktop, Web, Mobile | Desktop, Web, Mobile, Consoles | Desktop, Mobile | Desktop, Web, Mobile |
+| **Platforms today** | Windows, Linux, macOS (SDL3), WebGL2 | Desktop, Web, Mobile | Desktop, Web, Mobile, Consoles | Desktop, Mobile | Desktop, Web, Mobile |
 | **Non-goals** | No editor, no scripting, no 3D, no online | No editor | Not an engine | No editor | Batteries-included |
 
 Choose Labrador when you want ordinary C++20, explicit data ownership, a

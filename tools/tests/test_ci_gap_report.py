@@ -71,10 +71,13 @@ class DriftTests(unittest.TestCase):
         sanitizer_workflow = (REPOSITORY / ".github/workflows/sanitizers.yml").read_text(encoding="utf-8")
         sanitizers = set(re.findall(r"ctest --preset (\S+)", sanitizer_workflow))
         self.assertEqual(sanitizers, {"x64-debug-null-asan"})
+        # Linux and macOS presets target non-Windows hosts (desktop-portable.yml)
+        # and cannot run under the Windows/Wasm local release-qualification tool.
+        portable_desktop = {name for name in tested if name.startswith(("linux-", "macos-"))}
 
         gaps = {gap.preset: gap for gap in report.GAPS}
         whole = {name for name, gap in gaps.items() if not gap.real_driver}
-        self.assertEqual(whole, tested - ci_presets - sanitizers)
+        self.assertEqual(whole, tested - ci_presets - sanitizers - portable_desktop)
         software = {preset for preset, device in matrix if device}
         self.assertEqual(software, {name for name, gap in gaps.items() if gap.real_driver})
         for gap in report.GAPS:

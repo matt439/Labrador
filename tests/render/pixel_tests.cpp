@@ -107,6 +107,12 @@ TEST_CASE("the renderer reports the rasterising device it selected")
 		CHECK(info.present_mode == "browser_animation_frame");
 		CHECK_FALSE(info.requested_swap_interval.has_value());
 		CHECK_FALSE(info.reported_swap_interval.has_value());
+#elif defined(LABRADOR_WINDOW_SDL3)
+		CHECK(info.present_mode == "sdl_gl_swap_interval");
+		REQUIRE(info.requested_swap_interval.has_value());
+		CHECK(*info.requested_swap_interval == 1);
+		REQUIRE(info.reported_swap_interval.has_value());
+		CHECK(*info.reported_swap_interval == 1);
 #else
 		CHECK(info.present_mode == "wgl_swap_interval");
 		REQUIRE(info.requested_swap_interval.has_value());

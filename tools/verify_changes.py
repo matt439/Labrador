@@ -215,7 +215,7 @@ def read_rules(root: Path) -> tuple[dict, dict[str, dict], list[str], list[str],
     for axis, browser, native in (("render", "gl", "d3d11"), ("audio", "webaudio", "sdl3"),
                                   ("input", "web", "sdl3")):
         variable = "labrador_default_" + axis + "_backend"
-        pattern = (r'if\(EMSCRIPTEN\)\s*set\(' + variable + r' "' + browser +
+        pattern = (r'if\(EMSCRIPTEN(?:\s+OR\s+NOT\s+WIN32)?\)\s*set\(' + variable + r' "' + browser +
                    r'"\)\s*else\(\)\s*set\(' + variable + r' "' + native + r'"\)\s*endif\(\)')
         if not re.search(pattern, engine) or not re.search(
                 r'set\(LABRADOR_' + axis.upper() + r'_BACKEND "\$\{' + variable + r'\}" CACHE STRING', engine):

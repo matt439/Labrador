@@ -96,7 +96,7 @@ if(NOT EMSCRIPTEN AND LABRADOR_RENDER_BACKEND STREQUAL "null")
     target_sources(ComponentsTests PRIVATE animation_preview_null_tests.cpp
         text_field_null_tests.cpp widget_draw_null_tests.cpp)
 endif()
-if(NOT EMSCRIPTEN
+if(LABRADOR_WINDOW_BACKEND STREQUAL "win32"
     AND LABRADOR_RENDER_BACKEND STREQUAL "null"
     AND LABRADOR_AUDIO_BACKEND STREQUAL "null")
     target_sources(ComponentsTests PRIVATE gallery_animation_tests.cpp
