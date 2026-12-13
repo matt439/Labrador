@@ -29,6 +29,7 @@ using namespace labrador;
 
 namespace
 {
+#if defined(_WIN32)
 	// Whether the command line asks for the smoke test, whatever spaces the
 	// program that started the game put around it.
 	bool asks_for_smoke_test(std::wstring_view arguments)
@@ -38,6 +39,7 @@ namespace
 		return first != std::wstring_view::npos &&
 			arguments.substr(first, last - first + 1) == L"--smoke-test";
 	}
+#endif
 
 	// Completed frames needed to exercise initialization, updates and drawing.
 	constexpr std::uint64_t smoke_test_frames = 30;
