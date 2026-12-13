@@ -124,13 +124,13 @@ view's viewport and camera. It has two drawing calls:
 <SourceFile
 	path="engine/render/renderer.h"
 	from="void draw_sprite(TextureHandle texture,"
-	to="float layer_depth);"
+	to="float layer_depth = 0.0f);"
 />
 
 <SourceFile
 	path="engine/render/renderer.h"
-	from="void draw_text(FontHandle font,"
-	to="float layer_depth);"
+	from="void draw_text(FontHandle font, std::string_view text,"
+	to="float layer_depth = 0.0f);"
 />
 
 The destination and position are in world space, and the list's camera maps them. Textures and
