@@ -15,9 +15,9 @@ Ogg Vorbis music), `FetchContent` verification, prebuilt Windows Release samples
 packager, and scoped desktop benchmarks.
 
 What remains open is owner review/push/PR, external GitHub settings (Discussions,
-Template Repo, public launch), `SM-95` (blocked on owner-supplied wording), the
-client tracker responses (`#122`–`#125`), and the hosted, Simulator, and attended
-hardware checks below in [BACKLOG order](docs/product/BACKLOG.md#later).
+Template Repo, public launch), the client tracker responses (`#122`–`#125`), and
+the hosted, Simulator, and attended hardware checks below in
+[BACKLOG order](docs/product/BACKLOG.md#later).
 
 ### Client tracker responses
 
@@ -46,7 +46,6 @@ identifies what shipped.
 | `SM-89` | WAITING | could | M | Retain the first hosted results for all four configurations of the published weekly workflow. [Qualification](docs/verification-weekly.md). |
 | `SM-92` | WAITING | should | M | Retain hosted execution on the reviewed Action pins for the weekly and sanitizer workflows and the optional starter browser recipe. [Qualification](docs/action-runtime-updates.md#hosted-qualification-2026-11-20). |
 | `OCA-119` | BLOCKED | could | S | Record actual Escape behaviour from a trusted key in a headed browser. [Attempt](docs/port/2026-11-17-browser-escape-attempt.md). [Scope](docs/product/BACKLOG.md#oca-119). |
-| `SM-95` | BLOCKED | could | XS | Add the AI-use disclosure when the owner supplies public wording and review/authorship claims. [Scope](docs/product/BACKLOG.md#sm-95). |
 | `SM-97` | BLOCKED | could | M | Run the integrated pilot on a Mac with Xcode, safaridriver and an available iPhone Simulator. [Pilot](docs/port/ios-simulator-pilot.md). |
 
 ## Input, menus, settings and saves

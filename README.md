@@ -449,6 +449,12 @@ action-mapping layer over the input devices, because which actions exist and
 how they are bound is the game's policy rather than the engine's mechanism
 (PHILOSOPHY, *The boundary*, and T1).
 
+### Development note
+
+Parts of Labrador's codebase, tests, and documentation were drafted with AI
+coding assistants under the repository owner's direction. The owner reviews,
+tests, and takes responsibility for every committed change and release.
+
 ## Contributing
 
 A change lands as one self-contained commit on a branch, through a pull
