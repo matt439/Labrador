@@ -1059,3 +1059,56 @@ TEST_CASE("DrawList clip_rect records per-draw scissor state and resets each fra
 	DrawList next = harness.begin();
 	CHECK_FALSE(next.clip_rect().has_value());
 }
+
+TEST_CASE("DrawList::draw_triangles and draw_polygon validate, transform, and record triangles")
+{
+	Harness harness;
+
+	// Without white_texture installed, non-empty draws throw out_of_range.
+	const PrimitiveVertex one_tri[3] = {
+		{ Vector2F(0.0f, 0.0f), Colour::red },
+		{ Vector2F(10.0f, 0.0f), Colour::green },
+		{ Vector2F(0.0f, 10.0f), Colour::blue },
+	};
+	DrawList missing = harness.begin();
+	CHECK_THROWS_AS(missing.draw_triangles(one_tri), std::out_of_range);
+	// Empty span and < 3 polygon points are no-ops.
+	missing.draw_triangles({});
+	const Vector2F two_pts[2] = { Vector2F(0.0f, 0.0f), Vector2F(5.0f, 5.0f) };
+	missing.draw_polygon(two_pts, Colour::red);
+	harness.end();
+	harness.renderer().end_frame();
+
+	add_white_texture(harness.renderer(), harness.resources());
+
+	DrawList list = harness.begin();
+	const PrimitiveVertex bad_count[2] = { one_tri[0], one_tri[1] };
+	CHECK_THROWS_AS(list.draw_triangles(bad_count), std::invalid_argument);
+
+	const Camera camera(Vector2F(10.0f, 20.0f), 1.0f);
+	list.set_camera(camera);
+	list.set_clip_rect(RectangleI(2, 4, 30, 40));
+	list.draw_triangles(one_tri);
+
+	const Vector2F quad_pts[4] = {
+		Vector2F(10.0f, 20.0f),
+		Vector2F(20.0f, 20.0f),
+		Vector2F(20.0f, 30.0f),
+		Vector2F(10.0f, 30.0f),
+	};
+	list.draw_polygon(quad_pts, Colour::gold);
+	harness.end();
+
+	const std::vector<RecordedTriangle>& tris =
+		recorded_triangles(harness.renderer());
+	REQUIRE(tris.size() == 3);
+	CHECK(tris[0].view == 0);
+	REQUIRE(tris[0].clip_rect.has_value());
+	CHECK(*tris[0].clip_rect == RectangleI(2, 4, 30, 40));
+	CHECK(tris[0].vertices[0].position == Vector2F(-10.0f, -20.0f));
+	CHECK(tris[0].vertices[1].position == Vector2F(0.0f, -20.0f));
+	CHECK(tris[0].vertices[2].position == Vector2F(-10.0f, -10.0f));
+	CHECK(tris[0].vertices[0].colour == Colour::red);
+	CHECK(tris[1].vertices[0].colour == Colour::gold);
+	CHECK(tris[2].vertices[2].position == Vector2F(0.0f, 10.0f));
+}

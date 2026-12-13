@@ -51,6 +51,7 @@ namespace render_tests::pixel
 
 		// content/ is copied beside the executable by this folder's
 		// CMakeLists, and ctest runs from the build directory.
+		add_white_texture(this->renderer_, this->resources_);
 		load_texture_asset(this->renderer_, this->resources_,
 			"./content/", "quad");
 		this->quad = this->resources_.resolve_texture("quad");

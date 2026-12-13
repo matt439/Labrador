@@ -9,7 +9,10 @@
 #include "engine/render/sprite_vertex.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <optional>
+#include <span>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -268,6 +271,79 @@ namespace labrador
 	// list instead. `TextureKey` is what a run compares to decide whether the
 	// next sprite joins it: a GL texture name, or a pointer to a Vulkan
 	// texture.
+	// DrawList::draw_triangles once the backend has resolved the white texture.
+	template <typename View, typename Texture>
+	void record_triangles(View& view,
+		const Texture& white_texture,
+		std::span<const PrimitiveVertex> vertices)
+	{
+		if (vertices.empty())
+		{
+			return;
+		}
+		if ((vertices.size() % 3) != 0)
+		{
+			throw std::invalid_argument(
+				"DrawList::draw_triangles - vertex count must be a multiple of 3.");
+		}
+		static_cast<void>(view.camera.calculate_view_scale(1.0f));
+		for (std::size_t i = 0; i < vertices.size(); i += 3)
+		{
+			SpriteVertex triangle[3];
+			for (std::size_t c = 0; c < 3; ++c)
+			{
+				triangle[c].position =
+					view.camera.calculate_view_position(vertices[i + c].position);
+				triangle[c].colour = vertices[i + c].colour;
+				triangle[c].texcoord = Vector2F(0.5f, 0.5f);
+			}
+			view.draw_triangle(white_texture, triangle);
+		}
+	}
+
+	// DrawList::draw_polygon once the backend has resolved the white texture.
+	template <typename View, typename Texture>
+	void record_polygon(View& view,
+		const Texture& white_texture,
+		std::span<const Vector2F> points,
+		const Colour& colour)
+	{
+		if (points.size() < 3)
+		{
+			return;
+		}
+		static_cast<void>(view.camera.calculate_view_scale(1.0f));
+		const SpriteVertex anchor{
+			view.camera.calculate_view_position(points[0]),
+			colour,
+			Vector2F(0.5f, 0.5f)
+		};
+		SpriteVertex previous{
+			view.camera.calculate_view_position(points[1]),
+			colour,
+			Vector2F(0.5f, 0.5f)
+		};
+		for (std::size_t i = 2; i < points.size(); ++i)
+		{
+			const SpriteVertex current{
+				view.camera.calculate_view_position(points[i]),
+				colour,
+				Vector2F(0.5f, 0.5f)
+			};
+			const SpriteVertex triangle[3] = { anchor, previous, current };
+			view.draw_triangle(white_texture, triangle);
+			previous = current;
+		}
+	}
+
+	// Whether a recorded run draws indexed quads (4 vertices -> 6 indices) or
+	// non-indexed triangles (3 vertices per triangle).
+	enum class RunTopology
+	{
+		quads,
+		triangles,
+	};
+
 	// Intersects `viewport_pixels` with an optional clip rectangle, clamping
 	// non-positive extents to zero.
 	inline RectangleI intersect_clip_rect(const RectangleI& viewport_pixels,
@@ -290,7 +366,7 @@ namespace labrador
 	template <typename TextureKey>
 	struct RunRecorder
 	{
-		// A run of sprites that share everything a draw call fixes. Closed
+		// A run of vertices that share everything a draw call fixes. Closed
 		// and pushed when any of them changes, or at the end of the view.
 		struct Run
 		{
@@ -298,15 +374,20 @@ namespace labrador
 			std::optional<RectangleI> clip_rect;
 			TextureKey texture{};
 			TextureFilter filter = TextureFilter::point;
-			int first_sprite = 0;
-			int sprites = 0;
+			RunTopology topology = RunTopology::quads;
+			int first_vertex = 0;
+			int vertex_count = 0;
 		};
 
-		// How many sprites one run may hold. The backend builds its index
-		// buffer once for this many and draws each run from its first
+		// How many sprites one indexed quad run may hold. The backend builds
+		// its index buffer once for this many and draws each run from its first
 		// vertex, so a longer run is split rather than growing anything.
 		// 16-bit indices would allow 16384; 2048 is 256KB of vertices.
 		static constexpr int max_run_sprites = 2048;
+		static constexpr int max_quad_vertices =
+			max_run_sprites * vertices_per_sprite;
+		static constexpr int max_triangle_vertices =
+			(max_quad_vertices / 3) * 3;
 
 		std::vector<SpriteVertex> vertices;
 		std::vector<Run> runs;
@@ -327,18 +408,19 @@ namespace labrador
 		bool touched = false;
 
 		// Appends one sprite's four corners, joining the open run when the
-		// texture, filter, viewport and clip rect all match it and it has room.
+		// topology, texture, filter, viewport and clip rect all match and it
+		// has room.
 		void record(TextureKey texture, const SpriteVertex* corners)
 		{
-			const int first = static_cast<int>(this->vertices.size()) /
-				vertices_per_sprite;
+			const int first = static_cast<int>(this->vertices.size());
 
 			const bool joins = this->open_valid &&
+				this->open.topology == RunTopology::quads &&
 				this->open.texture == texture &&
 				this->open.filter == this->filter &&
 				this->open.viewport == this->viewport &&
 				this->open.clip_rect == this->clip_rect &&
-				this->open.sprites < max_run_sprites;
+				this->open.vertex_count + vertices_per_sprite <= max_quad_vertices;
 
 			if (!joins)
 			{
@@ -347,28 +429,62 @@ namespace labrador
 				this->open.clip_rect = this->clip_rect;
 				this->open.texture = texture;
 				this->open.filter = this->filter;
-				this->open.first_sprite = first;
-				this->open.sprites = 0;
+				this->open.topology = RunTopology::quads;
+				this->open.first_vertex = first;
+				this->open.vertex_count = 0;
 				this->open_valid = true;
 			}
 
 			this->vertices.insert(this->vertices.end(), corners,
 				corners + vertices_per_sprite);
-			this->open.sprites++;
+			this->open.vertex_count += vertices_per_sprite;
+			this->touched = true;
+		}
+
+		// Appends one triangle's three vertices, joining the open run when the
+		// topology, texture, filter, viewport and clip rect all match and it
+		// has room.
+		void record_triangle(TextureKey texture, const SpriteVertex* triangle)
+		{
+			const int first = static_cast<int>(this->vertices.size());
+
+			const bool joins = this->open_valid &&
+				this->open.topology == RunTopology::triangles &&
+				this->open.texture == texture &&
+				this->open.filter == this->filter &&
+				this->open.viewport == this->viewport &&
+				this->open.clip_rect == this->clip_rect &&
+				this->open.vertex_count + 3 <= max_triangle_vertices;
+
+			if (!joins)
+			{
+				this->close_run();
+				this->open.viewport = this->viewport;
+				this->open.clip_rect = this->clip_rect;
+				this->open.texture = texture;
+				this->open.filter = this->filter;
+				this->open.topology = RunTopology::triangles;
+				this->open.first_vertex = first;
+				this->open.vertex_count = 0;
+				this->open_valid = true;
+			}
+
+			this->vertices.insert(this->vertices.end(), triangle, triangle + 3);
+			this->open.vertex_count += 3;
 			this->touched = true;
 		}
 
 		// Pushes the open run if it holds anything.
 		void close_run()
 		{
-			if (this->open_valid && this->open.sprites != 0)
+			if (this->open_valid && this->open.vertex_count != 0)
 			{
 				this->runs.push_back(this->open);
 			}
 			this->open_valid = false;
 		}
 
-		// Forgets the frame: every sprite and run, the camera, filter and clip.
+		// Forgets the frame: every vertex and run, the camera, filter and clip.
 		void reset()
 		{
 			this->camera = Camera::default_camera;

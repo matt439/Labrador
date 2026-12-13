@@ -5,6 +5,7 @@
 #include "engine/render/sprite_vertex.h"
 #include "engine/render/viewport.h"
 
+#include <array>
 #include <optional>
 #include <vector>
 
@@ -44,6 +45,19 @@ namespace labrador
 	// The renderer owns the vector. Copy entries needed beyond its lifetime or
 	// the next frame.
 	const std::vector<RecordedSprite>& recorded_sprites(
+		const Renderer& renderer);
+
+	// One untextured filled triangle recorded by DrawList::draw_triangles or
+	// DrawList::draw_polygon, in view pixels with the camera already applied.
+	struct RecordedTriangle
+	{
+		int view = 0;
+		Viewport viewport;
+		std::optional<RectangleI> clip_rect;
+		std::array<SpriteVertex, 3> vertices = {};
+	};
+
+	const std::vector<RecordedTriangle>& recorded_triangles(
 		const Renderer& renderer);
 
 	// One post pass, as a device backend draws it: which material - identity

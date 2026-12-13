@@ -593,3 +593,71 @@ TEST_CASE("DrawList::set_clip_rect intersects with a non-origin viewport")
 	CHECK(harness.at(16, 23) == black_pixel);
 	CHECK(harness.at(16, 48) == black_pixel);
 }
+
+TEST_CASE("DrawList::draw_triangles and draw_polygon rasterise filled geometry in call order")
+{
+	Harness harness;
+
+	// CW red triangle on the left, CCW blue triangle on the right, and a green
+	// convex diamond overlapping the middle.
+	const PrimitiveVertex tris[6] = {
+		{ Vector2F(4.0f, 4.0f), Colour::red },
+		{ Vector2F(28.0f, 4.0f), Colour::red },
+		{ Vector2F(4.0f, 28.0f), Colour::red },
+		// CCW winding on the right: culling is disabled on all backends.
+		{ Vector2F(60.0f, 4.0f), Colour::blue },
+		{ Vector2F(36.0f, 4.0f), Colour::blue },
+		{ Vector2F(60.0f, 28.0f), Colour::blue },
+	};
+	const Vector2F diamond[4] = {
+		Vector2F(32.0f, 32.0f),
+		Vector2F(48.0f, 44.0f),
+		Vector2F(32.0f, 56.0f),
+		Vector2F(16.0f, 44.0f),
+	};
+
+	DrawList list = harness.begin();
+	list.draw_triangles(tris);
+	list.draw_polygon(diamond, Colour(0.0f, 1.0f, 0.0f, 1.0f));
+	// Interleaved sprite covers the centre of the diamond in call order.
+	list.draw_sprite(harness.quad, Harness::white_texel(),
+		RectangleF(28.0f, 40.0f, 8.0f, 8.0f), Colour::white);
+	// Analytic solid-colour geometry assertion.
+	harness.end_not_comparable();
+
+	CHECK(harness.at(8, 8) == red_pixel);
+	CHECK(harness.at(24, 24) == black_pixel);
+	CHECK(harness.at(56, 8) == blue_pixel);
+	CHECK(harness.at(32, 36) == green_pixel);
+	CHECK(harness.at(32, 44) == white_pixel);
+	CHECK(harness.at(16, 32) == black_pixel);
+}
+
+TEST_CASE("DrawList::draw_triangles supports per-vertex colour, clip_rect, and multi-batch chunking")
+{
+	Harness harness;
+
+	// Build 3000 triangles (> 2730 max per flush) to prove chunking across
+	// vertex-buffer wraps never splits a triangle or drops vertices.
+	std::vector<PrimitiveVertex> many;
+	many.reserve(3000 * 3);
+	for (int i = 0; i < 3000; ++i)
+	{
+		const Colour colour = (i == 2999) ? Colour::red : Colour::blue;
+		many.push_back({ Vector2F(0.0f, 0.0f), colour });
+		many.push_back({ Vector2F(64.0f, 0.0f), colour });
+		many.push_back({ Vector2F(64.0f, 64.0f), colour });
+	}
+
+	DrawList list = harness.begin();
+	list.set_clip_rect(RectangleI(16, 8, 32, 24));
+	list.draw_triangles(many);
+	// Analytic chunked-batch + clip assertion.
+	harness.end_not_comparable();
+
+	// Last triangle (red) wins inside clip [16, 48) x [8, 32) above diagonal.
+	CHECK(harness.at(32, 12) == red_pixel);
+	// Outside clip rect stays black.
+	CHECK(harness.at(12, 8) == black_pixel);
+	CHECK(harness.at(32, 34) == black_pixel);
+}

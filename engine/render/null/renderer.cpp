@@ -57,12 +57,28 @@ namespace labrador
 		this->touched = true;
 	}
 
+	void DrawList::View::draw_triangle(TextureHandle texture,
+		const SpriteVertex* triangle)
+	{
+		std::ignore = texture;
+		RecordedTriangle recorded;
+		recorded.viewport = this->viewport;
+		recorded.clip_rect = this->clip_rect;
+		for (std::size_t i = 0; i < 3; ++i)
+		{
+			recorded.vertices[i] = triangle[i];
+		}
+		this->triangles.push_back(recorded);
+		this->touched = true;
+	}
+
 	void DrawList::View::reset()
 	{
 		this->camera = Camera::default_camera;
 		this->filter = TextureFilter::point;
 		this->clip_rect.reset();
 		this->sprites.clear();
+		this->triangles.clear();
 		this->touched = false;
 	}
 
@@ -136,6 +152,33 @@ namespace labrador
 		this->draw_sprite(this->view_->owner->resources->white_texture(),
 			RectangleI(0, 0, 1, 1), destination, colour, rotation, origin,
 			SpriteFlip::none, 0.0f);
+	}
+
+	void DrawList::draw_triangles(std::span<const PrimitiveVertex> vertices)
+	{
+		if (vertices.empty())
+		{
+			return;
+		}
+		const TextureHandle white =
+			this->view_->owner->resources->white_texture();
+		static_cast<void>(
+			this->view_->owner->resources->impl()->texture(white));
+		record_triangles(*this->view_, white, vertices);
+	}
+
+	void DrawList::draw_polygon(std::span<const Vector2F> points,
+		const Colour& colour)
+	{
+		if (points.size() < 3)
+		{
+			return;
+		}
+		const TextureHandle white =
+			this->view_->owner->resources->white_texture();
+		static_cast<void>(
+			this->view_->owner->resources->impl()->texture(white));
+		record_polygon(*this->view_, white, points, colour);
 	}
 
 	void DrawList::draw_text(FontHandle font,
@@ -317,6 +360,7 @@ namespace labrador
 		this->impl_->overlay_start = -1;
 
 		this->impl_->recorded.clear();
+		this->impl_->recorded_triangles.clear();
 		this->impl_->passes.clear();
 
 		this->impl_->reset_views();
@@ -366,6 +410,7 @@ namespace labrador
 		// Gathering here rather than in draw() is what makes the recording that
 		// order rather than the order several workers happened to finish in.
 		this->impl_->recorded.clear();
+		this->impl_->recorded_triangles.clear();
 		for (int i = 0; i < this->impl_->view_count; i++)
 		{
 			DrawList::View& view = *this->impl_->views[static_cast<size_t>(i)];
@@ -373,6 +418,11 @@ namespace labrador
 			{
 				sprite.view = i;
 				this->impl_->recorded.push_back(sprite);
+			}
+			for (RecordedTriangle& triangle : view.triangles)
+			{
+				triangle.view = i;
+				this->impl_->recorded_triangles.push_back(triangle);
 			}
 		}
 
@@ -493,6 +543,12 @@ namespace labrador
 		const Renderer& renderer)
 	{
 		return renderer.impl()->recorded;
+	}
+
+	const std::vector<RecordedTriangle>& recorded_triangles(
+		const Renderer& renderer)
+	{
+		return renderer.impl()->recorded_triangles;
 	}
 
 	const std::vector<RecordedPass>& recorded_passes(const Renderer& renderer)

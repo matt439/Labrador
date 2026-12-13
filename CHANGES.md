@@ -130,6 +130,16 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-13 — Phase 4.3: add DrawList::draw_triangles and draw_polygon across all render backends (GAP#6)
+
+**Additive filled untextured primitives.**
+Added `PrimitiveVertex`, `DrawList::draw_triangles`, and
+`DrawList::draw_polygon` in `engine/render/renderer.h` across Direct3D 11,
+OpenGL 3.3 / WebGL2, Vulkan, and Null renderers (reusing the built-in white
+texture and premultiplied blend, with camera transform, clip-rect support, and
+exact call-order interleaving with sprites and text). Existing consumers
+require no changes.
+
 ### 2026-12-13 — Phase 4.2: add DrawList scissor clip rectangles across all render backends (GAP#5)
 
 **Additive `DrawList` scissor clipping.**

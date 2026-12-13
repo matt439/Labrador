@@ -86,6 +86,7 @@ namespace labrador
 		Renderer::Impl* owner = nullptr;
 
 		std::vector<RecordedSprite> sprites;
+		std::vector<RecordedTriangle> triangles;
 
 		Camera camera = Camera::default_camera;
 		TextureFilter filter = TextureFilter::point;
@@ -97,6 +98,7 @@ namespace labrador
 		bool touched = false;
 
 		void draw(TextureHandle texture, const SpriteVertex* corners);
+		void draw_triangle(TextureHandle texture, const SpriteVertex* triangle);
 		void reset();
 	};
 
@@ -136,6 +138,7 @@ namespace labrador
 		// rather than handed back by value so that recorded_sprites() can
 		// return a reference and a test can hold it across assertions.
 		std::vector<RecordedSprite> recorded;
+		std::vector<RecordedTriangle> recorded_triangles;
 
 		// The post chain set_post_effects last gave, the overlay boundary this
 		// frame (-1 before begin_overlay), and what submit() recorded of it.
