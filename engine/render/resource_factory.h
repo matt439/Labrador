@@ -8,7 +8,9 @@ namespace labrador
 {
 	class Renderer;
 	class RenderResources;
+	struct SpriteFontFile;
 	struct TextureData;
+	struct TrueTypeFontOptions;
 
 	// Builds the resources that only exist on a device, and puts them in the
 	// table.
@@ -63,6 +65,22 @@ namespace labrador
 		RenderResources& resources,
 		const std::string& directory,
 		const std::string& name);
+
+	// Installs a decoded or baked SpriteFontFile onto the renderer's device
+	// under `name` (storing its atlas under "font:<name>") and installs the
+	// stand-in glyph.
+	void add_font_asset(const Renderer& renderer,
+		RenderResources& resources,
+		const std::string& name,
+		const SpriteFontFile& file);
+
+	// Bakes the TrueType/OpenType font at UTF-8 `path` using `options` and
+	// installs it into `resources` under `name` via add_font_asset.
+	void load_truetype_font_asset(const Renderer& renderer,
+		RenderResources& resources,
+		const std::string& path,
+		const std::string& name,
+		const TrueTypeFontOptions& options);
 
 	// The name the engine's own white texture is in the table under: one
 	// opaque white texel, which is what a solid rectangle is drawn from -

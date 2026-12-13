@@ -8,6 +8,7 @@
 #include "engine/render/renderer.h"
 #include "engine/render/sprite_font_file.h"
 #include "engine/render/texture_data.h"
+#include "engine/render/truetype_font_file.h"
 
 #include <filesystem>
 #include <memory>
@@ -111,14 +112,11 @@ namespace labrador
 			resources.resolve_texture(white_texture_name));
 	}
 
-	void load_font_asset(const Renderer& renderer,
+	void add_font_asset(const Renderer& renderer,
 		RenderResources& resources,
-		const std::string& directory,
-		const std::string& name)
+		const std::string& name,
+		const SpriteFontFile& file)
 	{
-		const SpriteFontFile file =
-			read_sprite_font_file(directory + name + ".spritefont");
-
 		// THE ATLAS GOES IN THE TEXTURE TABLE, UNDER A NAME NO MANIFEST CAN
 		// PRODUCE. It has to be in there rather than held by the Font: the
 		// table is what a device loss empties and a reload refills, and a
@@ -135,6 +133,26 @@ namespace labrador
 		install_stand_in(*font, file.stand_in);
 
 		resources.add_font(name, std::move(font));
+	}
+
+	void load_font_asset(const Renderer& renderer,
+		RenderResources& resources,
+		const std::string& directory,
+		const std::string& name)
+	{
+		const SpriteFontFile file =
+			read_sprite_font_file(directory + name + ".spritefont");
+		add_font_asset(renderer, resources, name, file);
+	}
+
+	void load_truetype_font_asset(const Renderer& renderer,
+		RenderResources& resources,
+		const std::string& path,
+		const std::string& name,
+		const TrueTypeFontOptions& options)
+	{
+		const SpriteFontFile file = read_truetype_font_file(path, options);
+		add_font_asset(renderer, resources, name, file);
 	}
 
 	void restore_render_targets(const Renderer& renderer,

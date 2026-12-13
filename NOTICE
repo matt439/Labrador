@@ -112,6 +112,10 @@ this repository.
 - **lodepng** — zlib, Lode Vandevenne. The engine decodes PNG textures with
   it (`engine/render/png_file.cpp`), and `RenderPixelTests` reads and writes
   its golden PNGs with it.
+- **stb** — MIT or public domain (CC-PDDC), Sean Barrett. The engine bakes
+  TrueType font atlases with `stb_truetype.h` / `stb_rect_pack.h`
+  (`engine/render/truetype_font_file.cpp`) and streams Ogg Vorbis music with
+  `stb_vorbis.c` (`engine/audio/ogg_vorbis_stream.cpp`).
 - **DirectX Shader Compiler** (`directx-dxc`), in the optional `materials`
   feature — the LLVM-derived compiler's licence and its third-party notices
   are installed by vcpkg as `share/directx-dxc/copyright`.

@@ -5,6 +5,8 @@
 #include "engine/render/camera.h"
 #include "engine/render/colour.h"
 #include "engine/render/renderer.h"
+#include "engine/render/resource_factory.h"
+#include "engine/render/truetype_font_file.h"
 #include "tests/render/pixel_test_harness.h"
 
 #include <cmath>
@@ -453,4 +455,46 @@ TEST_CASE("CONTRACT: a character the font lacks draws the stand-in glyph")
 	// assertion: the frame is pixel for pixel the frame a question mark draws.
 	CHECK(harness.ink_bounds().width > 0);
 	CHECK((drawn == expected));
+}
+
+TEST_CASE("TrueType font baked at load time renders tinted glyphs cleanly on every backend")
+{
+	Harness harness;
+	TrueTypeFontOptions options;
+	options.pixel_height = 24.0f;
+	load_truetype_font_asset(harness.renderer(), harness.resources(),
+		"./content/test_font.ttf", "baked_ttf", options);
+	const FontHandle ttf_font =
+		harness.resources().resolve_sprite_font("baked_ttf");
+
+	const Vector2F position(6.0f, 12.0f);
+	DrawList list = harness.begin();
+	list.draw_text(ttf_font, "Hi", position, Colour::red);
+	// Analytic glyph rasterisation assertion for baked TrueType atlas.
+	harness.end_not_comparable();
+
+	const RectangleI bounds = harness.ink_bounds();
+	CHECK(bounds.width > 8);
+	CHECK(bounds.height > 8);
+	CHECK(bounds.left() >= 4);
+	CHECK(bounds.top() >= 10);
+
+	// Tinted pure red leaves green and blue channels zero everywhere.
+	const std::vector<Pixel> frame = harness.snapshot();
+	bool only_red_channel = true;
+	int red_ink = 0;
+	for (const Pixel& px : frame)
+	{
+		if (px.r > 0)
+		{
+			++red_ink;
+		}
+		if (px.g != 0 || px.b != 0)
+		{
+			only_red_channel = false;
+			break;
+		}
+	}
+	CHECK(red_ink > 20);
+	CHECK(only_red_channel);
 }

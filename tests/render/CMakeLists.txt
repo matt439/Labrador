@@ -29,6 +29,7 @@ labrador_add_test_suite(RenderTests
         text_tests.cpp
         texture_format_tests.cpp
         texture_limit_tests.cpp
+        truetype_font_file_tests.cpp
         viewport_manager_tests.cpp
         viewport_tests.cpp
         visual_tests.cpp
@@ -286,6 +287,7 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
             "${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html"
             "${CMAKE_CURRENT_SOURCE_DIR}/content/quad.dds"
             "${CMAKE_CURRENT_SOURCE_DIR}/content/jetbrains_mono_bold_16.spritefont"
+            "${CMAKE_CURRENT_SOURCE_DIR}/content/test_font.ttf"
             ${render_golden_images}
         )
 

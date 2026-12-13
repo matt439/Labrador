@@ -2,6 +2,7 @@
 
 #include "engine/assets/sound_bank_loader.h"
 #include "engine/assets/sprite_sheet_loader.h"
+#include "engine/assets/truetype_font_loader.h"
 #include "engine/audio/audio_device.h"
 #include "engine/audio/audio_resources.h"
 #include "engine/audio/wav_file.h"
@@ -46,9 +47,14 @@ namespace labrador
 			const std::string& name, bool /*optional*/)
 			{ this->load_sprite_font(directory, name); };
 
+		const auto truetype_font = [this](const std::string& directory,
+			const std::string& name, bool /*optional*/)
+			{ this->load_truetype_font(directory, name); };
+
 		// A texture and a font are remade outright, so the reload is the load.
 		this->register_kind("texture", { texture, texture });
 		this->register_kind("font", { font, font });
+		this->register_kind("truetype_font", { truetype_font, truetype_font });
 
 		// A sheet's reload is its texture's reload and nothing else. No third
 		// function re-seating a new device resource into the existing SpriteSheet
@@ -137,6 +143,15 @@ namespace labrador
 	{
 		load_font_asset(*this->renderer_, *this->render_resources_,
 			directory, name);
+	}
+
+	void ResourceLoader::load_truetype_font(const std::string& directory,
+		const std::string& name)
+	{
+		const TrueTypeFontDefinition definition =
+			read_truetype_font_definition(directory, name);
+		load_truetype_font_asset(*this->renderer_, *this->render_resources_,
+			definition.font_path, name, definition.options);
 	}
 
 	void ResourceLoader::load_sprite_sheet(const std::string& directory,

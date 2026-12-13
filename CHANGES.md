@@ -130,6 +130,19 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-13 — Phase 4.5: add stb and load-time TrueType font atlas baking (GAP#12)
+
+**New vcpkg dependency (`stb`) and additive TrueType font atlas baking.**
+Added `"stb"` to `vcpkg.json` (MIT or public domain CC-PDDC) and compiled
+`stb_truetype.h` / `stb_rect_pack.h` in a private `LabradorStb` static library.
+Consumers using vcpkg must add `"stb"` to their own `vcpkg.json` dependencies
+when moving their engine pin across this commit.
+Added `engine/render/truetype_font_file.h` (`CodepointRange`,
+`TrueTypeFontOptions`, `bake_truetype_font_bytes`, `read_truetype_font_file`),
+`add_font_asset` / `load_truetype_font_asset` in
+`engine/render/resource_factory.h`, `engine/assets/truetype_font_loader.h`, and
+the built-in `"truetype_font"` manifest kind in `ResourceLoader`.
+
 ### 2026-12-13 — Phase 4.4: add game-owned offscreen render targets across all render backends (GAP#3)
 
 **Additive game-owned offscreen render targets.**

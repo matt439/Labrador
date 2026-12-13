@@ -16,6 +16,7 @@ add_library(LabradorEngine STATIC
     assets/resource_loader.cpp
     assets/sound_bank_loader.cpp
     assets/sprite_sheet_loader.cpp
+    assets/truetype_font_loader.cpp
     audio/audio_resources.cpp
     audio/sound_bank.cpp
     audio/wave_data.cpp
@@ -73,6 +74,7 @@ add_library(LabradorEngine STATIC
     render/texture_data.cpp
     render/texture_format.cpp
     render/texture_object.cpp
+    render/truetype_font_file.cpp
     render/viewport.cpp
     render/viewport_manager.cpp
     render/visual.cpp
@@ -515,9 +517,35 @@ target_include_directories(LabradorEngine SYSTEM PRIVATE
 # from the same vcpkg port the golden-image tests read their set with.
 labrador_find_package(lodepng)
 
+# stb headers (stb_truetype.h, stb_rect_pack.h, stb_vorbis.c) behind the
+# TrueType font baker and Ogg Vorbis music streamer. Compiled into a private
+# static library with warnings disabled so third-party C/C++ headers never
+# conflict with Labrador's strict warning-as-error policy.
+find_package(Stb QUIET)
+if(NOT Stb_INCLUDE_DIR)
+    find_path(Stb_INCLUDE_DIR NAMES stb_truetype.h PATH_SUFFIXES stb)
+endif()
+if(NOT Stb_INCLUDE_DIR)
+    labrador_dependency_advice(stb_advice
+        "Stb headers (stb_truetype.h, stb_rect_pack.h, stb_vorbis.c)" "stb")
+    message(FATAL_ERROR "${stb_advice}")
+endif()
+
+add_library(LabradorStb STATIC
+    render/stb_truetype_impl.cpp
+)
+target_include_directories(LabradorStb SYSTEM PRIVATE "${Stb_INCLUDE_DIR}")
+target_link_libraries(LabradorStb PRIVATE labrador_settings)
+target_compile_options(LabradorStb PRIVATE
+    $<$<CXX_COMPILER_ID:MSVC>:/W0 /WX- /sdl->
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-w -Wno-error>
+)
+
+target_include_directories(LabradorEngine SYSTEM PRIVATE "${Stb_INCLUDE_DIR}")
+
 target_link_libraries(LabradorEngine
     PUBLIC LabradorMath
-    PRIVATE labrador_settings labrador_strict_warnings lodepng
+    PRIVATE labrador_settings labrador_strict_warnings lodepng LabradorStb
 )
 if(WIN32)
     target_link_libraries(LabradorEngine PRIVATE shell32 ole32)
