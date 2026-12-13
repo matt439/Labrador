@@ -29,7 +29,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build pkg-config xvfb \
-            autoconf autoconf-archive automake libtool \
+            autoconf autoconf-archive automake libtool libltdl-dev \
+            bison flex gperf gettext python3-venv python3-jinja2 \
+            libxrender-dev libxdamage-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
             libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev \
             libasound2-dev libgl1-mesa-dev libegl1-mesa-dev libudev-dev
@@ -56,7 +58,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build pkg-config xvfb \
-            autoconf autoconf-archive automake libtool \
+            autoconf autoconf-archive automake libtool libltdl-dev \
+            bison flex gperf gettext python3-venv python3-jinja2 \
+            libxrender-dev libxdamage-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
             libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev \
             libasound2-dev libgl1-mesa-dev libgl1-mesa-dri libegl1-mesa-dev libudev-dev
