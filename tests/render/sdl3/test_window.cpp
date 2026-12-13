@@ -1,6 +1,7 @@
 #include "tests/render/test_window.h"
 
 #include <SDL3/SDL_error.h>
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_video.h>
 
@@ -40,7 +41,7 @@ namespace render_tests
 				SDL_GetError());
 		}
 
-		SDL_WindowFlags flags = SDL_WINDOW_HIDDEN;
+		SDL_WindowFlags flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE;
 #if defined(LABRADOR_RENDER_GL)
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
@@ -83,6 +84,8 @@ namespace render_tests
 		{
 			return false;
 		}
+		static_cast<void>(SDL_SyncWindow(this->impl_->window));
+		SDL_PumpEvents();
 #if defined(LABRADOR_RENDER_GL)
 		if (SDL_GL_GetCurrentContext() != nullptr)
 		{

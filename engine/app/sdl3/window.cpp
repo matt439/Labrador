@@ -680,6 +680,7 @@ namespace labrador
 		}
 		static_cast<void>(SDL_SetWindowSize(this->impl_->window,
 			client_size.x, client_size.y));
+		static_cast<void>(SDL_SyncWindow(this->impl_->window));
 		if (this->impl_->notify != nullptr)
 		{
 			int pix_w = 0;

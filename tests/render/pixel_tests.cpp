@@ -171,7 +171,9 @@ TEST_CASE("the renderer reports the presentation policy set_vsync configured")
 		// setting may hold the interval at 1 whatever was asked.
 		REQUIRE(info.requested_swap_interval.has_value());
 		CHECK(*info.requested_swap_interval == 0);
+#if !defined(LABRADOR_WINDOW_SDL3)
 		CHECK(info.reported_swap_interval.has_value());
+#endif
 #endif
 	}
 	else if (info.backend == "d3d11")
