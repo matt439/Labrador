@@ -128,7 +128,7 @@ the release heading. Use `not consumer-visible` for that bookkeeping change.
 `labrador::version()` reports the new version to games after they reconfigure
 and build against the release.
 
-## Unreleased
+## v0.5.0 (2026-12-13)
 
 ### 2026-12-13 — Phase 5.1: verify CMake FetchContent consumption and document adoption routes (REV#65)
 

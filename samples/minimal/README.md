@@ -41,24 +41,28 @@ next release on, the master commit that made it; the id is added when that
 release is prepared, and `git tag --contains <commit>` names the releases that
 carry it.
 
-- **2026-12-13.** Desktop audio and gamepad input now use `SDL3` (`sdl3` in
+- **2026-12-13, `c84f3203`.** Desktop audio and gamepad input now use `SDL3` (`sdl3` in
   `vcpkg.json`) instead of `DirectXTK` and `xaudio2redist`. Replace the
   `DirectXTK.txt`, `DirectXMath.txt`, and `XAudio2Redist.txt` release-notice
   install lines in `CMakeLists.txt` with `notices/SDL3.txt` from
   `${vcpkg_share}/sdl3/copyright`, and replace `directxtk` with `sdl3` in
   `vcpkg.json`.
-- **2026-12-13.** `labrador_settings` no longer forces `/W4 /WX /permissive- /sdl`
+- **2026-12-13, `4a9fdcd0`.** `labrador_settings` no longer forces `/W4 /WX /permissive- /sdl`
   or `-Wall -Wextra -Wpedantic -Werror` onto consumer targets, and
   `check_engine_includes` runs only on top-level Labrador builds. Link
   `labrador_strict_warnings` explicitly if you want the engine's strict
   warning flags on game targets.
-- **2026-11-20.** The native `--smoke-test` requests unsynchronised
+- **2026-12-13, `f6acea2c`.** The engine bakes TrueType fonts (and streams Ogg
+  Vorbis music) using `stb`, so `vcpkg.json` names `"stb"` beside `"lodepng"`.
+  A copy adds `"stb"` to its `dependencies` when moving its engine pin; without
+  it, configure stops at `find_package(Stb)` with manifest advice.
+- **2026-11-20, `179cbb29`.** The native `--smoke-test` requests unsynchronised
   presentation and quits on an update after at least 30 completed frames.
   Existing copies can set
   `options.vsync = !smoke_test` beside the visibility option in
   `main.cpp` to keep normal play synchronized.
 
-- **2026-11-20.** Ordinary Direct3D Release builds refuse known software
+- **2026-11-20, `bee6a28e`.** Ordinary Direct3D Release builds refuse known software
   adapters. Configure `-DLABRADOR_D3D_SOFTWARE_TEST=ON` to force WARP for
   software CI and installed-game checks. Diagnostics identify the selected
   software device. Standard Debug builds may fall back to WARP.
@@ -124,7 +128,7 @@ carry it.
   CMake's discovery details. A copy can replace `find_package(doctest CONFIG REQUIRED)`
   with that line after moving its engine pin; the ordinary CMake call still works.
 
-- **2026-11-20.** The native and optional browser CI recipes use reviewed
+- **2026-11-20, `4aa01bca`.** The native and optional browser CI recipes use reviewed
   Action commits for the Node 24 runtime, with explicit checkout, cache and
   artifact inputs. A copied workflow can take the current recipe from
   `website/src/walkthrough/`. The selected Actions require Runner 2.327.1 or
@@ -174,10 +178,6 @@ carry it.
   lines below the `Module` object (`loading`, `loadFailed` and the two
   listeners), `onAbort: loadFailed` in `Module`, and `loading = false;` at
   the top of `onRuntimeInitialized`. The console still shows the reason.
-- **2026-12-13, Phase 4.5.** The engine bakes TrueType fonts (and streams Ogg
-  Vorbis music) using `stb`, so `vcpkg.json` names `"stb"` beside `"lodepng"`.
-  A copy adds `"stb"` to its `dependencies` when moving its engine pin; without
-  it, configure stops at `find_package(Stb)` with manifest advice.
 - **2026-11-05, `d2c36e5`.** `HelloState` sets a touch marker's text only when its
   finger changes, as `engine/render/label.h` asks of a caller that would
   otherwise re-measure every frame: `touch_marker_ids_` in `hello_state.h`
