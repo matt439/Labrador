@@ -100,7 +100,7 @@ target_link_libraries(MinimalSample PRIVATE
     labrador_settings
 )
 
-if(WIN32 AND NOT "${GAME_ICON_FILE}" STREQUAL "")
+if(NOT "${GAME_ICON_FILE}" STREQUAL "")
     if(GAME_ICON_FILE MATCHES ";")
         message(FATAL_ERROR "GAME_ICON_FILE cannot contain a semicolon: ${GAME_ICON_FILE}")
     endif()
@@ -119,13 +119,15 @@ if(WIN32 AND NOT "${GAME_ICON_FILE}" STREQUAL "")
         message(FATAL_ERROR "GAME_ICON_FILE must name an .ico file: ${GAME_ICON_FILE}")
     endif()
     file(TO_CMAKE_PATH "${GAME_ICON_FILE}" game_icon_path)
-    enable_language(RC)
-    target_sources(MinimalSample PRIVATE game_icon.rc)
-    target_compile_definitions(MinimalSample PRIVATE
-        GAME_HAS_ICON_RESOURCE=1
-        "GAME_ICON_FILE=\"${game_icon_path}\""
-    )
-    set_property(SOURCE game_icon.rc APPEND PROPERTY OBJECT_DEPENDS "${game_icon_path}")
+    if(WIN32)
+        enable_language(RC)
+        target_sources(MinimalSample PRIVATE game_icon.rc)
+        target_compile_definitions(MinimalSample PRIVATE
+            GAME_HAS_ICON_RESOURCE=1
+            "GAME_ICON_FILE=\"${game_icon_path}\""
+        )
+        set_property(SOURCE game_icon.rc APPEND PROPERTY OBJECT_DEPENDS "${game_icon_path}")
+    endif()
 endif()
 
 # The start-up check: the game hidden, a few frames drawn, and out (main.cpp,

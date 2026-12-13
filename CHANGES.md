@@ -130,6 +130,20 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-13 — Phase 3.5: add SDL3 desktop window, GL/Vulkan SDL3 contexts, and Linux/macOS presets & CI
+
+**New window backend & portable desktop presets (`LABRADOR_WINDOW_BACKEND=sdl3`).**
+`LABRADOR_WINDOW_BACKEND` (`win32`, `sdl3`, or `web`) now selects the shell's
+window implementation behind `engine/app/window.h`, defaulting to `win32` on
+Windows, `sdl3` on Linux/macOS, and `web` on Emscripten (with opt-in
+`-DLABRADOR_WINDOW_BACKEND=sdl3` on Windows for `gl`, `vulkan`, and `null`
+renderers). Added `engine/app/sdl3/` (`Window`, key/mouse/cursor translation,
+motion preference), `engine/render/gl/sdl_context.cpp` (OpenGL 3.3 Core over
+`SDL_GL`), `SDL_Vulkan_CreateSurface` support in
+`engine/render/vulkan/device_resources.cpp`, Linux/macOS presets in
+`CMakePresets.json`, and `.github/workflows/desktop-portable.yml`. Existing
+Windows and WebAssembly consumers require no changes.
+
 ### 2026-12-13 — Phase 3.4: make desktop core, Vulkan surface types, and samples portable
 
 **Additive portability (`content_root`, `ThreadPool`, `gl_functions`, Vulkan `DeviceResources`, `labrador_add_game`).**

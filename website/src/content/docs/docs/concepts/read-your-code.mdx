@@ -82,15 +82,13 @@ not replace the screen you edit, and ordinary play does not use this wrapper.
 You can leave that helper class alone. The same class and pointer syntax appears in the
 greeting screen below, where it has a visible job.
 
-### Windows calls `wWinMain`
+### Starting the game in `run_minimal`
 
-<SourceFile path="samples/minimal/main.cpp" from="int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE," to="const bool smoke_test = asks_for_smoke_test(command_line);" title="game/main.cpp" />
+<SourceFile path="samples/minimal/main.cpp" from="int run_minimal(bool smoke_test)" to="try" title="game/main.cpp" />
 
-This is where Windows starts this program. `int` says the function returns a whole number:
-zero means success and a nonzero result means failure. The long list in parentheses is
-Windows' required input list. Only `command_line` is named and used here. Keep the other
-spellings as they are; understanding their Windows types is not needed to change the game.
-The call to `asks_for_smoke_test` puts its yes-or-no answer in `smoke_test`.
+`run_minimal` is the portable startup helper that both Windows (`wWinMain`) and Linux/macOS
+(`main`) call at the bottom of the file, passing the yes-or-no `smoke_test` flag. `int` says the
+function returns a whole number: zero means success and a nonzero result means failure.
 
 `try { ... }` begins the ordinary startup work. If that work reports a C++ exception, execution
 jumps to the `catch` block near the bottom instead of carrying on with a half-started game.
@@ -129,9 +127,13 @@ and starts the engine's loop, which calls the screen's functions. `return` passe
 code back to Windows when the native game ends.
 
 In the last `catch` block, the error's `what()` function supplies its explanation. `fprintf` writes it to
-error output; `MessageBoxA` displays it for a person during ordinary play. A startup test
+error output; on Windows, `MessageBoxA` displays it for a person during ordinary play. A startup test
 returns failure without waiting for someone to close a box. These lines report a failure;
 they are not the greeting's drawing code.
+
+At the bottom of the file, each operating system's entry point hands control to `run_minimal`:
+
+<SourceFile path="samples/minimal/main.cpp" from="int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE," to="#endif" title="game/main.cpp" />
 
 ## 2. `game/states/hello_state.h`: listing a screen's jobs
 

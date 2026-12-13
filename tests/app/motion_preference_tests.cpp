@@ -1,7 +1,7 @@
 #include <doctest/doctest.h>
 
 #include "engine/app/motion_preference.h"
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(LABRADOR_WINDOW_SDL3)
 #include "engine/app/win32/motion_preference.h"
 
 namespace
@@ -43,7 +43,11 @@ TEST_CASE("an unavailable animation setting does not ask for reduced motion")
 	animation_enabled = TRUE;
 	CHECK_FALSE(labrador::query_reduced_motion(system_parameters));
 }
+#elif defined(_WIN32)
+#include <Windows.h>
+#endif
 
+#if defined(_WIN32)
 TEST_CASE("the public reduced-motion query reads the native setting without a window")
 {
 	BOOL enabled = TRUE;

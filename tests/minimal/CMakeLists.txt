@@ -8,15 +8,17 @@
 # a game how to add this one to its own null build. It is not on the shared
 # harness, tests/test_main.cpp, because the guide shows the whole file, main
 # included. The timeout is the shared suites' (tests/CMakeLists.txt).
-if(WIN32 AND LABRADOR_RENDER_BACKEND STREQUAL "null"
+if(NOT EMSCRIPTEN AND LABRADOR_RENDER_BACKEND STREQUAL "null"
     AND LABRADOR_AUDIO_BACKEND STREQUAL "null")
     set(minimal_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../samples/minimal")
     add_executable(MinimalStateTests
         state_tests.cpp
-        close_request_tests.cpp
         "${minimal_dir}/states/confirm_state.cpp"
         "${minimal_dir}/states/hello_state.cpp"
     )
+    if(LABRADOR_WINDOW_BACKEND STREQUAL "win32")
+        target_sources(MinimalStateTests PRIVATE close_request_tests.cpp)
+    endif()
     target_link_libraries(MinimalStateTests PRIVATE
         MinimalRules
         LabradorEngine

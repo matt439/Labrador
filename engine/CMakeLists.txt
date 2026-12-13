@@ -101,12 +101,35 @@ configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/version_values.h.in"
     "${CMAKE_CURRENT_BINARY_DIR}/generated/engine/core/version_values.h" @ONLY)
 target_include_directories(LabradorEngine PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
-# The shell's window, which is the platform's: app/win32/ or app/web/, behind
-# the one neutral app/window.h (its header says why the class is not in either
-# folder). Chosen by the platform being built for rather than by a cache
-# variable like the three backends below, because neither half can be built
-# for the other's platform - there is no choice to make.
+# The shell's window, behind the neutral app/window.h: app/win32/ (default on
+# Windows), app/sdl3/ (default on Linux/macOS and opt-in on Windows), or
+# app/web/ (Emscripten).
 if(EMSCRIPTEN)
+    set(labrador_default_window_backend "web")
+elseif(WIN32)
+    set(labrador_default_window_backend "win32")
+else()
+    set(labrador_default_window_backend "sdl3")
+endif()
+set(LABRADOR_WINDOW_BACKEND "${labrador_default_window_backend}" CACHE STRING
+    "The window backend to build: win32, sdl3 or web")
+set_property(CACHE LABRADOR_WINDOW_BACKEND PROPERTY STRINGS win32 sdl3 web)
+
+if(LABRADOR_WINDOW_BACKEND STREQUAL "win32" AND NOT WIN32)
+    message(FATAL_ERROR
+        "LABRADOR_WINDOW_BACKEND is win32 on a non-Windows target. "
+        "It must be sdl3 (desktop) or web (Emscripten).")
+elseif(LABRADOR_WINDOW_BACKEND STREQUAL "web" AND NOT EMSCRIPTEN)
+    message(FATAL_ERROR
+        "LABRADOR_WINDOW_BACKEND is web, which only a browser build "
+        "(Emscripten) has. It must be win32 or sdl3 here.")
+elseif(LABRADOR_WINDOW_BACKEND STREQUAL "sdl3" AND EMSCRIPTEN)
+    message(FATAL_ERROR
+        "LABRADOR_WINDOW_BACKEND is sdl3 in a browser build. "
+        "It must be web here.")
+endif()
+
+if(LABRADOR_WINDOW_BACKEND STREQUAL "web")
     target_sources(LabradorEngine PRIVATE
         app/web/dom_events.cpp
         app/web/motion_preference.cpp
@@ -121,7 +144,7 @@ if(EMSCRIPTEN)
         "--js-library=${labrador_window_dependencies}")
     set_property(TARGET LabradorEngine APPEND PROPERTY INTERFACE_LINK_DEPENDS
         "${labrador_window_dependencies}")
-elseif(WIN32)
+elseif(LABRADOR_WINDOW_BACKEND STREQUAL "win32")
     target_sources(LabradorEngine PRIVATE
         app/win32/display_info.cpp
         app/win32/keyboard_input.cpp
@@ -131,11 +154,17 @@ elseif(WIN32)
         app/win32/system_command.cpp
         app/win32/window.cpp
     )
+elseif(LABRADOR_WINDOW_BACKEND STREQUAL "sdl3")
+    target_sources(LabradorEngine PRIVATE
+        app/sdl3/motion_preference.cpp
+        app/sdl3/sdl_keys.cpp
+        app/sdl3/window.cpp
+    )
+    target_compile_definitions(LabradorEngine PRIVATE LABRADOR_WINDOW_SDL3=1)
 else()
     message(FATAL_ERROR
-        "Labrador supports Windows (Win32) and the browser (Emscripten). "
-        "No window is implemented for this target. See "
-        "https://labradorengine.com/why/#platform-support")
+        "LABRADOR_WINDOW_BACKEND is '${LABRADOR_WINDOW_BACKEND}'. "
+        "It must be win32, sdl3 or web.")
 endif()
 
 # The backend, chosen at build time.
@@ -157,7 +186,7 @@ endif()
 # backend gets the one that draws there. The two whose API a browser does
 # not have are refused there by name, because asking for one would otherwise
 # surface as a missing header or library long after configure (T5, T6).
-if(EMSCRIPTEN)
+if(EMSCRIPTEN OR NOT WIN32)
     set(labrador_default_render_backend "gl")
 else()
     set(labrador_default_render_backend "d3d11")
@@ -172,6 +201,14 @@ if(EMSCRIPTEN AND LABRADOR_RENDER_BACKEND MATCHES "^(d3d11|vulkan)$")
         "LABRADOR_RENDER_BACKEND is ${LABRADOR_RENDER_BACKEND} in a browser "
         "build (Emscripten), which has neither Direct3D nor Vulkan. It must "
         "be gl, which draws through WebGL2 there and is the default, or null.")
+elseif(NOT WIN32 AND LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
+    message(FATAL_ERROR
+        "LABRADOR_RENDER_BACKEND is d3d11 on a non-Windows target, which has "
+        "no Direct3D 11. It must be gl, vulkan or null here.")
+elseif(LABRADOR_WINDOW_BACKEND STREQUAL "sdl3" AND LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
+    message(FATAL_ERROR
+        "LABRADOR_RENDER_BACKEND=d3d11 requires LABRADOR_WINDOW_BACKEND=win32. "
+        "Use gl, vulkan or null with LABRADOR_WINDOW_BACKEND=sdl3.")
 endif()
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/d3d_software_test.cmake")
@@ -249,6 +286,17 @@ elseif(LABRADOR_RENDER_BACKEND STREQUAL "gl")
             -sMIN_WEBGL_VERSION=2
             -sMAX_WEBGL_VERSION=2
         )
+    elseif(LABRADOR_WINDOW_BACKEND STREQUAL "sdl3")
+        target_sources(LabradorEngine PRIVATE
+            render/gl/sdl_context.cpp
+        )
+        target_compile_definitions(LabradorEngine PRIVATE LABRADOR_RENDER_GL=1)
+        if(WIN32)
+            target_link_libraries(LabradorEngine PUBLIC opengl32)
+        else()
+            find_package(OpenGL REQUIRED)
+            target_link_libraries(LabradorEngine PRIVATE OpenGL::GL)
+        endif()
     else()
         target_sources(LabradorEngine PRIVATE
             render/gl/wgl_context.cpp
@@ -292,6 +340,7 @@ elseif(LABRADOR_RENDER_BACKEND STREQUAL "vulkan")
     # void*.
     find_package(Vulkan 1.2 REQUIRED)
     target_link_libraries(LabradorEngine PRIVATE Vulkan::Vulkan)
+    target_compile_definitions(LabradorEngine PRIVATE LABRADOR_RENDER_VULKAN=1)
 
     # Compile the same sprite.hlsl used by Direct3D to SPIR-V. The helper in
     # cmake/compile_shaders.cmake restricts dxc lookup to the Vulkan SDK and
@@ -477,7 +526,8 @@ target_link_libraries(LabradorEngine
 # input seam (engine/input/gamepad_reader.h) keep it behind backend folders.
 # A browser build selects neither and has no SDL3 to find.
 if(LABRADOR_AUDIO_BACKEND STREQUAL "sdl3" OR
-    LABRADOR_INPUT_BACKEND STREQUAL "sdl3")
+    LABRADOR_INPUT_BACKEND STREQUAL "sdl3" OR
+    LABRADOR_WINDOW_BACKEND STREQUAL "sdl3")
     labrador_find_package(SDL3 PORT sdl3)
     target_link_libraries(LabradorEngine PRIVATE SDL3::SDL3)
 endif()
