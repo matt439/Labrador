@@ -39,3 +39,19 @@ class ScriptedPadFixtureTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Expected one"):
                 FIXTURE.prepare(Path(directory))
             self.assertEqual(root.read_text(encoding="utf-8"), "project(Other)\n")
+
+    def test_explicit_source_engine_copies_fixture_when_starter_prunes_tools(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            project = base / "mygame"
+            engine = base / "repo"
+            project.mkdir()
+            (project / "CMakeLists.txt").write_text("add_subdirectory(game)\n", encoding="utf-8")
+            source = engine / "tools/consumer_check/scripted_pad.cpp"
+            source.parent.mkdir(parents=True)
+            source.write_text("int main() { return 0; }\n", encoding="utf-8")
+            FIXTURE.prepare(project, source_engine=engine)
+            copied = project / "game/scripted_pad_fixture/scripted_pad.cpp"
+            self.assertTrue(copied.is_file())
+            self.assertIn("game/scripted_pad_fixture/scripted_pad.cpp",
+                          (project / "CMakeLists.txt").read_text(encoding="utf-8"))

@@ -98,8 +98,7 @@ def readme(engine: Path, release: str | None) -> bytes:
         "",
         "A game project of your own, made from Labrador's minimal sample,",
         r"with the engine inside it in external\labrador.",
-        r"Edit game\, for example game\states\hello_state.cpp. The look-alike",
-        r"external\labrador\samples\minimal\ is the engine's original template.",
+        r"Edit game\, for example game\states\hello_state.cpp.",
         r"game\README.md describes this game's files, targets and guide links.",
         r"The original template README and change list stay at",
         r"external\labrador\samples\minimal\README.md.",
@@ -112,7 +111,13 @@ def readme(engine: Path, release: str | None) -> bytes:
         "",
         *guide,
         "",
-        "In short, in the x64 Native Tools Command Prompt, from this folder:",
+        "Quick start from any Command Prompt or PowerShell in this folder:",
+        "",
+        "    build.cmd",
+        "    test.cmd",
+        "    play.cmd",
+        "",
+        "Or directly in the x64 Native Tools Command Prompt:",
         "",
         "    cmake --preset x64-debug",
         "    cmake --build --preset x64-debug",
@@ -135,9 +140,10 @@ def entry(name: str, when: tuple[int, int, int, int, int, int]) -> zipfile.ZipIn
 
 def starter_files(engine: Path, release: str | None) -> dict[str, bytes | Path]:
     """Every entry of the ZIP below its top folder: bytes, or the engine file to read."""
-    files = assemble.tree_files(engine)
-    entries: dict[str, bytes | Path] = dict(assemble.project_files(engine, files))
-    for relative in files:
+    all_files = assemble.tree_files(engine)
+    entries: dict[str, bytes | Path] = dict(assemble.project_files(engine, all_files))
+    engine_files = assemble.engine_package_files(engine, all_files)
+    for relative in engine_files:
         entries[(assemble.ENGINE / relative).as_posix()] = engine / relative
     # --release reaches here only after check_release verified the exact clean
     # tag. Preserve that package identity when the ZIP has no Git metadata.
@@ -145,7 +151,7 @@ def starter_files(engine: Path, release: str | None) -> dict[str, bytes | Path]:
         identity = f"commit={git(engine, 'rev-parse', 'HEAD')}\nrefs=tag: {release}\n"
         entries[(assemble.ENGINE / "cmake/release_identity.txt").as_posix()] = identity.encode("ascii")
     entries["README.txt"] = readme(engine, release)
-    print(f"engine: {len(files)} files from {engine}")
+    print(f"engine: {len(engine_files)} files from {engine}")
     return entries
 
 

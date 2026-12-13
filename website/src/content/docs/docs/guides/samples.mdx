@@ -13,6 +13,13 @@ collision, audio, local multiplayer and components examples. The Collision, Audi
 multiplayer guides each run one, and the rest of the guides quote their code. This page is
 where every one of them is run from.
 
+Building and running all six samples requires a full clone of the Labrador repository (see
+[Build Labrador](/docs/get-started/build-labrador/)). The [starter ZIP](/docs/get-started/starter/)
+keeps `external\labrador` lean by bundling only the engine, copyable components/assets and
+consumer helper scripts rather than the full repository's sample games and test suite. If your
+project uses Labrador as a Git submodule (`external\labrador`), the full repository is already
+there.
+
 The samples are not part of your game. They are in the engine's own folder, and your game's
 build does not build them: `cmake --build --preset x64-debug` in your project folder makes
 `MyGame.exe` and its tests, and nothing else. To get the samples you run the engine's own

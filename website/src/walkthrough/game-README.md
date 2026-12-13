@@ -1,9 +1,8 @@
 # MyGame
 
 This is your game's source folder. Make your game changes here, under `game/`
-in the project. `external/labrador/` contains the complete engine source,
-including its original `samples/minimal/`; edit `game/states/hello_state.cpp`
-when following a guide about your first screen.
+in the project. `external/labrador/` holds the engine package; edit
+`game/states/hello_state.cpp` when following a guide about your first screen.
 
 The initial game moves a greeting with the arrow keys, WASD or a pad's left
 stick. Escape or a pad's B button opens the quit question; Enter or A confirms
@@ -21,8 +20,16 @@ and Escape or B cancels. A touch shows a marker at its position.
 | `game/web/shell.html` | The browser page, its title, canvas and status text. |
 | `game/CMakeLists.txt` | The game's source lists, targets, tests and release files. |
 
-Run these commands from the project root, the folder above `game/`, in the
-x64 Native Tools Command Prompt after installing the prerequisites:
+From any Command Prompt or PowerShell in the project root (the folder above
+`game/`), run the wrapper commands:
+
+```bat
+build.cmd
+test.cmd
+play.cmd
+```
+
+Or run the CMake presets directly in the x64 Native Tools Command Prompt:
 
 ```bat
 cmake --preset x64-debug

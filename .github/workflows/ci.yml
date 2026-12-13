@@ -1082,7 +1082,7 @@ jobs:
         run: |
           call "%VCVARS%"
           call C:\emsdk\emsdk_env.bat
-          python "%GITHUB_WORKSPACE%\tools\consumer_check\scripted_pad_fixture.py" . || exit /b 1
+          python "%GITHUB_WORKSPACE%\tools\consumer_check\scripted_pad_fixture.py" . --source "%GITHUB_WORKSPACE%" || exit /b 1
           cmake --preset wasm-release || exit /b 1
           cmake --build --preset wasm-release --target ScriptedPadConsumerTests || exit /b 1
           ctest --preset wasm-release -R "^ScriptedPadConsumerTests$" --no-tests=error --output-on-failure
@@ -1118,7 +1118,7 @@ jobs:
         run: |
           call "%VCVARS%"
           call C:\emsdk\emsdk_env.bat
-          python "%GITHUB_WORKSPACE%\tools\consumer_check\save_fixture.py" . || exit /b 1
+          python "%GITHUB_WORKSPACE%\tools\consumer_check\save_fixture.py" . --source "%GITHUB_WORKSPACE%" || exit /b 1
           cmake --preset wasm-release || exit /b 1
           cmake --build --preset wasm-release --target MyGameSaveTests MyGameSavePage || exit /b 1
           ctest --preset wasm-release -R "^MyGameSaveTests$" --no-tests=error --output-on-failure || exit /b 1
@@ -1349,7 +1349,7 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
-          python "%GITHUB_WORKSPACE%\tools\consumer_check\scripted_pad_fixture.py" . || exit /b 1
+          python "%GITHUB_WORKSPACE%\tools\consumer_check\scripted_pad_fixture.py" . --source "%GITHUB_WORKSPACE%" || exit /b 1
           cmake --preset x64-debug || exit /b 1
           python "%GITHUB_WORKSPACE%\tools\ci_build_retry.py" cmake --build --preset x64-debug --target ScriptedPadConsumerTests || exit /b 1
           ctest --preset x64-debug -R "^ScriptedPadConsumerTests$" --no-tests=error --output-on-failure
@@ -1373,7 +1373,7 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
-          python "%GITHUB_WORKSPACE%\tools\consumer_check\save_fixture.py" . || exit /b 1
+          python "%GITHUB_WORKSPACE%\tools\consumer_check\save_fixture.py" . --source "%GITHUB_WORKSPACE%" || exit /b 1
           cmake --preset x64-debug || exit /b 1
           python "%GITHUB_WORKSPACE%\tools\ci_build_retry.py" cmake --build --preset x64-debug --target MyGameSaveTests || exit /b 1
           ctest --preset x64-debug -R "^MyGameSaveTests$" --no-tests=error --output-on-failure
