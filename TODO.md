@@ -14,22 +14,9 @@ game-owned offscreen render targets, load-time TrueType font baking, streamed
 Ogg Vorbis music), `FetchContent` verification, prebuilt Windows Release samples
 packager, and scoped desktop benchmarks.
 
-What remains open is owner review/push/PR, external GitHub settings (Discussions,
-Template Repo, public launch), the client tracker responses (`#122`–`#125`), and
-the hosted, Simulator, and attended hardware checks below in
-[BACKLOG order](docs/product/BACKLOG.md#later).
-
-### Client tracker responses
-
-The [client report ledger](docs/review/colourwars-reports/README.md#issues-filed-on-the-tracker-2026-11-05)
-owns the dispositions. Follow [the tracker procedure](CONTRIBUTING.md#how-a-request-is-closed).
-
-| id | status | pri | size | item |
-|---|---|---|---|---|
-| `#122` | OPEN | should | XS | Record the v0.4.0 scripted input answer and the declined Registry rider. [Scope](docs/review/colourwars-reports/scripted-pad.md). |
-| `#123` | OPEN | should | XS | Record the shipped exception type and the startup cases mapped to it on master. [Scope](docs/review/colourwars-reports/device-unavailable.md). |
-| `#124` | OPEN | should | XS | Record the mutable contact counterpart and its dispatch and migration rules. [Scope](docs/review/colourwars-reports/contact.md). |
-| `#125` | OPEN | should | XS | Record default Release software refusal and the explicit WARP test option. [Scope](docs/review/colourwars-reports/device-kind.md). |
+What remains open is the optional standalone Template Repository, cutting the
+next release tag, and the hosted, Simulator, and attended hardware checks below
+in [BACKLOG order](docs/product/BACKLOG.md#later).
 
 ## November 16 Later batches
 
