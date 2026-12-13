@@ -3,16 +3,23 @@
 
 #if defined(_WIN32)
 #include <Windows.h>
+#include <Objbase.h>
+#include <ShlObj.h>
+#elif defined(__EMSCRIPTEN__)
+#include <emscripten/em_js.h>
 #elif defined(__APPLE__)
 #include <mach-o/dyld.h>
+#include <cstdlib>
 #elif defined(__linux__)
 #include <unistd.h>
+#include <cstdlib>
 #endif
 
 #include <cstdint>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -160,5 +167,122 @@ namespace labrador
 			entry.directory = resolved_under(base, entry.directory);
 		}
 		return manifest;
+	}
+
+	namespace
+	{
+		void validate_app_name(std::string_view app_name)
+		{
+			if (app_name.empty() || app_name == "." || app_name == "..")
+			{
+				throw std::invalid_argument(
+					"user_save_directory - app_name must be a valid single folder name.");
+			}
+			for (char ch : app_name)
+			{
+				const unsigned char byte = static_cast<unsigned char>(ch);
+				if (byte < 0x20u || ch == '/' || ch == '\\' || ch == ':')
+				{
+					throw std::invalid_argument(
+						"user_save_directory - app_name contains an invalid path character.");
+				}
+			}
+		}
+
+#if defined(__EMSCRIPTEN__)
+		EM_JS(int, labrador_is_browser_fs, (), {
+			return (typeof window !== 'undefined' && typeof FS !== 'undefined') ? 1 : 0;
+		});
+
+		EM_JS(void, labrador_sync_idbfs_save, (), {
+			if (typeof FS !== 'undefined' && typeof IDBFS !== 'undefined' &&
+				FS.analyzePath('/save').exists) {
+				FS.syncfs(false, function () {});
+			}
+		});
+#endif
+	}
+
+	std::string user_save_directory(std::string_view app_name)
+	{
+		validate_app_name(app_name);
+
+		std::filesystem::path base;
+#if defined(__EMSCRIPTEN__)
+		if (labrador_is_browser_fs() != 0)
+		{
+			base = std::filesystem::path("/save");
+		}
+		else
+		{
+			base = std::filesystem::temp_directory_path() / "labrador-save";
+		}
+#elif defined(_WIN32)
+		PWSTR raw = nullptr;
+		const HRESULT hr = SHGetKnownFolderPath(FOLDERID_LocalAppData,
+			KF_FLAG_CREATE, nullptr, &raw);
+		if (FAILED(hr) || raw == nullptr)
+		{
+			if (raw != nullptr)
+			{
+				CoTaskMemFree(raw);
+			}
+			throw std::runtime_error(
+				"user_save_directory - SHGetKnownFolderPath(FOLDERID_LocalAppData) failed.");
+		}
+		base = std::filesystem::path(raw);
+		CoTaskMemFree(raw);
+#elif defined(__APPLE__)
+		const char* home = std::getenv("HOME");
+		if (home == nullptr || *home == '\0')
+		{
+			throw std::runtime_error(
+				"user_save_directory - HOME environment variable is not set.");
+		}
+		base = std::filesystem::path(home) / "Library" / "Application Support";
+#elif defined(__linux__)
+		const char* xdg = std::getenv("XDG_DATA_HOME");
+		if (xdg != nullptr && *xdg == '/')
+		{
+			base = std::filesystem::path(xdg);
+		}
+		else
+		{
+			const char* home = std::getenv("HOME");
+			if (home == nullptr || *home == '\0')
+			{
+				throw std::runtime_error(
+					"user_save_directory - HOME environment variable is not set.");
+			}
+			base = std::filesystem::path(home) / ".local" / "share";
+		}
+#else
+#error "user_save_directory has no implementation for this platform"
+#endif
+
+		const std::filesystem::path target =
+			base / path_from_utf8(std::string(app_name));
+		std::error_code error;
+		std::filesystem::create_directories(target, error);
+		if (error)
+		{
+			throw std::runtime_error(
+				"user_save_directory - could not create '" +
+				path_to_utf8(target) + "': " + error.message());
+		}
+
+		std::string result = path_to_utf8(target);
+		if (result.empty() || !ends_with_separator(result))
+		{
+			result += separator;
+		}
+		return result;
+	}
+
+	void sync_user_save_directory()
+	{
+#if defined(__EMSCRIPTEN__)
+		labrador_sync_idbfs_save();
+#endif
 	}
 }

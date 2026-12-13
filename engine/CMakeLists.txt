@@ -519,6 +519,9 @@ target_link_libraries(LabradorEngine
     PUBLIC LabradorMath
     PRIVATE labrador_settings labrador_strict_warnings lodepng
 )
+if(WIN32)
+    target_link_libraries(LabradorEngine PRIVATE shell32 ole32)
+endif()
 
 # SDL3 IS PRIVATE. Linked PUBLIC, it would put <SDL3/SDL.h> on the command
 # line of every sample, every test and every downstream game. No public engine

@@ -3,6 +3,7 @@
 #include "engine/assets/asset_manifest.h"
 
 #include <string>
+#include <string_view>
 
 namespace labrador
 {
@@ -52,4 +53,20 @@ namespace labrador
 	// folders beside the process. A manifest with no source path is left as
 	// it is: there is nothing to anchor to.
 	AssetManifest anchored_to_source(AssetManifest manifest);
+
+	// Returns a writable per-user save directory for `app_name`, creating it
+	// if it does not yet exist. All path strings are UTF-8.
+	//
+	// - Windows: %LOCALAPPDATA%/<app_name>
+	// - Linux: $XDG_DATA_HOME/<app_name> or $HOME/.local/share/<app_name>
+	// - macOS: $HOME/Library/Application Support/<app_name>
+	// - WebAssembly: /save/<app_name> in browser builds (temp dir under Node)
+	//
+	// Throws std::invalid_argument if `app_name` is empty, ".", "..", or
+	// contains a path separator, colon, NUL, or control character.
+	std::string user_save_directory(std::string_view app_name);
+
+	// Flushes pending browser save writes when an IDBFS mount exists at /save.
+	// No-op on desktop builds and headless Node test runs.
+	void sync_user_save_directory();
 }

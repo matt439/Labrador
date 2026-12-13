@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -77,6 +78,9 @@ namespace labrador
 		// This node read as a scalar, for array elements, which have no key.
 		std::string as_string() const;
 		std::string as_identifier() const;
+		int as_integer() const;
+		float as_number() const;
+		bool as_boolean() const;
 
 		// Where this node is, as `'./manifest.json': assets[1]`, for a caller
 		// with its own reason to reject what it read. An unknown
@@ -141,4 +145,48 @@ namespace labrador
 
 		std::unique_ptr<Impl> impl_;
 	};
+
+	// Builds UTF-8 JSON text without exposing RapidJSON in public headers.
+	//
+	// Move-only. Every structural mistake (writing a key outside an object,
+	// closing a container that is not open, writing after finish(), or
+	// finishing with unclosed containers) throws std::logic_error. Non-finite
+	// floating-point values throw std::invalid_argument.
+	class JsonWriter
+	{
+	public:
+		explicit JsonWriter(bool pretty = true);
+		~JsonWriter();
+
+		JsonWriter(JsonWriter&&) noexcept;
+		JsonWriter& operator=(JsonWriter&&) noexcept;
+		JsonWriter(const JsonWriter&) = delete;
+		JsonWriter& operator=(const JsonWriter&) = delete;
+
+		void begin_object();
+		void end_object();
+		void begin_array();
+		void end_array();
+		void key(std::string_view name);
+		void string(std::string_view value);
+		void integer(std::int64_t value);
+		void uinteger(std::uint64_t value);
+		void number(double value);
+		void boolean(bool value);
+		void null_value();
+
+		// Completes the document and returns its UTF-8 JSON text.
+		std::string finish();
+
+	private:
+		struct Impl;
+		std::unique_ptr<Impl> impl_;
+	};
+
+	// Writes UTF-8 JSON text to `path`, creating missing parent directories.
+	//
+	// Throws std::invalid_argument for a null or empty path, or a path
+	// containing an embedded NUL. Throws std::runtime_error naming the path
+	// if parent directories cannot be created or the file cannot be written.
+	void write_json_file(const char* path, std::string_view json);
 }

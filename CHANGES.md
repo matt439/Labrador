@@ -130,6 +130,16 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-13 — Phase 4.1: add JsonWriter, write_json_file, and user_save_directory (OCA-76)
+
+**Additive JSON writing and save-directory helpers.**
+`engine/assets/json.h` now exposes `JsonWriter`, `write_json_file`, and
+`JsonValue::as_integer` / `as_number` / `as_boolean` (keeping RapidJSON hidden
+behind pimpl). `engine/app/content_root.h` now exposes `user_save_directory`
+(Windows `%LOCALAPPDATA%`, Linux `$XDG_DATA_HOME` / `~/.local/share`, macOS
+`~/Library/Application Support`, WebAssembly `/save/<app_name>`) and
+`sync_user_save_directory`. Existing consumers require no changes.
+
 ### 2026-12-13 — Phase 3.5: add SDL3 desktop window, GL/Vulkan SDL3 contexts, and Linux/macOS presets & CI
 
 **New window backend & portable desktop presets (`LABRADOR_WINDOW_BACKEND=sdl3`).**
