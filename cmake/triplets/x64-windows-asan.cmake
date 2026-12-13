@@ -1,12 +1,12 @@
 # The native-null sanitizer lane links lodepng's static objects. Its code and
 # STL container annotations must be instrumented like the executable. The
 # header-only doctest and rapidjson compile with the repository's flags.
-# Native null still calls XInput through the source-built DirectXTK DLL.
+# Native null still calls SDL3 gamepads through the source-built SDL3 DLL.
 set(VCPKG_TARGET_ARCHITECTURE x64)
 set(VCPKG_CRT_LINKAGE dynamic)
 set(VCPKG_LIBRARY_LINKAGE dynamic)
 
-if(PORT STREQUAL "lodepng" OR PORT STREQUAL "directxtk")
+if(PORT STREQUAL "lodepng" OR PORT STREQUAL "sdl3")
     set(VCPKG_C_FLAGS "/fsanitize=address")
     set(VCPKG_CXX_FLAGS "/fsanitize=address")
     set(VCPKG_CMAKE_CONFIGURE_OPTIONS

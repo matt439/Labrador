@@ -11,8 +11,7 @@ import tempfile
 import unittest
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-PACKAGES = {"lodepng": "lodepng", "directxtk": "Microsoft::DirectXTK",
-            "xaudio2redist": "Microsoft::XAudio2Redist", "doctest": "doctest::doctest"}
+PACKAGES = {"lodepng": "lodepng", "SDL3": "SDL3::SDL3", "doctest": "doctest::doctest"}
 
 
 class DependencyDiagnosticsTests(unittest.TestCase):
@@ -45,8 +44,7 @@ class DependencyDiagnosticsTests(unittest.TestCase):
             f'include("{REPOSITORY.as_posix()}/cmake/dependencies.cmake")\n'
             'labrador_find_package(lodepng)\n'
             'if(NOT PORTABLE)\n'
-            'labrador_find_package(xaudio2redist PORT directxtk FEATURE xaudio2redist)\n'
-            'labrador_find_package(directxtk PORT directxtk FEATURE xaudio2redist)\n'
+            'labrador_find_package(SDL3 PORT sdl3)\n'
             'endif()\n', encoding="utf-8")
         (self.consumer / "game/CMakeLists.txt").write_text(
             'if(NOT SKIP_GAME_TESTS)\nlabrador_find_package(doctest)\nendif()\n', encoding="utf-8")
@@ -68,7 +66,7 @@ class DependencyDiagnosticsTests(unittest.TestCase):
         (self.prefix / "share" / package / f"{package}Config.cmake").unlink()
 
     def test_a_working_consumer_with_a_different_baseline_is_not_rejected(self):
-        self.manifest(["lodepng", {"name": "directxtk", "features": ["xaudio2redist"]}, "doctest"])
+        self.manifest(["lodepng", "sdl3", "doctest"])
         code, output = self.configure()
         self.assertEqual(code, 0, output)
         self.assertNotIn("could not discover", output)
@@ -114,9 +112,8 @@ class DependencyDiagnosticsTests(unittest.TestCase):
                 self.assertIn(REPOSITORY.as_posix() + "/vcpkg.json", output)
                 self.assertIn(f"{package}Config.cmake", output)
                 self.assertIn("does not install its own manifest", output)
-                if package in {"directxtk", "xaudio2redist"}:
-                    self.assertIn('"name": "directxtk"', output)
-                    self.assertIn('"features": ["xaudio2redist"]', output)
+                if package == "SDL3":
+                    self.assertIn('"sdl3"', output)
 
     def test_declared_but_undiscovered_package_points_at_toolchain_and_triplets(self):
         self.omit("lodepng")
@@ -161,11 +158,10 @@ class DependencyDiagnosticsTests(unittest.TestCase):
                 self.assertIn("already declares lodepng", output)
 
     def test_portable_selection_does_not_require_windows_packages_or_optional_material_tools(self):
-        self.omit("directxtk")
-        self.omit("xaudio2redist")
+        self.omit("SDL3")
         code, output = self.configure("-DPORTABLE=ON")
         self.assertEqual(code, 0, output)
-        self.assertNotIn("directxtk", output)
+        self.assertNotIn("sdl3", output)
         self.assertNotIn("directx-dxc", output)
 
     def test_disabled_game_tests_do_not_require_doctest(self):

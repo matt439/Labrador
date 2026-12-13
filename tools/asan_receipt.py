@@ -28,10 +28,10 @@ def instrumentation(commands: list[dict], directives: str, imports: str, depende
         raise ValueError("AudioTests imports no x64 ASan runtime")
     dependency_runtime = re.search(r"clang_rt\.asan(?:_dbg)?_dynamic-x86_64\.dll", dependency_imports, re.IGNORECASE)
     if dependency_runtime is None:
-        raise ValueError("DirectXTK imports no x64 ASan runtime")
+        raise ValueError("SDL3 imports no x64 ASan runtime")
     return {"translation_units": len(commands), "compile_sanitizer": "/fsanitize=address",
             "lodepng_annotations": {name: 1 for name in ("string", "vector", "optional")},
-            "audio_test_runtime": runtime.group(0), "directxtk_runtime": dependency_runtime.group(0)}
+            "audio_test_runtime": runtime.group(0), "sdl3_runtime": dependency_runtime.group(0)}
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -41,7 +41,7 @@ def main(arguments: list[str] | None = None) -> int:
     build = options.build_dir.resolve()
     library = build / "vcpkg_installed/x64-windows-asan/debug/lib/lodepng.lib"
     audio = build / "tests/audio/AudioTests.exe"
-    dependency = build / "vcpkg_installed/x64-windows-asan/debug/bin/DirectXTK.dll"
+    dependency = build / "vcpkg_installed/x64-windows-asan/debug/bin/SDL3.dll"
     try:
         commands = json.loads((build / "compile_commands.json").read_text(encoding="utf-8"))
         directives = subprocess.run(["dumpbin", "/directives", str(library)], check=True,
@@ -52,7 +52,7 @@ def main(arguments: list[str] | None = None) -> int:
                                            capture_output=True, text=True).stdout
         receipt = instrumentation(commands, directives, imports, dependency_imports)
         receipt["lodepng_sha256"] = hashlib.sha256(library.read_bytes()).hexdigest()
-        receipt["directxtk_sha256"] = hashlib.sha256(dependency.read_bytes()).hexdigest()
+        receipt["sdl3_sha256"] = hashlib.sha256(dependency.read_bytes()).hexdigest()
         receipt["scope"] = "native-null MSVC Debug; dependencies not linked here are not qualified"
         print(json.dumps(receipt, indent=2))
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:

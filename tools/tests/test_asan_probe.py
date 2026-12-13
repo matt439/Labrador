@@ -66,7 +66,7 @@ class InstrumentationTests(unittest.TestCase):
         ]:
             with self.subTest(changed=changed, flags=flags, runtime=runtime), self.assertRaises(ValueError):
                 receipt.instrumentation(changed, flags, runtime, imports)
-        with self.assertRaisesRegex(ValueError, "DirectXTK"):
+        with self.assertRaisesRegex(ValueError, "SDL3"):
             receipt.instrumentation(commands, directives, imports, "ucrtbased.dll")
 
 

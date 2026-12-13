@@ -56,7 +56,7 @@ class BackendRefusalTests(unittest.TestCase):
         self.check_axis("INPUT", "sdl3", "web", [])
 
     def test_audio_backends_are_refused_where_their_api_does_not_exist(self):
-        self.check_axis("AUDIO", "xaudio2", "webaudio", ["null"])
+        self.check_axis("AUDIO", "sdl3", "webaudio", ["null"])
 
 
 if __name__ == "__main__":

@@ -41,6 +41,12 @@ next release on, the master commit that made it; the id is added when that
 release is prepared, and `git tag --contains <commit>` names the releases that
 carry it.
 
+- **2026-12-13.** Desktop audio and gamepad input now use `SDL3` (`sdl3` in
+  `vcpkg.json`) instead of `DirectXTK` and `xaudio2redist`. Replace the
+  `DirectXTK.txt`, `DirectXMath.txt`, and `XAudio2Redist.txt` release-notice
+  install lines in `CMakeLists.txt` with `notices/SDL3.txt` from
+  `${vcpkg_share}/sdl3/copyright`, and replace `directxtk` with `sdl3` in
+  `vcpkg.json`.
 - **2026-12-13.** `labrador_settings` no longer forces `/W4 /WX /permissive- /sdl`
   or `-Wall -Wextra -Wpedantic -Werror` onto consumer targets, and
   `check_engine_includes` runs only on top-level Labrador builds. Link

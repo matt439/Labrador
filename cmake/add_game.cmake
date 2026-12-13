@@ -145,5 +145,10 @@ function(labrador_add_game target_name)
             DESTINATION notices RENAME Labrador-NOTICE.txt)
         install(FILES "${labrador_engine_dir}/../external/rapidjson/license.txt"
             DESTINATION notices RENAME rapidjson.txt)
+        set(sdl3_copyright "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/sdl3/copyright")
+        if(EXISTS "${sdl3_copyright}")
+            install(FILES "${sdl3_copyright}"
+                DESTINATION notices RENAME SDL3.txt)
+        endif()
     endif()
 endfunction()

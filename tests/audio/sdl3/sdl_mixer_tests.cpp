@@ -1,0 +1,380 @@
+#include <doctest/doctest.h>
+
+#include "engine/audio/audio_device.h"
+#include "engine/audio/sdl3/device_recovery.h"
+#include "engine/audio/sdl3/mixer.h"
+#include "engine/audio/wave_data.h"
+
+#include <chrono>
+#include <cstdint>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+using namespace labrador;
+
+namespace
+{
+	struct RecoveryEngine
+	{
+		bool output = true;
+		bool reset_output = false;
+		bool reset_throws = false;
+		int updates = 0;
+		int resets = 0;
+
+		bool Update()
+		{
+			++this->updates;
+			return this->output;
+		}
+
+		bool Reset()
+		{
+			++this->resets;
+			if (this->reset_throws)
+			{
+				throw std::runtime_error("reset failure");
+			}
+			this->output = this->reset_output;
+			return this->output;
+		}
+	};
+
+	using Clock = detail::DeviceRecovery::Clock;
+	const Clock::time_point start = Clock::time_point{};
+
+	detail::MixerWave make_mono_wave(std::vector<int16_t> samples,
+		int sample_rate = detail::mixer_sample_rate,
+		int loop_start = 0, int loop_length = 0)
+	{
+		detail::MixerWave wave;
+		wave.channels = 1;
+		wave.sample_rate = sample_rate;
+		wave.frame_count = static_cast<int>(samples.size());
+		if (loop_length > 0)
+		{
+			wave.loop_start = loop_start;
+			wave.loop_end = loop_start + loop_length;
+		}
+		else
+		{
+			wave.loop_start = 0;
+			wave.loop_end = wave.frame_count;
+		}
+		wave.samples = std::move(samples);
+		return wave;
+	}
+
+	detail::MixerWave make_stereo_wave(std::vector<int16_t> samples,
+		int sample_rate = detail::mixer_sample_rate)
+	{
+		detail::MixerWave wave;
+		wave.channels = 2;
+		wave.sample_rate = sample_rate;
+		wave.frame_count = static_cast<int>(samples.size() / 2u);
+		wave.loop_start = 0;
+		wave.loop_end = wave.frame_count;
+		wave.samples = std::move(samples);
+		return wave;
+	}
+}
+
+TEST_CASE("SDL3 audio recovery leaves healthy output alone")
+{
+	detail::DeviceRecovery recovery;
+	RecoveryEngine engine;
+	recovery.update(engine, start);
+	recovery.update(engine, start + std::chrono::seconds(2));
+	CHECK(engine.updates == 2);
+	CHECK(engine.resets == 0);
+}
+
+TEST_CASE("SDL3 audio retries initially silent output at one second intervals")
+{
+	detail::DeviceRecovery recovery;
+	RecoveryEngine engine;
+	engine.output = false;
+	recovery.update(engine, start);
+	CHECK(engine.resets == 1);
+	engine.reset_output = true;
+	recovery.update(engine, start + std::chrono::milliseconds(999));
+	CHECK(engine.resets == 1);
+	CHECK_FALSE(engine.output);
+	recovery.update(engine, start + std::chrono::seconds(1));
+	CHECK(engine.resets == 2);
+	CHECK(engine.output);
+	recovery.update(engine, start + std::chrono::seconds(2));
+	CHECK(engine.resets == 2);
+}
+
+TEST_CASE("SDL3 audio keeps retrying a reset that finds no output, and a fresh loss starts a new interval")
+{
+	detail::DeviceRecovery recovery;
+	RecoveryEngine engine;
+	engine.output = false;
+	recovery.update(engine, start);
+	CHECK(engine.resets == 1);
+	recovery.update(engine, start + std::chrono::seconds(1));
+	CHECK(engine.resets == 2);
+	engine.reset_output = true;
+	recovery.update(engine, start + std::chrono::seconds(2));
+	REQUIRE(engine.output);
+	engine.output = false;
+	recovery.update(engine, start + std::chrono::milliseconds(2001));
+	CHECK(engine.resets == 4);
+}
+
+TEST_CASE("SDL3 audio defers silent recovery while suspended and retries on resume")
+{
+	detail::DeviceRecovery recovery;
+	RecoveryEngine engine;
+	engine.output = false;
+	recovery.update(engine, start);
+	std::chrono::milliseconds suspended_time(200);
+	SUBCASE("resume before the failed-reset deadline") {}
+	SUBCASE("remain suspended past the failed-reset deadline")
+	{
+		suspended_time = std::chrono::milliseconds(2000);
+	}
+	recovery.suspend();
+	recovery.update(engine, start + suspended_time);
+	CHECK(engine.updates == 1);
+	CHECK(engine.resets == 1);
+	recovery.resume();
+	engine.reset_output = true;
+	recovery.update(engine, start + suspended_time + std::chrono::milliseconds(1));
+	CHECK(engine.resets == 2);
+	CHECK(engine.output);
+}
+
+TEST_CASE("SDL3 audio resume retries output that became silent while suspended")
+{
+	detail::DeviceRecovery recovery;
+	RecoveryEngine engine;
+	recovery.update(engine, start);
+	recovery.suspend();
+	engine.output = false;
+	engine.reset_output = true;
+	recovery.resume();
+	recovery.update(engine, start + std::chrono::milliseconds(1));
+	CHECK(engine.resets == 1);
+	CHECK(engine.output);
+}
+
+TEST_CASE("SDL3 audio reset exceptions propagate and retain the retry interval")
+{
+	detail::DeviceRecovery recovery;
+	RecoveryEngine engine;
+	engine.output = false;
+	engine.reset_throws = true;
+	CHECK_THROWS_WITH_AS(recovery.update(engine, start), "reset failure", std::runtime_error);
+	engine.reset_throws = false;
+	engine.reset_output = true;
+	recovery.update(engine, start + std::chrono::milliseconds(999));
+	CHECK(engine.resets == 1);
+	recovery.update(engine, start + std::chrono::seconds(1));
+	CHECK(engine.resets == 2);
+	CHECK(engine.output);
+}
+
+TEST_CASE("SoftwareMixer mixes mono and stereo waves with volume, pan, and clamping")
+{
+	detail::SoftwareMixer mixer;
+	detail::MixerBank bank;
+	bank.waves.push_back(make_mono_wave({ 16384, 16384 }));
+	bank.waves.push_back(make_stereo_wave({ 16384, -16384, 32767, -32768 }));
+	const int bank_id = mixer.add_bank(std::move(bank));
+
+	const int mono_voice = mixer.add_voice(bank_id, 0);
+	mixer.play_voice(mono_voice, false, 0.5f, 0.0f, -1.0f);
+	float out[4] = {};
+	mixer.mix(out, 2);
+	CHECK(out[0] == doctest::Approx(0.25f));
+	CHECK(out[1] == doctest::Approx(0.0f));
+	CHECK(out[2] == doctest::Approx(0.25f));
+	CHECK(out[3] == doctest::Approx(0.0f));
+	CHECK(mixer.voice_state(mono_voice) == SoundState::stopped);
+
+	const int stereo_voice = mixer.add_voice(bank_id, 1);
+	mixer.play_voice(stereo_voice, false, 1.0f, 0.0f, 0.0f);
+	mixer.play_one_shot(bank_id, 0, 1.0f, 0.0f, 0.0f);
+	mixer.play_one_shot(bank_id, 0, 1.0f, 0.0f, 0.0f);
+	mixer.mix(out, 2);
+	CHECK(out[0] == doctest::Approx(1.0f));
+	CHECK(out[1] == doctest::Approx(0.5f));
+	CHECK(out[2] == doctest::Approx(1.0f));
+	CHECK(out[3] == doctest::Approx(0.0f));
+}
+
+TEST_CASE("SoftwareMixer resamples by sample rate and 2^pitch")
+{
+	detail::SoftwareMixer mixer;
+	detail::MixerBank bank;
+	bank.waves.push_back(make_mono_wave({ 0, 16384, 32767, 0 }, 24000));
+	const int bank_id = mixer.add_bank(std::move(bank));
+	const int voice = mixer.add_voice(bank_id, 0);
+
+	// 24 kHz at pitch 0 advances 0.5 source frames per 48 kHz output frame.
+	mixer.play_voice(voice, false, 1.0f, 0.0f, 0.0f);
+	float out[8] = {};
+	mixer.mix(out, 4);
+	CHECK(out[0] == doctest::Approx(0.0f));
+	CHECK(out[2] == doctest::Approx(0.25f));
+	CHECK(out[4] == doctest::Approx(0.5f));
+	CHECK(mixer.voice_state(voice) == SoundState::playing);
+
+	// Pitch +1 doubles step to 1.0 source frame per output frame.
+	mixer.stop_voice(voice, true);
+	mixer.play_voice(voice, false, 1.0f, 1.0f, 0.0f);
+	mixer.mix(out, 4);
+	CHECK(out[0] == doctest::Approx(0.0f));
+	CHECK(out[2] == doctest::Approx(0.5f));
+	CHECK(mixer.voice_state(voice) == SoundState::stopped);
+}
+
+TEST_CASE("SoftwareMixer loops intro+region and lets non-immediate stop play its tail")
+{
+	detail::SoftwareMixer mixer;
+	detail::MixerBank bank;
+	// Intro: [4096], Loop [1..3): [8192, 16384], Tail: [24576]
+	bank.waves.push_back(make_mono_wave({ 4096, 8192, 16384, 24576 },
+		detail::mixer_sample_rate, 1, 2));
+	const int bank_id = mixer.add_bank(std::move(bank));
+	const int voice = mixer.add_voice(bank_id, 0);
+
+	mixer.play_voice(voice, true, 1.0f, 0.0f, 0.0f);
+	CHECK(mixer.is_voice_looping(voice));
+
+	float out[10] = {};
+	mixer.mix(out, 5);
+	CHECK(out[0] == doctest::Approx(4096.0f / 32768.0f));
+	CHECK(out[2] == doctest::Approx(8192.0f / 32768.0f));
+	CHECK(out[4] == doctest::Approx(16384.0f / 32768.0f));
+	CHECK(out[6] == doctest::Approx(8192.0f / 32768.0f));
+	CHECK(out[8] == doctest::Approx(16384.0f / 32768.0f));
+	CHECK(mixer.voice_state(voice) == SoundState::playing);
+
+	// Non-immediate stop clears looping and plays out through the tail (frame 3).
+	mixer.stop_voice(voice, false);
+	CHECK_FALSE(mixer.is_voice_looping(voice));
+	CHECK(mixer.voice_state(voice) == SoundState::playing);
+
+	float tail[4] = {};
+	mixer.mix(tail, 2);
+	CHECK(tail[0] == doctest::Approx(24576.0f / 32768.0f));
+	CHECK(tail[2] == doctest::Approx(0.0f));
+	CHECK(mixer.voice_state(voice) == SoundState::stopped);
+}
+
+TEST_CASE("SoftwareMixer pause, suspend, reset_playback, and one-shot pool stealing")
+{
+	detail::SoftwareMixer mixer;
+	detail::MixerBank bank;
+	bank.waves.push_back(make_mono_wave({ 4096, 8192, 16384, 24576 }));
+	const int bank_id = mixer.add_bank(std::move(bank));
+	const int voice = mixer.add_voice(bank_id, 0);
+
+	mixer.play_voice(voice, true, 1.0f, 0.0f, 0.0f);
+	float one_frame[2] = {};
+	mixer.mix(one_frame, 1);
+	CHECK(one_frame[0] == doctest::Approx(4096.0f / 32768.0f));
+
+	mixer.pause_voice(voice);
+	CHECK(mixer.voice_state(voice) == SoundState::paused);
+	mixer.mix(one_frame, 1);
+	CHECK(one_frame[0] == doctest::Approx(0.0f));
+
+	// play_voice on a paused voice resumes without resetting cursor or loop.
+	mixer.play_voice(voice, false, 1.0f, 0.0f, 0.0f);
+	CHECK(mixer.voice_state(voice) == SoundState::playing);
+	CHECK(mixer.is_voice_looping(voice));
+	mixer.mix(one_frame, 1);
+	CHECK(one_frame[0] == doctest::Approx(8192.0f / 32768.0f));
+
+	// Suspend silences output, preserves persistent cursor, and drops one-shots.
+	mixer.play_one_shot(bank_id, 0, 1.0f, 0.0f, 0.0f);
+	mixer.suspend();
+	CHECK(mixer.suspended());
+	mixer.play_one_shot(bank_id, 0, 1.0f, 0.0f, 0.0f);
+	mixer.mix(one_frame, 1);
+	CHECK(one_frame[0] == doctest::Approx(0.0f));
+
+	mixer.resume();
+	CHECK_FALSE(mixer.suspended());
+	mixer.mix(one_frame, 1);
+	CHECK(one_frame[0] == doctest::Approx(16384.0f / 32768.0f));
+
+	// reset_playback stops persistent voices and drops one-shots; handles remain valid.
+	mixer.play_one_shot(bank_id, 0, 1.0f, 0.0f, 0.0f);
+	mixer.reset_playback();
+	CHECK(mixer.voice_state(voice) == SoundState::stopped);
+	CHECK_FALSE(mixer.is_voice_looping(voice));
+	mixer.mix(one_frame, 1);
+	CHECK(one_frame[0] == doctest::Approx(0.0f));
+
+	// Pool stealing: firing more than max_one_shots stays bounded and mixes cleanly.
+	for (std::size_t i = 0; i < detail::max_one_shots + 10u; ++i)
+	{
+		mixer.play_one_shot(bank_id, 0, 0.01f, 0.0f, 0.0f);
+	}
+	mixer.mix(one_frame, 1);
+	CHECK(one_frame[0] > 0.0f);
+}
+
+TEST_CASE("SDL3 AudioDevice opens XWB and memory banks and reports missing containers and waves")
+{
+	AudioDevice device;
+
+	const AudioDevice::WaveBankHandle tones = device.open_wave_bank(
+		"./content/", "tones", { "ping", "chime", "drone" });
+	CHECK(device.wave_index(tones, "ping") >= 0);
+	CHECK(device.wave_index(tones, "missing") == -1);
+
+	const AudioDevice::WaveBankHandle adpcm = device.open_wave_bank(
+		"./content/", "ping_adpcm", { "ping" });
+	CHECK(device.wave_index(adpcm, "ping") == 0);
+
+	const AudioDevice::WaveBankHandle looped = device.open_wave_bank(
+		"./content/", "loop_region", { "looped", "whole" });
+	const AudioDevice::VoiceHandle voice = device.create_voice(looped, 0);
+	device.play_voice(voice, true, 0.0f, 0.0f, 0.0f);
+	CHECK(device.voice_state(voice) == SoundState::playing);
+	CHECK(device.is_voice_looping(voice));
+	device.pause_voice(voice);
+	CHECK(device.voice_state(voice) == SoundState::paused);
+	device.resume_voice(voice);
+	CHECK(device.voice_state(voice) == SoundState::playing);
+	device.stop_voice(voice, true);
+	CHECK(device.voice_state(voice) == SoundState::stopped);
+
+	CHECK_THROWS_WITH_AS(
+		std::ignore = device.open_wave_bank("./content/", "no_such_bank", { "ping" }),
+		doctest::Contains("no_such_bank.xwb"), std::runtime_error);
+	CHECK_THROWS_WITH_AS(
+		std::ignore = device.open_wave_bank("./content/", "tones", { "not_in_bank" }),
+		doctest::Contains("not_in_bank"), std::out_of_range);
+
+	AudioDevice::WaveBankHandle memory_bank;
+	{
+		WaveData wave;
+		wave.name = "beep";
+		wave.channels = 1;
+		wave.sample_rate = 48000;
+		wave.samples.assign(256u, static_cast<int16_t>(1000));
+		wave.loop_start = 16;
+		wave.loop_length = 64;
+		WaveBankData data;
+		data.name = "mem";
+		data.waves.push_back(std::move(wave));
+		memory_bank = device.open_memory_bank(std::move(data));
+	}
+	CHECK(device.wave_index(memory_bank, "beep") == 0);
+	const AudioDevice::VoiceHandle mem_voice = device.create_voice(memory_bank, 0);
+	device.play_voice(mem_voice, true, 0.0f, 0.0f, 0.0f);
+	CHECK(device.voice_state(mem_voice) == SoundState::playing);
+	device.stop_voice(mem_voice, true);
+	CHECK(device.voice_state(mem_voice) == SoundState::stopped);
+}

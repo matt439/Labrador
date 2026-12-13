@@ -12,9 +12,8 @@
 
 namespace labrador
 {
-	// One voice's state as the seam reports it, transcribed from DirectXTK's
-	// SoundCommon.h rather than invented, so that a backend without DirectXTK
-	// reports the transitions the one with it does.
+	// One voice's state as the seam reports it, shared across every backend so
+	// state transitions agree everywhere.
 	struct VoiceRecord
 	{
 		AudioDevice::WaveBankHandle bank;
@@ -23,11 +22,10 @@ namespace labrador
 		bool looping = false;
 	};
 
-	// The wave-name and voice tables the null and Web Audio backends keep
-	// for themselves, where xaudio2/ asks DirectXTK. Every bounds check
-	// throws the seam's std::out_of_range in the words xaudio2/ uses for
-	// the same mistake, so that no client can tell the backends apart by
-	// how they refuse it.
+	// The wave-name and voice tables the SDL3, null, and Web Audio backends
+	// keep for themselves. Every bounds check throws the seam's
+	// std::out_of_range in the same wording so no client can tell the backends
+	// apart by how they refuse it.
 	//
 	// Not a public type: AudioDevice is the game's way in. A header alone,
 	// so that each backend stays the one translation unit CMake selects.
@@ -55,7 +53,7 @@ namespace labrador
 		}
 
 		// The index of `wave_name` in the bank, or -1 for a name the bank
-		// does not have, which is the seam's spelling and DirectXTK's.
+		// does not have.
 		int wave_index(AudioDevice::WaveBankHandle bank,
 			const std::string& wave_name) const
 		{

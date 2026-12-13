@@ -170,9 +170,9 @@ class PlanTests(unittest.TestCase):
             self.plan(areas=["audio"], paths=["engine/audio"])
 
     def test_paths_select_the_union_of_their_areas(self):
-        plan = self.plan(paths=["engine\\audio\\xaudio2\\deleted.cpp", "engine/input/web", "engine/audio"])
+        plan = self.plan(paths=["engine\\audio\\sdl3\\deleted.cpp", "engine/input/web", "engine/audio"])
         self.assertEqual(plan["scope"], {"areas": ["audio", "input"],
-                                         "paths": ["engine/audio", "engine/audio/xaudio2/deleted.cpp", "engine/input/web"]})
+                                         "paths": ["engine/audio", "engine/audio/sdl3/deleted.cpp", "engine/input/web"]})
         self.assertEqual([item["id"] for item in plan["configurations"]], list(planner.AUDIO_INPUT_TRACKS))
         mixed = self.plan(paths=["engine/app/win32/window.cpp", "engine/audio/sound_bank.cpp"])
         self.assertEqual(mixed["scope"]["areas"], ["app", "audio"])
@@ -248,7 +248,7 @@ class PlanTests(unittest.TestCase):
         def ids(plan):
             return [item["id"] for item in plan["manual_obligations"]]
         audio = self.plan(areas=["audio"])
-        self.assertEqual(ids(audio), ["release-configurations", "xaudio2-endpoint-smoke", "listening",
+        self.assertEqual(ids(audio), ["release-configurations", "sdl3-endpoint-smoke", "listening",
                                       "registration-before-future-execution", "other-verification"])
         self.assertEqual(audio["manual_obligations"][0]["detail"], "x64-release, x64-release-null, wasm-release")
         self.assertIn("WEB#3", audio["manual_obligations"][2]["detail"])

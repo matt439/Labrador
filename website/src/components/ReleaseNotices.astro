@@ -30,7 +30,7 @@ const NOTICES: Notice[] = [
 		component: 'Microsoft\'s DirectX sample code in the engine',
 		licence: 'MIT',
 		carried: 'compiled into the game: step_timer.h, throw_if_failed.h and the Direct3D 11 renderer\'s device_resources',
-		file: 'notices/Labrador-NOTICE.txt names the files; the MIT text and Microsoft\'s copyright are those of notices/DirectXTK.txt',
+		file: 'notices/Labrador-NOTICE.txt names the files and their MIT licence',
 		builds: 'every build has step_timer.h, and the Direct3D 11 build has throw_if_failed.h and device_resources too',
 	},
 	{
@@ -46,29 +46,6 @@ const NOTICES: Notice[] = [
 		carried: 'compiled into the game; the engine reads the manifest with it',
 		file: 'notices/rapidjson.txt, from external/rapidjson/license.txt in the engine',
 		builds: 'every build',
-	},
-	{
-		component: 'DirectX Tool Kit',
-		licence: 'MIT',
-		carried: 'DirectXTK.dll',
-		file: 'notices/DirectXTK.txt, from vcpkg\'s share/directxtk/copyright',
-		builds: 'every Windows build',
-		ports: ['directxtk'],
-	},
-	{
-		component: 'DirectXMath',
-		licence: 'MIT',
-		carried: 'used by DirectXTK.dll',
-		file: 'notices/DirectXMath.txt, from vcpkg\'s share/directxmath/copyright',
-		builds: 'every Windows build',
-	},
-	{
-		component: 'XAudio2 redistributable',
-		licence: 'Microsoft Software License Terms',
-		carried: 'xaudio2_9redist.dll',
-		file: 'notices/XAudio2Redist.txt, from vcpkg\'s share/xaudio2redist/copyright',
-		builds: 'every Windows build, null audio included: DirectXTK.dll loads it',
-		ports: ['directxtk[xaudio2redist]'],
 	},
 	{
 		component: 'The MSVC runtime',

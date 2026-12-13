@@ -212,7 +212,7 @@ def read_rules(root: Path) -> tuple[dict, dict[str, dict], list[str], list[str],
             if section == "testPresets":
                 test_preset_output(linked, name)
     engine = re.sub(r"(?m)#.*$", "", sources["engine/CMakeLists.txt"])
-    for axis, browser, native in (("render", "gl", "d3d11"), ("audio", "webaudio", "xaudio2"),
+    for axis, browser, native in (("render", "gl", "d3d11"), ("audio", "webaudio", "sdl3"),
                                   ("input", "web", "sdl3")):
         variable = "labrador_default_" + axis + "_backend"
         pattern = (r'if\(EMSCRIPTEN\)\s*set\(' + variable + r' "' + browser +
@@ -295,7 +295,7 @@ def build_plan(root: Path, *, paths: list[str] | None = None, areas: list[str] |
             raise PlanError(f"native external x64 architecture changed for {preset_name}")
         expected_type = "Release" if preset_name == "wasm-release" else "Debug"
         base_render = "gl" if wasm else render
-        base_audio = "webaudio" if wasm else ("null" if render == "null" else "xaudio2")
+        base_audio = "webaudio" if wasm else ("null" if render == "null" else "sdl3")
         expected = {"build_type": expected_type, "render": render,
                     "audio": "null" if name == "wasm-release-null" else base_audio,
                     "input": "web" if wasm else "sdl3"}
@@ -304,7 +304,7 @@ def build_plan(root: Path, *, paths: list[str] | None = None, areas: list[str] |
                            ("LABRADOR_AUDIO_BACKEND", base_audio),
                            ("LABRADOR_INPUT_BACKEND", expected["input"])):
             default = {"LABRADOR_RENDER_BACKEND": "gl" if wasm else "d3d11",
-                       "LABRADOR_AUDIO_BACKEND": "webaudio" if wasm else "xaudio2",
+                       "LABRADOR_AUDIO_BACKEND": "webaudio" if wasm else "sdl3",
                        "LABRADOR_INPUT_BACKEND": "web" if wasm else "sdl3"}.get(key)
             if cache.get(key, default) != value:
                 raise PlanError(f"{preset_name} no longer selects expected {key}={value}")
@@ -321,7 +321,7 @@ def build_plan(root: Path, *, paths: list[str] | None = None, areas: list[str] |
         test += ["--parallel", "1", "--stop-on-failure", "--output-on-failure", "--no-tests=error"]
         runtime = (["generated-modules", "browser-pages-when-registered"] if wasm else
                    ["native-processes", "hidden-windows"] + ([] if render == "null" else ["graphics-device", "sample-drawing"]))
-        if not wasm and expected["audio"] == "xaudio2":
+        if not wasm and expected["audio"] == "sdl3":
             runtime.append("audio-backend-initialization")
         if wasm and expected["audio"] == "webaudio":
             runtime.append("browser-audio-initialization-when-registered")
@@ -364,10 +364,10 @@ def build_plan(root: Path, *, paths: list[str] | None = None, areas: list[str] |
              "detail": "For Vulkan source changes use validate_sync layer settings and stdout output; device execution is separate."})
     if "audio" in areas:
         manual += [
-            {"id": "xaudio2-endpoint-smoke", "condition": "audio changes", "status": "not-run",
+            {"id": "sdl3-endpoint-smoke", "condition": "audio changes", "status": "not-run",
              "source": "samples/audio/README.md",
-             "detail": "XAudio2 AudioTests use SoundBank::silent(); the audio sample's XAudio2 smoke needs an "
-                       "active endpoint and stays a check made by hand."},
+             "detail": "SDL3 AudioTests exercise the software mixer and bank loader; the audio sample's SDL3 "
+                       "smoke needs an active endpoint and stays a check made by hand."},
             {"id": "listening", "condition": "audio changes", "status": "not-run",
              "source": "docs/port/web-to-be-tested.md#needs-ears-web-audio",
              "detail": "Recorded null waves, Node webaudio_tests and AnalyserNode measurements are not listening "

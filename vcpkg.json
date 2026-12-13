@@ -3,13 +3,6 @@
   "version-string": "0.4.0",
   "dependencies": [
     {
-      "name": "directxtk",
-      "features": [
-        "xaudio2redist"
-      ],
-      "platform": "windows"
-    },
-    {
       "name": "sdl3",
       "features": [
         "vulkan"

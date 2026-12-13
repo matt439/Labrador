@@ -126,7 +126,7 @@ Windows/Linux/macOS is planned in Phase 3; see
 [BACKLOG.md](docs/product/BACKLOG.md)). The renderer has four compile-time
 backends selected via `LABRADOR_RENDER_BACKEND`: Direct3D 11 (default on
 Windows), OpenGL 3.3 core (WebGL2 in a browser), Vulkan, and a null backend
-that records draw calls with no graphics API. Audio is a separate seam: XAudio2, Web Audio, or null. All rasterizing
+that records draw calls with no graphics API. Audio is a separate seam: SDL3, Web Audio, or null. All rasterizing
 backends share the same pixel-test suite and checked-in golden images.
 
 *Platform notes:* Proton, Steam Deck, Steam Remote Play Together, and mobile
@@ -273,8 +273,8 @@ needs:
 - **A top-level `vcpkg.json` naming the engine's dependencies.** vcpkg reads
   the manifest of the top-level project only, so Labrador's own
   [vcpkg.json](vcpkg.json) is not read when Labrador is a subdirectory, and
-  the engine's `find_package(xaudio2redist)`, under the default audio
-  backend, fails without one. Copy its dependencies and its
+  the engine's `find_package(SDL3)`, under the default desktop audio and input
+  backends, fails without one. Copy its dependencies and its
   `builtin-baseline`. `lodepng` decodes PNG textures; `doctest` is for your
   game's tests, as the minimal sample's are.
 - **A configure preset that chains the vcpkg toolchain**: `toolchainFile` set
@@ -341,8 +341,8 @@ Ten modules, each depending only on modules above it in the table
 | `collision` | Layers and masks, a broad phase, a narrow phase, analytic resolution. |
 | `render` | The renderer seam, cameras, viewports, sprites, text. Each graphics API lives in a folder of its own — `render/d3d11/` and the three beside it. |
 | `scene` | One object list, one collision sweep, one per-view render fan-out. |
-| `input` | Keyboard, mouse, touch and gamepads; deadzones, press edges, menu directions. XInput lives in `input/xinput/` and the browser's Gamepad API in `input/web/`; the keyboard, the mouse and touch are fed by the window. |
-| `audio` | Sound banks and effect instances, behind `AudioDevice`. XAudio2 lives in `audio/xaudio2/` and Web Audio in `audio/webaudio/`; `audio/null/` records what it was asked to play. |
+| `input` | Keyboard, mouse, touch and gamepads; deadzones, press edges, menu directions. SDL3 lives in `input/sdl3/` and the browser's Gamepad API in `input/web/`; the keyboard, the mouse and touch are fed by the window. |
+| `audio` | Sound banks and effect instances, behind `AudioDevice`. SDL3 lives in `audio/sdl3/` and Web Audio in `audio/webaudio/`; `audio/null/` records what it was asked to play. |
 | `ui` | Widgets, focus, directional navigation. |
 | `assets` | The manifest, and checked JSON. |
 | `app` | The window, the frame loop, and the services a game is handed. |

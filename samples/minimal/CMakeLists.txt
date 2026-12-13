@@ -163,7 +163,7 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
     install(CODE [[message(FATAL_ERROR "Install the x64-release build.")]])
 endif()
 install(TARGETS MinimalSample RUNTIME DESTINATION .)
-# DirectXTK and the XAudio2 redistributable, which vcpkg built as DLLs.
+# SDL3, which vcpkg built as a DLL.
 install(FILES $<TARGET_RUNTIME_DLLS:MinimalSample> DESTINATION .)
 # The MSVC runtime, copied beside the program from Visual Studio's redist
 # folder, so a player needs no installer: CMake's list of its DLLs, which
@@ -184,9 +184,5 @@ install(FILES "${labrador_engine_dir}/../NOTICE"
     DESTINATION notices RENAME Labrador-NOTICE.txt)
 install(FILES "${labrador_engine_dir}/../external/rapidjson/license.txt"
     DESTINATION notices RENAME rapidjson.txt)
-install(FILES "${vcpkg_share}/directxtk/copyright"
-    DESTINATION notices RENAME DirectXTK.txt)
-install(FILES "${vcpkg_share}/directxmath/copyright"
-    DESTINATION notices RENAME DirectXMath.txt)
-install(FILES "${vcpkg_share}/xaudio2redist/copyright"
-    DESTINATION notices RENAME XAudio2Redist.txt)
+install(FILES "${vcpkg_share}/sdl3/copyright"
+    DESTINATION notices RENAME SDL3.txt)
