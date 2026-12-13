@@ -97,7 +97,7 @@ TEST_CASE("CONTRACT: a viewport confines a sprite bigger than its pane")
 {
 	Harness harness;
 
-	// TEST-GAP.md's B2, and it is the half of "a viewport confines" that the
+	// Backend-equivalence TEST-GAP (docs/review/INDEX.md, archive/reviews-2026) B2, and it is the half of "a viewport confines" that the
 	// case above cannot reach: there the sprite exactly fills its pane, so a
 	// backend that only OFFSET the pane and never clipped it would pass. Here
 	// the sprite is twice the pane in both axes and starts outside it, so what

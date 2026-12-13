@@ -1,7 +1,7 @@
 # D3D12 review status
 
-This is the live ledger for [the D3D12 review](README.md). The review and
-[all-findings.md](all-findings.md) remain historical. Their line numbers name
+This is the live ledger for the D3D12 review (`README.md` and `all-findings.md`
+archived at tag `archive/reviews-2026`). Their line numbers name
 the reviewed revision, not the current tree. [TODO.md](../../../TODO.md) owns
 the open-work index; [the review index](../INDEX.md) maps reviews to ledgers.
 

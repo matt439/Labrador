@@ -39,7 +39,7 @@
 // bounds() to enclose what draw() draws, and only Scene::draw can say whether
 // it does: a sprite whose box and whose quad disagree is submitted or dropped
 // by the scene, and nothing else in the tree can see which
-// (docs/review/gpt6/README.md, G6-04). So these cases put an object at the
+// (docs/review/INDEX.md, G6-04; frozen review on tag archive/reviews-2026). So these cases put an object at the
 // edge of a view, draw the scene, and count what the recording holds.
 //
 // COMPILED ONLY IN THE null CONFIGURATION, for fanout_tests.cpp's reason:

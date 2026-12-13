@@ -250,7 +250,7 @@ TEST_CASE("CONTRACT: a source rectangle outside the texture clamps to the edge t
 {
 	Harness harness;
 
-	// TEST-GAP.md's B11. Four backends hard-code CLAMP in four vocabularies -
+	// Backend-equivalence TEST-GAP (docs/review/INDEX.md, archive/reviews-2026) B11. Four backends hard-code CLAMP in four vocabularies -
 	// D3D11_TEXTURE_ADDRESS_CLAMP, D3D12's the same, GL_CLAMP_TO_EDGE,
 	// VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE - and nothing held them together.
 	// The alternative a backend could reach for is WRAP, which is a different
@@ -480,7 +480,7 @@ TEST_CASE("CONTRACT: a batch longer than one vertex buffer keeps its order")
 {
 	Harness harness;
 
-	// TEST-GAP.md's B7. Every rasterising backend caps a run at 2048 sprites -
+	// Backend-equivalence TEST-GAP (docs/review/INDEX.md, archive/reviews-2026) B7. Every rasterising backend caps a run at 2048 sprites -
 	// 16-bit indices cap it at 16384 and 2048 of them is a 256KB page, which
 	// all four say in their own words - and what happens at 2049 is a
 	// different mechanism in each: D3D11 maps its vertex buffer with DISCARD

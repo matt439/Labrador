@@ -124,7 +124,7 @@ TEST_CASE("CONTRACT: every format the seam names is uploaded, or refused by name
 {
 	Harness harness;
 
-	// TEST-GAP.md's B12, written as the one statement that is true on every
+	// Backend-equivalence TEST-GAP (docs/review/INDEX.md, archive/reviews-2026) B12, written as the one statement that is true on every
 	// backend rather than as a table of which backend takes what - because
 	// that table is exactly what the seam refuses to promise.
 	// engine/render/texture_format.h names six formats and no backend is

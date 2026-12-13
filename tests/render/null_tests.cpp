@@ -545,7 +545,7 @@ TEST_CASE("a frame that is never submitted contributes nothing to the next")
 	// trivially true - gl, null and vulkan, each of which holds a frame in
 	// vectors - and the two that record into a command list had to be taught
 	// it, which is the whole reason it is a case rather than an assumption.
-	// See docs/review/backend-equivalence/README.md, defect B.
+	// See docs/review/INDEX.md (backend-equivalence defect B; frozen on tag archive/reviews-2026).
 	DrawList abandoned = harness.begin();
 	abandoned.draw_sprite(harness.quad, Harness::whole(),
 		RectangleF(0.0f, 0.0f, 8.0f, 8.0f), Colour::white, 0.0f,
@@ -771,7 +771,7 @@ TEST_CASE("submit is once per frame, and a second one adds nothing")
 {
 	Harness harness;
 
-	// TEST-GAP.md's C3, and the decision it asked for is now on the seam:
+	// Backend-equivalence TEST-GAP (docs/review/INDEX.md, archive/reviews-2026) C3, and the decision it asked for is now on the seam:
 	// renderer.h says a second submit adds nothing, and every backend keeps a
 	// flag begin_frame clears. This is the one configuration that can assert
 	// it, because "adds nothing" is a statement about a recording and the four

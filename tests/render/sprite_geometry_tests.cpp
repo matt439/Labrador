@@ -368,7 +368,7 @@ TEST_CASE("CONTRACT: a rotated line turns about the string, not each glyph")
 // is sprite_world_bounds at zero units per pixel, because Visual::bounds()
 // once reported the destination rectangle, which is where a sprite lands only
 // with no origin and no turn; these cases are the review's three
-// reproductions (docs/review/gpt6/README.md, G6-04) and then the general
+// reproductions (docs/review/INDEX.md, G6-04; frozen review on tag archive/reviews-2026) and then the general
 // statement, which is that the box is the bounding box of the four corners
 // for any combination of the terms.
 

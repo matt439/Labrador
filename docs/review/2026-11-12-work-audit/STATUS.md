@@ -1,6 +1,6 @@
 # Work audit of 2026-11-12: status
 
-The live ledger for [the audit](README.md). Record each resolution here in the commit that makes it: the commit and its evidence, the story the owner made of it, or the reason it was declined. The row leaves [TODO.md](../../../TODO.md) in the same commit. A finding is a question until its fix proves it.
+The live ledger for the 2026-11-12 work audit (`README.md` and `FINDINGS.md` archived at tag `archive/reviews-2026`). Record each resolution here in the commit that makes it: the commit and its evidence, the story the owner made of it, or the reason it was declined. The row leaves [TODO.md](../../../TODO.md) in the same commit. A finding is a question until its fix proves it.
 
 | id | Finding | State |
 |---|---|---|
