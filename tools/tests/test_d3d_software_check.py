@@ -29,7 +29,7 @@ class SoftwareEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             checker.software_devices(good, installed=True)
         self.assertEqual(checker.software_devices(
-            "Direct3D 12 software-test device: Microsoft Basic Render Driver (software)\n",
+            "Direct3D 11 software-test device: Microsoft Basic Render Driver (software)\n",
             installed=True), ["Microsoft Basic Render Driver"])
 
     def test_default_policy_requires_executed_selected_cases(self):
@@ -56,11 +56,11 @@ class SoftwareEvidenceTests(unittest.TestCase):
     def test_every_instrumented_implementation_copy_receives_the_same_policy(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            source = root / "engine/render/d3d12/device_resources.cpp"
+            source = root / "engine/render/d3d11/device_resources.cpp"
             source.parent.mkdir(parents=True)
             source.write_text("// production implementation\n", encoding="utf-8")
             wrapper = root / "instrumented_device_resources.cpp"
-            wrapper.write_text('#include "engine/render/d3d12/device_resources.cpp"\n', encoding="utf-8")
+            wrapper.write_text('#include "engine/render/d3d11/device_resources.cpp"\n', encoding="utf-8")
             commands = [{"file": str(source), "command": "cl -DLABRADOR_D3D_SOFTWARE_TEST=1 production.cpp"},
                         {"file": str(wrapper), "command": "cl -DLABRADOR_D3D_SOFTWARE_TEST=1 synchronization.cpp"},
                         {"file": str(wrapper), "command": "cl presented.cpp"}]

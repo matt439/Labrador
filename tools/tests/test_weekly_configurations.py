@@ -98,11 +98,11 @@ class WeeklyTests(unittest.TestCase):
         self.assertNotIn("continue-on-error", self.weekly)
         self.assertEqual(set(self.jobs), {"native", "browser"})
 
-    def test_exact_five_profiles_match_the_candidate_plan_and_existing_inventories(self):
+    def test_exact_four_profiles_match_the_candidate_plan_and_existing_inventories(self):
         native = self.jobs["native"]
         presets = matrix_values(native, "preset")
         self.assertEqual(tuple(presets) + ("wasm-debug",), report.WEEKLY_PRESETS)
-        self.assertEqual(presets, ["x64-release-d3d12", "x64-release-gl", "x64-release-vulkan", "x64-release-null"])
+        self.assertEqual(presets, ["x64-release-gl", "x64-release-vulkan", "x64-release-null"])
         self.assertIn("check_ctest_inventory.py --configuration ${{ matrix.preset }}", native.replace("\\", "/"))
         self.assertIn("check_ctest_inventory.py --configuration wasm-debug", self.jobs["browser"])
         for preset in report.WEEKLY_PRESETS:
@@ -121,20 +121,16 @@ class WeeklyTests(unittest.TestCase):
         self.assertIn("What required PR CI misses", markdown)
         self.assertEqual([gap.preset for gap in report.GAPS],
                          ["x64-debug-gl", "x64-debug-vulkan", "x64-debug",
-                          "x64-debug-d3d12", "x64-release", *report.WEEKLY_PRESETS])
+                          "x64-release", *report.WEEKLY_PRESETS])
 
     def test_native_release_uses_qualified_ipo_material_tools_and_correct_software_devices(self):
         native = self.jobs["native"]
         self.assertIn("-DLABRADOR_NATIVE_RELEASE_IPO=ON", native)
         self.assertIn("matrix.preset == 'x64-release-gl' && '-DVCPKG_MANIFEST_FEATURES=materials'", native)
-        self.assertEqual(matrix_values(native, "software_device"), ["Basic", "llvmpipe", "SwiftShader", ""])
-        self.assertEqual(matrix_values(native, "vulkan_sdk"), ["false", "false", "true", "false"])
+        self.assertEqual(matrix_values(native, "software_device"), ["llvmpipe", "SwiftShader", ""])
+        self.assertEqual(matrix_values(native, "vulkan_sdk"), ["false", "true", "false"])
         self.assertIn("matrix.preset != 'x64-release-null'", native)
         self.assertIn('findstr /C:"Drawing on" device.txt | findstr /C:"${{ matrix.software_device }}"', native)
-        self.assertIn("matrix.preset == 'x64-release-d3d12' && "
-                      "'-DLABRADOR_D3D_SOFTWARE_TEST=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON'", native)
-        self.assertIn("d3d_software_check.py --mode pixels", native)
-        self.assertEqual(native.count("/tests/render/d3d-software.json"), 2)
         self.assertIn("VK_DRIVER_FILES", native)
         self.assertIn("HKLM:\\SOFTWARE\\Khronos\\Vulkan\\Drivers", native)
         self.assertIn("GALLIUM_DRIVER=llvmpipe", native)
@@ -164,14 +160,14 @@ class WeeklyTests(unittest.TestCase):
             with self.subTest(value=key):
                 self.assertEqual(environment(self.weekly)[key], shared[key])
 
-    def test_required_twenty_contexts_and_sanitizer_selection_are_unchanged(self):
+    def test_required_nineteen_contexts_and_sanitizer_selection_are_unchanged(self):
         contexts = workflow_contexts(self.primary) + workflow_contexts(
             (REPOSITORY / ".github/workflows/website.yml").read_text(encoding="utf-8"))
         stated, listed, _ = documented_contexts((REPOSITORY / "CONTRIBUTING.md").read_text(encoding="utf-8"))
-        self.assertEqual((stated, len(contexts)), (20, 20))
+        self.assertEqual((stated, len(contexts)), (19, 19))
         self.assertEqual(set(listed), set(contexts))
         weekly = workflow_contexts(self.weekly)
-        self.assertEqual(len(weekly), 5)
+        self.assertEqual(len(weekly), 4)
         self.assertFalse(set(weekly) & set(contexts))
         self.assertFalse(set(weekly) & set(workflow_contexts(self.sanitizer)))
         self.assertEqual(events(self.sanitizer), {"schedule", "workflow_dispatch"})

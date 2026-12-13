@@ -86,16 +86,12 @@ function(labrador_add_material target name)
                 "-DOUTPUT=${output}" -P "${embed_script}"
             DEPENDS ${dependencies}
             COMMENT "Embedding ${name} (null material)" VERBATIM)
-    elseif(LABRADOR_RENDER_BACKEND MATCHES "^d3d(11|12)$")
+    elseif(LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
         find_program(FXC_EXECUTABLE NAMES fxc NO_CMAKE_FIND_ROOT_PATH)
         if(NOT FXC_EXECUTABLE)
             message(FATAL_ERROR "Material ${name} needs fxc from the Windows SDK. Configure from the x64 Native Tools Command Prompt.")
         endif()
-        if(LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
-            set(profile ps_4_0)
-        else()
-            set(profile ps_5_1)
-        endif()
+        set(profile ps_4_0)
         set(binary "${work}/pixel.dxbc")
         add_custom_command(OUTPUT "${output}"
             COMMAND "${FXC_EXECUTABLE}" /nologo /T ${profile}

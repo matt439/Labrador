@@ -1,15 +1,14 @@
 # Additional weekly configurations
 
-`.github/workflows/weekly-configurations.yml` runs the five configurations
+`.github/workflows/weekly-configurations.yml` runs the four configurations
 outside ordinary required pull-request CI. It shares the existing Monday
 03:17 UTC timing and supports explicit manual dispatch. It has no push or
-pull-request trigger. Its five `weekly native (...)` / `weekly browser (...)`
-contexts are non-required; the twenty required contexts in
+pull-request trigger. Its four `weekly native (...)` / `weekly browser (...)`
+contexts are non-required; the nineteen required contexts in
 [CONTRIBUTING](../CONTRIBUTING.md#the-procedure) remain unchanged.
 
 | Configuration | Required entries | Hosted execution |
 |---|---:|---|
-| `x64-release-d3d12` | 23 | Explicit WARP, checked by name and software classification. |
 | `x64-release-gl` | 22 | Mesa llvmpipe, checked by name. |
 | `x64-release-vulkan` | 22 | Chrome's SwiftShader, checked by name. |
 | `x64-release-null` | 23 | Recorded render/audio; no graphics or audio API device. |
@@ -43,9 +42,9 @@ context to branch protection. The different start time can reduce setup
 contention; it does not guarantee that the workflows cannot overlap.
 
 Hosted software results establish neither physical-GPU equivalence nor
-listening, real-pad, phone or display-pacing acceptance. The ten selections in
-`tools/ci_gap_report.py` include real-driver Direct3D Debug and D3D11 Release,
-real-driver GL/Vulkan Debug, the four additional native Release suites and
+listening, real-pad, phone or display-pacing acceptance. The eight selections in
+`tools/ci_gap_report.py` include real-driver Direct3D 11 Debug and Release,
+real-driver GL/Vulkan Debug, the three additional native Release suites and
 the full Debug browser suite. A scheduled run of an earlier commit cannot
 qualify a later release candidate. The
 [release/driver procedure](verification.md#release-and-real-driver-qualification)
@@ -54,7 +53,7 @@ therefore remains required before a release is tagged.
 ## Runtime and cost evidence
 
 Actual hosted time and cache cost for these additional profiles are
-unmeasured until the first published run. The workflow permits four native
+unmeasured until the first published run. The workflow permits three native
 jobs alongside one browser job, subject to GitHub's available concurrency.
 Each job has a ninety-minute timeout; builds and vcpkg use two workers.
 Native jobs do not cancel each other after a failure. These bounds are not

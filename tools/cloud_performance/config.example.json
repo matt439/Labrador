@@ -51,12 +51,6 @@
         "expected_vendor_id": 4318
       },
       {
-        "name": "d3d12",
-        "executable": "payload/d3d12/LineSweeperFrameBench.exe",
-        "expected_device": "NVIDIA.*L4",
-        "expected_vendor_id": 4318
-      },
-      {
         "name": "gl",
         "executable": "payload/gl/LineSweeperFrameBench.exe",
         "expected_device": "NVIDIA.*L4",

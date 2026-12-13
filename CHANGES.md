@@ -130,6 +130,23 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-13 — Phase 3.1: remove render/d3d12 backend
+
+**Removed backend & source break (`LABRADOR_RENDER_BACKEND=d3d12`, `MaterialKind::d3d12`).**
+The Direct3D 12 render backend (`engine/render/d3d12/`), its CMake presets
+(`x64-debug-d3d12`, `x64-release-d3d12`), and `MaterialKind::d3d12` in
+`engine/render/material.h` have been removed per the 2026-12-13 C3 adoption
+decision. The engine now maintains four render backends: `d3d11`, `gl` (desktop
+OpenGL 3.3 / WebGL2), `vulkan`, and `null`.
+
+Migration: switch any `LABRADOR_RENDER_BACKEND=d3d12` preset to `d3d11` (the
+Windows default) or `vulkan`, and remove any `MaterialKind::d3d12` switch arms:
+
+```diff
+-	case labrador::MaterialKind::d3d12:
+ 	case labrador::MaterialKind::d3d11:
+```
+
 ### 2026-12-13 — Phase 2 (B4): add labrador_add_game CMake helper and labrador::run_app
 
 **Additive consumer build helper (`cmake/add_game.cmake`).** Consumers that add

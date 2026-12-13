@@ -140,7 +140,7 @@ being load-bearing.
 /
 ├── CMakeLists.txt          the root build file: lists the targets, nothing else
 ├── CMakePresets.json       the configurations: debug and release for each
-│                           of the five render backends, and for the
+│                           of the four render backends, and for the
 │                           browser build, plus native-null ASan qualification
 ├── vcpkg.json              the bought edge, declared (T9)
 ├── cmake/                  the shared settings target, helper modules
@@ -155,15 +155,11 @@ being load-bearing.
 │   │   │                   the file readers and the quad arithmetic — every
 │   │   │                   decision that shows on screen
 │   │   ├── sprite.hlsl     the sprite shader, compiled at build time by fxc
-│   │   │                   for the two Direct3D backends and by dxc for
-│   │   │                   Vulkan — three backends, two compilers, a profile
-│   │   │                   each
+│   │   │                   for Direct3D 11 and by dxc for Vulkan — two
+│   │   │                   backends, two compilers, a profile each
 │   │   ├── post_frame.hlsli the post stage's frame, compiled the same way
 │   │   ├── materials/      post materials, one function each in that frame
 │   │   ├── d3d11/          the D3D11 backend: a device, buffers, five states
-│   │   ├── d3d12/          the D3D12 backend: a device, a queue, a fence and
-│   │   │                   frames in flight — with engine-owned
-│   │   │                   synchronisation, as in Vulkan
 │   │   ├── gl/             the OpenGL backend: 3.3 core through WGL on
 │   │   │                   Windows and WebGL2 in a browser, one context
 │   │   │                   file each, a loader for the entry points WGL

@@ -13,7 +13,7 @@ docs and build files are not.
 The engine reads it through `engine/CMakeLists.txt`, which adds
 `external/rapidjson/include` to `LabradorEngine` as a `SYSTEM PRIVATE` include
 directory; `bench/CMakeLists.txt` adds the same directory to
-`LineSweeperFrameBench` and `D3D12DescriptorCountProbe`.
+`LineSweeperFrameBench`.
 
 To update: replace `include/rapidjson/` with the same folder at a chosen
 upstream commit, change the commit named above, and follow

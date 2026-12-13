@@ -20,9 +20,9 @@ DEFAULT_REQUIRED_CASES = {
 }
 DEVICE_FIELDS = r" ([^\r\n]+?) \((hardware|software|null)\)"
 PIXEL_DEVICE = re.compile("Drawing on" + DEVICE_FIELDS)
-INSTALLED_DEVICE = re.compile(r"Direct3D (?:11|12) software-test device:" + DEVICE_FIELDS)
-IMPLEMENTATION = re.compile(r"/engine/render/d3d(?:11|12)/(?:renderer|device_resources)\.cpp$")
-WRAPPER = re.compile(r'^\s*#\s*include\s+"engine/render/d3d(?:11|12)/(?:renderer|device_resources)\.cpp"', re.MULTILINE)
+INSTALLED_DEVICE = re.compile(r"Direct3D 11 software-test device:" + DEVICE_FIELDS)
+IMPLEMENTATION = re.compile(r"/engine/render/d3d11/(?:renderer|device_resources)\.cpp$")
+WRAPPER = re.compile(r'^\s*#\s*include\s+"engine/render/d3d11/(?:renderer|device_resources)\.cpp"', re.MULTILINE)
 DEFINITION = re.compile(r'(?:^|\s)[-/]D(?:\s|")*LABRADOR_D3D_SOFTWARE_TEST(?:=([^\s"]+))?')
 
 

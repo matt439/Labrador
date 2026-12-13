@@ -412,7 +412,7 @@ class RunnerTests(unittest.TestCase):
                 sweep.registration_inventory(text, configuration, selected_browser=False)
 
     def test_null_render_forbids_all_rasterizer_pages(self):
-        for configuration in (self.plan["configurations"][4], self.plan["configurations"][-1]):
+        for configuration in (self.plan["configurations"][3], self.plan["configurations"][-1]):
             for name in configuration["forbidden_test_names"]:
                 with self.subTest(configuration=configuration["id"], name=name):
                     data = self.registrations(configuration)

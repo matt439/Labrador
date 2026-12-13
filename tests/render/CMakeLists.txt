@@ -80,7 +80,7 @@ if(LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
     target_sources(RenderTests PRIVATE d3d11/texture_limit_tests.cpp)
 endif()
 
-# The two Direct3D backends' HRESULT translation, which is Windows code by
+# The Direct3D 11 backend's HRESULT translation, which is Windows code by
 # construction and so is tested only where it compiles.
 if(WIN32)
     target_sources(RenderTests PRIVATE throw_if_failed_tests.cpp)
@@ -90,8 +90,8 @@ endif()
 #
 # A separate executable from RenderTests, which is pure arithmetic and wants no
 # device. This one creates a device and a hidden window, so it is one of the
-# ctest entries that need a device (with MinimalSmokeTests, CollisionSmokeTests
-# and, under D3D12, D3D12SynchronizationTests) and can fail for a reason
+# ctest entries that need a device (with MinimalSmokeTests and
+# CollisionSmokeTests) and can fail for a reason
 # outside the repository: a Direct3D debug build falls back to WARP and needs
 # no GPU, but ordinary Release has no implicit fallback (device_resources.cpp), and
 # neither the OpenGL backend nor the Vulkan one has any fallback at all -
@@ -167,72 +167,6 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
         else()
             target_sources(RenderPixelTests PRIVATE gl/web_context_unavailable_tests.cpp)
         endif()
-    elseif(LABRADOR_RENDER_BACKEND STREQUAL "d3d12")
-        target_sources(RenderPixelTests PRIVATE
-            d3d12/startup_tests.cpp
-            d3d12/submit_allocation_tests.cpp
-            d3d12/texture_upload_tests.cpp
-            d3d12/texture_replacement_tests.cpp
-            d3d12/texture_limit_lifecycle_tests.cpp
-            "$<$<CONFIG:Debug>:${CMAKE_CURRENT_SOURCE_DIR}/d3d12/presentation_diagnostics_tests.cpp>"
-        )
-
-        # One isolated executable supplies the actual DeviceResources object
-        # with only its Win32 wait call redirected to bounded observation.
-        # Normal static linking leaves the original archive member unextracted;
-        # do not use whole-archive or duplicate-definition suppression here.
-        add_executable(D3D12SynchronizationTests
-            d3d12/pending_submission_tests.cpp
-            d3d12/instrumented_device_resources.cpp
-            d3d12/wait_observer.h
-            win32/test_window.cpp
-            ../test_main.cpp
-        )
-        set(d3d12_device_source "${CMAKE_CURRENT_SOURCE_DIR}/../../engine/render/d3d12/device_resources.cpp")
-        set(d3d12_device_wrapper "${CMAKE_CURRENT_SOURCE_DIR}/d3d12/instrumented_device_resources.cpp")
-        cmake_path(NORMAL_PATH d3d12_device_source)
-        cmake_path(NORMAL_PATH d3d12_device_wrapper)
-        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-            "${d3d12_device_source}" "${d3d12_device_wrapper}")
-        file(STRINGS "${d3d12_device_source}" d3d12_device_includes REGEX "^#include ")
-        file(STRINGS "${d3d12_device_wrapper}" d3d12_preload_includes REGEX "^#include ")
-        foreach(d3d12_include IN LISTS d3d12_device_includes)
-            if(NOT d3d12_include IN_LIST d3d12_preload_includes)
-                message(FATAL_ERROR "The instrumented DeviceResources must preload '${d3d12_include}' before its wait macro.")
-            endif()
-        endforeach()
-        target_link_libraries(D3D12SynchronizationTests PRIVATE
-            LabradorEngine
-            doctest::doctest
-            labrador_settings
-        )
-        labrador_apply_d3d_software_test(D3D12SynchronizationTests)
-        add_test(NAME D3D12SynchronizationTests COMMAND D3D12SynchronizationTests)
-        set_tests_properties(D3D12SynchronizationTests PROPERTIES TIMEOUT 60)
-
-        # Opt-in runtime capability probe; InfoQueue1 is newer than the normal
-        # Debug diagnostic interface. It neither builds by default nor joins CTest.
-        add_executable(D3D12DestructionProbe EXCLUDE_FROM_ALL
-            d3d12/destruction_probe.cpp
-            win32/test_window.cpp
-        )
-        target_link_libraries(D3D12DestructionProbe PRIVATE
-            LabradorEngine
-            labrador_settings
-        )
-
-        # Hidden Present may block before two slots can remain queued. Keep
-        # this bounded capability probe opt-in, outside the required tests.
-        add_executable(D3D12PresentedSlotsProbe EXCLUDE_FROM_ALL
-            d3d12/presented_slots_probe.cpp
-            d3d12/instrumented_device_resources.cpp
-            win32/test_window.cpp
-        )
-        target_link_libraries(D3D12PresentedSlotsProbe PRIVATE
-            LabradorEngine
-            labrador_settings
-        )
-        labrador_apply_d3d_software_test(D3D12PresentedSlotsProbe)
     elseif(LABRADOR_RENDER_BACKEND STREQUAL "vulkan")
         find_package(Vulkan REQUIRED)
         target_sources(RenderPixelTests PRIVATE

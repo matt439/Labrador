@@ -73,7 +73,7 @@ The build copies a manifest and the existing minimal sample's font beside the
 executable; the arena is drawn from the engine's own white texture,
 `white_texture_name`. There are no downloads or
 external game files to find, and startup works from any working directory. The
-usual preset uses Direct3D 11; D3D12, GL and Vulkan use their corresponding
+usual preset uses Direct3D 11; GL and Vulkan use their corresponding
 presets and prerequisites. The null preset records the draws without displaying
 the arena.
 

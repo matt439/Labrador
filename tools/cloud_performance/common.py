@@ -264,7 +264,7 @@ def validate_config(document: dict[str, Any], *, now: datetime | None = None,
     if not isinstance(backends, list) or not backends:
         raise ValueError("workload.backends must be a non-empty list")
     names: set[str] = set()
-    raster_backends = {"d3d11", "d3d12", "gl", "vulkan"}
+    raster_backends = {"d3d11", "gl", "vulkan"}
     for index, backend in enumerate(backends):
         scope = f"workload.backends[{index}]"
         if not isinstance(backend, dict):

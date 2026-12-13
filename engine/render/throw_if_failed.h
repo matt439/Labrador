@@ -7,16 +7,11 @@
 
 namespace labrador
 {
-    // WHERE THIS LIVES, and why it is not in core/. Its only engine
-    // includers are the two Direct3D backends, so the rule that a
-    // backend's headers are its own leaves two shapes: a
-    // copy in d3d11/ and a copy in d3d12/, or one file here that neither owns.
-    // It is the second, for the reason render/sprite.hlsl beside it gives for
-    // being one file rather than one per backend: a second copy is a file
-    // that can silently disagree with the first, and what these two would
-    // disagree about is an exception type whose whole point is that a catch
-    // site cannot tell (tests/render/throw_if_failed_tests.cpp pins it, and
-    // compiles in every Windows configuration, not in browser builds).
+    // WHERE THIS LIVES, and why it is not in core/. Its engine includer is
+    // the Direct3D 11 backend, and tests/render/throw_if_failed_tests.cpp pins
+    // its exception type in every Windows configuration (not in browser
+    // builds). Keeping it here rather than inside d3d11/ lets that test
+    // include it without crossing a backend-folder boundary.
     //
     // NOT core/. This file carries <Windows.h> and an HRESULT, which is
     // exactly what the one module everything may lean on must not.

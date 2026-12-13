@@ -9,7 +9,6 @@ namespace labrador
 	enum class MaterialKind
 	{
 		d3d11,
-		d3d12,
 		spirv,
 		glsl,
 		null,

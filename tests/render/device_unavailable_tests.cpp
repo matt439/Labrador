@@ -43,13 +43,13 @@ TEST_SUITE("RenderDeviceUnavailableTests")
 		try
 		{
 			throw RenderDeviceUnavailable(
-				"Direct3D 12 requires feature level 11.0 (HRESULT 887A0004).");
+				"Direct3D 11 requires feature level 10.0 (HRESULT 887A0004).");
 		}
 		catch (const std::runtime_error& error)
 		{
 			caught = true;
 			CHECK(std::string(error.what()) ==
-				"Direct3D 12 requires feature level 11.0 (HRESULT 887A0004).");
+				"Direct3D 11 requires feature level 10.0 (HRESULT 887A0004).");
 		}
 		CHECK(caught);
 	}

@@ -8,7 +8,7 @@ endforeach()
 if(NOT NAME MATCHES "^[a-z][a-z0-9_]*$")
     message(FATAL_ERROR "Invalid material name: ${NAME}")
 endif()
-if(NOT KIND MATCHES "^(d3d11|d3d12|spirv|glsl|null)$")
+if(NOT KIND MATCHES "^(d3d11|spirv|glsl|null)$")
     message(FATAL_ERROR "Unknown material byte kind: ${KIND}")
 endif()
 

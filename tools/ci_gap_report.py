@@ -55,7 +55,7 @@ def whole_preset(preset: str) -> Gap:
     return Gap(preset, expected=tuple(sorted(check_ctest_inventory.expected_tests(INVENTORY, preset))))
 
 
-# What ordinary required PR CI leaves out. The five whole presets also run
+# What ordinary required PR CI leaves out. The four whole presets also run
 # weekly on hosted software; that does not qualify a later release candidate
 # or a real driver. tools/tests/test_ci_gap_report.py checks the ordinary gap,
 # and test_weekly_configurations.py separately holds the weekly selection.
@@ -63,9 +63,7 @@ GAPS = (
     Gap("x64-debug-gl", DEVICE_TESTS, DEVICE_TESTS),
     Gap("x64-debug-vulkan", DEVICE_TESTS, DEVICE_TESTS),
     Gap("x64-debug", DEVICE_TESTS, DEVICE_TESTS),
-    Gap("x64-debug-d3d12", DEVICE_TESTS, DEVICE_TESTS),
     Gap("x64-release", DEVICE_TESTS, DEVICE_TESTS),
-    whole_preset("x64-release-d3d12"),
     whole_preset("x64-release-gl"),
     whole_preset("x64-release-vulkan"),
     whole_preset("x64-release-null"),
@@ -93,7 +91,7 @@ class Outcome:
 
 def commands(preset: str, junit: Path) -> list[list[str]]:
     configure = ["cmake", "--preset", preset]
-    if preset in ("x64-debug", "x64-debug-d3d12", "x64-release", "x64-release-d3d12"):
+    if preset in ("x64-debug", "x64-release"):
         configure.append("-DLABRADOR_D3D_SOFTWARE_TEST=OFF")
     return [configure,
             ["cmake", "--build", "--preset", preset],

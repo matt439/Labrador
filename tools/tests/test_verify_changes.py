@@ -140,17 +140,16 @@ class PlanTests(unittest.TestCase):
         self.assertIn("ComponentsPointerPageTests", plan["configurations"][-1]["conditional_browser_test_names"])
         self.assertNotIn("LineSweeperBundlePageTests", plan["configurations"][-1]["conditional_browser_test_names"])
         self.assertIn("LineSweeperIframePageTests", plan["configurations"][-1]["forbidden_test_names"])
-        self.assertIn("D3D12SynchronizationTests", plan["configurations"][1]["required_test_names"])
-        for configuration in plan["configurations"][:4]:
+        for configuration in plan["configurations"][:3]:
             for name in ("RenderPixelTests", "MinimalSmokeTests", "CollisionSmokeTests"):
                 self.assertIn(name, configuration["required_test_names"], configuration["id"])
-        self.assertIn("RenderPixelTests", plan["configurations"][4]["forbidden_test_names"])
+        self.assertIn("RenderPixelTests", plan["configurations"][3]["forbidden_test_names"])
         self.assertIn("WebWindowTests", plan["configurations"][-1]["conditional_browser_test_names"])
         self.assertEqual(next(item for item in plan["manual_obligations"] if item["id"] == "vulkan-synchronization")["condition"], "required")
         self.assertEqual(next(item for item in self.plan()["manual_obligations"] if item["id"] == "vulkan-synchronization")["condition"], "conditional")
         self.assertTrue(all(item["status"] == "not-run" for item in plan["manual_obligations"]))
         self.assertIn("audio-backend-initialization", plan["configurations"][0]["steps"][2]["effects"])
-        self.assertNotIn("audio-backend-initialization", plan["configurations"][4]["steps"][2]["effects"])
+        self.assertNotIn("audio-backend-initialization", plan["configurations"][3]["steps"][2]["effects"])
         self.assertIn("browser-audio-initialization-when-registered", plan["configurations"][-2]["steps"][2]["effects"])
         self.assertNotIn("browser-audio-initialization-when-registered", plan["configurations"][-1]["steps"][2]["effects"])
 
@@ -243,7 +242,7 @@ class PlanTests(unittest.TestCase):
         path.write_text(json.dumps(data), encoding="utf-8")
         with self.assertRaisesRegex(planner.PlanError, "AudioSmokeTests for x64-debug-null"):
             self.plan(areas=["audio"])
-        self.assertEqual(len(self.plan()["configurations"]), 7)
+        self.assertEqual(len(self.plan()["configurations"]), 6)
 
     def test_area_manual_obligations_name_what_the_sweep_cannot_show(self):
         def ids(plan):
@@ -303,7 +302,7 @@ class PlanTests(unittest.TestCase):
         qualifications = {"x64-debug-null-asan"}
         self.assertEqual({name for name in index if name.startswith("x64-")},
                          set(planner.NATIVE_PRESETS) | qualifications)
-        self.assertEqual(len(planner.NATIVE_PRESETS), 10)
+        self.assertEqual(len(planner.NATIVE_PRESETS), 8)
         for name in (*planner.NATIVE_PRESETS, *qualifications):
             self.assertEqual(planner.configure_preset(index, name)["condition"], planner.NATIVE_HOST_CONDITION)
         for name in ("wasm-debug", "wasm-release"):
@@ -311,7 +310,7 @@ class PlanTests(unittest.TestCase):
         with mock.patch.object(planner.sys, "platform", "linux"):
             plan = self.plan()
         self.assertEqual([item["id"] for item in plan["configurations"]], list(planner.CONFIGURATIONS))
-        self.assertEqual(len([step for item in plan["configurations"] for step in item["steps"]]), 21)
+        self.assertEqual(len([step for item in plan["configurations"] for step in item["steps"]]), 18)
         self.assertEqual({step["result"] for item in plan["configurations"] for step in item["steps"]}, {"not-run"})
 
     def test_copied_project_presets_share_the_native_gate_without_restricting_wasm(self):
@@ -511,7 +510,7 @@ class PlanTests(unittest.TestCase):
         path.write_text(path.read_text(encoding="utf-8") + "LABRADOR_RENDER_BACKEND:STRING=gl\n",
                         encoding="utf-8")
         checks = self.inspect(plan, environment, tools)
-        own = [item for item in checks if item["configurations"] == ["x64-debug"]]
+        own = [item for item in checks if item["configurations"] == ["x64-debug"] and item["id"].startswith("x64-debug:")]
         self.assertEqual([(item["id"], item["status"]) for item in own], [("x64-debug:cache", "missing")])
         self.assertIn("duplicate whitelisted cache key", own[0]["detail"])
         self.assertTrue(own[0]["blocking"])
@@ -637,7 +636,7 @@ class PlanTests(unittest.TestCase):
         code, output, errors = self.invoke(["--area", "render", "--preflight", "--format", "json"], synthetic_inspector)
         self.assertEqual((code, errors), (1, ""))
         plan = json.loads(output)
-        self.assertEqual(len(plan["configurations"]), 7)
+        self.assertEqual(len(plan["configurations"]), 6)
         self.assertTrue(plan["preflight"]["enabled"])
         self.assertEqual({step["result"] for item in plan["configurations"] for step in item["steps"]}, {"not-run"})
 

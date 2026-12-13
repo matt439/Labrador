@@ -133,13 +133,12 @@ before every run, not only a first contributor's.
 so this list is the record of what those settings must hold. Each name is the
 job's `name:` in its workflow, and the windows jobs are named for their preset
 alone, so changing a matrix entry's `software_device` or `vulkan_sdk` does not
-rename its check. The required contexts are exactly these twenty:
+rename its check. The required contexts are exactly these nineteen:
 
 - `changes`
 - `lint`
 - `windows (x64-debug)`
 - `windows (x64-release)`
-- `windows (x64-debug-d3d12)`
 - `windows (x64-debug-gl)`
 - `windows (x64-debug-vulkan)`
 - `windows (x64-debug-null)`
@@ -156,7 +155,7 @@ rename its check. The required contexts are exactly these twenty:
 - `acceptance (ios)`
 - `acceptance (nvda)`
 
-The first thirteen are jobs in [.github/workflows/ci.yml](.github/workflows/ci.yml)
+The first twelve are jobs in [.github/workflows/ci.yml](.github/workflows/ci.yml)
 and the last seven are jobs in
 [.github/workflows/website.yml](.github/workflows/website.yml).
 
@@ -194,9 +193,9 @@ always run the full build matrix, so runner/browser drift gets a run without
 a source edit.
 
 The separate [additional weekly workflow](.github/workflows/weekly-configurations.yml)
-uses that same timing for `x64-release-d3d12`, `x64-release-gl`,
+uses that same timing for `x64-release-gl`,
 `x64-release-vulkan`, `x64-release-null` and `wasm-debug`, or an explicit
-manual dispatch. Its five `weekly native (...)` / `weekly browser (...)`
+manual dispatch. Its four `weekly native (...)` / `weekly browser (...)`
 contexts are non-required and never report on a pull request or push. Do
 not add them to branch protection. [Its inventory, cost and qualification
 record](docs/verification-weekly.md) keeps the first hosted run separate from
@@ -204,7 +203,7 @@ source preparation and local Release IPO evidence.
 
 The separate [native sanitizer workflow](.github/workflows/sanitizers.yml)
 runs `x64-debug-null-asan` on Monday 03:47 UTC or manual dispatch. It is a
-non-required maintainer check, outside the twenty required contexts above;
+non-required maintainer check, outside the nineteen required contexts above;
 it adds no pull-request job or branch-protection requirement.
 [Its qualification record](docs/verification-asan.md) distinguishes the
 passing local suite from hosted execution, which remains to be verified

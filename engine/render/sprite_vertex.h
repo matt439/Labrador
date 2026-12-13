@@ -9,7 +9,7 @@ namespace labrador
 	//
 	// THE FIELD SET IS THE LAYOUT; THE C++ DECLARATION ORDER IS NOT. Every
 	// backend with a vertex buffer builds its offsets from offsetof. They bind
-	// by semantic on the two Direct3D ones, by name on gl, and by location
+	// by semantic on Direct3D 11, by name on gl, and by location
 	// number on vulkan. The Vulkan pipeline maps each shader location to its
 	// named C++ member's offset, so reordering this struct does not renumber
 	// shader inputs. Declaration order does matter in the separate HLSL

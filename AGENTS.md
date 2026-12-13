@@ -13,8 +13,8 @@ before changing it. The [components gallery](samples/components/README.md)
 distributes copyable code. The UI section of
 [PHILOSOPHY.md](docs/design/PHILOSOPHY.md) governs when a component belongs in
 the engine. Game bindings and rebinding stay with the game. Online play, 3D, an editor and scripting are outside the project scope. The
-current render backend roster has five backends, with `render/d3d12` selected
-for removal and SDL3 selected for Windows/Linux/macOS in Phase 3
+current render backend roster has four backends (`d3d11`, `gl`, `vulkan`,
+`null`), with SDL3 selected for Windows/Linux/macOS in Phase 3
 ([BACKLOG.md](docs/product/BACKLOG.md#decisions-only-the-owner-can-make)). See
 [the Android port plan](docs/port/android.md) for the mobile platform boundary.
 
@@ -108,7 +108,6 @@ standalone policy and consumer boundary.
 | Preset pair | Render / audio | ctest entries and device requirements |
 |---|---|---|
 | `x64-debug`, `x64-release` | D3D11 / XAudio2 | 22; Debug permits WARP fallback |
-| `x64-debug-d3d12`, `x64-release-d3d12` | D3D12 / XAudio2 | 23; Debug permits WARP fallback |
 | `x64-debug-gl`, `x64-release-gl` | desktop GL / XAudio2 | 22; needs a GL device |
 | `x64-debug-vulkan`, `x64-release-vulkan` | Vulkan / XAudio2 | 22; needs a Vulkan device and SDK |
 | `x64-debug-null`, `x64-release-null` | null / null | 23; no graphics/audio API |
@@ -143,7 +142,7 @@ the mixed build, device and browser sweep with the authorization it needs.
 The [verification guide](docs/verification.md) owns the matrix and execution
 contract. Record what actually ran and what still needs qualification.
 
-- For render changes check all five backends. GL changes also need a wasm
+- For render changes check all four backends. GL changes also need a wasm
   preset. Vulkan changes also need the review's shell-visible
   synchronization procedure with `validate_sync`.
   [Vulkan review](docs/review/vulkan/README.md)

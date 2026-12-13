@@ -145,8 +145,6 @@ class JunitTests(unittest.TestCase):
         self.assertEqual((result, detail), ("failed", f"22/22 passed; not registered: {everything[0]}"))
         result, detail = report.judge(null, report.junit_summary(junit(everything + ["BrandNewTests"])))
         self.assertEqual((result, detail), ("failed", "24/24 passed; not in the inventory: BrandNewTests"))
-        self.assertEqual(len(gaps["x64-release-d3d12"].expected), 23)
-        self.assertIn("D3D12SynchronizationTests", gaps["x64-release-d3d12"].expected)
         for preset in ("x64-release-gl", "x64-release-vulkan"):
             self.assertEqual(len(gaps[preset].expected), 22, preset)
         self.assertNotIn("LineSweeperPacingPageTests", gaps["wasm-debug"].expected)
@@ -209,7 +207,7 @@ class ExecuteTests(unittest.TestCase):
         self.assertEqual(argv[-2:], ["--output-junit", "j.xml"])
 
     def test_direct3d_hardware_qualification_explicitly_disables_the_software_profile(self):
-        for preset in ("x64-debug", "x64-debug-d3d12", "x64-release", "x64-release-d3d12"):
+        for preset in ("x64-debug", "x64-release"):
             with self.subTest(preset=preset):
                 self.assertIn("-DLABRADOR_D3D_SOFTWARE_TEST=OFF", report.commands(preset, Path("j.xml"))[0])
 

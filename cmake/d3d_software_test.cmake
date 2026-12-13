@@ -5,9 +5,9 @@ option(LABRADOR_D3D_SOFTWARE_TEST
 
 if(LABRADOR_D3D_SOFTWARE_TEST AND
         (NOT WIN32 OR EMSCRIPTEN OR
-         NOT LABRADOR_RENDER_BACKEND MATCHES "^(d3d11|d3d12)$"))
+         NOT LABRADOR_RENDER_BACKEND STREQUAL "d3d11"))
     message(FATAL_ERROR
-        "LABRADOR_D3D_SOFTWARE_TEST requires native Windows d3d11 or d3d12. "
+        "LABRADOR_D3D_SOFTWARE_TEST requires native Windows d3d11. "
         "It forces the WARP software rasteriser for explicit tests; leave it "
         "OFF for other backends and ordinary Release consumers.")
 endif()

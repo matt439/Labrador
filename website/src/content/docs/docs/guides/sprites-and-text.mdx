@@ -62,15 +62,7 @@ A DDS carries its pixel bytes and has no PNG admission cap, but its data, format
 and device bounds are still checked.
 
 `RenderResources::texture_size(texture)` answers a different question: the width
-and height of one loaded texture. Neither dimension query changes the number of
-texture names the Direct3D 12 backend can hold:
-
-The Direct3D 12 backend holds at most 256 distinct texture names, because its textures sit in one
-fixed-size table on the graphics card. Every texture, every sprite sheet and every font's atlas
-takes one name, and the engine's own one-pixel white texture takes another, so a game has 255.
-Loading a 256th name of the game's own throws at load with `Texture '<name>' does not fit`,
-giving the limit. Loading a name that is already there again reuses its place and takes no new
-one. The other backends have no such count.
+and height of one loaded texture.
 
 ## Making textures and fonts
 
