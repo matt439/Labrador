@@ -1049,8 +1049,7 @@ namespace labrador
 
 		Impl& impl = *this->impl_;
 
-		impl.device_resources.set_window(static_cast<HWND>(native_window),
-			width, height);
+		impl.device_resources.set_window(native_window, width, height);
 		impl.device_resources.create_device_resources(true);
 
 		impl.views.clear();
@@ -1105,9 +1104,8 @@ namespace labrador
 		// on every move of the window outside a drag, and the shell calls it
 		// again on WM_EXITSIZEMOVE with a size the drag may well have returned
 		// to.
-		const RECT size = impl.device_resources.output_size();
-		if (static_cast<long>(width) == size.right - size.left &&
-			static_cast<long>(height) == size.bottom - size.top)
+		const Vector2I size = impl.device_resources.output_size();
+		if (width == size.x && height == size.y)
 		{
 			return false;
 		}

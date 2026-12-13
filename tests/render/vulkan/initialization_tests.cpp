@@ -449,7 +449,7 @@ TEST_CASE("Vulkan recovery keeps capability refusals as ordinary runtime errors"
 {
 	render_tests::TestWindow window(64, 64);
 	labrador::DeviceResources device;
-	device.set_window(static_cast<HWND>(window.handle()), 64, 64);
+	device.set_window(window.handle(), 64, 64);
 	device.create_device_resources(true);
 
 	InstanceProbe probe;

@@ -3,8 +3,13 @@
 
 #if defined(_WIN32)
 #include <Windows.h>
+#elif defined(__APPLE__)
+#include <mach-o/dyld.h>
+#elif defined(__linux__)
+#include <unistd.h>
 #endif
 
+#include <cstdint>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
@@ -54,6 +59,59 @@ namespace labrador
 				break;
 			}
 			buffer.resize(buffer.size() * 2);
+		}
+
+		const std::filesystem::path executable(buffer.data());
+		std::string directory = path_to_utf8(executable.parent_path());
+		if (directory.empty() || !ends_with_separator(directory))
+		{
+			directory += separator;
+		}
+		return directory;
+#elif defined(__APPLE__)
+		std::uint32_t size = 1024u;
+		std::vector<char> buffer(size);
+		if (_NSGetExecutablePath(buffer.data(), &size) != 0)
+		{
+			buffer.resize(size);
+			if (_NSGetExecutablePath(buffer.data(), &size) != 0)
+			{
+				throw std::runtime_error(
+					"executable_directory - _NSGetExecutablePath failed.");
+			}
+		}
+
+		std::filesystem::path executable(buffer.data());
+		std::error_code error;
+		const std::filesystem::path resolved =
+			std::filesystem::weakly_canonical(executable, error);
+		if (!error && !resolved.empty())
+		{
+			executable = resolved;
+		}
+		std::string directory = path_to_utf8(executable.parent_path());
+		if (directory.empty() || !ends_with_separator(directory))
+		{
+			directory += separator;
+		}
+		return directory;
+#elif defined(__linux__)
+		std::vector<char> buffer(1024u);
+		for (;;)
+		{
+			const ssize_t written = readlink("/proc/self/exe", buffer.data(),
+				buffer.size());
+			if (written < 0)
+			{
+				throw std::runtime_error(
+					"executable_directory - readlink(/proc/self/exe) failed.");
+			}
+			if (static_cast<std::size_t>(written) < buffer.size())
+			{
+				buffer[static_cast<std::size_t>(written)] = '\0';
+				break;
+			}
+			buffer.resize(buffer.size() * 2u);
 		}
 
 		const std::filesystem::path executable(buffer.data());

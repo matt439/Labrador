@@ -35,18 +35,23 @@ if(EMSCRIPTEN)
         "${CMAKE_CURRENT_SOURCE_DIR}/content/manifest.json"
         "${CMAKE_CURRENT_SOURCE_DIR}/../minimal/content/fonts/jetbrains_mono_bold_16.spritefont"
     )
-elseif(WIN32)
-    # The template's DPI awareness declaration (samples/minimal/dpi_aware.manifest).
-    add_executable(LocalMultiplayerSample WIN32
-        main.cpp
-        "${CMAKE_CURRENT_SOURCE_DIR}/../minimal/dpi_aware.manifest"
-    )
-    target_link_libraries(LocalMultiplayerSample PRIVATE LocalMultiplayerExample labrador_settings shell32)
-    if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
-        target_sources(LocalMultiplayerSample PRIVATE
-            "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/linesweeper_capture/png_file.cpp")
-        target_compile_definitions(LocalMultiplayerSample PRIVATE LOCAL_MULTIPLAYER_CAPTURE)
-        target_link_libraries(LocalMultiplayerSample PRIVATE windowscodecs)
+else()
+    if(WIN32)
+        # The template's DPI awareness declaration (samples/minimal/dpi_aware.manifest).
+        add_executable(LocalMultiplayerSample WIN32
+            main.cpp
+            "${CMAKE_CURRENT_SOURCE_DIR}/../minimal/dpi_aware.manifest"
+        )
+        target_link_libraries(LocalMultiplayerSample PRIVATE LocalMultiplayerExample labrador_settings shell32)
+        if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
+            target_sources(LocalMultiplayerSample PRIVATE
+                "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/linesweeper_capture/png_file.cpp")
+            target_compile_definitions(LocalMultiplayerSample PRIVATE LOCAL_MULTIPLAYER_CAPTURE)
+            target_link_libraries(LocalMultiplayerSample PRIVATE windowscodecs)
+        endif()
+    else()
+        add_executable(LocalMultiplayerSample main.cpp)
+        target_link_libraries(LocalMultiplayerSample PRIVATE LocalMultiplayerExample labrador_settings)
     endif()
 
     # Reuse the minimal sample's font; the output is self-contained. The white

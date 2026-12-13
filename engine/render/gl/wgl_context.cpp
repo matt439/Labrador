@@ -19,7 +19,7 @@
 namespace labrador
 {
 #define LABRADOR_GL_DEFINE(result, name, parameters)                          \
-	result (APIENTRY* name) parameters = nullptr;
+	result (LABRADOR_GL_APIENTRY* name) parameters = nullptr;
 	LABRADOR_GL_FUNCTIONS(LABRADOR_GL_DEFINE)
 #undef LABRADOR_GL_DEFINE
 
@@ -158,7 +158,7 @@ namespace labrador
 		void load_context_functions(bool startup)
 		{
 #define LABRADOR_GL_LOAD(result, name, parameters)                            \
-			name = reinterpret_cast<result (APIENTRY*) parameters>(                \
+			name = reinterpret_cast<result (LABRADOR_GL_APIENTRY*) parameters>(    \
 				load_entry_point(#name));                                          \
 			if (name == nullptr)                                                   \
 			{                                                                      \

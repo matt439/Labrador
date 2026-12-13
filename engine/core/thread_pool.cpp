@@ -4,12 +4,14 @@
 #include <windows.h>
 #endif
 
+#include <condition_variable>
 #include <cstddef>
 #include <exception>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -198,7 +200,7 @@ namespace labrador
 		}
 	}
 
-#else
+#elif defined(__EMSCRIPTEN__)
 	// No threads: every task runs inside add_task, on the thread that owns
 	// the pool, and the wait has only to report what happened.
 	//
@@ -252,6 +254,133 @@ namespace labrador
 		int min_num_threads = -1;
 		int max_num_threads = -1;
 		std::exception_ptr first_exception;
+	};
+#else
+	// Portable C++20 worker pool for Linux and macOS: persistent threads
+	// reusing a vector of task slots across waits so warmed frames allocate
+	// nothing, matching the Win32 pool's lifetime and exception semantics.
+	class ThreadPool::Impl
+	{
+	public:
+		Impl(int minimum, int maximum) :
+			min_num_threads(minimum),
+			max_num_threads(maximum)
+		{
+			this->workers_.reserve(static_cast<std::size_t>(maximum));
+			for (int i = 0; i < maximum; ++i)
+			{
+				this->workers_.emplace_back([this]() { this->worker_loop(); });
+			}
+		}
+
+		~Impl()
+		{
+			{
+				const std::lock_guard<std::mutex> lock(this->mutex_);
+				this->stop_ = true;
+			}
+			this->work_cv_.notify_all();
+			for (std::thread& worker : this->workers_)
+			{
+				if (worker.joinable())
+				{
+					worker.join();
+				}
+			}
+		}
+
+		Impl(const Impl&) = delete;
+		Impl& operator=(const Impl&) = delete;
+
+		void add_task(std::function<void()> task)
+		{
+			{
+				const std::lock_guard<std::mutex> lock(this->mutex_);
+				this->queue_.push_back(std::move(task));
+				++this->pending_;
+			}
+			this->work_cv_.notify_one();
+		}
+
+		void wait_for_tasks_to_complete()
+		{
+			std::unique_lock<std::mutex> lock(this->mutex_);
+			this->done_cv_.wait(lock, [this]()
+			{
+				return this->pending_ == 0u;
+			});
+			this->queue_.clear();
+			this->head_ = 0u;
+			std::exception_ptr failure = this->first_exception_;
+			this->first_exception_ = nullptr;
+			lock.unlock();
+			if (failure)
+			{
+				std::rethrow_exception(failure);
+			}
+		}
+
+		int min_num_threads = -1;
+		int max_num_threads = -1;
+
+	private:
+		void worker_loop()
+		{
+			for (;;)
+			{
+				std::size_t index = 0u;
+				std::function<void()> task;
+				{
+					std::unique_lock<std::mutex> lock(this->mutex_);
+					this->work_cv_.wait(lock, [this]()
+					{
+						return this->stop_ || this->head_ < this->queue_.size();
+					});
+					if (this->stop_ && this->head_ >= this->queue_.size())
+					{
+						return;
+					}
+					index = this->head_++;
+					task = std::move(this->queue_[index]);
+				}
+
+				try
+				{
+					if (task)
+					{
+						task();
+					}
+				}
+				catch (...)
+				{
+					const std::lock_guard<std::mutex> lock(this->mutex_);
+					if (!this->first_exception_)
+					{
+						this->first_exception_ = std::current_exception();
+					}
+				}
+				task = nullptr;
+
+				{
+					const std::lock_guard<std::mutex> lock(this->mutex_);
+					--this->pending_;
+					if (this->pending_ == 0u)
+					{
+						this->done_cv_.notify_all();
+					}
+				}
+			}
+		}
+
+		std::mutex mutex_;
+		std::condition_variable work_cv_;
+		std::condition_variable done_cv_;
+		std::vector<std::function<void()>> queue_;
+		std::size_t head_ = 0u;
+		std::size_t pending_ = 0u;
+		bool stop_ = false;
+		std::exception_ptr first_exception_;
+		std::vector<std::thread> workers_;
 	};
 #endif
 

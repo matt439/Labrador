@@ -130,6 +130,17 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-13 — Phase 3.4: make desktop core, Vulkan surface types, and samples portable
+
+**Additive portability (`content_root`, `ThreadPool`, `gl_functions`, Vulkan `DeviceResources`, `labrador_add_game`).**
+`executable_directory()` now supports Linux (`/proc/self/exe`) and macOS
+(`_NSGetExecutablePath`), `ThreadPool` provides a persistent C++20 worker pool
+on non-Windows desktop platforms, `engine/render/gl/gl_functions.h` and
+`engine/render/vulkan/device_resources.h` no longer depend on Win32 `HWND` or
+`RECT` types on non-Win32 builds, and `labrador_add_game(...)` plus the six
+desktop samples build without Windows-only `WIN32`/manifest options on POSIX
+hosts. Existing Windows and WebAssembly consumers require no changes.
+
 ### 2026-12-13 — Phase 3.3: replace XAudio2 audio backend with SDL3 and retire DirectXTK
 
 **Backend replacement & removed dependency (`LABRADOR_AUDIO_BACKEND=sdl3`, removed `directxtk[xaudio2redist]`).**

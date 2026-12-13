@@ -498,14 +498,10 @@ namespace labrador
 		this->owner_.reset();
 	}
 
-	void DeviceResources::set_window(HWND window, int width, int height)
+	void DeviceResources::set_window(void* window, int width, int height)
 	{
 		this->window_ = window;
-
-		this->output_size_.left = 0;
-		this->output_size_.top = 0;
-		this->output_size_.right = static_cast<long>(width);
-		this->output_size_.bottom = static_cast<long>(height);
+		this->output_size_ = Vector2I(width, height);
 	}
 
 	void DeviceResources::create_instance(bool startup)
@@ -1000,7 +996,7 @@ namespace labrador
 		VkWin32SurfaceCreateInfoKHR surface = {};
 		surface.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
 		surface.hinstance = GetModuleHandleW(nullptr);
-		surface.hwnd = this->window_;
+		surface.hwnd = static_cast<HWND>(this->window_);
 		VkSurfaceKHR made_surface = VK_NULL_HANDLE;
 		check_vk(vkCreateWin32SurfaceKHR(this->owner_->instance, &surface,
 			nullptr, &made_surface),
@@ -1040,10 +1036,10 @@ namespace labrador
 
 	void DeviceResources::create_colour_target()
 	{
-		const uint32_t width = std::max<uint32_t>(static_cast<uint32_t>(
-			this->output_size_.right - this->output_size_.left), 1u);
-		const uint32_t height = std::max<uint32_t>(static_cast<uint32_t>(
-			this->output_size_.bottom - this->output_size_.top), 1u);
+		const uint32_t width = std::max<uint32_t>(
+			static_cast<uint32_t>(this->output_size_.x), 1u);
+		const uint32_t height = std::max<uint32_t>(
+			static_cast<uint32_t>(this->output_size_.y), 1u);
 
 		this->colour_extent_ = { width, height };
 
@@ -1613,16 +1609,12 @@ namespace labrador
 			return false;
 		}
 
-		if (static_cast<long>(width) == this->output_size_.right &&
-			static_cast<long>(height) == this->output_size_.bottom)
+		if (width == this->output_size_.x && height == this->output_size_.y)
 		{
 			return false;
 		}
 
-		this->output_size_.left = 0;
-		this->output_size_.top = 0;
-		this->output_size_.right = static_cast<long>(width);
-		this->output_size_.bottom = static_cast<long>(height);
+		this->output_size_ = Vector2I(width, height);
 
 		this->create_window_size_dependent_resources();
 		return true;
