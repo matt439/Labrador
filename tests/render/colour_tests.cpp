@@ -2,6 +2,7 @@
 
 #include "engine/render/colour.h"
 
+#include <limits>
 #include <ostream>
 
 using labrador::Colour;
@@ -155,5 +156,21 @@ TEST_SUITE("Colour")
 		// The names are as content spells them, and only as content spells
 		// them: the lookup is not case-folding.
 		CHECK_FALSE(colour_from_name("white").has_value());
+	}
+
+	TEST_CASE("Colour::transparent and with_alpha produce clamped RGBA values")
+	{
+		CHECK(Colour::transparent == Colour(0.0f, 0.0f, 0.0f, 0.0f));
+
+		const Colour half_red = Colour::red.with_alpha(0.5f);
+		CHECK(half_red.r == 1.0f);
+		CHECK(half_red.g == 0.0f);
+		CHECK(half_red.b == 0.0f);
+		CHECK(half_red.a == doctest::Approx(0.5f));
+
+		CHECK(Colour::white.with_alpha(-1.0f).a == 0.0f);
+		CHECK(Colour::white.with_alpha(2.0f).a == 1.0f);
+		CHECK(Colour::white.with_alpha(
+			std::numeric_limits<float>::quiet_NaN()).a == 0.0f);
 	}
 }

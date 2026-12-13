@@ -13,6 +13,7 @@
 #include <optional>
 #include <span>
 #include <type_traits>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -94,7 +95,8 @@ namespace labrador
 		// thread. That pair is the dial: below a few hundred objects, dividing
 		// the views across workers costs more than the work it divides, and only
 		// the game knows its own counts (PHILOSOPHY, Performance).
-		Scene(ThreadPool* thread_pool, const Partitioner* partitioner);
+		explicit Scene(ThreadPool* thread_pool = nullptr,
+			const Partitioner* partitioner = nullptr);
 		~Scene();
 
 		Scene(const Scene&) = delete;
@@ -145,6 +147,11 @@ namespace labrador
 				this->pending_objects_.push_back(std::move(object));
 			}
 
+			if (result != nullptr)
+			{
+				this->owned_.insert(static_cast<const GameObject*>(result));
+			}
+
 			return result;
 		}
 
@@ -164,10 +171,9 @@ namespace labrador
 		//
 		// Throws std::invalid_argument for nullptr or an object this scene
 		// does not hold, which includes one a previous end_tick() already
-		// removed or retired: a pointer the game should no longer have. The
-		// check is a walk of the scene's objects, so this is for the objects
-		// a game removes now and then, not for thousands a tick - those are
-		// values inside one object, as LineSweeper's particles are.
+		// removed or retired: a pointer the game should no longer have.
+		// Ownership is checked in O(1); removal itself still runs at
+		// end_tick() so survivors keep their draw order.
 		void remove(const GameObject* object);
 
 		// Every collision object currently in the world, in the order they
@@ -348,6 +354,10 @@ namespace labrador
 		// What remove() was asked for this tick. Empty on almost every tick,
 		// and end_tick() does nothing with it then.
 		std::vector<const GameObject*> removals_;
+
+		// Every live or pending object currently owned by this scene, so
+		// remove() checks ownership in O(1).
+		std::unordered_set<const GameObject*> owned_;
 
 		// The collision objects as bare pointers, which is what the sweep takes
 		// and what collision_objects() hands out. Rebuilt in end_tick(), the

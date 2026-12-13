@@ -53,4 +53,12 @@ TEST_SUITE("RectangleF")
 		CHECK(rectangle.right() == 10.5f);
 		CHECK(rectangle.bottom() == 6.5f);
 	}
+
+	TEST_CASE("from_center builds a rectangle from its centre and half-extents")
+	{
+		const RectangleF rect = RectangleF::from_center(
+			Vector2F(10.0f, 20.0f), 3.0f, 5.0f);
+		CHECK(rect == RectangleF(7.0f, 15.0f, 6.0f, 10.0f));
+		CHECK(rect.center() == Vector2F(10.0f, 20.0f));
+	}
 }

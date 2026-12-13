@@ -39,10 +39,9 @@ namespace labrador
 	// fully as an audible one, and a build that cannot open a wave bank can
 	// still test it.
 	//
-	// AUDIO CALLS ARE update()-SIDE. Several of the methods below are const
-	// and still write the bank's own record of an effect's level, and draw()
-	// is entered concurrently on the same object under the view fan-out - so
-	// nothing here is called from a draw().
+	// AUDIO CALLS ARE update()-SIDE. Playback and control verbs mutate the
+	// bank and audio device, and draw() is entered concurrently on the same
+	// object under the view fan-out - so nothing here is called from a draw().
 	class SoundBank
 	{
 	public:
@@ -162,7 +161,7 @@ namespace labrador
 		// std::invalid_argument naming the call and the level. Both happen
 		// above every other check, in every bank.
 		void play_wave(WaveHandle wave, float volume = 1.0f,
-			float pitch = 0.0f, float pan = 0.0f) const;
+			float pitch = 0.0f, float pan = 0.0f);
 
 		// An effect instance is a voice that persists, so it can be looped,
 		// stopped, and adjusted while it plays - music, a weapon's firing loop.
@@ -173,17 +172,16 @@ namespace labrador
 		// stop_effect(effect, true) cancels that pending start.
 		//
 		// play_effect and set_effect_volume send `volume` times the effect's
-		// group volume, and keep `volume` in the effect's record through the
-		// registry's non-const pointer, which is why they are const and still
-		// write.
+		// group volume, and keep `volume` in the effect's record so later
+		// group-volume changes push the updated product.
 		void play_effect(EffectHandle effect, bool loop = false,
-			float volume = 1.0f, float pitch = 0.0f, float pan = 0.0f) const;
-		void stop_effect(EffectHandle effect, bool immediate = false) const;
-		void pause_effect(EffectHandle effect) const;
-		void resume_effect(EffectHandle effect) const;
-		void set_effect_volume(EffectHandle effect, float volume) const;
-		void set_effect_pitch(EffectHandle effect, float pitch) const;
-		void set_effect_pan(EffectHandle effect, float pan) const;
+			float volume = 1.0f, float pitch = 0.0f, float pan = 0.0f);
+		void stop_effect(EffectHandle effect, bool immediate = false);
+		void pause_effect(EffectHandle effect);
+		void resume_effect(EffectHandle effect);
+		void set_effect_volume(EffectHandle effect, float volume);
+		void set_effect_pitch(EffectHandle effect, float pitch);
+		void set_effect_pan(EffectHandle effect, float pan);
 		SoundState effect_state(EffectHandle effect) const;
 		bool is_effect_looping(EffectHandle effect) const;
 

@@ -65,6 +65,13 @@ namespace labrador
 		void find_pairs(std::span<CollisionObject* const> objects,
 			std::vector<std::pair<int, int>>& pairs);
 
+		// Like find_pairs, but also pre-filters candidates by collision layer
+		// and mask (layers_collide) before emitting pairs. Used by
+		// find_contacts so non-colliding layers never reach sort/unique or
+		// narrow phase.
+		void find_colliding_pairs(std::span<CollisionObject* const> objects,
+			std::vector<std::pair<int, int>>& pairs);
+
 		// The cell edge the last call chose, in world units. For tests and for
 		// anyone wondering why a scene got slow.
 		float cell_size() const;
@@ -91,14 +98,16 @@ namespace labrador
 			int index = 0;
 		};
 
-		// find_pairs' steps, in the order it takes them. Each reads what the
-		// one before it left in the buffers below.
+		// find_pairs / find_colliding_pairs steps, in the order they run.
 		void clear_buffers();
-		void collect_candidates(std::span<CollisionObject* const> objects);
+		void collect_candidates(std::span<CollisionObject* const> objects,
+			bool collect_layers);
 		void choose_cell_size();
 		void index_cells();
-		void append_cell_pairs(std::vector<std::pair<int, int>>& pairs) const;
-		void append_large_pairs(std::vector<std::pair<int, int>>& pairs) const;
+		void append_cell_pairs(std::vector<std::pair<int, int>>& pairs,
+			bool filter_layers) const;
+		void append_large_pairs(std::vector<std::pair<int, int>>& pairs,
+			bool filter_layers) const;
 
 		// Sorted by key, so every cell's members are a contiguous run.
 		std::vector<Entry> entries_;
@@ -109,6 +118,8 @@ namespace labrador
 		// Live objects, in the caller's indexing.
 		std::vector<int> candidates_;
 		std::vector<RectangleF> boxes_;
+		std::vector<uint32_t> layers_;
+		std::vector<uint32_t> masks_;
 
 		// Kept here so find_contacts allocates nothing per frame.
 		std::vector<std::pair<int, int>> pairs_;

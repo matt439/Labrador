@@ -140,6 +140,8 @@ your game's rules stays in ordinary C++.
 
 ```cpp
 #include "engine/app/application.h"
+#include "engine/core/state_context.h"
+#include "engine/input/keyboard.h"
 #include "engine/render/label.h"
 #include "engine/scene/scene.h"
 
@@ -148,18 +150,23 @@ using namespace labrador;
 class PlayState : public State
 {
 public:
+	explicit PlayState(Application* app) : app_(app) {}
+
 	void init() override
 	{
-		scene_ = std::make_unique<Scene>(nullptr, nullptr);
-		greeting_ = scene_->add<Label>(
+		const Vector2F size = app_->resolution_manager()->resolution_vec();
+		scene_ = std::make_unique<Scene>();
+		greeting_ = scene_->add(std::make_unique<Label>(
 			L"Hello from Labrador.", "body", Vector2F(120.0f, 120.0f),
-			app_->render_resources(), Colour::white);
+			app_->render_resources(), Colour::white));
+		scene_->end_tick();
+		scene_->add_view(Viewport(RectangleF(Vector2F::zero, size)));
 	}
 
 	void update(float dt) override
 	{
 		const Keyboard& kb = *app_->keyboard();
-		if (kb.pressed(Key::escape)) { app_->quit(); return; }
+		if (kb.pressed(Key::escape)) { context()->pop(); return; }
 		Vector2F pos = greeting_->position();
 		if (kb.held(Key::right)) { pos.x += 240.0f * dt; }
 		greeting_->set_position(pos);
@@ -169,12 +176,11 @@ public:
 
 	void draw(Renderer& renderer) const override
 	{
-		const Viewport vp = app_->viewport_manager()->full_screen();
-		scene_->set_views({ { vp, Camera::default_camera } });
 		scene_->draw(renderer);
 	}
 
 private:
+	Application* app_ = nullptr;
 	std::unique_ptr<Scene> scene_;
 	Label* greeting_ = nullptr;
 };

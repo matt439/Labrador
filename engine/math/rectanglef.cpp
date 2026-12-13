@@ -17,13 +17,14 @@ namespace labrador
 		this->width = size.x;
 		this->height = size.y;
 	}
-	RectangleF::RectangleF(const Vector2F& center, float half_width,
-		float half_height)
+	RectangleF RectangleF::from_center(const Vector2F& center,
+		float half_width, float half_height)
 	{
-		this->x = center.x - half_width;
-		this->y = center.y - half_height;
-		this->width = half_width * 2.0f;
-		this->height = half_height * 2.0f;
+		return RectangleF(
+			center.x - half_width,
+			center.y - half_height,
+			half_width * 2.0f,
+			half_height * 2.0f);
 	}
 	RectangleF RectangleF::bounding_box() const
 	{

@@ -53,17 +53,26 @@ namespace labrador
 
 		if (broad_phase != nullptr)
 		{
-			// The grid has already dropped every pair whose boxes cannot
-			// overlap, and hands back what is left in the same ascending order
-			// the sweep below would have produced.
+			// The grid has already dropped pairs whose layers do not collide
+			// or whose bounding boxes cannot overlap, and returns what is left
+			// in the same ascending order as the all-pairs sweep below.
 			std::vector<std::pair<int, int>>& pairs =
 				broad_phase->pairs_buffer();
-			broad_phase->find_pairs(objects, pairs);
+			broad_phase->find_colliding_pairs(objects, pairs);
 
 			for (const std::pair<int, int>& pair : pairs)
 			{
-				measure_pair(objects[static_cast<size_t>(pair.first)],
-					objects[static_cast<size_t>(pair.second)], contacts);
+				CollisionObject* const a =
+					objects[static_cast<size_t>(pair.first)];
+				CollisionObject* const b =
+					objects[static_cast<size_t>(pair.second)];
+				const std::optional<Manifold> manifold =
+					narrow_phase(*a->shape(), *b->shape());
+				if (manifold.has_value())
+				{
+					contacts.push_back(Contact{ a, b,
+						manifold->normal, manifold->penetration });
+				}
 			}
 			return;
 		}

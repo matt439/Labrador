@@ -291,7 +291,7 @@ namespace labrador
 	}
 	RectangleF RectangleRotated::rectangle_rotated_to_axis() const
 	{
-		return RectangleF(this->center_, this->half_extents_.x, this->half_extents_.y);
+		return RectangleF::from_center(this->center_, this->half_extents_.x, this->half_extents_.y);
 	}
 	float RectangleRotated::angle() const
 	{

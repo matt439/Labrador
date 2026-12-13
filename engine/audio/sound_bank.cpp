@@ -121,7 +121,7 @@ namespace labrador
 	}
 
 	void SoundBank::play_wave(WaveHandle wave, float volume, float pitch,
-		float pan) const
+		float pan)
 	{
 		// THE CLAMP IS FIRST AND THAT IS THE POINT. Folding a level back into
 		// range is arithmetic this module owns - it is not XAudio2's and it is
@@ -149,7 +149,7 @@ namespace labrador
 	}
 
 	void SoundBank::play_effect(EffectHandle effect, bool loop, float volume,
-		float pitch, float pan) const
+		float pitch, float pan)
 	{
 		clamp_levels("SoundBank::play_effect", volume, pitch, pan);
 		const AudioDevice::VoiceHandle voice = this->voice(effect);
@@ -164,7 +164,7 @@ namespace labrador
 			volume * this->group_volume(record->group), pitch, pan);
 	}
 
-	void SoundBank::stop_effect(EffectHandle effect, bool immediate) const
+	void SoundBank::stop_effect(EffectHandle effect, bool immediate)
 	{
 		const AudioDevice::VoiceHandle voice = this->voice(effect);
 		if (!this->audible())
@@ -175,7 +175,7 @@ namespace labrador
 		this->device_->stop_voice(voice, immediate);
 	}
 
-	void SoundBank::pause_effect(EffectHandle effect) const
+	void SoundBank::pause_effect(EffectHandle effect)
 	{
 		const AudioDevice::VoiceHandle voice = this->voice(effect);
 		if (!this->audible())
@@ -186,7 +186,7 @@ namespace labrador
 		this->device_->pause_voice(voice);
 	}
 
-	void SoundBank::resume_effect(EffectHandle effect) const
+	void SoundBank::resume_effect(EffectHandle effect)
 	{
 		const AudioDevice::VoiceHandle voice = this->voice(effect);
 		if (!this->audible())
@@ -197,7 +197,7 @@ namespace labrador
 		this->device_->resume_voice(voice);
 	}
 
-	void SoundBank::set_effect_volume(EffectHandle effect, float volume) const
+	void SoundBank::set_effect_volume(EffectHandle effect, float volume)
 	{
 		volume = clamp_level(volume, 0.0f, 1.0f,
 			"SoundBank::set_effect_volume", "volume");
@@ -213,7 +213,7 @@ namespace labrador
 			volume * this->group_volume(record->group));
 	}
 
-	void SoundBank::set_effect_pitch(EffectHandle effect, float pitch) const
+	void SoundBank::set_effect_pitch(EffectHandle effect, float pitch)
 	{
 		pitch = clamp_level(pitch, -1.0f, 1.0f,
 			"SoundBank::set_effect_pitch", "pitch");
@@ -226,7 +226,7 @@ namespace labrador
 		this->device_->set_voice_pitch(voice, pitch);
 	}
 
-	void SoundBank::set_effect_pan(EffectHandle effect, float pan) const
+	void SoundBank::set_effect_pan(EffectHandle effect, float pan)
 	{
 		pan = clamp_level(pan, -1.0f, 1.0f,
 			"SoundBank::set_effect_pan", "pan");

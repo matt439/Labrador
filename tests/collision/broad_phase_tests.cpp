@@ -453,4 +453,29 @@ TEST_SUITE("BroadPhaseTests")
 		CHECK(std::isfinite(broad_phase.cell_size()));
 		CHECK(same(swept, indexed));
 	}
+
+	TEST_CASE("find_colliding_pairs filters by collision layer and mask")
+	{
+		std::vector<std::unique_ptr<Box>> boxes;
+		// Two overlapping world objects that do not collide with each other.
+		boxes.push_back(std::make_unique<Box>(
+			RectangleF(0.0f, 0.0f, 20.0f, 20.0f), world_layer, mover_layer));
+		boxes.push_back(std::make_unique<Box>(
+			RectangleF(5.0f, 5.0f, 20.0f, 20.0f), world_layer, mover_layer));
+		// One mover overlapping both world objects.
+		boxes.push_back(std::make_unique<Box>(
+			RectangleF(8.0f, 8.0f, 10.0f, 10.0f), mover_layer, world_layer));
+
+		const std::vector<CollisionObject*> objects = pointers(boxes);
+
+		BroadPhase broad_phase;
+		std::vector<std::pair<int, int>> all_overlapping;
+		broad_phase.find_pairs(objects, all_overlapping);
+		CHECK(all_overlapping.size() == 3);
+
+		std::vector<std::pair<int, int>> colliding;
+		broad_phase.find_colliding_pairs(objects, colliding);
+		const std::vector<std::pair<int, int>> expected = { { 0, 2 }, { 1, 2 } };
+		CHECK(colliding == expected);
+	}
 }

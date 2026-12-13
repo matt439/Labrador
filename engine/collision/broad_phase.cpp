@@ -107,6 +107,8 @@ namespace labrador
 		this->large_.clear();
 		this->candidates_.clear();
 		this->boxes_.clear();
+		this->layers_.clear();
+		this->masks_.clear();
 	}
 
 	void BroadPhase::find_pairs(std::span<CollisionObject* const> objects,
@@ -115,7 +117,7 @@ namespace labrador
 		pairs.clear();
 		this->clear_buffers();
 
-		this->collect_candidates(objects);
+		this->collect_candidates(objects, false);
 		if (this->candidates_.size() < 2)
 		{
 			return;
@@ -123,8 +125,8 @@ namespace labrador
 
 		this->choose_cell_size();
 		this->index_cells();
-		this->append_cell_pairs(pairs);
-		this->append_large_pairs(pairs);
+		this->append_cell_pairs(pairs, false);
+		this->append_large_pairs(pairs, false);
 
 		// Ascending, and each pair once.
 		//
@@ -136,6 +138,28 @@ namespace labrador
 		pairs.erase(std::unique(pairs.begin(), pairs.end()), pairs.end());
 	}
 
+	void BroadPhase::find_colliding_pairs(
+		std::span<CollisionObject* const> objects,
+		std::vector<std::pair<int, int>>& pairs)
+	{
+		pairs.clear();
+		this->clear_buffers();
+
+		this->collect_candidates(objects, true);
+		if (this->candidates_.size() < 2)
+		{
+			return;
+		}
+
+		this->choose_cell_size();
+		this->index_cells();
+		this->append_cell_pairs(pairs, true);
+		this->append_large_pairs(pairs, true);
+
+		std::sort(pairs.begin(), pairs.end());
+		pairs.erase(std::unique(pairs.begin(), pairs.end()), pairs.end());
+	}
+
 	// Every object that could take part, and its bounding box read once.
 	//
 	// Once, and not once per pair: shape()->bounding_box() is a virtual call
@@ -143,10 +167,15 @@ namespace labrador
 	// Reading them into a flat vector here is also what makes the grid build a
 	// walk over contiguous memory.
 	void BroadPhase::collect_candidates(
-		std::span<CollisionObject* const> objects)
+		std::span<CollisionObject* const> objects, bool collect_layers)
 	{
 		this->candidates_.reserve(objects.size());
 		this->boxes_.reserve(objects.size());
+		if (collect_layers)
+		{
+			this->layers_.reserve(objects.size());
+			this->masks_.reserve(objects.size());
+		}
 
 		for (size_t i = 0; i < objects.size(); i++)
 		{
@@ -165,6 +194,11 @@ namespace labrador
 			}
 			this->candidates_.push_back(static_cast<int>(i));
 			this->boxes_.push_back(box);
+			if (collect_layers)
+			{
+				this->layers_.push_back(object->layer());
+				this->masks_.push_back(object->mask());
+			}
 		}
 	}
 
@@ -275,7 +309,7 @@ namespace labrador
 	// produces the pair twice; find_pairs' sort and unique is what removes
 	// that, rather than a per-pair set lookup.
 	void BroadPhase::append_cell_pairs(
-		std::vector<std::pair<int, int>>& pairs) const
+		std::vector<std::pair<int, int>>& pairs, bool filter_layers) const
 	{
 		for (size_t start = 0; start < this->entries_.size();)
 		{
@@ -292,20 +326,28 @@ namespace labrador
 				{
 					const int a = this->entries_[i].index;
 					const int b = this->entries_[j].index;
+					const size_t ia = static_cast<size_t>(a);
+					const size_t ib = static_cast<size_t>(b);
+
+					if (filter_layers &&
+						!layers_collide(this->layers_[ia], this->masks_[ia],
+							this->layers_[ib], this->masks_[ib]))
+					{
+						continue;
+					}
 
 					// The boxes have to actually overlap. Sharing a cell only
 					// says they are near each other, and emitting the pair
 					// anyway would hand find_contacts work the all-pairs sweep
 					// would have rejected on its own second filter.
-					if (!this->boxes_[static_cast<size_t>(a)].intersects(
-						this->boxes_[static_cast<size_t>(b)]))
+					if (!this->boxes_[ia].intersects(this->boxes_[ib]))
 					{
 						continue;
 					}
 
 					pairs.emplace_back(
-						this->candidates_[static_cast<size_t>(a)],
-						this->candidates_[static_cast<size_t>(b)]);
+						this->candidates_[ia],
+						this->candidates_[ib]);
 				}
 			}
 
@@ -315,24 +357,30 @@ namespace labrador
 
 	// The objects the grid refused, against everything.
 	void BroadPhase::append_large_pairs(
-		std::vector<std::pair<int, int>>& pairs) const
+		std::vector<std::pair<int, int>>& pairs, bool filter_layers) const
 	{
 		const size_t count = this->candidates_.size();
 		for (int large : this->large_)
 		{
+			const size_t il = static_cast<size_t>(large);
 			for (size_t other = 0; other < count; other++)
 			{
 				if (static_cast<int>(other) == large)
 				{
 					continue;
 				}
-				if (!this->boxes_[static_cast<size_t>(large)].intersects(
-					this->boxes_[other]))
+				if (filter_layers &&
+					!layers_collide(this->layers_[il], this->masks_[il],
+						this->layers_[other], this->masks_[other]))
+				{
+					continue;
+				}
+				if (!this->boxes_[il].intersects(this->boxes_[other]))
 				{
 					continue;
 				}
 
-				const int a = this->candidates_[static_cast<size_t>(large)];
+				const int a = this->candidates_[il];
 				const int b = this->candidates_[other];
 				pairs.emplace_back(std::min(a, b), std::max(a, b));
 			}

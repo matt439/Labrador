@@ -64,6 +64,13 @@ namespace labrador
 		// channels.
 		void set_from_hex(const std::string& hex);
 
+		// Returns this colour with its alpha channel replaced and clamped to
+		// [0, 1] (NaN maps to 0).
+		constexpr Colour with_alpha(float alpha) const noexcept
+		{
+			return Colour(this->r, this->g, this->b, alpha);
+		}
+
 		// The CSS named colours. Declared here and defined once in colour.cpp,
 		// constant-initialised, so there is one set however many translation
 		// units include this header.
@@ -217,6 +224,7 @@ namespace labrador
 		static const Colour white_smoke;
 		static const Colour yellow;
 		static const Colour yellow_green;
+		static const Colour transparent;
 
 	private:
 		// Restores the [0, 1] invariant after the compound operators.

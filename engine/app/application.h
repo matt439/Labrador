@@ -101,9 +101,9 @@ namespace labrador
 		// per-thread contexts has to make them before any frame starts. Every
 		// view costs memory whether or not a frame uses it (APPLICATION.md#1).
 		//
-		// Four is four-player split-screen. A game drawing one pane says 1 and
-		// pays for one.
-		int view_capacity = 4;
+		// One view covers single-camera games by default. A split-screen game
+		// sets this to its maximum simultaneous view count (for example 2 or 4).
+		int view_capacity = 1;
 
 		// Smallest the user may drag the window; below this the swap chain is not
 		// worth resizing.

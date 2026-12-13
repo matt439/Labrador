@@ -79,7 +79,7 @@ namespace
 		RectangleF band(int row)
 		{
 			const RectangleF text = this->text_bounds(row);
-			return RectangleF(text.center(), std::max(160.0f, text.width * 0.5f + 16.0f), 22.0f);
+			return RectangleF::from_center(text.center(), std::max(160.0f, text.width * 0.5f + 16.0f), 22.0f);
 		}
 
 		Vector2I client_at(const Vector2F& point)
