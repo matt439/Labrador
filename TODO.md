@@ -4,18 +4,20 @@ An index of open work, one row per item; each row points to the document that ow
 
 ## NOW
 
-The [2026-12-13 Adoption & Expansion Roadmap](docs/product/BACKLOG.md#decisions-only-the-owner-can-make)
-records the owner's C1–C4 decisions: Phase 0 (archive frozen reviews on
-`archive/reviews-2026`, record C1–C4 decisions, soften intake) and Phase 1
-(Bucket A: `v0.4.0` doc skew, engine-only Starter ZIP, README/homepage rewrite,
-consumer CMake `/WX` decoupling, API/perf paper cuts) run first, then pause for
-owner review before Phases 2–5 (DX/hosted demos, SDL3+Linux/macOS & D3D12
-removal, baseline 2D mechanisms, launch prep).
+Phases 0–5 of the
+[2026-12-13 Adoption & Expansion Roadmap](docs/product/BACKLOG.md#decisions-only-the-owner-can-make)
+(C1–C4) are implemented and locally verified on the active work branch:
+archive tag `archive/reviews-2026`, persona/doc/README/starter/DX upgrades,
+SDL3 desktop window/input/audio + Linux/macOS CI + D3D12 removal, baseline 2D
+mechanisms (JSON writer & save dir, scissor clip rects, filled triangles/polygons,
+game-owned offscreen render targets, load-time TrueType font baking, streamed
+Ogg Vorbis music), `FetchContent` verification, prebuilt Windows Release samples
+packager, and scoped desktop benchmarks.
 
-The [November 20 integration record](docs/verification/2026-11-20-todo-integration.md)
-holds the combined local results. The client tracker responses are ready for
-the owner. The next section tracks the remaining hosted, Simulator and
-attended checks in [BACKLOG order](docs/product/BACKLOG.md#later).
+What remains open is owner review/push/PR, external GitHub settings (Discussions,
+Template Repo, public launch), `SM-95` (blocked on owner-supplied wording), the
+client tracker responses (`#122`–`#125`), and the hosted, Simulator, and attended
+hardware checks below in [BACKLOG order](docs/product/BACKLOG.md#later).
 
 ### Client tracker responses
 
@@ -125,9 +127,6 @@ the owner record rather than as closed rows here.
 
 | id | status | pri | size | item |
 |---|---|---|---|---|
-| `GAP#2` | OPEN | should | L | Selected 2026-12-13 (C2, Phase 4): streamed compressed music (Ogg Vorbis) alongside PCM WAV/XWB. [Decision](docs/survey/2026-10-27.md#selection-record-of-2026-11-16). |
-| `GAP#3` | OPEN | should | L | Selected 2026-12-13 (C2, Phase 4): game-owned offscreen render targets (P4) for integer-scaled pixel art, lighting and minimaps. [Decision](docs/survey/2026-10-27.md#selection-record-of-2026-11-16). |
-| `GAP#5` | OPEN | should | M | Selected 2026-12-13 (C2, Phase 4): scissor/clip rectangle on `DrawList` for scrolling UI and masked panels. [Decision](docs/survey/2026-10-27.md#selection-record-of-2026-11-16). |
 | `GAP#7` | DEFERRED | could | M | Additional pixel-texture APIs wait for a procedural/update caller; public creation and between-frame replacement already exist. [Decision](docs/survey/2026-10-27.md#selection-record-of-2026-11-16). |
 | `GAP#9` | DEFERRED | could | M | Until a client needs rotating views; transforms and culling must be designed together. [Decision](docs/survey/2026-10-27.md#selection-record-of-2026-11-16). |
 | `GAP#10` | DEFERRED | could | S | Until a second client would copy the particle field; keep LineSweeper's workload choices local. [Decision](docs/survey/2026-10-27.md#selection-record-of-2026-11-16). |
@@ -160,14 +159,10 @@ implementation scopes are stories in the batches above.
 | `REV#53` | DEFERRED | should | S | Owner deferred 2026-11-16 until a measured download/startup target or demonstrated size regression justifies a hard budget; keep reporting sizes. [Decision](docs/review/2026-11-10/STATUS.md). |
 | `REV#55` | DEFERRED | could | M | Until a whole-texture tiling caller needs repeat addressing; repeating an atlas frame remains a separate problem. [Decision](docs/review/2026-11-10/STATUS.md). |
 | `REV#59` | DEFERRED | could | M | After OCA-108 has physical evidence and reliable mapping facts, with an unknown fallback; browser IDs alone do not qualify family prompts. [Decision](docs/review/2026-11-10/STATUS.md). |
-| `OCA-76` | OPEN | should | S | Selected 2026-12-13 (C2, Phase 4): expose checked JSON writer (vendored RapidJSON) and per-user save directory helper. [Decision](docs/product/BACKLOG.md#decisions-only-the-owner-can-make). |
 | `REV#61` | DEFERRED | could | M | Until accepted starter work demonstrates recurring fatal-reporting defects; retain explicit native/browser entry points and separate non-fatal diagnostics. [Decision](docs/review/2026-11-10/STATUS.md). |
-| `REV#65` | OPEN | should | S | Selected 2026-12-13 (C4, Phases 3/5): support CMake `FetchContent` and a GitHub Template Repo alongside the lean Starter ZIP. [Decision](docs/review/2026-11-10/STATUS.md). |
-| `REV#66` | OPEN | should | M | Selected 2026-12-13 (C4, Phase 5): attach prebuilt Windows sample binaries to GitHub Releases alongside hosted WebGL2 demos. [Decision](docs/review/2026-11-10/STATUS.md). |
 | `REV#67` | DEFERRED | could | M | Reassess when a concrete parser-coverage gap justifies a maintained fuzzing corpus. SM-82's local ASan qualification is complete. [Decision](docs/review/2026-11-10/STATUS.md). |
 | `REV#68` | DEFERRED | could | S | Owner deferred 2026-11-16 until an analyzer demonstrates useful findings with manageable upkeep, or a recurring defect class warrants one. [Decision](docs/review/2026-11-10/STATUS.md). |
 | `REV#71` | DEFERRED | could | L | Until a concrete race investigation or selected native port justifies a Linux/TSan path; ASan is not race-freedom evidence. [Decision](docs/review/2026-11-10/STATUS.md). |
-| `REV#75` | OPEN | should | S | Selected 2026-12-13 (C4, Phase 5): publish explicitly scoped desktop and sprite-stress benchmark numbers alongside low-tier records. [Decision](docs/review/2026-11-10/STATUS.md). |
 | `REV#77` | DEFERRED | could | S | Until a borrowed-slice caller or measured allocation cost justifies public text-parameter changes; retain current callers meanwhile. [Decision](docs/review/2026-11-10/STATUS.md). |
 | `REV#78` | DEFERRED | could | M | Explicit single-resource release (`Registry::release`, `RenderResources::release_*`, `AudioResources::release_sound_bank`) landed in Phase 2; non-blocking manifest loading with progress reporting waits for a client with a long load. |
 | `REV#79` | DEFERRED | could | M | Until a client needs a specific additional collision shape with concrete geometry, allocation and lifetime requirements. [Decision](docs/review/2026-11-10/STATUS.md). |
