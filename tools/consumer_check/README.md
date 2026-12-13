@@ -500,3 +500,20 @@ and fresh-copy recovery in an isolated profile. Native tests use disposable
 paths, including a real sharing-lock replacement failure. Commands, policy
 and durability limits are in [save_check/README.md](../save_check/README.md).
 Neither fixture opens a live user's save directory.
+
+## CMake FetchContent check
+
+`fetchcontent_check.py` generates a standalone consumer project that pulls
+Labrador through `FetchContent_Declare` / `FetchContent_MakeAvailable` and
+declares its target with `labrador_add_game(... SMOKE_TEST)`:
+
+```bat
+python tools\consumer_check\fetchcontent_check.py --dry-run
+python tools\consumer_check\fetchcontent_check.py --execute
+```
+
+`--dry-run` writes the project and prints the planned CMake and CTest commands
+without invoking a compiler. `--execute` configures, builds, checks that
+`ctest -N` lists only `FetchSmokeSmokeTests` (zero leaked engine tests or
+samples), and runs `ctest`. `tools/tests/test_fetchcontent_check.py` covers
+generation, manifest derivation, and inventory rejection offline.
