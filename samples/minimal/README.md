@@ -41,6 +41,11 @@ next release on, the master commit that made it; the id is added when that
 release is prepared, and `git tag --contains <commit>` names the releases that
 carry it.
 
+- **2026-12-13.** `labrador_settings` no longer forces `/W4 /WX /permissive- /sdl`
+  or `-Wall -Wextra -Wpedantic -Werror` onto consumer targets, and
+  `check_engine_includes` runs only on top-level Labrador builds. Link
+  `labrador_strict_warnings` explicitly if you want the engine's strict
+  warning flags on game targets.
 - **2026-11-20.** The native `--smoke-test` requests unsynchronised
   presentation and quits on an update after at least 30 completed frames.
   Existing copies can set

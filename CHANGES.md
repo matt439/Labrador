@@ -43,7 +43,7 @@ review's and the release audit's.
 | `cmake/compile_shaders.cmake` | Configures the selected backend's shader compilation. |
 | `cmake/add_material.cmake` | Defines the optional game-authored material build commands. |
 | `cmake/embed_material.cmake` | Runs those material commands' byte/source embedding step. |
-| `cmake/check_engine_includes.cmake` | Runs before the consumer's linked engine/math targets build. |
+| `cmake/check_engine_includes.cmake` | Enforces the engine include wall on top-level Labrador builds. |
 | `engine/app/web/window_dependencies.js` | Declares the browser window's private JavaScript/native link dependencies. |
 
 This inventory follows the root's includes, `engine/` subdirectories and
@@ -128,6 +128,24 @@ the release heading. Use `not consumer-visible` for that bookkeeping change.
 and build against the release.
 
 ## Unreleased
+
+### 2026-12-13 — Phase 1 (A4): decouple consumer CMake settings, auto-locate fxc, and clean up DirectXMath/json buffer
+
+**Build behaviour change.** `labrador_settings` now carries only mandatory
+language, ABI, floating-point and platform settings (`cxx_std_20`, `/utf-8`,
+`/fp:precise` / `-ffp-contract=off`, Emscripten exception/stack options and
+Win32 macros). Warning-as-error flags (`/W4 /WX /permissive- /sdl` on MSVC;
+`-Wall -Wextra -Wpedantic -Werror` on Clang/GCC) moved to a separate
+`labrador_strict_warnings` interface target that `LabradorEngine` and
+`LabradorMath` link `PRIVATE` and that top-level Labrador builds attach to
+`labrador_settings` under `PROJECT_IS_TOP_LEVEL`. External consumer targets
+linking `labrador_settings` are no longer forced to compile with `/WX` or
+`-Werror`; link `labrador_strict_warnings` explicitly if you want the engine's
+warning policy on game targets.
+
+`check_engine_includes` now runs only for top-level Labrador builds rather than
+every external consumer build, and `compile_hlsl()` auto-locates installed
+Windows 10/11 SDK `fxc.exe` folders before falling back to `PATH`.
 
 ### 2026-11-20 — Allow contact responses to mutate either participant
 

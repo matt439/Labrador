@@ -5,7 +5,6 @@
 #include "engine/math/vector2f.h"
 
 #if defined(_WIN32)
-#include <DirectXMath.h>
 #include <objbase.h>
 #endif
 
@@ -128,17 +127,9 @@ namespace labrador
 
 	void Application::initialize()
 	{
-		// Two duties of a Windows shell that a browser has no counterpart
-		// for: DirectXMath's check that this CPU has the instructions it was
-		// compiled against, and the COM apartment the Windows audio and image
-		// APIs are called from.
+		// Initialize the COM apartment the Windows audio and image APIs are
+		// called from; a browser build has no counterpart.
 #if defined(_WIN32)
-		if (!DirectX::XMVerifyCPUSupport())
-		{
-			throw std::runtime_error(
-				"This CPU does not support the instruction set the renderer needs.");
-		}
-
 		const HRESULT hr = CoInitializeEx(nullptr, COINITBASE_MULTITHREADED);
 		if (FAILED(hr))
 		{

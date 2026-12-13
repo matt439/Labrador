@@ -238,11 +238,13 @@ Four things worth knowing:
   samples are behind `PROJECT_IS_TOP_LEVEL`, so consuming Labrador does not put
   this repository's test targets into your `ctest`, or its executables into
   your build.
-- **`labrador_settings` comes from here, and only from here.** It is the
-  `/W4 /WX /permissive- /fp:precise` interface target every real target links
-  (ARCHITECTURE, The build). Do not define your own copy — CMake will fail on
-  the duplicate target name, and the fix is not a guard: two copies across two
-  repositories is precisely the second place that target exists to prevent.
+- **`labrador_settings` comes from here, and only from here.** It carries the
+  mandatory C++20, `/utf-8`, `/fp:precise` (or `-ffp-contract=off`), Emscripten
+  and Win32 settings every linked target needs (ARCHITECTURE, The build).
+  Warning-as-error flags live in `labrador_strict_warnings` (`PRIVATE` on
+  `LabradorEngine`/`LabradorMath`), so consumer games choose their own warning
+  policy or link `labrador_strict_warnings` explicitly. Do not define your own
+  `labrador_settings` target — CMake will fail on the duplicate name.
 - **JSON is read for you; writing it is yours.** `engine/assets/json.h`'s
   `read_json_file` and `parse_json` read a file or string into checked
   `JsonValue`s. rapidjson, the parser behind them, is `PRIVATE` to
@@ -267,9 +269,9 @@ needs:
 - **A configure preset that chains the vcpkg toolchain**: `toolchainFile` set
   to `$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake`, as every configure
   preset in this repository's [CMakePresets.json](CMakePresets.json) has.
-- **`fxc` on `PATH`.** The default backend on Windows, Direct3D 11, and Direct3D 12
-  compile the engine's shader at build time, so your configure looks for `fxc`
-  too. The x64 Native Tools Command Prompt puts it there, as it does `cl`. The
+- **Windows 10/11 SDK for Direct3D shaders.** The default Windows backend
+  (Direct3D 11) compiles its shaders at build time with `fxc.exe`, which CMake
+  auto-locates from installed Windows 10/11 SDK folders as well as `PATH`. The
   Vulkan backend needs the Vulkan SDK instead, as [Building](#building) says.
 
 The website's walkthrough,
