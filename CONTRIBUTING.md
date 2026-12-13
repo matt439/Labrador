@@ -474,6 +474,17 @@ cut once PHILOSOPHY's settle criterion has run.
    same project from a ZIP of the tagged commit, made the same way, so this
    check is for the file itself.
 
+   Also package and attach the prebuilt Windows x64 Release samples ZIP from an
+   `x64-release` build of the tagged commit:
+
+   ```text
+   python tools\package_windows_samples.py --build-dir out\build\x64-release --output out\release-assets\labrador-samples-windows-x64-vX.Y.Z.zip --release vX.Y.Z --verify
+   gh release upload vX.Y.Z out\release-assets\labrador-samples-windows-x64-vX.Y.Z.zip
+   ```
+
+   `--verify` extracts the archive and runs `--smoke-test` on `MinimalSample.exe`
+   and `CollisionSample.exe` before upload.
+
    From `v0.3.0`, publish the release's documentation snapshot with it, by
    [the versioning policy's procedure](docs/website-versioning.md#publishing-a-releases-documentation):
    - in a clean checkout of the tag, from `website/`, run `npm ci` and

@@ -187,7 +187,15 @@ review remains separate from those headless checks.
 
 ## Running them
 
-The samples are in the engine's folder, not in your game, and your game's build does not make
+If you want to try the six samples on Windows without installing Visual Studio or building from
+source, check [the latest GitHub release](https://github.com/matt439/Labrador/releases/latest)
+for the prebuilt `labrador-samples-windows-x64-*.zip` archive (packaged by
+<RepoLink path="tools/package_windows_samples.py">`tools/package_windows_samples.py`</RepoLink>
+from an `x64-release` build). Extract it and double-click any sample's `.exe`; each folder is
+self-contained with its content and runtime DLLs, and requires a Direct3D 11 hardware GPU on
+Windows x64.
+
+To build the samples from source, note that they live in the engine's folder, not in your game, and your game's build does not make
 them. [Run the samples](/docs/guides/samples/) builds them from a starter project, in
 `C:\dev\mygame\external\labrador`, or from a clone, where
 [Build Labrador](/docs/get-started/build-labrador/) has already built them. From that folder,
