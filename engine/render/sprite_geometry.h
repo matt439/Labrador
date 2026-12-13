@@ -230,13 +230,13 @@ namespace labrador
 	}
 
 	// DrawList::draw_text once the backend has resolved the font's atlas. A
-	// glyph is a sprite: the font walks the text, build_glyph_quad places
-	// each glyph, and the view records it as record_sprite's view does.
-	template <typename View, typename Texture>
+	// glyph is a sprite: the font walks the text (wide or zero-allocation
+	// UTF-8), build_glyph_quad places each glyph, and the view records it.
+	template <typename View, typename Texture, typename TextView>
 	void record_text(View& view,
 		const Font& font,
 		const ResolvedTexture<Texture>& atlas,
-		const std::wstring& text,
+		const TextView& text,
 		const Vector2F& position,
 		const Colour& tint,
 		float scale,

@@ -610,4 +610,23 @@ TEST_SUITE("FontWrapTests")
 		CHECK(placements[0].x == 16777216.0f);
 		CHECK(placements[1].x == 16777218.0f);
 	}
+
+	TEST_CASE("UTF-8 string_view measure, wrap, first_unrenderable and glyph walk match wide")
+	{
+		Glyph accent = cell(U'\x00E9', 10, 10);
+		Glyph space = cell(U' ', 1, 1);
+		space.x_advance = 9.0f;
+		Font font = square_font({ accent, space });
+		font.set_stand_in(U'A');
+
+		const std::string utf8 = "AB \xC3\xA9" "A";
+		const std::wstring wide = L"AB \x00E9" L"A";
+		CHECK(font.measure(utf8) == font.measure(wide));
+		CHECK(font.wrap(utf8, 25.0f) == "AB\n\xC3\xA9" "A");
+		CHECK(font.first_unrenderable(utf8) == std::string_view::npos);
+		CHECK(font.first_unrenderable("AB\xC3\xA9" "Z") == 4);
+
+		// Ill-formed UTF-8 yields U+FFFD (unrenderable in this font).
+		CHECK(font.first_unrenderable("A\xFF" "B") == 1);
+	}
 }

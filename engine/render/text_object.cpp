@@ -4,8 +4,10 @@
 #include "engine/math/vector2f.h"
 #include "engine/render/font.h"
 #include "engine/render/sprite_geometry.h"
+#include "engine/render/text_encoding.h"
 
 #include <string>
+#include <string_view>
 
 namespace labrador
 {
@@ -26,6 +28,20 @@ namespace labrador
 		scale_(scale)
 	{
 		this->remeasure();
+	}
+
+	TextObject::TextObject(std::string_view utf8_text,
+		const std::string& font_name,
+		const Vector2F& position,
+		RenderResources* render_resources,
+		const Colour& colour,
+		float scale,
+		float rotation,
+		const Vector2F& origin,
+		float layer_depth) :
+		TextObject(widen(utf8_text), font_name, position, render_resources,
+			colour, scale, rotation, origin, layer_depth)
+	{
 	}
 
 	void TextObject::draw(DrawList& draw_list) const
@@ -79,6 +95,11 @@ namespace labrador
 		}
 		this->text_ = text;
 		this->remeasure();
+	}
+
+	void TextObject::set_text(std::string_view utf8_text)
+	{
+		this->set_text(widen(utf8_text));
 	}
 	void TextObject::set_font(const std::string& font_name)
 	{

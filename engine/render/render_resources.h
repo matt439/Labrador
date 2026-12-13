@@ -259,12 +259,16 @@ namespace labrador
 		// exactly the pointer it already holds.
 		Vector2F measure_text(FontHandle font,
 			const std::wstring& text) const;
+		Vector2F measure_text(FontHandle font,
+			std::string_view utf8) const;
 
 		// Font::wrap through the current font in this handle's slot. Returns an
 		// owned string; width and break rules are Font::wrap's unscaled contract.
 		// Throws std::out_of_range for an unresolved handle, even for empty text,
 		// before the font validates width. Recompute when text/font/width changes.
 		std::wstring wrap_text(FontHandle font, std::wstring_view text,
+			float width) const;
+		std::string wrap_text(FontHandle font, std::string_view utf8,
 			float width) const;
 
 		// Whether `font` has a glyph for every character in `text`, and where the
@@ -294,8 +298,11 @@ namespace labrador
 		// the pen walk answers both itself - so they are skipped here too. Asking
 		// the atlas about them condemns strings that draw perfectly well.
 		bool can_render(FontHandle font, std::wstring_view text) const;
+		bool can_render(FontHandle font, std::string_view utf8) const;
 		size_t first_unrenderable(FontHandle font,
 			std::wstring_view text) const;
+		size_t first_unrenderable(FontHandle font,
+			std::string_view utf8) const;
 
 		// The white texture's handle, cached by add_white_texture so
 		// DrawList::draw_rect can draw solid rectangles without a per-frame

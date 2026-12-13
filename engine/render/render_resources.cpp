@@ -104,10 +104,22 @@ namespace labrador
 		return this->font(font)->measure(text);
 	}
 
+	Vector2F RenderResources::measure_text(FontHandle font,
+		std::string_view utf8) const
+	{
+		return this->font(font)->measure(utf8);
+	}
+
 	std::wstring RenderResources::wrap_text(FontHandle font,
 		std::wstring_view text, float width) const
 	{
 		return this->font(font)->wrap(text, width);
+	}
+
+	std::string RenderResources::wrap_text(FontHandle font,
+		std::string_view utf8, float width) const
+	{
+		return this->font(font)->wrap(utf8, width);
 	}
 
 	bool RenderResources::can_render(FontHandle font,
@@ -116,9 +128,21 @@ namespace labrador
 		return this->first_unrenderable(font, text) == std::wstring_view::npos;
 	}
 
+	bool RenderResources::can_render(FontHandle font,
+		std::string_view utf8) const
+	{
+		return this->first_unrenderable(font, utf8) == std::string_view::npos;
+	}
+
 	size_t RenderResources::first_unrenderable(FontHandle font,
 		std::wstring_view text) const
 	{
 		return this->font(font)->first_unrenderable(text);
+	}
+
+	size_t RenderResources::first_unrenderable(FontHandle font,
+		std::string_view utf8) const
+	{
+		return this->font(font)->first_unrenderable(utf8);
 	}
 }

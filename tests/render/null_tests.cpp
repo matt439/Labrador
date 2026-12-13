@@ -989,3 +989,39 @@ TEST_CASE("draw_rect, defaulted draw_sprite and Sprite record expected quads")
 	CHECK(draws[2].texture == harness.quad);
 	CHECK(draws[2].corners[3].position == Vector2F(18.0f, 28.0f));
 }
+
+TEST_CASE("DrawList::draw_text UTF-8 overload records identical quads to wide")
+{
+	Harness harness;
+	RenderResources& resources = harness.resources();
+	CHECK(resources.measure_text(harness.font, "Hello") ==
+		resources.measure_text(harness.font, L"Hello"));
+	CHECK(resources.can_render(harness.font, "Hello"));
+
+	DrawList wide_list = harness.begin();
+	wide_list.draw_text(harness.font, L"Hello", Vector2F(12.0f, 24.0f),
+		Colour::gold);
+	const std::vector<RecordedSprite> wide_draws = harness.end();
+	harness.renderer().end_frame();
+
+	DrawList utf8_list = harness.begin();
+	utf8_list.draw_text(harness.font, "Hello", Vector2F(12.0f, 24.0f),
+		Colour::gold);
+	const std::vector<RecordedSprite> utf8_draws = harness.end();
+
+	REQUIRE(utf8_draws.size() == wide_draws.size());
+	REQUIRE(!utf8_draws.empty());
+	for (size_t i = 0; i < utf8_draws.size(); ++i)
+	{
+		CHECK(utf8_draws[i].texture == wide_draws[i].texture);
+		for (int c = 0; c < 4; ++c)
+		{
+			CHECK(utf8_draws[i].corners[c].position ==
+				wide_draws[i].corners[c].position);
+			CHECK(utf8_draws[i].corners[c].texcoord ==
+				wide_draws[i].corners[c].texcoord);
+			CHECK(utf8_draws[i].corners[c].colour ==
+				wide_draws[i].corners[c].colour);
+		}
+	}
+}

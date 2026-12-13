@@ -385,10 +385,12 @@ the shared object is inexpressible rather than merely racy.
 
 ### Why the text entry point is wide
 
-A glyph table is keyed by code unit, so a narrow overload is a conversion, and a
-conversion on the draw path is either an allocation per string per view per
-frame or a buffer shared between workers. Wide in, wide all the way down; there
-is no narrow overload to fall back to and there should not be one.
+A glyph table is keyed by `char32_t` code point. Both `std::wstring` and
+zero-allocation UTF-8 `std::string_view` overloads are supported on `Font`,
+`RenderResources`, and `DrawList::draw_text`: the UTF-8 overload decodes each
+sequence directly to `char32_t` via `next_utf8_code_point()` during the glyph
+walk without widening or allocating on the draw path, while the wide overload
+remains available for callers that already hold `std::wstring`.
 
 ### Why `create_device` takes `void*`
 

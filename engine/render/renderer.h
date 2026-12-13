@@ -15,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // The renderer seam: one header, several backends, one of them chosen at
@@ -226,8 +227,9 @@ namespace labrador
 			float rotation = 0.0f,
 			const Vector2F& origin = Vector2F::zero);
 
-		// CONSTRAINT: the text entry point is wide, and there is no narrow
-		// overload (SEAM.md#6).
+		// Draws `text` with `font`. Both wide (`std::wstring`) and
+		// zero-allocation UTF-8 (`std::string_view`) overloads decode directly
+		// into `Font::for_each_glyph` with no per-draw heap allocation.
 		//
 		// The position need not be a whole pixel, and under the point filter at
 		// a scale of one, text off a whole pixel draws as it would on the
@@ -244,6 +246,15 @@ namespace labrador
 		// premultiplied blend draw_sprite states.
 		void draw_text(FontHandle font,
 			const std::wstring& text,
+			const Vector2F& position,
+			const Colour& tint = Colour::white,
+			float scale = 1.0f,
+			float rotation = 0.0f,
+			const Vector2F& origin = Vector2F::zero,
+			float layer_depth = 0.0f);
+
+		void draw_text(FontHandle font,
+			std::string_view text,
 			const Vector2F& position,
 			const Colour& tint = Colour::white,
 			float scale = 1.0f,

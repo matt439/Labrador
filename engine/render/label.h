@@ -7,6 +7,7 @@
 #include "engine/math/vector2f.h"
 
 #include <string>
+#include <string_view>
 
 namespace labrador
 {
@@ -40,6 +41,16 @@ namespace labrador
 		// The parameters, what is borrowed and what throws are Text's
 		// constructor's (engine/render/text.h).
 		Label(const std::wstring& text,
+			const std::string& font_name,
+			const Vector2F& position,
+			RenderResources* render_resources,
+			const Colour& colour = Colour::white,
+			float scale = 1.0f,
+			float rotation = 0.0f,
+			const Vector2F& origin = Vector2F::zero,
+			float layer_depth = 0.0f);
+
+		Label(std::string_view utf8_text,
 			const std::string& font_name,
 			const Vector2F& position,
 			RenderResources* render_resources,
