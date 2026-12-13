@@ -26,14 +26,14 @@ offers three forms:
 A security vulnerability is not an issue: report it privately as
 [SECURITY.md](SECURITY.md) describes.
 
-**An engine request leads with its exhibit**: the code your game wrote to work
-around the gap, which the change would let it delete. That is PHILOSOPHY's T1
-applied to intake - mechanisms are extracted from a client game in hand - so a
-request with no workaround behind it is answered as a question about whether a
-client needs the change. Check the gap against current `master` (reading CHANGES.md on master is
-enough) rather than
-the revision your project pins, because a gap master has already closed is
-answered by moving the pin. Name the trade-off you think applies.
+**Helpful context for an engine request:** describe what your game needs.
+Sharing workaround code you already wrote (an exhibit) and noting a trade-off
+from [docs/design/PHILOSOPHY.md](docs/design/PHILOSOPHY.md) (T1 to T12) are
+encouraged when available, but neither is a hard gate to filing. Under the
+amended T1, table-stakes 2D mechanisms that cannot be built cleanly above the
+engine seam are considered directly alongside client-driven requests. Checking
+[CHANGES.md](CHANGES.md) on `master` first helps confirm the gap is not already
+closed.
 
 A request is weighed on the trade-offs in
 [docs/design/PHILOSOPHY.md](docs/design/PHILOSOPHY.md), T1 to T12. It may be

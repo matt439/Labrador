@@ -12,10 +12,11 @@ consumes it as a submodule. Read [LineSweeper's README](samples/linesweeper/READ
 before changing it. The [components gallery](samples/components/README.md)
 distributes copyable code. The UI section of
 [PHILOSOPHY.md](docs/design/PHILOSOPHY.md) governs when a component belongs in
-the engine. Game bindings and rebinding stay with the game. Online play,
-3D, an editor and scripting are outside the project scope. The render backend
-roster is complete at five. See
-[the Android port plan](docs/port/android.md) for the platform boundary.
+the engine. Game bindings and rebinding stay with the game. Online play, 3D, an editor and scripting are outside the project scope. The
+current render backend roster has five backends, with `render/d3d12` selected
+for removal and SDL3 selected for Windows/Linux/macOS in Phase 3
+([BACKLOG.md](docs/product/BACKLOG.md#decisions-only-the-owner-can-make)). See
+[the Android port plan](docs/port/android.md) for the mobile platform boundary.
 
 ## Changes and landing
 

@@ -44,7 +44,14 @@ over-general for a game that needs exactly one behaviour.
 
 **Not a licence for:** speculative frameworks. Mechanisms are extracted from
 a real client game in hand, and generalise only as far as real clients
-demand.
+demand — **amended 2026-12-13 (decision C2):** table-stakes 2D mechanisms
+that a game cannot build cleanly above the engine seam (non-Xbox gamepads,
+game-owned offscreen render targets, scissor/clip rectangles, streamed
+compressed music, filled non-quad primitives, load-time TrueType atlas baking,
+and checked JSON writing with save-directory helpers) are accepted as engine
+baseline rather than waiting for a second client. Permanent non-goals (online
+play, 3D, an editor, scripting, reflection/hot reload, ECS and rigid-body
+physics) stay out of scope.
 
 ### T2. Correctness over speed
 
@@ -167,6 +174,15 @@ the audio backend — and read that line carefully where drawing is concerned:
 the graphics API is bought, but the sprite batcher and the glyph atlas
 standing on it are the mixer, and a helper library that hands those over is
 supplying engine rather than platform.
+
+**Amended 2026-12-13 (decision C3):** SDL3 is selected as the bought
+platform-edge library behind `Window`, `GamepadReader` and `AudioDevice` to
+unlock native Windows, Linux and macOS desktop builds, non-Xbox controllers
+and zero-DLL audio (retiring `DirectXTK` and `xaudio2redist`). `render/d3d12`
+is selected for removal so the active render backend roster moves from five
+to four (Direct3D 11, OpenGL 3.3 / WebGL2, Vulkan, Null). Until Phase 3 lands
+and CI verifies Linux and macOS, Windows and desktop browsers remain the
+currently verified platforms.
 
 ### T10. One language over a scripting layer
 
@@ -893,9 +909,12 @@ engine API to depend on.
   mechanism a consumer needs to exercise its real input path (T1), without
   a game action map or replay system.
 - A new public primitive ships with behavioural tests in the same commit.
-- Warnings are errors with zero suppressions; the language standard is
-  current; `const`, `noexcept` and `[[nodiscard]]` carry information the
-  compiler enforces (T5).
+- Warnings are errors with zero suppressions on engine targets (`LabradorEngine`,
+  `LabradorMath` and top-level samples/tests); consumer targets linking
+  `labrador_settings` receive required language, ABI, floating-point and
+  platform flags and opt into strict warnings separately
+  (`labrador_strict_warnings`). The language standard is current; `const`,
+  `noexcept` and `[[nodiscard]]` carry information the compiler enforces (T5).
 - Build time is iteration time (T10): every behaviour change is a compile.
   Compile speed is a maintained property — light headers, disciplined
   includes — and a build-time regression is a defect.
