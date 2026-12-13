@@ -44,11 +44,36 @@ include("${CMAKE_CURRENT_LIST_DIR}/add_material.cmake")
 function(compile_hlsl target source profile entry symbol output)
     # Find the Windows SDK's fxc only when a backend requests Direct3D HLSL.
     # Including this module imposes no compiler requirement on other backends.
-    # A missing fxc stops configure with a message naming the prompt that
-    # supplies it, because the usual cause is the wrong shell, not a missing
-    # install (T6).
+    # Auto-locate installed Windows 10/11 SDK x64 bin folders (newest first)
+    # so IDE and plain-shell configures find fxc.exe without requiring PATH to
+    # have been pre-populated by vcvars64.bat.
+    set(fxc_hints "")
+    if(DEFINED ENV{WindowsSdkDir} AND NOT "$ENV{WindowsSdkDir}" STREQUAL "")
+        if(DEFINED ENV{WindowsSDKVersion} AND NOT "$ENV{WindowsSDKVersion}" STREQUAL "")
+            list(APPEND fxc_hints "$ENV{WindowsSdkDir}/bin/$ENV{WindowsSDKVersion}/x64")
+        endif()
+        file(GLOB env_sdk_bins LIST_DIRECTORIES true "$ENV{WindowsSdkDir}/bin/*/x64")
+        if(env_sdk_bins)
+            list(SORT env_sdk_bins ORDER DESCENDING)
+            list(APPEND fxc_hints ${env_sdk_bins})
+        endif()
+    endif()
+    foreach(kits_reg
+        "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots;KitsRoot10]"
+        "[HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows Kits\\Installed Roots;KitsRoot10]")
+        get_filename_component(kits_root "${kits_reg}" ABSOLUTE)
+        if(kits_root AND EXISTS "${kits_root}/bin")
+            file(GLOB reg_sdk_bins LIST_DIRECTORIES true "${kits_root}/bin/*/x64")
+            if(reg_sdk_bins)
+                list(SORT reg_sdk_bins ORDER DESCENDING)
+                list(APPEND fxc_hints ${reg_sdk_bins})
+            endif()
+        endif()
+    endforeach()
+
     find_program(FXC_EXECUTABLE
         NAMES fxc
+        HINTS ${fxc_hints}
         DOC "The Direct3D shader compiler, from the Windows SDK"
     )
     if(NOT FXC_EXECUTABLE)
@@ -56,12 +81,10 @@ function(compile_hlsl target source profile entry symbol output)
             "No Direct3D shader compiler (fxc). The Direct3D 11 and Direct3D "
             "12 renderers, which the x64-debug, x64-release and *-d3d12 "
             "presets build, compile ${source} with fxc.exe from the Windows "
-            "SDK, and it is looked for on PATH. Configure from the x64 Native "
-            "Tools Command Prompt, which puts the Windows SDK's tools on PATH; "
-            "an ordinary Command Prompt or PowerShell window does not. If "
-            "'where fxc' finds nothing in that prompt either, add the Windows "
-            "SDK in the Visual Studio Installer under Desktop development with "
-            "C++. Then configure again.")
+            "SDK, looked for in installed Windows 10/11 SDK folders and on "
+            "PATH. Add the Windows 10/11 SDK in the Visual Studio Installer "
+            "under Desktop development with C++, or pass "
+            "-DFXC_EXECUTABLE=<path-to-fxc.exe>. Then configure again.")
     endif()
 
     labrador_generated_shader_file("${output}" generated_file)

@@ -510,7 +510,7 @@ labrador_find_package(lodepng)
 
 target_link_libraries(LabradorEngine
     PUBLIC LabradorMath
-    PRIVATE labrador_settings lodepng
+    PRIVATE labrador_settings labrador_strict_warnings lodepng
 )
 
 # DirectXTK IS PRIVATE. Linked PUBLIC, it would put <Audio.h> and <GamePad.h>

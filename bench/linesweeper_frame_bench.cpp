@@ -20,7 +20,6 @@
 #include "samples/linesweeper/rules/world.h"
 #include "samples/linesweeper/web/pacing_fixture.h"
 
-#include <DirectXMath.h>
 #include <Windows.h>
 #include <objbase.h>
 
@@ -514,11 +513,6 @@ namespace linesweeper_frame_bench
 		{
 			throw std::runtime_error(
 				"The LineSweeper frame benchmark requires a Release build.");
-		}
-		if (!DirectX::XMVerifyCPUSupport())
-		{
-			throw std::runtime_error(
-				"This CPU does not support the instruction set the renderer needs.");
 		}
 
 		ComApartment com;

@@ -24,8 +24,8 @@ namespace labrador
 
 	namespace
 	{
-		// Big enough that every asset in the project is read in one or two calls,
-		// small enough to sit comfortably on the stack.
+		// Big enough that every asset in the project is read in one or two calls
+		// without reserving 64 KiB on the calling thread's stack.
 		constexpr size_t read_chunk_size = 64 * 1024;
 
 		// The one place rapidjson is recovered from the void* that keeps it out
@@ -92,10 +92,12 @@ namespace labrador
 		}
 
 		std::string text;
-		char chunk[read_chunk_size];
-		while (file.read(chunk, sizeof(chunk)) || file.gcount() > 0)
+		std::vector<char> chunk(read_chunk_size);
+		while (file.read(chunk.data(),
+				static_cast<std::streamsize>(chunk.size())) ||
+			file.gcount() > 0)
 		{
-			text.append(chunk, static_cast<size_t>(file.gcount()));
+			text.append(chunk.data(), static_cast<size_t>(file.gcount()));
 		}
 		if (file.bad())
 		{

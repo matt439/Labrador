@@ -161,9 +161,8 @@ this page runs in the x64 Native Tools Command Prompt, one box at a time, in ord
 
    This compiles the engine and your game, which took 7 seconds on the same desktop. Ninja
    numbers each step as it goes, such as `[57/97]`, and a build that worked stops at the last
-   number with no line saying `FAILED`. Warnings are errors in this project, so a successful
-   build has none. A compiler warning flags suspicious code; here it must be fixed before
-   the new game can be made.
+   number with no line saying `FAILED`. The engine itself compiles with warnings as errors; your
+   game targets can choose their own warning flags (or link `labrador_strict_warnings` to opt in).
 
    If a line says `FAILED`, the build stopped there. The lines under it name the reason: skip
    the long line that starts with the compiler's path, find the first line with `error` in it,

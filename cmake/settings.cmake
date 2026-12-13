@@ -1,8 +1,19 @@
-# The shared compiler-settings target (docs/design/ARCHITECTURE.md, The
-# build): every real target links labrador_settings, so compiler
-# strictness lives in exactly one place (T5). Values carried over from the
-# solution this build replaced.
+# The shared compiler-settings targets (docs/design/ARCHITECTURE.md, The
+# build).
+#
+# `labrador_settings` carries the mandatory language, ABI and floating-point
+# settings every linked target shares (C++20, UTF-8 execution encoding,
+# IEEE-754 precise floating point, Emscripten exception/stack flags and Win32
+# macros).
+#
+# `labrador_strict_warnings` carries the engine's warning-as-error policy
+# (`/W4 /WX /permissive- /sdl` on MSVC; `-Wall -Wextra -Wpedantic -Werror` on
+# Clang/GCC). Engine targets link it PRIVATE, and top-level Labrador builds
+# attach it to `labrador_settings` inside `if(PROJECT_IS_TOP_LEVEL)` so
+# samples, tests and benchmarks stay strict while external consumers are free
+# to choose their own warning policy.
 add_library(labrador_settings INTERFACE)
+add_library(labrador_strict_warnings INTERFACE)
 
 include("${CMAKE_CURRENT_LIST_DIR}/native_release_ipo.cmake")
 
@@ -21,12 +32,13 @@ target_compile_features(labrador_settings INTERFACE cxx_std_20)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(MSVC)
-    target_compile_options(labrador_settings INTERFACE
+    target_compile_options(labrador_strict_warnings INTERFACE
         /W4          # highest regular warning level
         /WX          # warnings are errors, zero suppressions
         /permissive- # standards conformance mode
         /sdl         # additional security checks
-
+    )
+    target_compile_options(labrador_settings INTERFACE
         # UTF-8 source on every machine, matching the browser build. This sets
         # the execution encoding too: ordinary narrow string literals are UTF-8.
         /utf-8
@@ -50,12 +62,13 @@ else()
     # Clang, which is the WebAssembly build's compiler (docs/port/web.md). The
     # same two rules in its spelling: everything the compiler can say, and
     # every one of them an error, with no suppression anywhere in the tree.
-    target_compile_options(labrador_settings INTERFACE
+    target_compile_options(labrador_strict_warnings INTERFACE
         -Wall
         -Wextra
         -Wpedantic
         -Werror
-
+    )
+    target_compile_options(labrador_settings INTERFACE
         # /fp:precise, argued again rather than translated, because clang
         # has no switch that means it. Of what the MSVC build does not do,
         # reassociation and NaN elimination come under clang only with
@@ -80,10 +93,10 @@ endif()
 # THE STACK IS THE ONE EVERY WINDOWS BUILD ALREADY HAS, 1 MiB, where
 # Emscripten's default is 64 KiB. Code in this tree was written and measured
 # against the larger one - LineSweeper's particle field holds its ten thousand
-# particles inline and its tests build it as a local, and the JSON reader reads
-# through a 64 KiB buffer on the stack - and a smaller stack in one build would
-# make "fits" a per-platform answer. The heap grows rather than being fixed, so
-# running out of it is an allocation failure rather than an abort.
+# particles inline and its tests build it as a local - and a smaller stack in
+# one build would make "fits" a per-platform answer. The heap grows rather than
+# being fixed, so running out of it is an allocation failure rather than an
+# abort.
 if(EMSCRIPTEN)
     target_compile_options(labrador_settings INTERFACE -fwasm-exceptions)
     target_link_options(labrador_settings INTERFACE
