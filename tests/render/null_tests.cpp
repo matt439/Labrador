@@ -1025,3 +1025,37 @@ TEST_CASE("DrawList::draw_text UTF-8 overload records identical quads to wide")
 		}
 	}
 }
+
+TEST_CASE("DrawList clip_rect records per-draw scissor state and resets each frame")
+{
+	Harness harness;
+	DrawList list = harness.begin();
+	CHECK_FALSE(list.clip_rect().has_value());
+
+	list.draw_sprite(harness.quad, Harness::whole(),
+		RectangleF(0.0f, 0.0f, 16.0f, 16.0f));
+
+	const RectangleI clip(4, 6, 20, 12);
+	list.set_clip_rect(clip);
+	REQUIRE(list.clip_rect().has_value());
+	CHECK(*list.clip_rect() == clip);
+	list.draw_sprite(harness.quad, Harness::whole(),
+		RectangleF(0.0f, 0.0f, 32.0f, 32.0f));
+
+	list.clear_clip_rect();
+	CHECK_FALSE(list.clip_rect().has_value());
+	list.draw_sprite(harness.quad, Harness::whole(),
+		RectangleF(0.0f, 0.0f, 16.0f, 16.0f));
+
+	const std::vector<RecordedSprite> draws = harness.end();
+	REQUIRE(draws.size() == 3);
+	CHECK_FALSE(draws[0].clip_rect.has_value());
+	REQUIRE(draws[1].clip_rect.has_value());
+	CHECK(*draws[1].clip_rect == clip);
+	CHECK_FALSE(draws[2].clip_rect.has_value());
+
+	harness.renderer().end_frame();
+
+	DrawList next = harness.begin();
+	CHECK_FALSE(next.clip_rect().has_value());
+}

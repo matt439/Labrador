@@ -173,6 +173,7 @@ namespace labrador
 		// bound with. Only read back - what the rasteriser uses is the D3D
 		// viewport recorded into the list beside it.
 		Viewport viewport;
+		std::optional<RectangleI> clip_rect;
 
 		// Whether anything has been recorded into this view this frame. It is
 		// what makes a dropped view detectable: a caller that declares four
@@ -215,6 +216,7 @@ namespace labrador
 
 		// Pixels to clip space for this viewport, into the constant buffer.
 		void set_transform(const D3D11_VIEWPORT& pane);
+		void apply_scissor();
 
 		void reset();
 

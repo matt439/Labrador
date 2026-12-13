@@ -319,6 +319,31 @@ namespace labrador
 		return this->view_->viewport;
 	}
 
+	void DrawList::set_clip_rect(const RectangleI& rect)
+	{
+		if (this->view_->clip_rect == rect)
+		{
+			return;
+		}
+		this->view_->close_run();
+		this->view_->clip_rect = rect;
+	}
+
+	void DrawList::clear_clip_rect()
+	{
+		if (!this->view_->clip_rect.has_value())
+		{
+			return;
+		}
+		this->view_->close_run();
+		this->view_->clip_rect.reset();
+	}
+
+	std::optional<RectangleI> DrawList::clip_rect() const
+	{
+		return this->view_->clip_rect;
+	}
+
 	void DrawList::set_filter(TextureFilter filter)
 	{
 		if (this->view_->filter == filter)
@@ -432,6 +457,7 @@ namespace labrador
 		{
 			this->update_scene_target();
 
+			glDisable(GL_SCISSOR_TEST);
 			glViewport(0, 0, static_cast<GLsizei>(drawable.x),
 				static_cast<GLsizei>(drawable.y));
 			glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
@@ -669,6 +695,7 @@ namespace labrador
 		// a frame's start and its submit holds nothing from before.
 		if (status == GL_FRAMEBUFFER_COMPLETE_)
 		{
+			glDisable(GL_SCISSOR_TEST);
 			glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 			glClear(GL_COLOR_BUFFER_BIT);
 		}
@@ -739,6 +766,7 @@ namespace labrador
 		std::memcpy(constants.material_values, values.values.data(),
 			sizeof(constants.material_values));
 
+		glDisable(GL_SCISSOR_TEST);
 		glBindFramebuffer(GL_FRAMEBUFFER_, 0);
 		glViewport(0, 0, static_cast<GLsizei>(output.x),
 			static_cast<GLsizei>(output.y));
@@ -907,6 +935,24 @@ namespace labrador
 			// un-truncated float would scale every sprite in a fractional pane by
 			// the ratio between the two.
 			const RectangleI pixels = run.viewport.pixel_rect();
+			if (run.clip_rect.has_value())
+			{
+				const RectangleI clipped =
+					intersect_clip_rect(pixels, run.clip_rect);
+				if (clipped.width <= 0 || clipped.height <= 0)
+				{
+					continue;
+				}
+				glEnable(GL_SCISSOR_TEST);
+				glScissor(static_cast<GLint>(clipped.x),
+					static_cast<GLint>(drawable_height - (clipped.y + clipped.height)),
+					static_cast<GLsizei>(clipped.width),
+					static_cast<GLsizei>(clipped.height));
+			}
+			else
+			{
+				glDisable(GL_SCISSOR_TEST);
+			}
 
 			// GL'S WINDOW ORIGIN IS AT THE BOTTOM LEFT AND THE SEAM'S IS AT THE
 			// TOP, so a viewport's y is measured from the other end. This is
@@ -939,6 +985,7 @@ namespace labrador
 				static_cast<GLsizei>(run.sprites * indices_per_sprite),
 				GL_UNSIGNED_SHORT, nullptr);
 		}
+		glDisable(GL_SCISSOR_TEST);
 	}
 
 	// --- Renderer ------------------------------------------------------------

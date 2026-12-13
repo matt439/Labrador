@@ -201,6 +201,31 @@ namespace labrador
 		return this->view_->viewport;
 	}
 
+	void DrawList::set_clip_rect(const RectangleI& rect)
+	{
+		if (this->view_->clip_rect == rect)
+		{
+			return;
+		}
+		this->view_->close_run();
+		this->view_->clip_rect = rect;
+	}
+
+	void DrawList::clear_clip_rect()
+	{
+		if (!this->view_->clip_rect.has_value())
+		{
+			return;
+		}
+		this->view_->close_run();
+		this->view_->clip_rect.reset();
+	}
+
+	std::optional<RectangleI> DrawList::clip_rect() const
+	{
+		return this->view_->clip_rect;
+	}
+
 	void DrawList::set_filter(TextureFilter filter)
 	{
 		if (this->view_->filter == filter)
@@ -1477,6 +1502,19 @@ namespace labrador
 					continue;
 				}
 
+				const RectangleI clipped =
+					intersect_clip_rect(pixels, run.clip_rect);
+				const int scissor_x = std::max(0, clipped.x);
+				const int scissor_y = std::max(0, clipped.y);
+				const int scissor_width =
+					std::max(0, clipped.x + clipped.width - scissor_x);
+				const int scissor_height =
+					std::max(0, clipped.y + clipped.height - scissor_y);
+				if (scissor_width <= 0 || scissor_height <= 0)
+				{
+					continue;
+				}
+
 				if (!bound)
 				{
 					vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
@@ -1510,20 +1548,11 @@ namespace labrador
 				vkCmdSetViewport(commands, 0, 1, &pane);
 
 				// The scissor is not optional and is not the viewport: this API
-				// clips to both, and a scissor offset may not be negative. The
-				// clamp removes negative near edges without moving the pane.
-				// Its far edges retain the pane extent; the render area's extent
-				// and the colour target bound the visible output. An oversized
-				// pane keeps its local pixel scale and is cropped to that output.
-				const int scissor_x = std::max(0, pixels.x);
-				const int scissor_y = std::max(0, pixels.y);
-
+				// clips to both, and a scissor offset may not be negative.
 				VkRect2D scissor = {};
 				scissor.offset = { scissor_x, scissor_y };
-				scissor.extent.width = static_cast<uint32_t>(std::max(0,
-					pixels.x + pixels.width - scissor_x));
-				scissor.extent.height = static_cast<uint32_t>(std::max(0,
-					pixels.y + pixels.height - scissor_y));
+				scissor.extent.width = static_cast<uint32_t>(scissor_width);
+				scissor.extent.height = static_cast<uint32_t>(scissor_height);
 				vkCmdSetScissor(commands, 0, 1, &scissor);
 
 				const VkDeviceSize transform_offset =

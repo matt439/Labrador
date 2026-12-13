@@ -130,6 +130,14 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-13 — Phase 4.2: add DrawList scissor clip rectangles across all render backends (GAP#5)
+
+**Additive `DrawList` scissor clipping.**
+`DrawList::set_clip_rect`, `DrawList::clear_clip_rect`, and
+`DrawList::clip_rect` restrict subsequent draws to a pixel-space rectangle
+intersected with the active viewport across Direct3D 11, OpenGL 3.3 / WebGL2,
+Vulkan, and Null renderers. Existing consumers require no changes.
+
 ### 2026-12-13 — Phase 4.1: add JsonWriter, write_json_file, and user_save_directory (OCA-76)
 
 **Additive JSON writing and save-directory helpers.**
