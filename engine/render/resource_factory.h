@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/render/renderer.h"
+
 #include <string>
 
 namespace labrador
@@ -122,4 +124,26 @@ namespace labrador
 		RenderResources& resources,
 		const std::string& name,
 		const TextureData& texture);
+
+	// Creates a game-owned offscreen render target (8-bit UNORM, premultiplied,
+	// top-row-first on every backend) and registers it in `resources` under
+	// `name` so later views can sample it with DrawList::draw_sprite.
+	//
+	// Must be called after create_device and outside an open frame
+	// (std::logic_error otherwise). Throws std::invalid_argument for an empty
+	// or NUL-containing name or non-positive dimensions, and std::runtime_error
+	// if dimensions exceed renderer.texture_dimension_limit() or the backend
+	// refuses creation. Recorded in `resources` so restore_render_targets can
+	// recreate it empty after device loss.
+	TextureHandle add_render_target(const Renderer& renderer,
+		RenderResources& resources,
+		const std::string& name,
+		int width,
+		int height);
+
+	// Recreates every game-owned render target recorded in `resources` empty
+	// after a device restore. Application calls this automatically in
+	// on_device_restored().
+	void restore_render_targets(const Renderer& renderer,
+		RenderResources& resources);
 }

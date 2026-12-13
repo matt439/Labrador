@@ -37,6 +37,11 @@ namespace labrador
 
 		VkDevice device = this->owner_->device;
 
+		if (this->framebuffer_ != VK_NULL_HANDLE)
+		{
+			vkDestroyFramebuffer(device, this->framebuffer_, nullptr);
+			this->framebuffer_ = VK_NULL_HANDLE;
+		}
 		if (this->view_ != VK_NULL_HANDLE)
 		{
 			vkDestroyImageView(device, this->view_, nullptr);
@@ -124,8 +129,14 @@ namespace labrador
 		return this->impl_->texture(texture)->texel_size();
 	}
 
+	bool RenderResources::is_render_target(TextureHandle texture) const
+	{
+		return this->impl_->texture(texture)->is_render_target();
+	}
+
 	void RenderResources::release_texture(TextureHandle texture)
 	{
+		this->forget_render_target(texture);
 		this->impl_->textures.release(texture_slot(texture));
 	}
 

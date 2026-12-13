@@ -120,6 +120,36 @@ namespace labrador
 		return this->font(font)->measure(utf8);
 	}
 
+	void RenderResources::record_render_target(const std::string& name,
+		TextureHandle handle, int width, int height)
+	{
+		for (RenderTargetDescriptor& entry : this->render_targets_)
+		{
+			if (entry.name == name)
+			{
+				entry.handle = handle;
+				entry.width = width;
+				entry.height = height;
+				return;
+			}
+		}
+		this->render_targets_.push_back(
+			RenderTargetDescriptor{ name, handle, width, height });
+	}
+
+	void RenderResources::forget_render_target(TextureHandle handle)
+	{
+		for (std::size_t i = 0; i < this->render_targets_.size(); ++i)
+		{
+			if (this->render_targets_[i].handle == handle)
+			{
+				this->render_targets_.erase(
+					this->render_targets_.begin() + static_cast<std::ptrdiff_t>(i));
+				return;
+			}
+		}
+	}
+
 	std::wstring RenderResources::wrap_text(FontHandle font,
 		std::wstring_view text, float width) const
 	{

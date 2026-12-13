@@ -330,6 +330,8 @@ namespace labrador
 		this->camera = Camera::default_camera;
 		this->filter = TextureFilter::point;
 		this->clip_rect.reset();
+		this->target_handle = TextureHandle();
+		this->target_srv = nullptr;
 		this->batch.clear();
 		this->batch_texture = nullptr;
 		this->batch_topology = RunTopology::quads;
@@ -468,6 +470,12 @@ namespace labrador
 
 		const D3D11Texture* resolved_texture =
 			this->view_->owner->resources->impl()->texture(texture);
+		if (this->view_->target_srv != nullptr &&
+			resolved_texture->view() == this->view_->target_srv)
+		{
+			throw std::logic_error(
+				"DrawList::draw_sprite - a view cannot sample the render target it is drawing into.");
+		}
 
 		const ResolvedTexture<ID3D11ShaderResourceView*> resolved{
 			resolved_texture->view(), resolved_texture->size() };
@@ -1105,6 +1113,7 @@ namespace labrador
 		const bool restart = impl.frame_begun;
 
 		const int capacity = static_cast<int>(impl.views.size());
+		impl.cleared_targets.clear();
 		for (int i = 0; i < capacity; i++)
 		{
 			DrawList::View& view = *impl.views[static_cast<size_t>(i)];
@@ -1185,6 +1194,7 @@ namespace labrador
 		context->OMSetRenderTargets(1, &render_target, nullptr);
 		context->RSSetViewports(1, &viewport);
 		this->impl_->overlay_start = -1;
+		this->impl_->cleared_targets.clear();
 
 		// Every view records into its own deferred context, so each needs the
 		// same target and viewport bound before it is drawn into - and needs it
@@ -1349,6 +1359,63 @@ namespace labrador
 		return DrawList(this->impl_->views[static_cast<size_t>(index)].get());
 	}
 
+	void Renderer::set_view_target(int index, TextureHandle target)
+	{
+		Impl& impl = *this->impl_;
+		check_view_target_call(impl.frame_begun, impl.frame_submitted, index,
+			impl.view_count,
+			index >= 0 && index < impl.view_count &&
+				impl.views[static_cast<size_t>(index)]->touched);
+
+		DrawList::View& view = *impl.views[static_cast<size_t>(index)];
+		view.discard();
+		view.clip_rect.reset();
+		if (!target.valid())
+		{
+			view.target_handle = TextureHandle();
+			view.target_srv = nullptr;
+			const D3D11_VIEWPORT screen_viewport =
+				impl.device_resources.GetScreenViewport();
+			view.bind(impl.view_target(index), screen_viewport);
+			return;
+		}
+		if (impl.resources == nullptr)
+		{
+			throw std::logic_error(
+				"Renderer::set_view_target - no RenderResources attached.");
+		}
+		const D3D11Texture* resolved = impl.resources->impl()->texture(target);
+		if (!resolved->is_render_target())
+		{
+			throw std::invalid_argument(
+				"Renderer::set_view_target - handle does not name a render target.");
+		}
+
+		view.target_handle = target;
+		view.target_srv = resolved->view();
+		const Vector2I size = resolved->texel_size();
+		const D3D11_VIEWPORT target_viewport = to_d3d_viewport(
+			Viewport(0.0f, 0.0f, static_cast<float>(size.x),
+				static_cast<float>(size.y)));
+		view.bind(resolved->render_target(), target_viewport);
+
+		const bool already_cleared = std::find(impl.cleared_targets.begin(),
+			impl.cleared_targets.end(), target) != impl.cleared_targets.end();
+		if (!already_cleared)
+		{
+			const float transparent[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			view.context->ClearRenderTargetView(resolved->render_target(),
+				transparent);
+			impl.cleared_targets.push_back(target);
+		}
+	}
+
+	TextureHandle Renderer::view_target(int index) const
+	{
+		check_view_index(index, this->impl_->view_count);
+		return this->impl_->views[static_cast<size_t>(index)]->target_handle;
+	}
+
 	void Renderer::submit()
 	{
 		// ONCE PER FRAME, AND A SECOND CALL ADDS NOTHING (renderer.h). Cleared
@@ -1385,6 +1452,7 @@ namespace labrador
 		bool post_drawn = false;
 
 		const int capacity = static_cast<int>(impl.views.size());
+		impl.cleared_targets.clear();
 		for (int i = 0; i < capacity; i++)
 		{
 			if (chain && !post_drawn && i == post_at)

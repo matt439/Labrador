@@ -3,6 +3,7 @@
 #include "engine/render/null/backend.h"
 #include "engine/render/render_resources.h"
 #include "engine/render/renderer.h"
+#include "engine/render/renderer_checks.h"
 #include "engine/render/texture_data.h"
 
 #include <memory>
@@ -46,5 +47,22 @@ namespace labrador
 
 		resources.impl()->add_texture(name,
 			std::make_unique<NullTexture>(texture.width, texture.height));
+	}
+
+	TextureHandle add_render_target(const Renderer& renderer,
+		RenderResources& resources,
+		const std::string& name,
+		int width,
+		int height)
+	{
+		check_render_target_request(name, width, height,
+			renderer.impl()->device_created, renderer.impl()->frame_begun,
+			renderer.texture_dimension_limit());
+
+		resources.impl()->add_texture(name,
+			std::make_unique<NullTexture>(width, height, true));
+		const TextureHandle handle = resources.resolve_texture(name);
+		resources.record_render_target(name, handle, width, height);
+		return handle;
 	}
 }

@@ -255,4 +255,69 @@ namespace labrador
 		pending.name = 0;
 		resources.impl()->add_texture(name, std::move(owned));
 	}
+
+	TextureHandle add_render_target(const Renderer& renderer,
+		RenderResources& resources,
+		const std::string& name,
+		int width,
+		int height)
+	{
+		Renderer::Impl& impl = *renderer.impl();
+		check_render_target_request(name, width, height,
+			impl.context != nullptr, impl.frame_begun,
+			renderer.texture_dimension_limit());
+		if (!impl.context_ready() || impl.context_lost())
+		{
+			throw std::runtime_error("Render target '" + name +
+				"' cannot be created while the OpenGL context is lost.");
+		}
+
+		while (glGetError() != GL_NO_ERROR)
+		{
+		}
+
+		TextureOwner pending_tex;
+		glGenTextures(1, &pending_tex.name);
+		glBindTexture(GL_TEXTURE_2D, pending_tex.name);
+		glTexParameteri(GL_TEXTURE_2D,
+			static_cast<GLenum>(GL_TEXTURE_BASE_LEVEL_), 0);
+		glTexParameteri(GL_TEXTURE_2D,
+			static_cast<GLenum>(GL_TEXTURE_MAX_LEVEL_), 0);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8,
+			static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+			GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+		glBindTexture(GL_TEXTURE_2D, 0);
+
+		GLuint fbo = 0;
+		glGenFramebuffers(1, &fbo);
+		glBindFramebuffer(GL_FRAMEBUFFER_, fbo);
+		glFramebufferTexture2D(GL_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_,
+			GL_TEXTURE_2D, pending_tex.name, 0);
+		const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER_);
+		if (status == GL_FRAMEBUFFER_COMPLETE_)
+		{
+			glDisable(GL_SCISSOR_TEST);
+			glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+			glClear(GL_COLOR_BUFFER_BIT);
+		}
+		glBindFramebuffer(GL_FRAMEBUFFER_, 0);
+
+		if (status != GL_FRAMEBUFFER_COMPLETE_ || glGetError() != GL_NO_ERROR)
+		{
+			if (fbo != 0)
+			{
+				glDeleteFramebuffers(1, &fbo);
+			}
+			throw std::runtime_error("Render target '" + name +
+				"' is not a complete framebuffer on this driver.");
+		}
+
+		std::unique_ptr<GlTexture> owned = std::make_unique<GlTexture>(
+			pending_tex.name, width, height, fbo);
+		pending_tex.name = 0;
+		resources.impl()->add_texture(name, std::move(owned));
+		const TextureHandle handle = resources.resolve_texture(name);
+		resources.record_render_target(name, handle, width, height);
+		return handle;
+	}
 }

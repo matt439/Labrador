@@ -39,7 +39,8 @@ namespace labrador
 	class NullTexture
 	{
 	public:
-		NullTexture(int width, int height) : width_(width), height_(height) {}
+		NullTexture(int width, int height, bool render_target = false) :
+			width_(width), height_(height), render_target_(render_target) {}
 
 		Vector2I texel_size() const
 		{
@@ -52,9 +53,12 @@ namespace labrador
 				static_cast<float>(this->height_));
 		}
 
+		bool is_render_target() const { return this->render_target_; }
+
 	private:
 		int width_ = 0;
 		int height_ = 0;
+		bool render_target_ = false;
 	};
 
 	class RenderResources::Impl
@@ -92,6 +96,7 @@ namespace labrador
 		TextureFilter filter = TextureFilter::point;
 		Viewport viewport;
 		std::optional<RectangleI> clip_rect;
+		TextureHandle target_handle;
 
 		// Whether anything has been recorded this frame - what makes a dropped
 		// view detectable. See Renderer::set_view_count.

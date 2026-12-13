@@ -306,6 +306,29 @@ namespace labrador
 		TextureHandle white_texture() const { return this->white_texture_; }
 		void set_white_texture(TextureHandle texture) { this->white_texture_ = texture; }
 
+		// Recorded metadata for game-owned render targets created via
+		// add_render_target, preserved across device loss so
+		// restore_render_targets can recreate them empty.
+		struct RenderTargetDescriptor
+		{
+			std::string name;
+			TextureHandle handle;
+			int width = 0;
+			int height = 0;
+		};
+
+		// Whether `texture` was created as a game-owned render target.
+		// Throws std::out_of_range if `texture` is unresolved.
+		bool is_render_target(TextureHandle texture) const;
+
+		void record_render_target(const std::string& name, TextureHandle handle,
+			int width, int height);
+		void forget_render_target(TextureHandle handle);
+		const std::vector<RenderTargetDescriptor>& render_target_descriptors() const
+		{
+			return this->render_targets_;
+		}
+
 		// The texture table, for the resource factory that fills it. Declared in
 		// the backend's own header rather than here - see the class comment.
 		class Impl;
@@ -318,6 +341,7 @@ namespace labrador
 		Registry<Font> fonts_{ "Font" };
 		Registry<SpriteSheet> sprite_sheets_{ "SpriteSheet" };
 		TextureHandle white_texture_;
+		std::vector<RenderTargetDescriptor> render_targets_;
 
 		std::unique_ptr<Impl> impl_;
 	};

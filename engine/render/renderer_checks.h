@@ -7,6 +7,8 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -77,6 +79,50 @@ namespace labrador
 			{
 				refuse_dropped_view(count, i);
 			}
+		}
+	}
+
+	inline void check_render_target_request(std::string_view name,
+		int width, int height, bool has_device, bool frame_begun,
+		std::optional<std::uint32_t> limit)
+	{
+		if (name.empty() || name.find('\0') != std::string_view::npos)
+		{
+			throw std::invalid_argument(
+				"add_render_target - name must be non-empty and NUL-free.");
+		}
+		if (width <= 0 || height <= 0)
+		{
+			throw std::invalid_argument(
+				"add_render_target - width and height must be positive.");
+		}
+		if (!has_device)
+		{
+			throw std::logic_error(
+				"add_render_target - called before create_device.");
+		}
+		if (frame_begun)
+		{
+			throw std::logic_error(
+				"add_render_target - cannot create a render target inside an open frame.");
+		}
+		check_texture_dimension_limit(name, width, height, limit);
+	}
+
+	inline void check_view_target_call(bool frame_begun, bool frame_submitted,
+		int index, int view_count, bool touched)
+	{
+		if (!frame_begun || frame_submitted)
+		{
+			throw std::logic_error(
+				"Renderer::set_view_target - must be called inside an open frame before submit().");
+		}
+		check_view_index(index, view_count);
+		if (touched)
+		{
+			throw std::logic_error(
+				"Renderer::set_view_target - cannot change target after drawing into view " +
+				std::to_string(index) + ".");
 		}
 	}
 }

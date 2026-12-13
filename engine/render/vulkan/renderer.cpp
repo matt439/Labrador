@@ -256,6 +256,12 @@ namespace labrador
 
 		const VulkanTexture& device_texture =
 			*this->view_->owner->resources->impl()->texture(texture);
+		if (this->view_->target_texture != nullptr &&
+			this->view_->target_texture == &device_texture)
+		{
+			throw std::logic_error(
+				"DrawList::draw_sprite - a view cannot sample the render target it is drawing into.");
+		}
 
 		const ResolvedTexture<const VulkanTexture&> resolved{
 			device_texture, device_texture.size() };
@@ -1290,6 +1296,51 @@ namespace labrador
 		return DrawList(this->impl_->views[static_cast<size_t>(index)].get());
 	}
 
+	void Renderer::set_view_target(int index, TextureHandle target)
+	{
+		Impl& impl = *this->impl_;
+		check_view_target_call(impl.frame_begun, impl.frame_submitted, index,
+			impl.view_count,
+			index >= 0 && index < impl.view_count &&
+				impl.views[static_cast<size_t>(index)]->touched);
+
+		DrawList::View& view = *impl.views[static_cast<size_t>(index)];
+		view.clip_rect.reset();
+		if (!target.valid())
+		{
+			view.target_handle = TextureHandle();
+			view.target_texture = nullptr;
+			const VkExtent2D extent = impl.device_resources.colour_extent();
+			view.viewport = Viewport(0.0f, 0.0f,
+				static_cast<float>(extent.width),
+				static_cast<float>(extent.height));
+			return;
+		}
+		if (impl.resources == nullptr)
+		{
+			throw std::logic_error(
+				"Renderer::set_view_target - no RenderResources attached.");
+		}
+		const VulkanTexture* resolved =
+			impl.resources->impl()->texture(target);
+		if (!resolved->is_render_target())
+		{
+			throw std::invalid_argument(
+				"Renderer::set_view_target - handle does not name a render target.");
+		}
+		view.target_handle = target;
+		view.target_texture = resolved;
+		const Vector2I size = resolved->texel_size();
+		view.viewport = Viewport(0.0f, 0.0f,
+			static_cast<float>(size.x), static_cast<float>(size.y));
+	}
+
+	TextureHandle Renderer::view_target(int index) const
+	{
+		check_view_index(index, this->impl_->view_count);
+		return this->impl_->views[static_cast<size_t>(index)]->target_handle;
+	}
+
 	void Renderer::submit()
 	{
 		// ONCE PER FRAME, AND A SECOND CALL ADDS NOTHING (renderer.h). Cleared
@@ -1303,15 +1354,9 @@ namespace labrador
 		Impl& impl = *this->impl_;
 		DeviceResources& device_resources = impl.device_resources;
 
-		// EVERYTHING THE GPU WILL SEE IS BUILT HERE, ON ONE THREAD, AND THAT IS
-		// THE SHAPE OF THIS BACKEND. A view's recording is memory (backend.h),
-		// so nothing before this line has touched a buffer, a descriptor or a
-		// command. What that buys is the thing this function opens with: the
-		// whole frame's vertex count and run count are known before a single
-		// resource is sized, so the buffers are taken once and the descriptor
-		// sets come out of a pool that is reset with the frame.
 		size_t total_vertices = 0;
 		size_t total_runs = 0;
+		bool has_target_view = false;
 
 		for (int i = 0; i < impl.view_count; i++)
 		{
@@ -1319,14 +1364,17 @@ namespace labrador
 			view.close_run();
 			total_vertices += view.vertices.size();
 			total_runs += view.runs.size();
+			if (view.target_texture != nullptr)
+			{
+				has_target_view = true;
+			}
 		}
 
-		// WITHOUT A CHAIN, A FRAME WITH NOTHING TO DRAW RECORDS NOTHING: the
-		// clear open_frame recorded is the whole frame. With one, the post pass
-		// runs anyway, so a frame with no views presents the chain over a
-		// black scene rather than whatever the colour target held.
+		// WITHOUT A CHAIN OR GAME TARGETS, A FRAME WITH NOTHING TO DRAW RECORDS
+		// NOTHING. A view targeting a game render target still clears it even
+		// when it records zero runs.
 		const bool chain = device_resources.has_scene_target();
-		if (total_runs == 0 && !chain)
+		if (total_runs == 0 && !chain && !has_target_view)
 		{
 			return;
 		}
@@ -1334,10 +1382,6 @@ namespace labrador
 		const VkDeviceSize transform_stride =
 			device_resources.owner().uniform_alignment;
 
-		// THE POST FRAME RIDES IN THE TRANSFORM BUFFER, after the last run's
-		// slot: the stride is a multiple of the device's uniform offset
-		// alignment, so the offset is a legal one, and the buffer is already
-		// per frame in flight and remade with the device.
 		const VkDeviceSize post_frame_offset =
 			static_cast<VkDeviceSize>(total_runs) * transform_stride;
 		VkDeviceSize post_frame_bytes = 0;
@@ -1354,21 +1398,13 @@ namespace labrador
 			post_frame_offset + post_frame_bytes);
 
 		DeviceResources::Frame& frame = device_resources.frame();
-
-		// A run in this frame's vertex buffer is addressed by a vertex offset
-		// on the draw call, which is what makes one buffer and one binding
-		// serve every view - the same origin gl/renderer.cpp moves by
-		// re-pointing its vertex attributes at a run's first vertex, spelt
-		// here as a parameter of the draw rather than as three calls per run.
 		unsigned char* vertex_bytes =
 			static_cast<unsigned char*>(frame.vertices.mapped);
 
 		size_t vertex_base = 0;
-
 		for (int i = 0; i < impl.view_count; i++)
 		{
 			const DrawList::View& view = *impl.views[static_cast<size_t>(i)];
-
 			if (!view.vertices.empty())
 			{
 				std::memcpy(
@@ -1376,37 +1412,151 @@ namespace labrador
 					view.vertices.data(),
 					view.vertices.size() * sizeof(SpriteVertex));
 			}
-
 			vertex_base += view.vertices.size();
 		}
 
 		VkCommandBuffer commands = device_resources.commands();
 		const VkExtent2D extent = device_resources.colour_extent();
-
-		VkRenderPassBeginInfo pass = {};
-		pass.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-		pass.renderArea.offset = { 0, 0 };
-		pass.renderArea.extent = extent;
-
 		size_t transform_slot = 0;
 		vertex_base = 0;
 
-		if (!chain)
+		impl.cleared_targets.clear();
+		const auto record_game_target_view = [&](int view_index)
 		{
-			// A no-op in every ordinary frame - open_frame left it a colour
-			// attachment. It is here for the frame that reaches submit()
-			// without one, which the seam does not forbid, and it is what
-			// makes the render pass' initialLayout true rather than hoped for.
-			device_resources.transition_colour(
-				VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+			const DrawList::View& view =
+				*impl.views[static_cast<size_t>(view_index)];
+			const VulkanTexture* target = view.target_texture;
+			const Vector2I size = target->texel_size();
 
-			pass.renderPass = device_resources.render_pass();
-			pass.framebuffer = device_resources.framebuffer();
-			vkCmdBeginRenderPass(commands, &pass, VK_SUBPASS_CONTENTS_INLINE);
+			VkImageSubresourceRange range = {};
+			range.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+			range.levelCount = 1;
+			range.layerCount = 1;
 
+			const bool already_cleared = std::find(impl.cleared_targets.begin(),
+				impl.cleared_targets.end(), target) != impl.cleared_targets.end();
+			if (!already_cleared)
+			{
+				VkImageMemoryBarrier to_clear = {};
+				to_clear.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+				to_clear.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
+				to_clear.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+				to_clear.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+				to_clear.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+				to_clear.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+				to_clear.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+				to_clear.image = target->image();
+				to_clear.subresourceRange = range;
+				vkCmdPipelineBarrier(commands,
+					VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+					VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr,
+					1, &to_clear);
+
+				const VkClearColorValue transparent = { { 0.0f, 0.0f, 0.0f, 0.0f } };
+				vkCmdClearColorImage(commands, target->image(),
+					VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &transparent, 1,
+					&range);
+
+				VkImageMemoryBarrier to_attach = to_clear;
+				to_attach.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+				to_attach.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+					VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+				to_attach.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+				to_attach.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+				vkCmdPipelineBarrier(commands,
+					VK_PIPELINE_STAGE_TRANSFER_BIT,
+					VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, 0,
+					nullptr, 0, nullptr, 1, &to_attach);
+
+				impl.cleared_targets.push_back(target);
+			}
+			else
+			{
+				VkImageMemoryBarrier to_attach = {};
+				to_attach.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+				to_attach.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
+				to_attach.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+					VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+				to_attach.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+				to_attach.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+				to_attach.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+				to_attach.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+				to_attach.image = target->image();
+				to_attach.subresourceRange = range;
+				vkCmdPipelineBarrier(commands,
+					VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+					VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, 0,
+					nullptr, 0, nullptr, 1, &to_attach);
+			}
+
+			VkRenderPassBeginInfo target_pass = {};
+			target_pass.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+			target_pass.renderPass = device_resources.render_pass();
+			target_pass.framebuffer = target->framebuffer();
+			target_pass.renderArea.offset = { 0, 0 };
+			target_pass.renderArea.extent = {
+				static_cast<uint32_t>(size.x),
+				static_cast<uint32_t>(size.y)
+			};
+			vkCmdBeginRenderPass(commands, &target_pass,
+				VK_SUBPASS_CONTENTS_INLINE);
 			try
 			{
-				impl.record_views(commands, 0, impl.view_count, transform_slot,
+				impl.record_views(commands, view_index, view_index + 1,
+					transform_slot, vertex_base);
+			}
+			catch (...)
+			{
+				vkCmdEndRenderPass(commands);
+				throw;
+			}
+			vkCmdEndRenderPass(commands);
+
+			VkImageMemoryBarrier to_shader = {};
+			to_shader.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+			to_shader.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+			to_shader.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+			to_shader.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+			to_shader.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+			to_shader.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+			to_shader.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+			to_shader.image = target->image();
+			to_shader.subresourceRange = range;
+			vkCmdPipelineBarrier(commands,
+				VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+				VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0,
+				nullptr, 1, &to_shader);
+		};
+
+		const auto record_default_views = [&](int first, int last, bool to_scene)
+		{
+			if (first >= last)
+			{
+				return;
+			}
+			if (to_scene)
+			{
+				device_resources.transition_scene(
+					VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+			}
+			else
+			{
+				device_resources.transition_colour(
+					VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+			}
+
+			VkRenderPassBeginInfo pass = {};
+			pass.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+			pass.renderPass = device_resources.render_pass();
+			pass.framebuffer = to_scene
+				? device_resources.scene_framebuffer()
+				: device_resources.framebuffer();
+			pass.renderArea.offset = { 0, 0 };
+			pass.renderArea.extent = extent;
+			vkCmdBeginRenderPass(commands, &pass, VK_SUBPASS_CONTENTS_INLINE);
+			try
+			{
+				impl.record_views(commands, first, last, transform_slot,
 					vertex_base);
 			}
 			catch (...)
@@ -1414,72 +1564,77 @@ namespace labrador
 				vkCmdEndRenderPass(commands);
 				throw;
 			}
-
 			vkCmdEndRenderPass(commands);
+			if (to_scene)
+			{
+				device_resources.set_scene_layout(
+					VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+			}
+			else
+			{
+				device_resources.set_colour_layout(
+					VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+			}
+		};
 
-			// The pass' finalLayout says where it left the image, and nothing
-			// this class recorded put it there - so the tracking is told
-			// rather than asked. It is the same layout it went in as, which is
-			// what would make a second pass in one frame legal here - and
-			// renderer.h decides that a second submit does nothing on any
-			// backend, so what this line actually buys is the read-back path,
-			// which reopens the command buffer after this and needs the layout
-			// to be true.
-			device_resources.set_colour_layout(
-				VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+		const auto record_range = [&](int first, int last, bool to_scene)
+		{
+			int i = first;
+			while (i < last)
+			{
+				if (impl.views[static_cast<size_t>(i)]->target_texture != nullptr)
+				{
+					record_game_target_view(i);
+					++i;
+				}
+				else
+				{
+					const int span_start = i;
+					while (i < last &&
+						impl.views[static_cast<size_t>(i)]->target_texture == nullptr)
+					{
+						++i;
+					}
+					record_default_views(span_start, i, to_scene);
+				}
+			}
+		};
+
+		if (!chain)
+		{
+			record_range(0, impl.view_count, false);
 			return;
 		}
 
-		// WITH A CHAIN, TWO PASSES. The processed views - every view before
-		// begin_overlay's, or every view without one - draw into the scene
-		// target; then one pass on the colour target draws the scene through
-		// the chain and the overlay views over it, in the same subpass, so
-		// the overlay needs no dependency of its own (docs/effects.md#4.5).
 		const int post_at = impl.overlay_start >= 0
 			? std::min(impl.overlay_start, impl.view_count)
 			: impl.view_count;
 
-		device_resources.transition_scene(
-			VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+		record_range(0, post_at, true);
 
-		pass.renderPass = device_resources.render_pass();
-		pass.framebuffer = device_resources.scene_framebuffer();
-		vkCmdBeginRenderPass(commands, &pass, VK_SUBPASS_CONTENTS_INLINE);
-
-		try
-		{
-			impl.record_views(commands, 0, post_at, transform_slot,
-				vertex_base);
-		}
-		catch (...)
-		{
-			vkCmdEndRenderPass(commands);
-			throw;
-		}
-
-		vkCmdEndRenderPass(commands);
-		device_resources.set_scene_layout(
-			VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-
-		// THE PRODUCER CARRIES THE DEPENDENCY. The pass' own outgoing
-		// dependency is to a transfer read, which is what the colour target
-		// needs; the scene is read by the post pass' fragment shader, and
-		// this barrier - colour attachment writes to shader reads - is what
-		// makes the views' output visible to it.
 		device_resources.transition_scene(
 			VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-
 		device_resources.transition_colour(
 			VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 
-		pass.renderPass = device_resources.output_render_pass();
-		pass.framebuffer = device_resources.framebuffer();
-		vkCmdBeginRenderPass(commands, &pass, VK_SUBPASS_CONTENTS_INLINE);
+		int overlay_inline_end = post_at;
+		while (overlay_inline_end < impl.view_count &&
+			impl.views[static_cast<size_t>(overlay_inline_end)]->target_texture == nullptr)
+		{
+			++overlay_inline_end;
+		}
 
+		VkRenderPassBeginInfo post_pass = {};
+		post_pass.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+		post_pass.renderPass = device_resources.output_render_pass();
+		post_pass.framebuffer = device_resources.framebuffer();
+		post_pass.renderArea.offset = { 0, 0 };
+		post_pass.renderArea.extent = extent;
+		vkCmdBeginRenderPass(commands, &post_pass, VK_SUBPASS_CONTENTS_INLINE);
 		try
 		{
 			impl.draw_post(commands, post_frame_offset);
-			impl.record_views(commands, post_at, impl.view_count,
+			impl.record_views(commands, post_at, overlay_inline_end,
 				transform_slot, vertex_base);
 		}
 		catch (...)
@@ -1487,10 +1642,11 @@ namespace labrador
 			vkCmdEndRenderPass(commands);
 			throw;
 		}
-
 		vkCmdEndRenderPass(commands);
 		device_resources.set_colour_layout(
 			VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
+		record_range(overlay_inline_end, impl.view_count, false);
 	}
 
 	void Renderer::Impl::record_views(VkCommandBuffer commands, int first,

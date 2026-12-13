@@ -211,6 +211,7 @@ namespace labrador
 		// the loader needs a device before it can put anything in a table.
 		this->renderer_->set_resources(this->render_resources_.get());
 		add_white_texture(*this->renderer_, *this->render_resources_);
+		restore_render_targets(*this->renderer_, *this->render_resources_);
 
 		this->resource_loader_ = std::make_unique<ResourceLoader>(
 			this->render_resources_.get(), this->renderer_.get(),
@@ -734,6 +735,7 @@ namespace labrador
 		// The white texture first and whether or not a manifest was loaded,
 		// because the shell put it there and no manifest names it.
 		add_white_texture(*this->renderer_, *this->render_resources_);
+		restore_render_targets(*this->renderer_, *this->render_resources_);
 
 		if (this->content_loaded_)
 		{
