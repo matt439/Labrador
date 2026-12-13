@@ -34,8 +34,8 @@ real Win32 window's OS metadata. This neither changes the pacer nor identifies
 fractional refresh, VRR, achieved FPS or scan-out. Keep the machine file and
 operator's physical-display/mode/VRR record alongside these snapshots; matching
 endpoints do not prove that nothing changed between them. The presets
-are `x64-release-d3d12` and `x64-release-vulkan`, the pair SM-07's low-tier
-capture selects; `x64-release` (D3D11) and `x64-release-gl` take the same steps.
+are `x64-release` (D3D11) and `x64-release-vulkan`, the pair SM-07's low-tier
+capture selects; `x64-release-gl` takes the same steps.
 
 The block launches each run held to four cores, as PHILOSOPHY defines the low
 tier. The bench draws one view through a `Scene` with no thread pool, so the
@@ -87,7 +87,7 @@ $mask = [Int64][Math]::Pow(2, 4 * $threads) - 1
 $cpu | Format-List Name, NumberOfCores, NumberOfLogicalProcessors |
     Out-File -Encoding utf8 -Append $machine
 
-foreach ($preset in 'x64-release-d3d12', 'x64-release-vulkan') {
+foreach ($preset in 'x64-release', 'x64-release-vulkan') {
     cmake --preset $preset
     if ($LASTEXITCODE) { throw "$preset configure failed" }
     cmake --build --preset $preset --target LineSweeperFrameBench
@@ -95,7 +95,7 @@ foreach ($preset in 'x64-release-d3d12', 'x64-release-vulkan') {
 
     $exe = "out/build/$preset/bench/LineSweeperFrameBench.exe"
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLowerInvariant()
-    $backend = $preset -replace '^x64-release-', ''
+    $backend = if ($preset -eq 'x64-release') { 'd3d11' } else { $preset -replace '^x64-release-', '' }
     $run = "local-$commit-$backend-$repetition"
 
     # A child inherits its parent's affinity at creation, so the bench is held

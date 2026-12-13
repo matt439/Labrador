@@ -422,7 +422,11 @@ the table.
 gives its exact desktop commands. Its runs, and how to read them, are in
 [docs/performance/](docs/performance/); read
 [`2026-09-19-g6f-ratchet.md`](docs/performance/2026-09-19-g6f-ratchet.md)
-before any of their tables.
+before any of their tables. For a scoped `x64-release` desktop snapshot
+(Ryzen 9 9950X3D held to 4 cores, RTX 5080, D3D11: `LineSweeperFrameBench` CPU
+`update_ns` 0.163 ms p99 / `record_submit_ns` 0.535 ms p99; `LabradorBench`
+65,536 upright sprite quads in 471 us), see
+[2026-12-13 desktop benchmarks](docs/performance/2026-12-13-desktop-benchmarks.md).
 
 ## Status
 
