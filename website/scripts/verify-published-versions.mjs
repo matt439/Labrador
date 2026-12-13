@@ -2,10 +2,11 @@
 // and the network, so it is never part of npm test or of the host's build.
 // Before the site is built: the manifest may only grow by appending, each
 // appended release must be an immutable GitHub release whose assets are the
-// pinned bytes of its tag's snapshot and the release's starter ZIP, which Get
-// Started links for that release, and the live site's index must agree
-// with this manifest wherever both list a release. After the build (--dist):
-// each erratum this change appends must link to something that exists.
+// pinned bytes of its tag's snapshot, the release's starter ZIP (which Get
+// Started links) and optionally the prebuilt Windows samples ZIP, and the live
+// site's index must agree with this manifest wherever both list a release.
+// After the build (--dist): each erratum this change appends must link to
+// something that exists.
 import { execFileSync } from 'node:child_process';
 import { lstatSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +16,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parse } from 'parse5';
 import { FETCH_RETRIES, fetchArchive, pageList, retryDelayMs, stageRelease } from './assemble-versions.mjs';
 import {
-	EMPTY_MANIFEST, REPOSITORY_PATH, REPOSITORY_URL, checkAppendOnly, readManifest, starterAsset, validateManifest,
+	EMPTY_MANIFEST, REPOSITORY_PATH, REPOSITORY_URL, checkAppendOnly, readManifest, samplesAsset, starterAsset, validateManifest,
 } from './published-versions.mjs';
 import { verifySnapshotOutput } from './snapshot-output.mjs';
 import { FULL_COMMIT, describeError, gitEnvironment } from './snapshot-source.mjs';
@@ -136,10 +137,10 @@ async function readJson(response, url) {
 }
 
 /**
- * The GitHub release for entry must be published and immutable, and carry
- * exactly two assets: the pinned documentation asset and the release's
- * starter ZIP, which is uploaded but not pinned. The API request is retried
- * as the other network checks are.
+ * The GitHub release for entry must be published and immutable, and carry the
+ * pinned documentation asset, the release's starter ZIP (uploaded, not pinned)
+ * and optionally the prebuilt Windows samples ZIP (uploaded, not pinned), with
+ * no other assets. The API request is retried as the other network checks are.
  */
 export async function checkGitHubRelease(entry, { fetch = globalThis.fetch, token, sleep = delay } = {}) {
 	if (!token) throw new Error('expected GITHUB_TOKEN for the GitHub releases API, found none');
@@ -162,8 +163,14 @@ export async function checkGitHubRelease(entry, { fetch = globalThis.fetch, toke
 	const assets = Array.isArray(release.assets) ? release.assets : [];
 	const names = assets.map((asset) => asset?.name);
 	const starter = starterAsset(entry.tag);
-	if (assets.length !== 2 || !names.includes(entry.asset) || !names.includes(starter)) {
-		throw new Error(`expected exactly two assets, ${entry.asset} and ${starter}, found ${assets.length}: ${names.join(', ')}`);
+	const samples = samplesAsset(entry.tag);
+	const required = [entry.asset, starter];
+	const allowed = new Set([...required, samples]);
+	const uniqueNames = new Set(names);
+	const hasRequired = required.every((name) => uniqueNames.has(name));
+	const allAllowed = names.every((name) => allowed.has(name));
+	if (uniqueNames.size !== assets.length || !hasRequired || !allAllowed) {
+		throw new Error(`expected required assets ${entry.asset} and ${starter} (with optional ${samples}), found ${assets.length}: ${names.join(', ')}`);
 	}
 	const asset = assets.find((candidate) => candidate.name === entry.asset);
 	for (const [key, expected] of [['state', 'uploaded'], ['size', entry.bytes], ['digest', `sha256:${entry.sha256}`]]) {
@@ -174,6 +181,10 @@ export async function checkGitHubRelease(entry, { fetch = globalThis.fetch, toke
 	const zip = assets.find((candidate) => candidate.name === starter);
 	if (zip.state !== 'uploaded') {
 		throw new Error(`expected the starter ZIP's state to be "uploaded", found ${JSON.stringify(zip.state)}`);
+	}
+	const samplesZip = assets.find((candidate) => candidate.name === samples);
+	if (samplesZip && samplesZip.state !== 'uploaded') {
+		throw new Error(`expected the samples ZIP's state to be "uploaded", found ${JSON.stringify(samplesZip.state)}`);
 	}
 }
 

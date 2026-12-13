@@ -75,6 +75,14 @@ export function starterAsset(tag) {
 	return `labrador-starter-${tag}.zip`;
 }
 
+/**
+ * The optional prebuilt Windows x64 Release samples ZIP a release may carry:
+ * the name tools/package_windows_samples.py writes when packaged for a release.
+ */
+export function samplesAsset(tag) {
+	return `labrador-samples-windows-x64-${tag}.zip`;
+}
+
 function describe(value) {
 	return value === undefined ? 'nothing' : JSON.stringify(value);
 }
