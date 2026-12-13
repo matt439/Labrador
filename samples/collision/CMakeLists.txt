@@ -27,18 +27,23 @@ if(EMSCRIPTEN)
         "${CMAKE_CURRENT_SOURCE_DIR}/content/manifest.json"
         "${CMAKE_CURRENT_SOURCE_DIR}/../minimal/content/fonts/jetbrains_mono_bold_16.spritefont"
     )
-elseif(WIN32)
-    # The template's DPI awareness declaration (samples/minimal/dpi_aware.manifest).
-    add_executable(CollisionSample WIN32 main.cpp collision_state.cpp
-        "${CMAKE_CURRENT_SOURCE_DIR}/../minimal/dpi_aware.manifest")
-    target_link_libraries(CollisionSample PRIVATE CollisionExample labrador_settings shell32)
-    # The capture writes its PNG through WIC, which is Windows', and reads back
-    # a device, which the null renderer does not have.
-    if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
-        target_sources(CollisionSample PRIVATE
-            "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/linesweeper_capture/png_file.cpp")
-        target_compile_definitions(CollisionSample PRIVATE COLLISION_SAMPLE_CAPTURE)
-        target_link_libraries(CollisionSample PRIVATE windowscodecs)
+else()
+    if(WIN32)
+        # The template's DPI awareness declaration (samples/minimal/dpi_aware.manifest).
+        add_executable(CollisionSample WIN32 main.cpp collision_state.cpp
+            "${CMAKE_CURRENT_SOURCE_DIR}/../minimal/dpi_aware.manifest")
+        target_link_libraries(CollisionSample PRIVATE CollisionExample labrador_settings shell32)
+        # The capture writes its PNG through WIC, which is Windows', and reads back
+        # a device, which the null renderer does not have.
+        if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
+            target_sources(CollisionSample PRIVATE
+                "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/linesweeper_capture/png_file.cpp")
+            target_compile_definitions(CollisionSample PRIVATE COLLISION_SAMPLE_CAPTURE)
+            target_link_libraries(CollisionSample PRIVATE windowscodecs)
+        endif()
+    else()
+        add_executable(CollisionSample main.cpp collision_state.cpp)
+        target_link_libraries(CollisionSample PRIVATE CollisionExample labrador_settings)
     endif()
 
     # Reuse the minimal sample's font; the output is self-contained. The white

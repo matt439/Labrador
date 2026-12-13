@@ -5,7 +5,9 @@
 
 #include "engine/app/application.h"
 
+#if defined(_WIN32)
 #include <Windows.h>
+#endif
 
 #include <cstdio>
 #include <exception>
@@ -15,27 +17,44 @@
 using namespace components;
 using namespace labrador;
 
-int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
+namespace
 {
-	try
+	int run_gallery()
 	{
-		ApplicationOptions options;
-		options.window_class_name = L"ComponentsGalleryWindow";
-		options.window_title = L"Labrador - components";
-		options.view_capacity = 1;
-		options.max_threads = 1;
+		try
+		{
+			ApplicationOptions options;
+			options.window_class_name = L"ComponentsGalleryWindow";
+			options.window_title = L"Labrador - components";
+			options.view_capacity = 1;
+			options.max_threads = 1;
 
-		Application app(std::move(options));
-		app.initialize();
-		app.load_manifest("./manifest.json");
+			Application app(std::move(options));
+			app.initialize();
+			app.load_manifest("./manifest.json");
 
-		return app.run(std::make_unique<GalleryState>(&app));
-	}
-	catch (const std::exception& error)
-	{
-		std::fprintf(stderr, "ComponentsGallery: %s\n", error.what());
-		MessageBoxA(nullptr, error.what(), "ComponentsGallery failure",
-			MB_OK | MB_ICONERROR);
-		return 1;
+			return app.run(std::make_unique<GalleryState>(&app));
+		}
+		catch (const std::exception& error)
+		{
+			std::fprintf(stderr, "ComponentsGallery: %s\n", error.what());
+#if defined(_WIN32)
+			MessageBoxA(nullptr, error.what(), "ComponentsGallery failure",
+				MB_OK | MB_ICONERROR);
+#endif
+			return 1;
+		}
 	}
 }
+
+#if defined(_WIN32)
+int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPWSTR, _In_ int)
+{
+	return run_gallery();
+}
+#else
+int main()
+{
+	return run_gallery();
+}
+#endif

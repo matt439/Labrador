@@ -1,15 +1,16 @@
 #pragma once
 
+#if defined(_WIN32) && !defined(LABRADOR_WINDOW_SDL3)
 // Before <vulkan/vulkan.h>, because that header pulls in vulkan_win32.h only
-// when this is defined and the Win32 surface entry points come with it. It is
-// here rather than in engine/CMakeLists.txt so that this header is self-
-// contained: a file that includes it gets a working VkSurfaceKHR whatever the
-// build says.
+// when this is defined and the Win32 surface entry points come with it.
 #ifndef VK_USE_PLATFORM_WIN32_KHR
 #define VK_USE_PLATFORM_WIN32_KHR
 #endif
-
 #include <Windows.h>
+#endif
+
+#include "engine/math/vector2i.h"
+
 #include <vulkan/vulkan.h>
 
 #include <cstdint>
@@ -297,7 +298,7 @@ namespace labrador
 		DeviceResources& operator=(DeviceResources&&) = delete;
 
 		// Called when the shell hands its window over, before anything else.
-		void set_window(HWND window, int width, int height);
+		void set_window(void* window, int width, int height);
 
 		// Startup classifies unmet device requirements separately. Recovery
 		// leaves those failures under the existing runtime-error contract.
@@ -465,7 +466,7 @@ namespace labrador
 			return this->frames_[static_cast<size_t>(this->frame_index_)];
 		}
 
-		RECT output_size() const { return this->output_size_; }
+		Vector2I output_size() const { return this->output_size_; }
 
 		// WHAT LAYOUT THE COLOUR TARGET IS IN, TRACKED RATHER THAN ASSUMED, and
 		// it is the same member D3D12 keeps for the same reason: the one
@@ -601,7 +602,7 @@ namespace labrador
 
 		std::shared_ptr<VulkanDevice> owner_;
 
-		HWND window_ = nullptr;
+		void* window_ = nullptr;
 		VkSurfaceKHR surface_ = VK_NULL_HANDLE;
 
 		VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
@@ -665,7 +666,7 @@ namespace labrador
 		// this is how it knows to.
 		bool submitted_ = false;
 
-		RECT output_size_ = { 0, 0, 1, 1 };
+		Vector2I output_size_{ 1, 1 };
 
 		VulkanDeviceNotify* notify_ = nullptr;
 	};

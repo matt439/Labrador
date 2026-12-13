@@ -43,9 +43,14 @@ TEST_CASE("the executable directory is where this test binary is")
 	CHECK((directory.back() == '\\' || directory.back() == '/'));
 	CHECK(labrador::path_from_utf8(directory).is_absolute());
 
+#if defined(_WIN32)
 	// AppTests.exe is the executable, so it is in there.
 	CHECK(std::filesystem::exists(
 		labrador::path_from_utf8(directory) / "AppTests.exe"));
+#else
+	CHECK(std::filesystem::exists(
+		labrador::path_from_utf8(directory) / "AppTests"));
+#endif
 }
 #endif
 

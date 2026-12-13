@@ -87,15 +87,23 @@ function(labrador_add_game target_name)
     endif()
 
     set(native_extra_sources "")
-    if(NOT "${ARG_DPI_MANIFEST}" STREQUAL "")
+    if(WIN32 AND NOT "${ARG_DPI_MANIFEST}" STREQUAL "")
         list(APPEND native_extra_sources "${ARG_DPI_MANIFEST}")
     endif()
 
-    add_executable(${target_name} WIN32
-        "${ARG_NATIVE_MAIN}"
-        ${ARG_SOURCES}
-        ${native_extra_sources}
-    )
+    if(WIN32)
+        add_executable(${target_name} WIN32
+            "${ARG_NATIVE_MAIN}"
+            ${ARG_SOURCES}
+            ${native_extra_sources}
+        )
+    else()
+        add_executable(${target_name}
+            "${ARG_NATIVE_MAIN}"
+            ${ARG_SOURCES}
+            ${native_extra_sources}
+        )
+    endif()
     target_link_libraries(${target_name} PRIVATE
         LabradorEngine
         labrador_settings
@@ -129,10 +137,12 @@ function(labrador_add_game target_name)
             install(CODE [[message(FATAL_ERROR "Install the Release build.")]])
         endif()
         install(TARGETS ${target_name} RUNTIME DESTINATION .)
-        install(FILES $<TARGET_RUNTIME_DLLS:${target_name}> DESTINATION .)
-        set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
-        include(InstallRequiredSystemLibraries)
-        install(PROGRAMS ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS} DESTINATION .)
+        if(WIN32)
+            install(FILES $<TARGET_RUNTIME_DLLS:${target_name}> DESTINATION .)
+            set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
+            include(InstallRequiredSystemLibraries)
+            install(PROGRAMS ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS} DESTINATION .)
+        endif()
         if(NOT "${ARG_CONTENT_DIR}" STREQUAL "")
             get_filename_component(content_dir_abs "${ARG_CONTENT_DIR}" ABSOLUTE
                 BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")

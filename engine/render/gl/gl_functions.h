@@ -2,9 +2,20 @@
 
 #if defined(__EMSCRIPTEN__)
 #include <GLES3/gl3.h>
-#else
+#elif defined(_WIN32)
 #include <Windows.h>
 #include <GL/gl.h>
+#define LABRADOR_GL_APIENTRY APIENTRY
+#elif defined(__APPLE__)
+#ifndef GL_SILENCE_DEPRECATION
+#define GL_SILENCE_DEPRECATION
+#endif
+#include <OpenGL/gl3.h>
+#define LABRADOR_GL_APIENTRY
+#else
+#include <GL/gl.h>
+#include <cstddef>
+#define LABRADOR_GL_APIENTRY
 #endif
 
 // The parts of OpenGL this engine uses, and no more.
@@ -41,9 +52,9 @@
 
 namespace labrador
 {
-#if !defined(__EMSCRIPTEN__)
+#if !defined(__EMSCRIPTEN__) && !defined(__APPLE__)
 	// The types the post-1.1 signatures need. <GL/gl.h> has neither of them,
-	// because neither existed in 1.1. <GLES3/gl3.h> has both.
+	// because neither existed in 1.1. <GLES3/gl3.h> and <OpenGL/gl3.h> have both.
 	using GLchar = char;
 	using GLsizeiptr = ptrdiff_t;
 #endif
@@ -74,19 +85,19 @@ namespace labrador
 	const GLenum GL_COLOR_ATTACHMENT0_ = 0x8CE0;
 	const GLenum GL_FRAMEBUFFER_COMPLETE_ = 0x8CD5;
 
-#if !defined(__EMSCRIPTEN__)
+#if defined(_WIN32) && !defined(LABRADOR_WINDOW_SDL3)
 	// The context attributes wglCreateContextAttribsARB takes.
 	const int WGL_CONTEXT_MAJOR_VERSION_ARB_ = 0x2091;
 	const int WGL_CONTEXT_MINOR_VERSION_ARB_ = 0x2092;
 	const int WGL_CONTEXT_PROFILE_MASK_ARB_ = 0x9126;
 	const int WGL_CONTEXT_CORE_PROFILE_BIT_ARB_ = 0x00000001;
+#endif
 
+#if !defined(__EMSCRIPTEN__)
 	// The list, in one place, expanded three ways: declared here, defined in
-	// wgl_context.cpp, and loaded there with wglGetProcAddress. A browser
-	// build does not expand it at all, because <GLES3/gl3.h> declares these
-	// entry points and Emscripten links them. Adding an entry point means
-	// adding one line and nothing else, which is the whole reason for the
-	// macro.
+	// wgl_context.cpp or sdl_context.cpp, and loaded from the active desktop
+	// context. A browser build does not expand it at all, because
+	// <GLES3/gl3.h> declares these entry points and Emscripten links them.
 #define LABRADOR_GL_FUNCTIONS(X)                                              \
 	X(void, glGenBuffers, (GLsizei n, GLuint* buffers))                        \
 	X(void, glBindBuffer, (GLenum target, GLuint buffer))                      \
@@ -140,7 +151,7 @@ namespace labrador
 	X(const GLubyte*, glGetStringi, (GLenum name, GLuint index))
 
 #define LABRADOR_GL_DECLARE(result, name, parameters)                         \
-	extern result (APIENTRY* name) parameters;
+	extern result (LABRADOR_GL_APIENTRY* name) parameters;
 	LABRADOR_GL_FUNCTIONS(LABRADOR_GL_DECLARE)
 #undef LABRADOR_GL_DECLARE
 
@@ -170,11 +181,13 @@ namespace labrador
 	// a null pointer.
 	void load_gl_functions();
 
+#if defined(_WIN32) && !defined(LABRADOR_WINDOW_SDL3)
 	// Requires this device context's GL context to be current. Requests an
 	// interval in video frames and returns the driver's stored interval.
 	// WGL_EXT_swap_control is required; absence and setter failure throw.
 	// This is API state, not proof of when a compositor displays a frame.
 	int configure_swap_interval(HDC device_context, int interval);
+#endif
 
 	// Whether the current context advertises `extension`, by its registry name
 	// - "GL_EXT_texture_compression_s3tc" and so on. WGL only: a

@@ -8,10 +8,11 @@
 #include "engine/audio/wav_file.h"
 #include "samples/audio/sound_board.h"
 
-#include <Windows.h>
+#include <chrono>
 #include <cstdio>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
 
 using namespace labrador;
@@ -36,7 +37,7 @@ namespace audio
 			for (int elapsed = 0; elapsed < milliseconds; elapsed += 10)
 			{
 				device.update();
-				Sleep(10);
+				std::this_thread::sleep_for(std::chrono::milliseconds(10));
 			}
 		}
 

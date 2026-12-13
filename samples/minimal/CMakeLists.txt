@@ -72,13 +72,20 @@ if(EMSCRIPTEN)
     return()
 endif()
 
-# dpi_aware.manifest declares per-monitor DPI awareness, so Windows does not
-# stretch the frame on a scaled display; the file says what that means.
-add_executable(MinimalSample WIN32
-    main.cpp
-    ${minimal_sources}
-    dpi_aware.manifest
-)
+if(WIN32)
+    # dpi_aware.manifest declares per-monitor DPI awareness, so Windows does not
+    # stretch the frame on a scaled display; the file says what that means.
+    add_executable(MinimalSample WIN32
+        main.cpp
+        ${minimal_sources}
+        dpi_aware.manifest
+    )
+else()
+    add_executable(MinimalSample
+        main.cpp
+        ${minimal_sources}
+    )
+endif()
 
 option(LABRADOR_SAMPLE_PROCESS_OBSERVATIONS
     "Report native process observations after MinimalSample --smoke-test" OFF)
@@ -93,7 +100,7 @@ target_link_libraries(MinimalSample PRIVATE
     labrador_settings
 )
 
-if(NOT "${GAME_ICON_FILE}" STREQUAL "")
+if(WIN32 AND NOT "${GAME_ICON_FILE}" STREQUAL "")
     if(GAME_ICON_FILE MATCHES ";")
         message(FATAL_ERROR "GAME_ICON_FILE cannot contain a semicolon: ${GAME_ICON_FILE}")
     endif()
@@ -155,34 +162,36 @@ add_custom_command(TARGET sample_content POST_BUILD
 )
 add_dependencies(MinimalSample sample_content)
 
-# The release folder a player gets, from the x64-release build:
-#   cmake --install out/build/x64-release --prefix <folder>
-# The program, the DLLs it loads, its content and the notices of what it
-# carries. A debug build loads the debug runtime, which may not be given away.
-if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
-    install(CODE [[message(FATAL_ERROR "Install the x64-release build.")]])
+if(WIN32)
+    # The release folder a player gets, from the x64-release build:
+    #   cmake --install out/build/x64-release --prefix <folder>
+    # The program, the DLLs it loads, its content and the notices of what it
+    # carries. A debug build loads the debug runtime, which may not be given away.
+    if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+        install(CODE [[message(FATAL_ERROR "Install the x64-release build.")]])
+    endif()
+    install(TARGETS MinimalSample RUNTIME DESTINATION .)
+    # SDL3, which vcpkg built as a DLL.
+    install(FILES $<TARGET_RUNTIME_DLLS:MinimalSample> DESTINATION .)
+    # The MSVC runtime, copied beside the program from Visual Studio's redist
+    # folder, so a player needs no installer: CMake's list of its DLLs, which
+    # leaves out vcruntime140_threads.dll and vccorlib140.dll.
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
+    include(InstallRequiredSystemLibraries)
+    install(PROGRAMS ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS} DESTINATION .)
+    install(FILES content/manifest.json DESTINATION .)
+    install(DIRECTORY content/fonts DESTINATION .)
+    # The licences of what the program carries: the engine, the libraries
+    # compiled into it and the DLLs beside it. The font's is fonts/OFL.txt.
+    get_target_property(labrador_engine_dir LabradorEngine SOURCE_DIR)
+    set(vcpkg_share "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share")
+    install(FILES "${labrador_engine_dir}/../LICENSE"
+        DESTINATION notices RENAME Labrador.txt)
+    # NOTICE: the code in the engine that is not Labrador's to license.
+    install(FILES "${labrador_engine_dir}/../NOTICE"
+        DESTINATION notices RENAME Labrador-NOTICE.txt)
+    install(FILES "${labrador_engine_dir}/../external/rapidjson/license.txt"
+        DESTINATION notices RENAME rapidjson.txt)
+    install(FILES "${vcpkg_share}/sdl3/copyright"
+        DESTINATION notices RENAME SDL3.txt)
 endif()
-install(TARGETS MinimalSample RUNTIME DESTINATION .)
-# SDL3, which vcpkg built as a DLL.
-install(FILES $<TARGET_RUNTIME_DLLS:MinimalSample> DESTINATION .)
-# The MSVC runtime, copied beside the program from Visual Studio's redist
-# folder, so a player needs no installer: CMake's list of its DLLs, which
-# leaves out vcruntime140_threads.dll and vccorlib140.dll.
-set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
-include(InstallRequiredSystemLibraries)
-install(PROGRAMS ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS} DESTINATION .)
-install(FILES content/manifest.json DESTINATION .)
-install(DIRECTORY content/fonts DESTINATION .)
-# The licences of what the program carries: the engine, the libraries
-# compiled into it and the DLLs beside it. The font's is fonts/OFL.txt.
-get_target_property(labrador_engine_dir LabradorEngine SOURCE_DIR)
-set(vcpkg_share "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share")
-install(FILES "${labrador_engine_dir}/../LICENSE"
-    DESTINATION notices RENAME Labrador.txt)
-# NOTICE: the code in the engine that is not Labrador's to license.
-install(FILES "${labrador_engine_dir}/../NOTICE"
-    DESTINATION notices RENAME Labrador-NOTICE.txt)
-install(FILES "${labrador_engine_dir}/../external/rapidjson/license.txt"
-    DESTINATION notices RENAME rapidjson.txt)
-install(FILES "${vcpkg_share}/sdl3/copyright"
-    DESTINATION notices RENAME SDL3.txt)

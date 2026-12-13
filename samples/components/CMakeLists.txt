@@ -37,11 +37,16 @@ if(EMSCRIPTEN)
         ${components_texture_files}
         "${CMAKE_CURRENT_SOURCE_DIR}/../minimal/content/fonts/jetbrains_mono_bold_16.spritefont"
     )
-elseif(WIN32)
-    # The template's DPI awareness declaration (samples/minimal/dpi_aware.manifest).
-    add_executable(ComponentsGallery WIN32 main.cpp gallery_state.cpp gallery_text.cpp gallery_binding.cpp
-        touch_demo_state.cpp
-        "${CMAKE_CURRENT_SOURCE_DIR}/../minimal/dpi_aware.manifest")
+else()
+    if(WIN32)
+        # The template's DPI awareness declaration (samples/minimal/dpi_aware.manifest).
+        add_executable(ComponentsGallery WIN32 main.cpp gallery_state.cpp gallery_text.cpp gallery_binding.cpp
+            touch_demo_state.cpp
+            "${CMAKE_CURRENT_SOURCE_DIR}/../minimal/dpi_aware.manifest")
+    else()
+        add_executable(ComponentsGallery main.cpp gallery_state.cpp gallery_text.cpp gallery_binding.cpp
+            touch_demo_state.cpp)
+    endif()
     target_link_libraries(ComponentsGallery PRIVATE ComponentsExample labrador_settings)
 
     # Reuse the minimal sample's font. The white texel the bars are drawn from
