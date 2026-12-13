@@ -9,6 +9,11 @@ namespace labrador
 {
 	namespace
 	{
+#if defined(_MSC_VER)
+		// Prevent MSVC /LTCG from folding literal nullptr test calls across
+		// the delegating Sprite constructor and emitting C4702.
+		__declspec(noinline)
+#endif
 		RenderResources* require_resources(RenderResources* render_resources)
 		{
 			if (render_resources == nullptr)
