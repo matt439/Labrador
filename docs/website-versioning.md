@@ -308,10 +308,12 @@ or zero base, or one that does not resolve in the checkout, falls back to
 no manifest counts as empty. The change must be append-only. For each
 appended release, the GitHub release for its tag, read from the releases API
 with the retries described below for the live index, must be published, not a
-prerelease and immutable, with exactly two uploaded assets: one of the
+prerelease and immutable, carrying the required uploaded assets — one of the
 entry's asset name whose size and SHA-256 digest match the entry, and the
 release's starter ZIP, `labrador-starter-vX.Y.Z.zip`, whose bytes are not
-pinned because Get Started links it rather than the site serving it; origin's annotated tag must peel to
+pinned because Get Started links it rather than the site serving it — plus
+optionally the uploaded prebuilt Windows samples ZIP,
+`labrador-samples-windows-x64-vX.Y.Z.zip`, and no other assets; origin's annotated tag must peel to
 the entry's commit; and the asset is downloaded and staged through the same
 reader, extraction and output check as assembly. Finally, it reads the live
 `https://labradorengine.com/versions/index.json`, retrying network errors,

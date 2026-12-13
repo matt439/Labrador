@@ -187,11 +187,21 @@ test('an edited or removed base entry fails', async (t) => {
 	await assert.rejects(verifyPublishedVersions(options(fixture, { fetch: site().fetch })), /releases: expected at least the 1 published item/);
 });
 
-test('a GitHub release that is not exactly the pinned immutable asset and its starter ZIP is refused', async (t) => {
+test('a GitHub release carrying the optional prebuilt Windows samples ZIP is accepted', async (t) => {
+	const fixture = checkout(t);
+	const { entry, archives } = await published(t, fixture);
+	write(fixture.website, 'published-versions.json', manifest([entry]));
+	const samples = { name: `labrador-samples-windows-x64-${entry.tag}.zip`, state: 'uploaded', size: 12_000_000, digest: `sha256:${'2'.repeat(64)}` };
+	const { fetch } = site({ releases: { 'v0.3.0': githubRelease(entry, (release) => ({ ...release, assets: [...release.assets, samples] })) }, archives });
+	assert.deepEqual((await verifyPublishedVersions(options(fixture, { fetch }))).appended, ['v0.3.0']);
+});
+
+test('a GitHub release that is not the pinned immutable asset, its starter ZIP and optional samples ZIP is refused', async (t) => {
 	const fixture = checkout(t);
 	const { entry, archives } = await published(t, fixture);
 	write(fixture.website, 'published-versions.json', manifest([entry]));
 	const extra = { name: 'notes.txt', state: 'uploaded', size: 1, digest: `sha256:${'0'.repeat(64)}` };
+	const samples = { name: `labrador-samples-windows-x64-${entry.tag}.zip`, state: 'uploaded', size: 12_000_000, digest: `sha256:${'2'.repeat(64)}` };
 	for (const [change, expected] of [
 		[(release) => ({ ...release, draft: true }), /v0\.3\.0: GitHub release: expected the release's draft to be false, found true/],
 		[(release) => ({ ...release, prerelease: true }), /expected the release's prerelease to be false, found true/],
@@ -199,11 +209,14 @@ test('a GitHub release that is not exactly the pinned immutable asset and its st
 		[({ immutable, ...release }) => release, /expected the release's immutable to be true, found undefined/],
 		[(release) => ({ ...release, assets: [{ ...release.assets[0], digest: `sha256:${'f'.repeat(64)}` }, release.assets[1]] }), /expected the asset's digest to be "sha256:[0-9a-f]{64}", found "sha256:f{64}"/],
 		[(release) => ({ ...release, assets: [{ ...release.assets[0], size: entry.bytes + 1 }, release.assets[1]] }), new RegExp(`expected the asset's size to be ${entry.bytes}, found ${entry.bytes + 1}`)],
-		[(release) => ({ ...release, assets: [...release.assets, extra] }), /expected exactly two assets, labrador-docs-v0\.3\.0\.tar\.gz and labrador-starter-v0\.3\.0\.zip, found 3: labrador-docs-v0\.3\.0\.tar\.gz, labrador-starter-v0\.3\.0\.zip, notes\.txt/],
-		[(release) => ({ ...release, assets: [release.assets[0]] }), /expected exactly two assets, labrador-docs-v0\.3\.0\.tar\.gz and labrador-starter-v0\.3\.0\.zip, found 1: labrador-docs-v0\.3\.0\.tar\.gz$/],
+		[(release) => ({ ...release, assets: [...release.assets, extra] }), /expected required assets labrador-docs-v0\.3\.0\.tar\.gz and labrador-starter-v0\.3\.0\.zip \(with optional labrador-samples-windows-x64-v0\.3\.0\.zip\), found 3: labrador-docs-v0\.3\.0\.tar\.gz, labrador-starter-v0\.3\.0\.zip, notes\.txt/],
+		[(release) => ({ ...release, assets: [release.assets[0]] }), /expected required assets labrador-docs-v0\.3\.0\.tar\.gz and labrador-starter-v0\.3\.0\.zip \(with optional labrador-samples-windows-x64-v0\.3\.0\.zip\), found 1: labrador-docs-v0\.3\.0\.tar\.gz$/],
 		[(release) => ({ ...release, assets: [{ ...release.assets[0], name: 'other.tar.gz' }, release.assets[1]] }), /found 2: other\.tar\.gz, labrador-starter-v0\.3\.0\.zip$/],
 		[(release) => ({ ...release, assets: [release.assets[0], { ...release.assets[1], name: 'labrador-starter-v0.2.0.zip' }] }), /found 2: labrador-docs-v0\.3\.0\.tar\.gz, labrador-starter-v0\.2\.0\.zip$/],
 		[(release) => ({ ...release, assets: [release.assets[0], extra] }), /found 2: labrador-docs-v0\.3\.0\.tar\.gz, notes\.txt$/],
+		[(release) => ({ ...release, assets: [...release.assets, { ...samples, name: 'labrador-samples-windows-x64-v0.2.0.zip' }] }), /found 3: labrador-docs-v0\.3\.0\.tar\.gz, labrador-starter-v0\.3\.0\.zip, labrador-samples-windows-x64-v0\.2\.0\.zip$/],
+		[(release) => ({ ...release, assets: [...release.assets, release.assets[1]] }), /found 3: labrador-docs-v0\.3\.0\.tar\.gz, labrador-starter-v0\.3\.0\.zip, labrador-starter-v0\.3\.0\.zip$/],
+		[(release) => ({ ...release, assets: [...release.assets, { ...samples, state: 'open' }] }), /expected the samples ZIP's state to be "uploaded", found "open"/],
 		[(release) => ({ ...release, assets: [release.assets[0], { ...release.assets[1], state: 'open' }] }), /expected the starter ZIP's state to be "uploaded", found "open"/],
 		[(release) => ({ ...release, assets: [release.assets[1], { ...release.assets[0], state: 'open' }] }), /expected the asset's state to be "uploaded", found "open"/],
 	]) {
