@@ -5,14 +5,21 @@
 #include "engine/render/texture_data.h"
 
 // The GL a test may call directly, which is the context's own header: GLES 3.0
-// in a browser and the Windows SDK's 1.1 on the desktop, where it needs
-// <Windows.h> first - the same choice gl/gl_functions.h makes for the
+// in a browser, <Windows.h> + <gl/GL.h> on Windows, <OpenGL/gl3.h> on macOS,
+// and <GL/gl.h> on Linux - the same choice gl/gl_functions.h makes for the
 // backend.
 #if defined(__EMSCRIPTEN__)
 #include <GLES3/gl3.h>
-#else
+#elif defined(_WIN32)
 #include <Windows.h>
 #include <gl/GL.h>
+#elif defined(__APPLE__)
+#ifndef GL_SILENCE_DEPRECATION
+#define GL_SILENCE_DEPRECATION
+#endif
+#include <OpenGL/gl3.h>
+#else
+#include <GL/gl.h>
 #endif
 
 #include <stdexcept>
