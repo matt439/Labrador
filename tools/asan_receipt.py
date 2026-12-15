@@ -11,13 +11,34 @@ import subprocess
 import sys
 
 
+def _is_resource_script(entry: dict) -> bool:
+    if Path(entry["file"]).suffix.lower() != ".rc":
+        return False
+    command = entry["command"]
+    if not re.search(r'(?:^|[\s"/\\])rc(?:\.exe)?(?=["\s]|$)', command, re.IGNORECASE):
+        return False
+    if "output" in entry and not str(entry["output"]).lower().endswith(".res"):
+        return False
+    if not re.search(r'(?:^|\s)/fo\s*"?[^"]+\.res"?(?=\s|$)', command, re.IGNORECASE):
+        return False
+    if re.search(r'(?:^|\s)/Fo\s*"?[^"]+\.obj"?(?=\s|$)', command, re.IGNORECASE):
+        return False
+    return True
+
+
 def instrumentation(commands: list[dict], directives: str, imports: str, dependency_imports: str) -> dict:
-    if not commands:
-        raise ValueError("compile_commands.json contains no translation units")
+    translation_units = 0
+    resource_scripts = 0
     for entry in commands:
+        if _is_resource_script(entry):
+            resource_scripts += 1
+            continue
         command = entry["command"]
         if "/fsanitize=address" not in command or re.search(r"/RTC|_DISABLE_\w*ANNOTATION", command):
             raise ValueError(f"inconsistent sanitizer flags: {entry['file']}")
+        translation_units += 1
+    if translation_units == 0:
+        raise ValueError("compile_commands.json contains no translation units")
     for container in ("string", "vector", "optional"):
         if f"annotate_{container}=1" not in directives or f"annotate_{container}=0" in directives:
             raise ValueError(f"lodepng lacks consistent {container} annotations")
@@ -29,7 +50,8 @@ def instrumentation(commands: list[dict], directives: str, imports: str, depende
     dependency_runtime = re.search(r"clang_rt\.asan(?:_dbg)?_dynamic-x86_64\.dll", dependency_imports, re.IGNORECASE)
     if dependency_runtime is None:
         raise ValueError("SDL3 imports no x64 ASan runtime")
-    return {"translation_units": len(commands), "compile_sanitizer": "/fsanitize=address",
+    return {"translation_units": translation_units, "resource_scripts": resource_scripts,
+            "compile_sanitizer": "/fsanitize=address",
             "lodepng_annotations": {name: 1 for name in ("string", "vector", "optional")},
             "audio_test_runtime": runtime.group(0), "sdl3_runtime": dependency_runtime.group(0)}
 

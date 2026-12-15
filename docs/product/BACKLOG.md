@@ -1447,7 +1447,7 @@ No new removal API or stale-handle guarantee is implied.
 - [x] **[OCA-115](#oca-115)** Could · S · The Outside Adopter: Read the selected device's texture limit and understand an oversized-texture refusal
 - [x] **[SM-87](#sm-87)** Could · S · The Sole Owner-Maintainer: Read defined native memory and first-frame measurements without a hard gate
 - [x] **[SM-88](#sm-88)** Could · S · The Sole Owner-Maintainer: Request a read-only report of CI failures by step, ref and attempt
-- [ ] **[SM-89](#sm-89)** Could · M · The Sole Owner-Maintainer: Exercise five extra configurations weekly as non-required checks — after SM-81
+- [x] **[SM-89](#sm-89)** Could · M · The Sole Owner-Maintainer: Exercise five extra configurations weekly as non-required checks — after SM-81
 - [x] **[SM-90](#sm-90)** Should · XS · The Sole Owner-Maintainer: Invoke a small aggregate traffic/download snapshot when cutting a release
 - [x] **[SM-91](#sm-91)** Could · M · The Sole Owner-Maintainer: Compare a release rebuild with its recorded digests without publishing or replacing assets
 
@@ -3387,6 +3387,13 @@ GitHub reported zero runs. SM-89 remains open until the first five hosted
 results and their cost evidence are retained in the
 [qualification record](../verification-weekly.md).
 
+**Closed, 2026-12-15:** hosted scheduled runs qualified all five pre-`v0.5.0`
+configurations on 2026-11-30 and 2026-12-07 (`46347201637`, `47742434020`) and
+all four current post-`v0.5.0` configurations (119/119 CTest entries) in
+[run 49205954310](https://github.com/matt439/Labrador/actions/runs/49205954310)
+on 2026-12-14. Per-job results, software-device evidence, cache states and step
+timings are recorded in [verification-weekly.md](../verification-weekly.md#hosted-qualification-2026-12-15).
+
 <a id="sm-90"></a>
 ### SM-90. Invoke an aggregate counter snapshot when cutting a release
 
@@ -3554,9 +3561,10 @@ repair (`7d8d1272`). Both are integrated. The local website gate passed its
 lockfile audit reported zero advisories. The [Action record](../action-runtime-updates.md)
 holds the pinned revisions. The [hosted qualification](../action-runtime-updates.md#hosted-qualification-2026-11-20)
 records the passing required build and website workflows, cache restore and
-save, artifact handoffs and master watch. Retain hosted results for the
-weekly and sanitizer workflows and the optional starter browser recipe before
-closing this story.
+save, artifact handoffs and master watch. On 2026-12-15 the weekly workflow's
+passing run (`49205954310`) was added to that record; retain a passing hosted
+sanitizer run (after the `.rc` receipt fix lands) and the optional starter
+browser recipe before closing this story.
 
 <a id="sm-93"></a>
 ### SM-93. Exercise cross-origin iframe embedding as a regression

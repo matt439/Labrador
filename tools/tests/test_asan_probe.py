@@ -69,6 +69,42 @@ class InstrumentationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SDL3"):
             receipt.instrumentation(commands, directives, imports, "ucrtbased.dll")
 
+    def test_accepts_verified_windows_resource_scripts_and_rejects_disguised_or_rc_only(self):
+        cpp = {"file": "engine.cpp", "command": "cl /fsanitize=address /fp:precise"}
+        directives = "/InferAsanLibs annotate_string=1 annotate_vector=1 annotate_optional=1"
+        imports = "clang_rt.asan_dbg_dynamic-x86_64.dll"
+        cmcldeps_rc = {
+            "file": "D:/a/Labrador/Labrador/tests/app/window_icon_fixture.rc",
+            "output": "tests\\app\\CMakeFiles\\AppTests.dir\\window_icon_fixture.rc.res",
+            "command": (
+                'C:/PROGRA~1/CMake/bin/cmcldeps.exe RC '
+                'D:/a/Labrador/Labrador/tests/app/window_icon_fixture.rc '
+                'tests\\app\\CMakeFiles\\AppTests.dir\\window_icon_fixture.rc.res.d '
+                'tests\\app\\CMakeFiles\\AppTests.dir\\window_icon_fixture.rc.res '
+                '"Note: including file: " '
+                '"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe" '
+                'C:\\PROGRA~2\\WI3CF2~1\\10\\bin\\100261~1.0\\x64\\rc.exe '
+                '-DWIN32 -D_DEBUG /fo tests\\app\\CMakeFiles\\AppTests.dir\\window_icon_fixture.rc.res '
+                'D:\\a\\Labrador\\Labrador\\tests\\app\\window_icon_fixture.rc'
+            ),
+        }
+        direct_rc = {"file": "icon.rc", "command": "rc.exe -DWIN32 /fo icon.res icon.rc"}
+        for rc_entry in (cmcldeps_rc, direct_rc):
+            with self.subTest(rc_entry=rc_entry["file"]):
+                result = receipt.instrumentation([cpp, rc_entry], directives, imports, imports)
+                self.assertEqual(result["translation_units"], 1)
+                self.assertEqual(result["resource_scripts"], 1)
+        with self.assertRaisesRegex(ValueError, "no translation units"):
+            receipt.instrumentation([cmcldeps_rc], directives, imports, imports)
+        for bad in (
+            {"file": "icon.rc", "command": "cl.exe /c /Foicon.obj icon.rc"},
+            {"file": "icon.rc", "output": "icon.obj", "command": "rc.exe /fo icon.res icon.rc"},
+            {"file": "icon.rc", "command": "rc.exe -DWIN32 icon.rc"},
+            {"file": "helper.c", "command": "cl.exe /c /Fohelper.obj helper.c"},
+        ):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "inconsistent sanitizer flags"):
+                receipt.instrumentation([cpp, bad], directives, imports, imports)
+
 
 class ConfigurationTests(unittest.TestCase):
     root = Path(__file__).resolve().parents[2]

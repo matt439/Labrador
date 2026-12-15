@@ -144,3 +144,16 @@ hosted runs when checked. The [optional starter browser recipe](product/BACKLOG.
 still needs a hosted run of the copied workflow. The required wasm consumer
 job tests the assembled consumer and its page. The optional recipe has its
 own trigger, build and artifact steps.
+
+**Update, 2026-12-15.** The published [weekly workflow](verification-weekly.md#hosted-qualification-2026-12-15)
+passed on the reviewed Action pins (Actions Runner `2.338.2`, `actions/checkout`
+7.0.1, `actions/cache` 6.1.0, `actions/upload-artifact` 7.0.2) in
+[run 49205954310](https://github.com/matt439/Labrador/actions/runs/49205954310)
+on 2026-12-14, with vcpkg/downloads/Emscripten/ccache restores, ccache save and
+all four artifact uploads succeeding. The published
+[sanitizer workflow](verification-asan.md#scheduled-execution) executed on the
+same pins across four scheduled runs (`45108324197`–`49208572621`) but stopped
+at `asan_receipt.py` on `tests/app/window_icon_fixture.rc` before CTest or
+artifact upload; full hosted sanitizer qualification awaits the first passing
+run after the `.rc` receipt fix merges. The optional starter browser recipe
+still awaits a hosted run of the copied workflow.

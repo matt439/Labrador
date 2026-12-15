@@ -1,7 +1,7 @@
 # Native-null AddressSanitizer qualification
 
 SM-82's opt-in maintainer configuration is `x64-debug-null-asan`: MSVC Debug,
-null rendering and null audio, with the ordinary native XInput backend.
+null rendering and null audio, with the ordinary native SDL3 input backend.
 It does not change consumer or ordinary native/browser build defaults.
 
 ## Run it
@@ -17,12 +17,11 @@ ctest --preset x64-debug-null-asan --parallel 1 --output-on-failure --no-tests=e
 ```
 
 The preset uses an isolated `x64-windows-asan` overlay triplet. It rebuilds
-lodepng's static objects and the source-built DirectXTK DLL with
-`/fsanitize=address`; native null still calls DirectXTK for XInput. Doctest and
-vendored rapidjson are headers compiled in instrumented translation units.
-XAudio2's redistributable and Windows runtime/system DLLs are prebuilt platform
-edges; their internals are not instrumented here, and null audio uses no
-XAudio2 voice or endpoint.
+lodepng's static objects and the source-built SDL3 DLL with
+`/fsanitize=address`; native null still calls SDL3 for gamepads. Doctest,
+stb and vendored rapidjson are headers compiled in instrumented translation
+units. Windows runtime/system DLLs are prebuilt platform edges; their internals
+are not instrumented here, and null audio uses no SDL3 audio endpoint.
 
 The repository's engine/tests retain `/W4 /WX /permissive- /sdl /fp:precise`,
 Debug information and the DLL Debug CRT. The isolated preset removes `/RTC1`
@@ -35,8 +34,10 @@ explain these constraints.
 
 `asan_receipt.py` refuses a translation unit without the instrumentation flag,
 an annotation opt-out, `/RTC`, missing lodepng annotation directives, or a
-missing ASan import in AudioTests or DirectXTK. It prints the translation-unit
-count and actual dependency hashes. `AsanDetectionTests` requires a safe
+missing ASan import in AudioTests or SDL3. It skips verified Windows `.rc`
+resource-compiler entries (`rc.exe` -> `.res`) while still requiring at least
+one instrumented C/C++ translation unit. It prints the translation-unit count,
+resource-script count and actual dependency hashes. `AsanDetectionTests` requires a safe
 subprocess to exit zero and two deliberately invalid subprocesses to exit
 nonzero with the exact heap-buffer-overflow and container-overflow reports.
 The latter accesses a vector's unused capacity through `data()`, so Debug
@@ -160,6 +161,30 @@ listed the sanitizer workflow as active on `master` at `f7b717c4` and
 reported zero runs. Inspect the first hosted result for the 24-entry inventory
 and instrumentation and detection probes on the runner.
 [Sanitizer runs](https://github.com/matt439/Labrador/actions/workflows/sanitizers.yml)
+
+**2026-12-15 receipt fix and local qualification.** The first four scheduled
+runs (`45108324197` on 2026-11-23, `46349567089` on 2026-11-30, `47745114684`
+on 2026-12-07 and `49208572621` on 2026-12-14) built all targets and matched
+the 24-entry inventory, then stopped at `asan_receipt: inconsistent sanitizer
+flags: .../tests/app/window_icon_fixture.rc` because Ninja exports Windows
+`rc.exe` resource compilations into `compile_commands.json`. After teaching
+`tools/asan_receipt.py` to skip verified `.rc` (`rc.exe` -> `.res`) entries
+while still requiring instrumented C/C++ translation units, a local
+`x64-debug-null-asan` qualification on Visual Studio 2026 Community v18.9.2
+(`cl` 19.51.36256 / toolset `14.51.36231`) passed:
+
+- Exact inventory: **24/24** registered and **24/24** CTest entries passed in
+  30.21 seconds (including `AsanDetectionTests`).
+- Instrumentation receipt: **414** instrumented translation units, **1** `.rc`
+  resource script (`tests/app/window_icon_fixture.rc`), `lodepng` annotations
+  (`string=1`, `vector=1`, `optional=1`), `AudioTests` and `SDL3.dll` both
+  importing `clang_rt.asan_dynamic-x86_64.dll`; `lodepng.lib` SHA-256
+  `8ff6dabd1a9100aee438fb7653b099e724282b0eec39c2f16c0dd0854ed647fd`, `SDL3.dll`
+  SHA-256 `1eb1c0a60059575743ffd3014a1d59871d088932d671debac36f19801e116b70`.
+
+Hosted qualification of `.github/workflows/sanitizers.yml` still awaits the
+first passing scheduled or manually dispatched run after this fix merges to
+`master`.
 
 ## Combined-source qualification, 2026-11-17
 

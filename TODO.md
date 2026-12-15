@@ -4,19 +4,18 @@ An index of open work, one row per item; each row points to the document that ow
 
 ## NOW
 
-Phases 0–5 of the
+`v0.5.0` shipped on 2026-12-13 with Phases 0–5 of the
 [2026-12-13 Adoption & Expansion Roadmap](docs/product/BACKLOG.md#decisions-only-the-owner-can-make)
-(C1–C4) are implemented and locally verified on the active work branch:
-archive tag `archive/reviews-2026`, persona/doc/README/starter/DX upgrades,
-SDL3 desktop window/input/audio + Linux/macOS CI + D3D12 removal, baseline 2D
-mechanisms (JSON writer & save dir, scissor clip rects, filled triangles/polygons,
-game-owned offscreen render targets, load-time TrueType font baking, streamed
-Ogg Vorbis music), `FetchContent` verification, prebuilt Windows Release samples
-packager, and scoped desktop benchmarks.
+(C1–C4): starter ZIP, prebuilt Windows Release samples ZIP, immutable
+documentation snapshot, and the `matt439/labrador-starter-template` template
+repository ([v0.5.0 qualification](docs/verification/releases/v0.5.0.md)).
 
-What remains open is the optional standalone Template Repository, cutting the
-next release tag, and the hosted, Simulator, and attended hardware checks below
-in [BACKLOG order](docs/product/BACKLOG.md#later).
+No `OPEN` or `DECISION` rows remain in this index. What remains open are the
+`WAITING` hosted and deploy checks (`SM-92`, `WEB#12`), the `BLOCKED`
+owner-attended hardware, Simulator and access sessions below in
+[BACKLOG order](docs/product/BACKLOG.md#later), and external post-release
+follow-ups (ColourWars `v0.5.0` pin bump per `SM-36`, hosted demo redeploy and
+public launch).
 
 ## November 16 Later batches
 
@@ -30,8 +29,7 @@ identifies what shipped.
 | id | status | pri | size | item |
 |---|---|---|---|---|
 | `OCA-108` | BLOCKED | should | L | Qualify a bought platform pad backend with a real non-Xbox pad once one is available. [Scope](docs/product/BACKLOG.md#oca-108). |
-| `SM-89` | WAITING | could | M | Retain the first hosted results for all four configurations of the published weekly workflow. [Qualification](docs/verification-weekly.md). |
-| `SM-92` | WAITING | should | M | Retain hosted execution on the reviewed Action pins for the weekly and sanitizer workflows and the optional starter browser recipe. [Qualification](docs/action-runtime-updates.md#hosted-qualification-2026-11-20). |
+| `SM-92` | WAITING | should | M | Weekly workflow qualified 2026-12-14 on reviewed pins; retain hosted runs for the sanitizer workflow (after the .rc fix merges) and optional starter browser recipe. [Qualification](docs/action-runtime-updates.md#hosted-qualification-2026-11-20). |
 | `OCA-119` | BLOCKED | could | S | Record actual Escape behaviour from a trusted key in a headed browser. [Attempt](docs/port/2026-11-17-browser-escape-attempt.md). [Scope](docs/product/BACKLOG.md#oca-119). |
 | `SM-97` | BLOCKED | could | M | Run the integrated pilot on a Mac with Xcode, safaridriver and an available iPhone Simulator. [Pilot](docs/port/ios-simulator-pilot.md). |
 
@@ -176,14 +174,6 @@ The [first-run findings](docs/review/2026-11-10-first-run/FINDINGS.md) identify 
 | `REV#113` | BLOCKED | could | S | Compare default cmd, vcpkg and compiler output with VSLANG=1033 on a non-English Windows installation with localized tools. [Finding](docs/review/2026-11-10-first-run/FINDINGS.md#rev113). |
 | `REV#114` | BLOCKED | could | S | Record the first rebuild of an existing starter across an update to the same Visual Studio instance, then document recovery and cleanup. [Finding](docs/review/2026-11-10-first-run/FINDINGS.md#rev114). |
 
-## Work audit of 2026-11-12
-
-**Owner:** [the work audit of 2026-11-12](docs/review/2026-11-12-work-audit/README.md): [FINDINGS.md](docs/review/2026-11-12-work-audit/FINDINGS.md) holds each row's evidence under its id, and [STATUS.md](docs/review/2026-11-12-work-audit/STATUS.md) records each resolution. An `OPEN` row needs no owner call; a `DECISION` row is the owner's, and a yes becomes a story in [BACKLOG.md](docs/product/BACKLOG.md) before the work starts.
-
-| id | status | pri | size | item |
-|---|---|---|---|---|
-| `REV#159` | WAITING | should | S | Check for a week without another SafariDriver bundle-session creation failure. Inspect each executed attempt and retry through 09:54 Brisbane time on November 24. [Evidence](docs/port/web-to-be-tested.md#hosted-safari-stability-2026-11-20). |
-
 ## Ports
 
 **Owner:** [docs/port/android.md](docs/port/android.md), section 4.
@@ -213,6 +203,7 @@ A new row for one of these gets its section back.
 | The 2026-09-26 review's numbered findings and hardening candidates | [docs/review/2026-09-26/STATUS.md](docs/review/2026-09-26/STATUS.md) and [the review index](docs/review/INDEX.md#hardening-verification) | nothing: all 23 implemented and four hardening candidates addressed; `REV#12` remains |
 | Beginner guides (`GUIDE#1` to `GUIDE#13`) | [Beginner guides](docs/beginner-guides.md) | a new procedure a beginner cannot follow, or a page that stops matching the starter |
 | The historical repository split, file-length tripwire and survey decisions | [docs/repo-split.md](docs/repo-split.md), [docs/file-length-audit.md](docs/file-length-audit.md), [docs/survey/2026-08-26-status.md](docs/survey/2026-08-26-status.md) | nothing: original work and StateContext's keep verdict stand |
+| Work audit of 2026-11-12 | [docs/review/2026-11-12-work-audit/STATUS.md](docs/review/2026-11-12-work-audit/STATUS.md) | a Safari CI regression or new audit item (`REV#152` remains tracked under `SM-97`) |
 
 ---
 
