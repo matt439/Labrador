@@ -9,7 +9,7 @@ Night Dispatch is a separate, customized consumer of the published Windows and b
 | [v0.3.0](https://github.com/matt439/Labrador/releases/tag/v0.3.0) | `0f4f5033b317a334d89e3cf14ab98684e0598ddd` | `25db98b280e50648831ca896dad5bbd7b51788a8051dd29089ce3faa410f5869` |
 | [v0.4.0](https://github.com/matt439/Labrador/releases/tag/v0.4.0) | `f525bc6cac7029e3e4575308620a9b6126f95af9` | `bc5367c26bec9035467000093922067919e4cfde84e8cabc0be576148b12e2ae` |
 
-The older checkout is `C:\Projects\LabradorCourier-v030`; the upgraded game is `C:\Projects\LabradorCourier`. Both are local Git projects. The engine repository holds this record. The release downloads contain the engine and the starter, while the customized game belongs to its own local history.
+`C:\Projects\LabradorCourier-v030` was the older checkout; the upgraded game is `C:\Projects\LabradorCourier`. Both were local Git projects. The older checkout was removed on 15 December 2026. Its history, ending at `0247b32`, remains in the upgraded project, so `git checkout 0247b32` there recovers the v0.3.0 game. The engine repository holds this record. The release downloads contain the engine and the starter, while the customized game belongs to its own local history.
 
 ## What to carry across
 
@@ -36,7 +36,7 @@ On Windows 11 Pro with MSVC, Emscripten 6.0.12 and a GeForce RTX 5080, both vers
 | Browser game | The project's own `tools/play_route.mjs` used Chrome 157.0.8103.80 through DevTools. Both runs reported pickup, room 2, delivery at 1.9 s, restart and quit. WebGL2 reported ANGLE on the RTX 5080 via D3D11. |
 | Browser delivery screen | The two 764 × 485 PNGs were byte-identical on this run, SHA-256 `b58b178a87c49e106a211ef427d6070fa3177ab919d10aa91ec15aa7aa33368b`. The clock on this screen depends on input scheduling. |
 
-For replay, follow the two build blocks and the Chrome command in the game's `README.md` from each checkout. The local rehearsal directory `C:\Projects\CourierMigration-ef8d2d71` holds both screenshots, the downloaded release, the build logs and `native-route.py`, which takes the native executable's path. The migration used existing compiler/tool installations and vcpkg's binary cache with separate native and wasm install directories. Its final configurations ran manifest installation with both fmt and lodepng declared.
+For replay, follow the two build blocks and the Chrome command in the game's `README.md` at each revision. The local rehearsal directory `C:\Projects\CourierMigration-ef8d2d71` held both screenshots, the downloaded release, the build logs and `native-route.py`. It was removed on 15 December 2026; the release and screenshot digests above identify what it held. The migration used existing compiler/tool installations and vcpkg's binary cache with separate native and wasm install directories. Its final configurations ran manifest installation with both fmt and lodepng declared.
 
 ## Playable Release builds
 
