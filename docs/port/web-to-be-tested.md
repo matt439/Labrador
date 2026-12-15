@@ -1046,6 +1046,38 @@ it. The subsequent WebWindow input failures occurred after session creation.
 The [November 20 browser CI investigation](2026-11-20-browser-ci-investigation.md)
 covers the subsequent WebWindow input failures and Firefox setup failures.
 
+**Stability window audit, 2026-12-15.** Auditing every executed `safari` job
+attempt from after the 2026-11-16T23:54Z bundle-session failure (`43981191139`
+attempt 1 / job `133703585386`) through the end of the seven-day window
+(`2026-11-23T23:54Z`, November 24 at 09:54 Brisbane time) found **17/17 executed
+attempts** that reached the bundle step created the SafariDriver session and
+passed `LineSweeper's bundle page in Safari`, with zero bundle-session creation
+failures:
+
+- Eleven full passes: `133704706830` (`43981191139` att 2), `133770316079`
+  (`44001464716`), `133779154106` (`44002989378` att 2), `133793505060`
+  (`44008804143`), `136039369017` (`44659869667`), `136056068258` (`44664778496`),
+  `136085962745` (`44672920180` att 2), `136139365592` (`44690619907`),
+  `136144272351` (`44692267556`), `136152567527` (`44694692159`), and
+  `137470401916` (`45105890340`).
+- Six November 20 attempts that passed the bundle step before failing later in
+  `Drive the web window in Safari` (covered by the
+  [November 20 investigation](2026-11-20-browser-ci-investigation.md)):
+  `135990847357`, `135997818410`, `136007285526`, `136013941757`, `136028281225`,
+  and `136033308165`.
+- Thirteen skipped attempts and one cancelled attempt (`135978760769`) are
+  excluded as non-observations.
+
+Beyond the seven-day window through 2026-12-15, **14 additional executed
+attempts** reached the bundle step and all 14 passed bundle-session creation:
+13 full passes (November 30 retry `141615430011`, December 7 `146379870477`,
+ten consecutive December 13 jobs across runs `49089895624`–`49104836101`, and
+December 14 `151378071845`) plus November 30 attempt 1 (`141614517936`), which
+passed the bundle step and failed in `Drive the web window in Safari`. Across
+all **31/31 executed attempts** since the November 17 incident, SafariDriver
+bundle-session creation had zero recurrences. This closes `REV#159`; informal
+owner Air play (`SM-09`) and real-iPhone acceptance (`SM-13`) remain separate.
+
 ### Firefox process cleanup on hosted Windows, 2026-11-20
 
 Three attempts at `04e4406e` failed in different Firefox entries. The first
