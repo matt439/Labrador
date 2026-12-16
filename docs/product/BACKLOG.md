@@ -3562,9 +3562,9 @@ lockfile audit reported zero advisories. The [Action record](../action-runtime-u
 holds the pinned revisions. The [hosted qualification](../action-runtime-updates.md#hosted-qualification-2026-11-20)
 records the passing required build and website workflows, cache restore and
 save, artifact handoffs and master watch. On 2026-12-15 the weekly workflow's
-passing run (`49205954310`) was added to that record; retain a passing hosted
-sanitizer run (after the `.rc` receipt fix lands) and the optional starter
-browser recipe before closing this story.
+passing run (`49205954310`) was added to that record, and on 2026-12-16 the
+sanitizer workflow's passing run (`49733616593`) was added as well; retain a
+hosted run of the optional starter browser recipe before closing this story.
 
 <a id="sm-93"></a>
 ### SM-93. Exercise cross-origin iframe embedding as a regression
