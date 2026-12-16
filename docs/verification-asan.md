@@ -182,9 +182,29 @@ while still requiring instrumented C/C++ translation units, a local
   `8ff6dabd1a9100aee438fb7653b099e724282b0eec39c2f16c0dd0854ed647fd`, `SDL3.dll`
   SHA-256 `1eb1c0a60059575743ffd3014a1d59871d088932d671debac36f19801e116b70`.
 
-Hosted qualification of `.github/workflows/sanitizers.yml` still awaits the
-first passing scheduled or manually dispatched run after this fix merges to
-`master`.
+**Hosted qualification, 2026-12-16.** Manually dispatched
+[run 49733616593](https://github.com/matt439/Labrador/actions/runs/49733616593)
+([job `153205339276`](https://github.com/matt439/Labrador/actions/runs/49733616593/job/153205339276),
+5m44s total) passed `.github/workflows/sanitizers.yml` on `master` at
+`79f8fcbdb3e817a9f4b4f6dff230c198efd892ba` (`windows-2025-vs2026`, image
+`20261213.340.1`, Actions Runner `2.338.2`, Visual Studio 2026 Enterprise
+v18.13.0 / MSVC toolset `14.52.37025`) using the reviewed Action pins
+(`actions/checkout` 7.0.1, `actions/cache` 6.1.0, `actions/upload-artifact`
+7.0.2):
+
+- Cache: cold miss on the new runner image, then saved cleanly under
+  `asan-vcpkg-Windows-bac72f3d2ccdecdf20c65ae8a73e5c86286ef77d6b9917078a54860ddf9f6371-20261213.340.1`.
+- Exact inventory: **24/24** registered and **24/24** CTest entries passed in
+  20.67 seconds (including `AsanDetectionTests` in 0.72 seconds).
+- Instrumentation receipt: **414** instrumented translation units
+  (`/fsanitize=address`), **1** `.rc` resource script
+  (`tests/app/window_icon_fixture.rc`), `lodepng` annotations (`string=1`,
+  `vector=1`, `optional=1`), `AudioTests` and `SDL3.dll` both importing
+  `clang_rt.asan_dynamic-x86_64.dll`; `lodepng.lib` SHA-256
+  `9ac466fe35b93ad77b135d73b139c153892735a537b7b2f2bba8b4a2c72a76fe`, `SDL3.dll`
+  SHA-256 `9a1205b1439017ed9ba71d4590b31369835e889b6bc223c7b715f482816a9f57`.
+- Artifact: `native-null-asan-results` uploaded cleanly (3,081 bytes, artifact
+  ID `16969144576`).
 
 ## Combined-source qualification, 2026-11-17
 

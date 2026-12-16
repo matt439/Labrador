@@ -29,7 +29,7 @@ identifies what shipped.
 | id | status | pri | size | item |
 |---|---|---|---|---|
 | `OCA-108` | BLOCKED | should | L | Qualify a bought platform pad backend with a real non-Xbox pad once one is available. [Scope](docs/product/BACKLOG.md#oca-108). |
-| `SM-92` | WAITING | should | M | Weekly workflow qualified 2026-12-14 on reviewed pins; retain hosted runs for the sanitizer workflow (after the .rc fix merges) and optional starter browser recipe. [Qualification](docs/action-runtime-updates.md#hosted-qualification-2026-11-20). |
+| `SM-92` | WAITING | should | M | Weekly (2026-12-14) and sanitizer (2026-12-16) workflows qualified on reviewed pins; retain a hosted run of the optional starter browser recipe. [Qualification](docs/action-runtime-updates.md#hosted-qualification-2026-11-20). |
 | `OCA-119` | BLOCKED | could | S | Record actual Escape behaviour from a trusted key in a headed browser. [Attempt](docs/port/2026-11-17-browser-escape-attempt.md). [Scope](docs/product/BACKLOG.md#oca-119). |
 | `SM-97` | BLOCKED | could | M | Run the integrated pilot on a Mac with Xcode, safaridriver and an available iPhone Simulator. [Pilot](docs/port/ios-simulator-pilot.md). |
 

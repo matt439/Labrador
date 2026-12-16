@@ -157,3 +157,13 @@ at `asan_receipt.py` on `tests/app/window_icon_fixture.rc` before CTest or
 artifact upload; full hosted sanitizer qualification awaits the first passing
 run after the `.rc` receipt fix merges. The optional starter browser recipe
 still awaits a hosted run of the copied workflow.
+
+**Update, 2026-12-16.** After the `.rc` receipt fix merged in `79f8fcbd`, the
+published [sanitizer workflow](verification-asan.md#scheduled-execution) passed
+on the reviewed Action pins (Actions Runner `2.338.2`, `actions/checkout` 7.0.1,
+`actions/cache` 6.1.0, `actions/upload-artifact` 7.0.2) in
+[run 49733616593](https://github.com/matt439/Labrador/actions/runs/49733616593)
+on `79f8fcbdb3e817a9f4b4f6dff230c198efd892ba`, with vcpkg ASan cache save,
+24/24 inventory and CTest pass, instrumentation receipt, and
+`native-null-asan-results` artifact upload all succeeding. Only the optional
+starter browser recipe still awaits a hosted run of the copied workflow.
