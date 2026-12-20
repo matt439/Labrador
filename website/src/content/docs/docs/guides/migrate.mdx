@@ -1,6 +1,6 @@
 ---
 title: Update your code for a newer Labrador
-description: Move a starter game's code between Labrador releases, including v0.4.0 application options, collision calls, sprite sheets and optional build changes.
+description: Move a starter game's code between Labrador releases, including v0.5.0 dependency/API changes and v0.4.0 application options, collision calls, sprite sheets and build changes.
 sidebar:
   order: 13.5
 ---
@@ -27,6 +27,34 @@ untouched until you delete it, and in Git, `git diff` shows every change they ma
 Otherwise, make a copy of `game` as in
 [Make a first change](/docs/get-started/first-change/), step 1, before you start.
 </Aside>
+
+## From v0.4.0 to v0.5.0
+
+Read the `## v0.5.0` entries in `external\labrador\CHANGES.md` for every source, dependency and
+default change. The main items affecting consumer games are:
+
+- **Direct3D 12 removed.** The active render backend roster is four: `d3d11`, `gl`, `vulkan` and
+  `null`. Remove any use of `x64-debug-d3d12` or `x64-release-d3d12`.
+- **Dependencies (`vcpkg.json`).** `directxtk` (including its `xaudio2redist` feature) and XInput
+  were replaced by `sdl3` (`vulkan` on Windows/macOS; `vulkan` and `alsa` on Linux) and `stb` (for
+  load-time TrueType fonts and streamed Ogg Vorbis music). Copy the updated dependency entries and
+  `builtin-baseline` from `external\labrador\vcpkg.json` into your top-level `vcpkg.json`, and
+  update packaged DLLs/notices from `DirectXTK.dll` / `xaudio2_9redist.dll` to `SDL3.dll` /
+  `notices/SDL3.txt`.
+- **Non-const contact callback.** `CollisionObject::on_contact` takes a non-const
+  `CollisionObject& other` so contacts can inspect or modify the other participant. Update overrides
+  and declarations that used `const CollisionObject&`.
+- **Non-const `SoundBank` mutators.** State-changing `SoundBank` playback/control methods are
+  non-const; update callers holding a `const SoundBank&` or `const SoundBank*`.
+- **`RectangleF::from_center`.** Check any direct calls against the `v0.5.0` signature and
+  migration entry in `CHANGES.md`.
+- **`ApplicationOptions::view_capacity` default.** The default changed from `4` to `1`. A game that
+  opens more than one view without setting `view_capacity` explicitly must set it to the maximum
+  view count it needs.
+- **Strict warnings decoupled from `labrador_settings`.** `labrador_settings` still carries
+  required C++20, ABI, floating-point and platform flags, but `/W4 /WX` warnings-as-errors moved to
+  `labrador_strict_warnings`. Link `labrador_strict_warnings` explicitly if your game wants the
+  engine's warnings-as-errors policy.
 
 ## From v0.3.0 to v0.4.0
 

@@ -33,16 +33,15 @@ C:\dev\emsdk\emsdk_env.bat
    cd /d C:\dev\Labrador
    ```
 
-   A starter project has the engine in `external\labrador`, and builds the bundle there too:
+   A Git submodule checkout at `external\labrador` builds the bundle there too:
 
    ```bat
    cd /d C:\dev\mygame\external\labrador
    ```
 
-   but that copy has no `.git` folder, so its bundle records its commit as `unknown`, and the
-   check in [Check the bundle](#check-the-bundle) refuses it. It plays the same, and is fine for
-   trying a host page on your own machine. A bundle you put on a site should come from a Git
-   clone, whose check names the exact commit it was built from.
+   The [starter ZIP](/docs/get-started/starter/) omits `samples/linesweeper` and `.git`, so
+   building a hostable bundle requires a full Git clone or submodule checkout (whose bundle check
+   also records the exact commit it was built from).
 
 2. **Configure and build `wasm-release`:**
 

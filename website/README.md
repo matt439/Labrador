@@ -280,8 +280,8 @@ commit-bound snapshots. The owner chose `v0.3.0` as the first snapshot;
 `v0.1.0` and `v0.2.0` are not backfilled. Implement and verify versioning before
 `v0.3.0` is cut, while keeping the current site as development documentation.
 No release date is set. The release index at `/versions/` and the version
-selector exist; `published-versions.json` lists no releases yet, so both offer
-Development alone.
+selector exist; `published-versions.json` currently lists the published
+releases (`v0.3.0`, `v0.4.0` and `v0.5.0`).
 
 The first versioning gate is `npm run --silent snapshot:source -- <tag>`.
 It verifies a clean Git checkout at the exact annotated release tag, checks

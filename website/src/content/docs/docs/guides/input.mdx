@@ -266,7 +266,7 @@ Its game-owned table refuses duplicates, preserves navigation and uses stable to
 
 ### Display labels and binding tokens
 
-<GuideVersionNote feature="Keyboard::label and label_revision" releaseGuide="docs/guides/input/" />
+<GuideVersionNote feature="Keyboard::label and label_revision" firstRelease="v0.5.0" releaseGuide="docs/guides/input/" />
 
 `keyboard.label(key)` optionally returns a best-effort UTF-8 display label for that physical
 position. It never changes `Key`, `key_name`, or saved bindings. An absent value means
@@ -288,10 +288,10 @@ permission is requested.
 slot and a `GamepadButton`. The full state of a slot, sticks and triggers included, is
 `state(slot)`.
 
-On Windows the pads are read through XInput, so only XInput-compatible controllers appear;
-being a USB or Bluetooth controller alone does not make one compatible. A Windows slot is
-XInput's system user index. A pad keeps that slot while connected, but unplugging and plugging
-it back in can give it another slot. A slot is not a persistent controller identity.
+On desktop (Windows, Linux and macOS), gamepads are read through SDL3, which supports Xbox,
+DualSense, DualShock, Switch Pro and other controllers SDL3 recognises. A pad keeps its slot while
+connected, but unplugging and plugging it back in can give it another slot. A slot is not a
+persistent controller identity.
 
 In a browser the pads come from the Gamepad API. The engine assigns each new standard-mapping
 pad the lowest free engine slot, and keeps it there until it disconnects; the browser's own
@@ -368,7 +368,7 @@ never inherits it, and stops every request when the game goes into the backgroun
 replays nothing. When to stop for your own reasons, such as opening the pause menu, is your
 game's call, as are the strengths, the timing and whether the player wants vibration at all.
 
-On Windows the request goes to XInput's two motors; XInput reaches no trigger motors. In a browser
+On desktop the request goes to SDL3's gamepad rumble motors. In a browser
 it is the Gamepad API's `dual-rumble` effect, which Chrome offers and which Firefox does not, so
 there `vibrate` answers `unavailable`. **No controller has been felt vibrating through either
 path yet**; the headless tests check what reaches each backend's call, not the motors.
@@ -391,7 +391,7 @@ for (int slot = 0; slot < Gamepads::max_count; ++slot)
 It needs no new `#include`. It takes the pads a second time, as `rumble`, because the `pads`
 above it is `const`, which lets it read the pads but not send them anything. Build, test and run
 as in [Make a first change](/docs/get-started/first-change/), then press **A** on an
-XInput pad: both motors run at half strength for a quarter of a second. With no pad, or a pad
+SDL3-supported pad: both motors run at half strength for a quarter of a second. With no pad, or a pad
 with no motors, nothing happens and nothing goes wrong, because `vibrate` answers `unavailable`
 and the code above ignores the answer. To show it, keep the answer,
 `const VibrationResult result = rumble.vibrate(...)`, and compare it with
@@ -522,7 +522,7 @@ The minimal sample draws a marker with the id at every point:
 
 <SourceFile path="samples/minimal/states/hello_state.cpp" from="const std::span<const TouchPoint> points" to="}" />
 
-<GuideVersionNote kind="template" feature="the copied held-button and virtual-stick sample files" releaseGuide="docs/guides/input/" />
+<GuideVersionNote kind="template" feature="the copied held-button and virtual-stick sample files" firstRelease="v0.5.0" releaseGuide="docs/guides/input/" />
 
 For copied held buttons and a virtual stick, the ComponentsGallery's **Touch controls (F2)**
 page combines several fingers: the stick moves a marker, A changes its colour and B its size.

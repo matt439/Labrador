@@ -16,6 +16,9 @@ test('every reference header has an explicit audience and renderer helpers show 
 	const note = 'Game code can use <code>white_texture_name</code>';
 	const factory = REFERENCE_HEADERS.find((entry) => entry.source === 'engine/render/resource_factory.h');
 	assert.ok(factory.audienceNote.startsWith(note));
+	for (const fn of ['add_render_target', 'load_truetype_font_asset', 'add_font_asset']) {
+		assert.ok(factory.audienceNote.includes(fn), `expected resource_factory audienceNote to mention ${fn}`);
+	}
 	assert.ok(referencePage(factory).markdown.includes(`<strong>Audience: renderer writer.</strong> ${note}`));
 	const plain = REFERENCE_HEADERS.find((entry) => entry.source === 'engine/render/throw_if_failed.h');
 	assert.equal(plain.audienceNote, undefined);
@@ -110,6 +113,8 @@ test('free functions link to generated headings, including an overload group', (
 	assert.equal(codeLink('inflate_convex_polygon', 'fixture'), undefined);
 	assert.equal(codeLink('labrador::StateContext::push', 'fixture'), '/docs/reference/core/state-context/#push');
 	assert.equal(codeLink('other::Scene', 'fixture'), undefined);
+	assert.equal(codeLink('DomTouch', 'fixture'), undefined);
+	assert.equal(codeLink('WindowDisplayCalls', 'fixture'), undefined);
 	assert.equal(codeLink('Key::w', 'fixture'), codeLink('Key', 'fixture'));
 });
 

@@ -715,7 +715,7 @@ To exercise the Application's own input polling and presence handling, keep
 the source outside the Application and set
 `options.scripted_gamepad_source = &source` before constructing it. Leaving
 that option null, or constructing `GamepadReader` without a source, uses the
-configured XInput or browser backend. Scripted construction calls neither
+configured SDL3 or browser backend. Scripted construction calls neither
 physical input nor vibration APIs.
 
 `source.set_time(seconds)` advances a finite, nondecreasing clock from zero;

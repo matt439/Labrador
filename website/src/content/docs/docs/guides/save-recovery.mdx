@@ -10,13 +10,14 @@ import RepoLink from '~/components/RepoLink.astro';
 
 [Settings and saves](/docs/guides/settings-and-saves/) introduces a location and a small
 writer. Its writer truncates a file. This optional example adds a stricter policy for a
-game that needs to retain its previous settings when a write fails. Copy it into a
-**development starter made from this checkout**; the released v0.3.0 starter predates it.
+game that needs to retain its previous settings when a write fails. This example requires
+**Labrador `v0.4.0` or later**; the released `v0.3.0` starter predates it.
 It changes no ordinary starter files until you explicitly run the fixture below.
 
 The format, migration, writer and recovery choices belong to your game. Labrador supplies
-the checked JSON reader. This example serializes only fixed integer fields; it adds no
-engine JSON writer. It assumes **one writer per save directory**, including one browser
+checked JSON reading and writing (`JsonWriter` / `write_json_file` in `engine/assets/json.h`,
+since `v0.5.0`). This standalone example serializes only fixed integer fields directly so it
+remains compatible with `v0.4.0`. It assumes **one writer per save directory**, including one browser
 tab. Byte checks detect observed external edits, but are not a concurrency lock.
 
 ## Add the example to your project

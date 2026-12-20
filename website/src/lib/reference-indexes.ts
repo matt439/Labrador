@@ -10,7 +10,7 @@ import { excerpt } from './excerpt.ts';
 import { referenceMentions } from './reference-mentions.ts';
 import type { Block, Explanation, ExplanationSource, Heading, Layout, ReferenceIndexes, SymbolTarget } from './reference-types.ts';
 
-const BACKEND_FOLDERS = /^engine\/(?:render|audio|input)\/[^/]+\//;
+const BACKEND_FOLDERS = /^engine\/(?:app|render|audio|input)\/[^/]+\//;
 
 function engineHeaders(): string[] {
 	const headers: string[] = [];

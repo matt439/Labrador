@@ -240,8 +240,8 @@ array:
 
 The toolchain is still vcpkg's, so vcpkg still installs the game's libraries.
 `VCPKG_CHAINLOAD_TOOLCHAIN_FILE` tells vcpkg to hand over to Emscripten's toolchain after it, and
-`VCPKG_TARGET_TRIPLET` builds those libraries for WebAssembly instead of x64. The Windows-only
-packages in your `vcpkg.json`, DirectXTK and XAudio2, are skipped for this triplet. In a browser
+`VCPKG_TARGET_TRIPLET` builds those libraries for WebAssembly instead of x64. Desktop-only
+packages in your `vcpkg.json`, such as SDL3, are skipped for this triplet. In a browser
 build Labrador chooses the only renderer, audio and input that work there: OpenGL drawing through
 WebGL2, Web Audio, and the browser's Gamepad API.
 
@@ -667,10 +667,10 @@ recorded as `unknown`; it still packages. Run this immediately after the release
 the record describes the checkout when packaging, and does not prove which
 sources or flags an older module used.
 
-Windows DLLs, DirectXTK, DirectXMath, XAudio2Redist and the MSVC runtime are absent from this
-browser release. The rules-test framework, doctest, is used only by the test program, which
-is not in the folder you upload. lodepng, which decodes PNG textures, is compiled into the
-game's `.wasm`; its zlib licence asks nothing of a program built from it.
+Windows DLLs, SDL3 and the MSVC runtime are absent from this browser release. The rules-test
+framework, doctest, is used only by the test program, which is not in the folder you upload.
+lodepng (PNG textures) and stb (TrueType fonts and Ogg Vorbis streaming) are compiled into the
+game's `.wasm`; their licences ask nothing of a program built from them.
 
 Your game's own code and content have their own terms. Add a `--licence "Your game=LICENSE"`
 argument if you have a licence file to include, and add the notices of any libraries or content

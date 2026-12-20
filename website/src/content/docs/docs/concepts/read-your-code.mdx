@@ -163,13 +163,13 @@ own data. Positions change in `update`, then `draw` reads them. The semicolons s
 are declarations; their instructions are in the `.cpp` file.
 
 The next declarations are lifecycle jobs: `on_suspend` is called when another screen covers
-this one, and `on_resume` when that screen leaves. The development starter also has
+this one, and `on_resume` when that screen leaves. Since `v0.4.0`, the starter also has
 `on_close_requested` for Windows' close button; the `v0.3.0` starter does not. Their bodies
 are near the bottom of the source file.
 
 ### Private data belongs to this screen
 
-`private:` starts the part only the class's own functions can use. The development starter's
+`private:` starts the part only the class's own functions can use. Since `v0.4.0`, the starter's
 `ask_to_quit` is a helper job; the rest of this part is data kept between calls.
 
 <SourceFile path="samples/minimal/states/hello_state.h" from="labrador::Application* app_ = nullptr;" to="labrador::Application* app_ = nullptr;" title="game/states/hello_state.h" />
@@ -190,8 +190,8 @@ their entries to empty pointers or zero. The final `Motion motion_` holds where 
 circles and how far around it has gone. The movement rules describe that type in
 `game/rules/motion.h`.
 
-The `v0.3.0` header has just the marker-pointer array, not `touch_marker_ids_`. The extra array
-in development remembers which id each marker shows, so its text changes only when needed.
+The `v0.3.0` header has just the marker-pointer array, not `touch_marker_ids_`. Since `v0.4.0`,
+the extra array remembers which id each marker shows, so its text changes only when needed.
 
 ## 3. `game/states/hello_state.cpp`: doing those jobs
 
@@ -250,7 +250,7 @@ At the start, the application supplies the current gamepad and keyboard readings
 in `const Keyboard&` lets the local name refer to that same object. This is a different use
 of `*` from multiplication in `resolution.x * 0.5f`.
 
-The development starter's loop reads each of four pad slots and `combine_pads(readings)`
+Since `v0.4.0`, the starter's loop reads each of four pad slots and `combine_pads(readings)`
 combines them. The `v0.3.0` starter performs the combination inside its loop instead. Both
 accept the keyboard when no pad is present. If Escape or a pad's B requests quitting, the
 screen opens the confirmation question and `return` ends this update early.
@@ -266,7 +266,7 @@ those points, not a second owned collection. The loop visits the fixed set of ma
 `i < points.size()` checks that a finger exists before reading `points[i]`. `[]` selects one
 entry by its number, beginning at zero. A marker with no finger gets blank text; a live one
 gets its id and position. `static_cast<float>(...)` converts its whole-number pixel position
-to the fractional-number type used by the label. In the development starter, the
+to the fractional-number type used by the label. Since `v0.4.0`, the
 `touch_marker_ids_` array avoids changing unchanged text, and the `? ... : ...` expressions
 choose one of two values according to the condition before `?`. The `v0.3.0` starter instead
 uses an `if` and `else` to set or clear each marker's text on every update; it has no cached-id
@@ -280,7 +280,7 @@ that update. That is the end of this screen's movement work for the step.
 
 ### Asking to quit, pausing and drawing
 
-In the development starter, `ask_to_quit()` follows `update`. It opens `ConfirmState` and
+Since `v0.4.0`, `ask_to_quit()` follows `update`. It opens `ConfirmState` and
 supplies a small function that will receive the answer. That small function begins:
 
 <SourceFile path="samples/minimal/states/hello_state.cpp" from="[this](const bool& quit)" to="});" title="game/states/hello_state.cpp" />
@@ -292,7 +292,7 @@ than in the separate helper. The screen stays alive while the question is above 
 
 <GuideVersionNote feature="the native close-request hook used below" firstRelease="v0.4.0" releaseGuide="docs/concepts/states/" />
 
-The development-only `on_close_requested` then opens the same question and returns `false`
+Since `v0.4.0`, `on_close_requested` then opens the same question and returns `false`
 so the native window waits for the answer. Older starters have no such function: their
 Windows close button exits immediately. Browser tab closure cannot promise this confirmation.
 

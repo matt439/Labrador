@@ -36,7 +36,7 @@ type, what to expect and how to recover when a command fails.
 | **Configure** | Prepare the build: check tools, obtain required libraries and write the build instructions. This is `cmake --preset x64-debug`. It does not yet make the game executable. |
 | **Build / rebuild** | Compile and link the project to make an executable. After an edit, building again remakes the parts that need to change. Quit the running game first so Windows can replace its executable. |
 | **Debug build** | A build prepared for finding problems while developing. It includes information a debugger uses to stop at a source line. It is not the optimized Release build used to send a finished game. |
-| **Warnings are errors** | The compiler's warnings flag suspicious code. This project treats a warning as a reason to stop the build, so it must be fixed before the new game is made. |
+| **Warnings are errors** | The compiler's warnings flag suspicious code. Engine targets build with warnings treated as errors; since `v0.5.0`, consumer games opt into `labrador_strict_warnings` explicitly if they want the same policy. |
 | **Executable / `.exe`** | The program Windows runs, here `MyGame.exe`. It is build output; change the source and rebuild to change the program. |
 | **Renderer / Direct3D 11** | The renderer turns the game's drawing requests into an image. The default Windows build uses Microsoft's Direct3D 11 interface to do that. |
 | **Test / smoke test** | A test checks a particular result. The starter's smoke test opens the game hidden, loads its content, draws its first frames and quits, checking that startup works. `ctest` runs the project's registered tests. |

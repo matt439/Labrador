@@ -2,7 +2,7 @@
 # project, built with its x64-release preset, and nothing else. A path, then
 # what it is. The guide Ship a Windows release shows this list, and
 # tools/consumer_check/check_release.py holds an installed folder to it.
-MyGame.exe  The game, with the engine, rapidjson and lodepng compiled into it.
+MyGame.exe  The game, with the engine, rapidjson, lodepng and stb compiled into it.
 SDL3.dll  SDL3, which the engine's audio and gamepad code call.
 vcruntime140.dll  The MSVC runtime, which the game and SDL3.dll load.
 vcruntime140_1.dll  The MSVC runtime's exception handling, which the game and SDL3.dll load.

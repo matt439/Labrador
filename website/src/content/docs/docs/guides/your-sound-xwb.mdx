@@ -851,10 +851,10 @@ part 1's `mkdir` line, and run the `xwbtool` line again.
 </Aside>
 
 <Aside type="caution" title="writing compact in-memory wavebank ...">
-Not an error on Windows: the line has `compact` in it because `xwbtool` was run without `-nc`.
-The Windows game plays the bank. The browser build refuses it when the page starts, with
-`Failed to open wave bank: /././sounds/effects.xwb uses compact entries, which this engine does
-not read. Re-pack it with xwbtool -nc.` Run the line from part 2's step 2, with `-nc`.
+Both desktop (SDL3) and browser builds read banks with the engine's shared reader and refuse a
+compact bank when the game starts, with
+`Failed to open wave bank: ... uses compact entries, which this engine does not read. Re-pack it
+with xwbtool -nc.` Run the line from part 2's step 2, with `-nc`.
 </Aside>
 
 ### No sound, and no error
@@ -869,7 +869,7 @@ The tests pass, the game runs, and pressing the key plays nothing you can hear. 
   that the game is not turned down; it is listed there only while it is running.
 - **Is it the right build?** A build with a `-null` preset, such as `x64-debug-null` in the
   engine's folder, plays no sound on purpose. The starter's `x64-debug` and `x64-release` play
-  through XAudio2.
+  through SDL3.
 - **Was there an output when the game started?** With no speakers or headphones connected, or
   the sound device turned off, the game runs silently rather than stopping. Connect them; the
   engine looks for an output again once a second, and the next sound you play is heard.

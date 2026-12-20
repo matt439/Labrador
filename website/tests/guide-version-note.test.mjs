@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { resolveGuideVersionNote } from '../src/lib/guide-version-note.ts';
 
 const WEBSITE_ROOT = path.resolve(import.meta.dirname, '..');
 const COMPONENT_PATH = path.join(WEBSITE_ROOT, 'src', 'components', 'GuideVersionNote.astro');
@@ -54,4 +55,67 @@ test('every GuideVersionNote firstRelease matches a published release tag', () =
   }
 
   assert.ok(checked >= 20, `expected at least 20 GuideVersionNote firstRelease usages, found ${checked}`);
+});
+
+test('resolveGuideVersionNote handles 1-, 2-, and 3-release manifests accurately', () => {
+  // 1-release manifest
+  assert.deepEqual(resolveGuideVersionNote(['v0.3.0'], 'v0.3.0'), {
+    latestRelease: 'v0.3.0',
+    shippedInLatest: true,
+    fallbackTag: undefined,
+  });
+  assert.deepEqual(resolveGuideVersionNote(['v0.3.0'], undefined), {
+    latestRelease: 'v0.3.0',
+    shippedInLatest: false,
+    fallbackTag: 'v0.3.0',
+  });
+  assert.throws(
+    () => resolveGuideVersionNote(['v0.3.0'], 'v0.4.0'),
+    /unpublished first release: v0\.4\.0/,
+  );
+
+  // 2-release manifest
+  assert.deepEqual(resolveGuideVersionNote(['v0.4.0', 'v0.3.0'], 'v0.4.0'), {
+    latestRelease: 'v0.4.0',
+    shippedInLatest: true,
+    fallbackTag: 'v0.3.0',
+  });
+  assert.deepEqual(resolveGuideVersionNote(['v0.4.0', 'v0.3.0'], undefined), {
+    latestRelease: 'v0.4.0',
+    shippedInLatest: false,
+    fallbackTag: 'v0.4.0',
+  });
+
+  // 3-release manifest (sorted and unsorted)
+  for (const manifest of [['v0.5.0', 'v0.4.0', 'v0.3.0'], ['v0.3.0', 'v0.5.0', 'v0.4.0']]) {
+    assert.deepEqual(resolveGuideVersionNote(manifest, 'v0.5.0'), {
+      latestRelease: 'v0.5.0',
+      shippedInLatest: true,
+      fallbackTag: 'v0.4.0',
+    });
+    assert.deepEqual(resolveGuideVersionNote(manifest, 'v0.4.0'), {
+      latestRelease: 'v0.5.0',
+      shippedInLatest: true,
+      fallbackTag: 'v0.3.0',
+    });
+    assert.deepEqual(resolveGuideVersionNote(manifest, 'v0.3.0'), {
+      latestRelease: 'v0.5.0',
+      shippedInLatest: true,
+      fallbackTag: undefined,
+    });
+    assert.deepEqual(resolveGuideVersionNote(manifest, undefined), {
+      latestRelease: 'v0.5.0',
+      shippedInLatest: false,
+      fallbackTag: 'v0.5.0',
+    });
+    assert.throws(
+      () => resolveGuideVersionNote(manifest, 'v0.6.0', { releaseSource: false }),
+      /unpublished first release: v0\.6\.0/,
+    );
+    assert.deepEqual(resolveGuideVersionNote(manifest, 'v0.6.0', { releaseSource: true }), {
+      latestRelease: 'v0.5.0',
+      shippedInLatest: false,
+      fallbackTag: 'v0.5.0',
+    });
+  }
 });

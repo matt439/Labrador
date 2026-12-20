@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { parseRange, startServer } from '../acceptance/server.mjs';
+import { INDEX_PATH, startIndexProxy } from '../acceptance/proxy.mjs';
 import { write } from './fixtures/snapshot-site.mjs';
 
 // A miniature built site: development pages, one release with its own 404
@@ -184,4 +185,41 @@ test('parseRange accepts single ranges and ignores what it cannot parse', () => 
 	assert.equal(parseRange('bytes=0-1,4-5', 10), null);
 	assert.equal(parseRange('items=0-1', 10), null);
 	assert.equal(parseRange(undefined, 10), null);
+});
+
+test('startIndexProxy in hold mode holds, releases, and reset() re-arms holding', async (t) => {
+	const server = await serveSite(t);
+	const proxy = await startIndexProxy(server.url, 'hold');
+	t.after(async () => {
+		proxy.release();
+		await proxy.close();
+	});
+
+	let firstDone = false;
+	const first = fetch(new URL(INDEX_PATH, proxy.url)).then(async (res) => {
+		firstDone = true;
+		await res.text();
+		return res.status;
+	});
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	assert.equal(proxy.held(), 1);
+	assert.equal(firstDone, false);
+
+	proxy.release();
+	assert.equal(await first, 200);
+
+	proxy.reset();
+	assert.equal(proxy.held(), 0);
+	let secondDone = false;
+	const second = fetch(new URL(INDEX_PATH, proxy.url)).then(async (res) => {
+		secondDone = true;
+		await res.text();
+		return res.status;
+	});
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	assert.equal(proxy.held(), 1);
+	assert.equal(secondDone, false);
+
+	proxy.release();
+	assert.equal(await second, 200);
 });

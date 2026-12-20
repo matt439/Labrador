@@ -9,8 +9,10 @@ import RepoLink from '~/components/RepoLink.astro';
 import SourceFile from '~/components/SourceFile.astro';
 import GuideVersionNote from '~/components/GuideVersionNote.astro';
 
-Everything Labrador draws is a textured rectangle: a sprite. Text is sprites cut from a font's
-glyph atlas, and a solid rectangle is a sprite from a texture one pixel across. This guide covers
+Labrador draws textured rectangles (sprites) and, since `v0.5.0`, untextured filled primitives
+(`draw_triangles` and `draw_polygon`) with optional scissor clip rects (`set_clip_rect`). Text is
+sprites cut from a font's glyph atlas (pre-rendered `.spritefont` or load-time baked `.ttf`/`.otf`),
+and a solid rectangle is a sprite from a texture one pixel across. This guide covers
 the files, the classes that draw them, and the colours. To put a first picture, animation or
 font into the starter project step by step, follow
 [Put a picture in your game](/docs/guides/your-picture/),
@@ -24,7 +26,7 @@ behind them. If a build fails after you change your drawing code,
 | Kind | File | Made with |
 | --- | --- | --- |
 | Texture | `.dds` or `.png` | A PNG from any paint program, as it is; or any tool that writes DDS, such as `texconv` from Microsoft's DirectXTex (below). |
-| Font | `.spritefont` | `MakeSpriteFont` from Microsoft's DirectX Tool Kit, which renders an installed font into an atlas (below). |
+| Font | `.spritefont`, or `.ttf`/`.otf` (+ JSON) | `MakeSpriteFont` from Microsoft's DirectX Tool Kit for pre-rendered atlases (below), or load-time baking via `truetype_font` (since `v0.5.0`, using `stb_truetype`). |
 | Sprite sheet | `.dds` or `.png`, and `.json`, with the same name | A texture, plus a JSON file naming rectangles in it (below). |
 
 <GuideVersionNote feature="PNG texture loading" firstRelease="v0.4.0" releaseGuide="docs/guides/sprites-and-text/" />
@@ -49,9 +51,9 @@ device is lost or being recreated, and with the null renderer, which has no
 graphics device. Restoration refreshes the new device's limit before notifying the game.
 See the [renderer contract](/docs/reference/render/renderer/) for its lifetime.
 
-This query is newer than the released `v0.3.0` starter. Use the development
-engine or a release that contains it; [update a starter](/docs/guides/starter-update/)
-or [move a submodule pin](/docs/guides/move-pin/) before using it in an older project.
+This query shipped in `v0.4.0`; the released `v0.3.0` starter does not have it.
+[Update a starter](/docs/guides/starter-update/) or [move a submodule pin](/docs/guides/move-pin/)
+before using it in an older project.
 
 Each dimension must fit a known device bound. An oversized upload stops before
 allocation and names the texture, the requested width and height, and that bound.
@@ -171,8 +173,7 @@ Pass the same scale as the draw, or use a size already scaled by your game with 
 default scale of one. Multiline text aligns as one measured block; its shorter lines keep their
 own left margin.
 
-This helper is in the development engine after `v0.3.0`; that release's starter does not have
-it. Use a source checkout containing the helper, or the release that carries it.
+This helper shipped in `v0.4.0`; the `v0.3.0` starter does not have it.
 [Update a starter](/docs/guides/starter-update/) and
 [Move your engine pin](/docs/guides/move-pin/) explain the two update routes.
 
@@ -356,8 +357,8 @@ For an evenly spaced grid, the standard-library Python command
 <RepoLink path="tools/grid_sheet.py">`grid_sheet.py`</RepoLink> writes this existing format from
 the image size, grid columns/rows and named cells. The
 [animation guide's generation command](/docs/guides/your-animation/#generate-the-grid-definition)
-creates its lamp definition without calculating source rectangles. The tool is development
-authoring code, absent from the `v0.3.0` starter, and needs no image decoder. The
+creates its lamp definition without calculating source rectangles. The tool shipped in `v0.4.0`
+(absent from the `v0.3.0` starter) and needs no image decoder. The
 <RepoLink path="docs/grid-sheets.md">input and boundary contract</RepoLink> includes empty strips,
 the count limit and deterministic ordering. Hand-authored definitions remain supported.
 

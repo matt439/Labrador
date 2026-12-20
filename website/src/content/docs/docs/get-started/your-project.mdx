@@ -89,7 +89,7 @@ The original template's full README and change list stay in
 
    ```bat
    git submodule add https://github.com/matt439/Labrador.git external/labrador
-   git -C external/labrador checkout v0.4.0
+   git -C external/labrador checkout v0.5.0
    ```
 
    The first line downloads Labrador into `external\labrador`, as the clone did on
@@ -97,7 +97,7 @@ The original template's full README and change list stay in
    begins:
 
    ```text title="Output"
-   Note: switching to 'v0.4.0'.
+   Note: switching to 'v0.5.0'.
 
    You are in 'detached HEAD' state. You can look around, make experimental
    ```
@@ -107,7 +107,7 @@ The original template's full README and change list stay in
    that moves, which is what you want for an engine you build against. Ignore the note's advice
    about `git switch`.
 
-   `v0.4.0` was the newest release when this page was written. To see whether there is a newer
+   `v0.5.0` was the newest release when this page was written. To see whether there is a newer
    one, list the releases, newest first:
 
    ```bat
@@ -116,8 +116,8 @@ The original template's full README and change list stay in
 
    <DevelopmentOnly>
 
-   If the first line it prints is later than `v0.4.0`, run the checkout line again with that
-   name in place of `v0.4.0`.
+   If the first line it prints is later than `v0.5.0`, run the checkout line again with that
+   name in place of `v0.5.0`.
 
    </DevelopmentOnly>
    <ReleaseNote part="newer" />
@@ -245,8 +245,10 @@ The original template's full README and change list stay in
    `enable_testing()` makes your tests ctest's. `add_subdirectory(external/labrador)` builds the
    engine library and defines the targets your build links: `LabradorEngine`; `LabradorMath`, the
    engine's maths on its own, which the rules library links instead of the whole engine; and
-   `labrador_settings`, which applies the engine's compiler settings to your code too, warnings
-   as errors included. Do not define your own `labrador_settings`; CMake stops at a second target
+   `labrador_settings`, which applies the engine's required C++20, ABI, floating-point and platform
+   settings to your code (strict warnings-as-errors live in the separate opt-in
+   `labrador_strict_warnings` target since `v0.5.0`). Do not define your own `labrador_settings`;
+   CMake stops at a second target
    with the same name.
 
    <ConsumerManifest name="mygame" />
@@ -334,7 +336,7 @@ include(FetchContent)
 FetchContent_Declare(
     labrador
     GIT_REPOSITORY https://github.com/matt439/Labrador.git
-    GIT_TAG        v0.4.0
+    GIT_TAG        v0.5.0
 )
 FetchContent_MakeAvailable(labrador)
 

@@ -373,9 +373,8 @@ it is in that menu only while the debugger is running.
 The Output's **Debug** view also lists every DLL the game loads, and has lines from Windows' own
 DirectX code such as `ReturnHr(1) tid(a050) 80070002 The system cannot find the file specified.`
 They come from Windows' own DirectX files, not from your game's code; they appeared on every run
-behind this page and did not stop the game. After the game has been held at a breakpoint, a line
-such as `XAUDIO2: WARNING: Glitch at output sample 870720` can appear too: the sound stopped while
-the game was held, and it is not a fault either.
+behind this page and did not stop the game. After the game has been held at a breakpoint, the
+audio output may pause briefly and resume when you continue; that is expected and not a fault.
 
 ## The keys on this page
 
