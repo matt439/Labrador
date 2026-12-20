@@ -18,13 +18,13 @@
 // and Font::wrap states that it visits each unit at most twice
 // (engine/render/font.cpp). Both are headless engine data over a texture
 // handle that is never resolved, so like render_bench.cpp this builds and runs
-// under all five render backends and creates no device.
+// under all four render backends and creates no device.
 //
 // The walk is timed through Font::measure, its out-of-line caller: every
 // draw_text call walks the same pen, and measure adds only a comparison per
 // glyph to it.
 //
-// THE OBJECT IN THE "ns/object" COLUMN IS ONE UTF-16 UNIT OF THE TEXT. The
+// THE OBJECT IN THE "ns/object" COLUMN IS ONE wchar_t UNIT OF THE TEXT. The
 // glyph table stays the same size at every count, so its binary search is a
 // constant per unit; what these rows guard is a change that makes one unit's
 // cost depend on how long the string is.
@@ -175,7 +175,15 @@ void run_text_benchmarks()
 			[&font, &text]
 			{
 				const std::wstring wrapped = font.wrap(text, wrap_width);
-				wrapped_sink = wrapped.size();
+				size_t checksum = wrapped.size();
+				for (size_t index = 0; index < wrapped.size(); ++index)
+				{
+					if (wrapped[index] == L'\n')
+					{
+						checksum ^= (index + 1);
+					}
+				}
+				wrapped_sink = checksum;
 			}));
 	}
 }

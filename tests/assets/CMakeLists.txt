@@ -32,6 +32,6 @@ if(LABRADOR_AUDIO_BACKEND STREQUAL "webaudio")
     target_compile_definitions(AssetsTests PRIVATE LABRADOR_TEST_WEBAUDIO)
 endif()
 
-if(LABRADOR_AUDIO_BACKEND STREQUAL "null" OR LABRADOR_AUDIO_BACKEND STREQUAL "webaudio")
+if(LABRADOR_AUDIO_BACKEND STREQUAL "null" OR LABRADOR_AUDIO_BACKEND STREQUAL "webaudio" OR LABRADOR_AUDIO_BACKEND STREQUAL "sdl3")
     target_sources(AssetsTests PRIVATE wave_asset_tests.cpp)
 endif()

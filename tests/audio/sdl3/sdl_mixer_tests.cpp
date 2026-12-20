@@ -428,6 +428,44 @@ TEST_CASE("SoftwareMixer mixes ring-buffered music streams, respects pause/stop,
 	CHECK(out[3] == doctest::Approx(0.6f));
 	// Ring drained after EOF -> auto-stopped.
 	CHECK(mixer.stream_state(stream) == SoundState::stopped);
+
+	// Advance read/write cursor mid-ring and push frames spanning the wrap boundary.
+	mixer.play_stream(stream, false, 1.0f);
+	const std::uint64_t wrap_gen = mixer.stream_generation(stream);
+	const float seed[12] = {
+		0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f,
+		0.7f, 0.8f, 0.9f, 1.0f, 0.2f, 0.3f
+	};
+	mixer.push_stream_frames(stream, seed, 6, false, wrap_gen);
+	float drain[12] = {};
+	mixer.mix(drain, 6);
+	const float wrap_samples[8] = {
+		0.25f, -0.25f,
+		0.5f, -0.5f,
+		0.75f, -0.75f,
+		1.0f, -1.0f
+	};
+	mixer.push_stream_frames(stream, wrap_samples, 4, false, wrap_gen);
+	float wrapped_out[8] = {};
+	mixer.mix(wrapped_out, 4);
+	for (int index = 0; index < 8; ++index)
+	{
+		CHECK(wrapped_out[index] == doctest::Approx(wrap_samples[index]));
+	}
+
+	// stop_stream increments generation, rejects stale pushes, and outputs silence.
+	mixer.push_stream_frames(stream, wrap_samples, 2, false, wrap_gen);
+	mixer.stop_stream(stream);
+	CHECK(mixer.stream_state(stream) == SoundState::stopped);
+	CHECK(mixer.stream_generation(stream) > wrap_gen);
+	mixer.push_stream_frames(stream, wrap_samples, 2, false, wrap_gen);
+	CHECK(mixer.stream_writable_frames(stream) == 8);
+	float silence[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+	mixer.mix(silence, 2);
+	CHECK(silence[0] == doctest::Approx(0.0f));
+	CHECK(silence[1] == doctest::Approx(0.0f));
+	mixer.reset_playback();
+	CHECK(mixer.stream_state(stream) == SoundState::stopped);
 }
 
 TEST_CASE("SDL3 AudioDevice opens and pumps streamed Ogg Vorbis music")

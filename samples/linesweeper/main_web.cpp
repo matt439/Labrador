@@ -121,7 +121,6 @@ int main()
 		// the instance.
 		static Application app(std::move(options));
 		app.initialize();
-		running = &app;
 
 		// The content is packed into the root of the module's file system,
 		// which is what a relative path resolves against in a browser
@@ -146,14 +145,16 @@ int main()
 			linesweeper::motion_for_preference(prefers_reduced_motion());
 		std::printf("LineSweeper: motion %s (platform preference)\n",
 			motion == linesweeper::Motion::reduced ? "reduced" : "full");
+		running = &app;
 		return app.run(std::make_unique<linesweeper::PlayState>(&app, motion,
 			report_palette));
 	}
-	catch (const std::exception& e)
+	catch (const std::exception& error)
 	{
+		running = nullptr;
 		// T6 on a web page: the reason, where the player can see it.
-		std::fprintf(stderr, "startup failure: %s\n", e.what());
-		linesweeper_tell_page_error(e.what());
+		std::fprintf(stderr, "startup failure: %s\n", error.what());
+		linesweeper_tell_page_error(error.what());
 		return 1;
 	}
 }

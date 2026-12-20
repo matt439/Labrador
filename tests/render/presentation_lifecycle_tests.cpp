@@ -21,7 +21,7 @@
 // Pixel tests normally read before presenting; these sequences instead leave
 // synchronization to the renderer's frame reuse, resize and destructor paths.
 // They do not establish how long a particular GPU remains busy. Run with
-// D3D12 diagnostics and Vulkan synchronization validation to check the API
+// Vulkan synchronization validation and D3D11 diagnostics to check the API
 // ordering exercised here (docs/review/vulkan/README.md#2).
 namespace
 {

@@ -762,6 +762,12 @@ TEST_SUITE("ParseJsonTests")
 			writer.begin_object();
 			writer.key("name");
 			writer.string("Labrador");
+			writer.key("escaped");
+			writer.string("line1\n\"quoted\"\t\\slash");
+			writer.key("int_min");
+			writer.integer(std::numeric_limits<std::int64_t>::min());
+			writer.key("uint_max");
+			writer.uinteger(std::numeric_limits<std::uint64_t>::max());
 			writer.key("level");
 			writer.integer(-7);
 			writer.key("score");
@@ -782,6 +788,8 @@ TEST_SUITE("ParseJsonTests")
 			writer.end_object();
 
 			const std::string text = writer.finish();
+			CHECK(text.find("-9223372036854775808") != std::string::npos);
+			CHECK(text.find("18446744073709551615") != std::string::npos);
 			if (pretty)
 			{
 				CHECK(text.find('\n') != std::string::npos);
@@ -794,6 +802,9 @@ TEST_SUITE("ParseJsonTests")
 			const JsonDocument document = parse_json(text, "roundtrip.json");
 			const JsonValue root = document.root();
 			CHECK(root.string("name") == "Labrador");
+			CHECK(root.string("escaped") == "line1\n\"quoted\"\t\\slash");
+			CHECK(root.has("int_min"));
+			CHECK(root.has("uint_max"));
 			CHECK(root.integer("level") == -7);
 			CHECK(root.integer("score") == 42000);
 			CHECK(root.number("volume") == doctest::Approx(0.75f));
@@ -821,6 +832,8 @@ TEST_SUITE("ParseJsonTests")
 			std::invalid_argument);
 		CHECK_THROWS_AS(writer.number(std::numeric_limits<double>::infinity()),
 			std::invalid_argument);
+		CHECK_THROWS_AS(writer.number(-std::numeric_limits<double>::infinity()),
+			std::invalid_argument);
 		CHECK_THROWS_AS(writer.end_object(), std::logic_error);
 		writer.integer(1);
 		CHECK_THROWS_AS(writer.integer(2), std::logic_error);
@@ -840,27 +853,31 @@ TEST_SUITE("ParseJsonTests")
 	{
 		const labrador_tests::ScratchFolder scratch("json_write_test");
 		const std::filesystem::path target =
-			scratch.path() / "nested" / "save.json";
+			scratch.path() / labrador::path_from_utf8("caf\xC3\xA9") /
+			labrador::path_from_utf8("save_\xC3\xA9.json");
 		const std::string utf8_path = labrador::path_to_utf8(target);
 
 		JsonWriter writer(true);
 		writer.begin_object();
 		writer.key("player");
-		writer.string("Ada");
+		writer.string("Ren\xC3\xA9");
 		writer.key("best");
 		writer.integer(99);
 		writer.end_object();
 
-		write_json_file(utf8_path.c_str(), writer.finish());
+		JsonWriter moved(std::move(writer));
+		write_json_file(utf8_path.c_str(), moved.finish());
 
 		const JsonDocument loaded = read_json_file(utf8_path.c_str());
-		CHECK(loaded.root().string("player") == "Ada");
+		CHECK(loaded.root().string("player") == "Ren\xC3\xA9");
 		CHECK(loaded.root().integer("best") == 99);
 
 		CHECK_THROWS_AS(write_json_file(nullptr, "{}"), std::invalid_argument);
 		CHECK_THROWS_AS(write_json_file("", "{}"), std::invalid_argument);
 		const std::string dir_path = labrador::path_to_utf8(scratch.path()) + "/";
 		CHECK_THROWS_AS(write_json_file(dir_path.c_str(), "{}"), std::invalid_argument);
+		const std::string existing_dir = labrador::path_to_utf8(scratch.path());
+		CHECK_THROWS_AS(write_json_file(existing_dir.c_str(), "{}"), std::runtime_error);
 
 		// Overwriting replaces cleanly without leaving a sibling temp file.
 		write_json_file(utf8_path.c_str(), R"({"player":"Grace","best":100})");

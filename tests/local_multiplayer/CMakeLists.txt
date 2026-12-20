@@ -15,7 +15,7 @@ endif()
 
 # Real menu routing with synthetic keyboard input and hidden Application
 # services. Both selected backends are null: no graphics or audio API opens.
-if(WIN32 AND LABRADOR_RENDER_BACKEND STREQUAL "null" AND
+if(NOT EMSCRIPTEN AND LABRADOR_RENDER_BACKEND STREQUAL "null" AND
         LABRADOR_AUDIO_BACKEND STREQUAL "null")
     target_sources(LocalMultiplayerTests PRIVATE join_state_tests.cpp)
     target_compile_definitions(LocalMultiplayerTests PRIVATE

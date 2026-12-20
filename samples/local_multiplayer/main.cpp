@@ -75,6 +75,7 @@ namespace
 			options.view_capacity = 2;
 			options.max_threads = std::min(2, default_thread_count());
 			options.visible = !smoke_test;
+			options.vsync = !smoke_test;
 			Application app(std::move(options));
 			app.initialize();
 			app.load_manifest("./manifest.json");

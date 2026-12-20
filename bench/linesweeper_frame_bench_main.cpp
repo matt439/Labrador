@@ -22,8 +22,7 @@ int wmain(int argc, wchar_t* argv[])
 	try
 	{
 		const linesweeper_frame_bench::Result result =
-			linesweeper_frame_bench::measure_frames(options,
-				linesweeper_frame_bench::WindowVisibility::shown);
+			linesweeper_frame_bench::measure_frames(options);
 		linesweeper_frame_bench::atomic_write(options.output,
 			linesweeper_frame_bench::result_json(options, result));
 

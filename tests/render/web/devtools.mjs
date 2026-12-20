@@ -55,10 +55,30 @@ export class DevTools {
 	}
 
 	opened() {
+		if (this.closed !== null) {
+			return Promise.reject(new Error(`could not reach the browser's DevTools endpoint: ${this.closed}`));
+		}
+		if (this.socket.readyState === WebSocket.OPEN) {
+			return Promise.resolve();
+		}
 		return new Promise((found, refused) => {
-			this.socket.addEventListener('open', () => found(), { once: true });
-			this.socket.addEventListener('error', () => refused(
-				new Error('could not reach the browser\'s DevTools endpoint')), { once: true });
+			let settled = false;
+			const finish = (callback, value) => {
+				if (settled) { return; }
+				settled = true;
+				this.socket.removeEventListener('open', on_open);
+				this.socket.removeEventListener('error', on_error);
+				this.socket.removeEventListener('close', on_close);
+				callback(value);
+			};
+			const on_open = () => finish(found);
+			const on_error = () => finish(refused,
+				new Error('could not reach the browser\'s DevTools endpoint'));
+			const on_close = () => finish(refused,
+				new Error(this.closed ?? 'DevTools socket closed before opening'));
+			this.socket.addEventListener('open', on_open, { once: true });
+			this.socket.addEventListener('error', on_error, { once: true });
+			this.socket.addEventListener('close', on_close, { once: true });
 		});
 	}
 
@@ -103,6 +123,18 @@ export class DevTools {
 			waiting.refused(new Error(`${waiting.method}: ${why}`));
 		}
 		this.pending.clear();
+	}
+
+	close() {
+		if (this.closed === null) {
+			this.closed = 'closed';
+		}
+		this.refuse_all(this.closed);
+		try {
+			this.socket.close();
+		} catch {
+			// Ignore already-closed sockets during teardown.
+		}
 	}
 }
 

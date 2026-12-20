@@ -796,7 +796,7 @@ export async function main(options) {
 				`${label} ${options.sample}: page protocol passed. No WebWindow, listening or physical-device acceptance.`);
 	} catch (error) {
 		failure = error;
-		if (session && !options.renderer && options.bundle === undefined) {
+		if (session && options.sample !== undefined) {
 			console.error(`last phase: ${progress.phase}`);
 			const page = await evaluator(session, () => 10000)(`JSON.stringify({ heard: window.labradorSafari ?? null,
 				now_ms: performance.now(), visibility: document.visibilityState,

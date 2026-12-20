@@ -53,7 +53,7 @@ namespace components
 	//   finger already down when the first one lifts, because it never began
 	//   while nothing was followed.
 	// - A mouse press while any finger is down, or in the tick after one
-	//   lifted, is ignored. Both engine windows already drop the mouse events
+	//   lifted, is ignored. The engine's window backends already drop the mouse events
 	//   a platform makes of a touch; this is the same rule kept by the page
 	//   for a platform that does not.
 	// - A contact that goes away without a release - the window lost focus,

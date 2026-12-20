@@ -293,25 +293,53 @@ namespace linesweeper
 			return Direction::right;
 		}
 
-		// Slot 0, spelt here rather than tracked, because this is a one-player
-		// game - the same decision read_input() makes in play_state.cpp and
-		// for the same reason.
-		return pad_direction(this->app_->gamepads()->state(0));
+		const Gamepads& pads = *this->app_->gamepads();
+		for (int slot = 0; slot < Gamepads::max_count; ++slot)
+		{
+			const Direction direction = pad_direction(pads.state(slot));
+			if (direction != Direction::none)
+			{
+				return direction;
+			}
+		}
+		return Direction::none;
 	}
 
 	bool PauseState::confirm_pressed() const
 	{
-		return this->app_->keyboard()->pressed(Key::enter) ||
-			this->app_->keyboard()->pressed(Key::space) ||
-			this->app_->gamepads()->pressed(0, GamepadButton::a);
+		if (this->app_->keyboard()->pressed(Key::enter) ||
+			this->app_->keyboard()->pressed(Key::space))
+		{
+			return true;
+		}
+		const Gamepads& pads = *this->app_->gamepads();
+		for (int slot = 0; slot < Gamepads::max_count; ++slot)
+		{
+			if (pads.pressed(slot, GamepadButton::a))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	bool PauseState::cancel_pressed() const
 	{
-		return this->app_->keyboard()->pressed(Key::escape) ||
-			this->app_->keyboard()->pressed(Key::p) ||
-			this->app_->gamepads()->pressed(0, GamepadButton::start) ||
-			this->app_->gamepads()->pressed(0, GamepadButton::b);
+		if (this->app_->keyboard()->pressed(Key::escape) ||
+			this->app_->keyboard()->pressed(Key::p))
+		{
+			return true;
+		}
+		const Gamepads& pads = *this->app_->gamepads();
+		for (int slot = 0; slot < Gamepads::max_count; ++slot)
+		{
+			if (pads.pressed(slot, GamepadButton::start) ||
+				pads.pressed(slot, GamepadButton::b))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	void PauseState::update(float dt)

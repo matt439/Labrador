@@ -119,10 +119,15 @@ TEST_SUITE("SdlWindowTests")
 		CHECK(window.handle() != nullptr);
 
 		window.set_title(L"Updated Title");
+		SDL_Window* const sdl_window = static_cast<SDL_Window*>(window.handle());
+		CHECK(std::string(SDL_GetWindowTitle(sdl_window)) == "Updated Title");
 		const std::wstring bad_title(L"bad\0title", 9u);
 		CHECK_THROWS_AS(window.set_title(bad_title), std::invalid_argument);
 
 		window.set_cursor_shape(CursorShape::hand);
+		CHECK(window.cursor_shape() == CursorShape::hand);
+		CHECK_THROWS_AS(window.set_cursor_shape(static_cast<CursorShape>(99)),
+			std::invalid_argument);
 		CHECK(window.cursor_shape() == CursorShape::hand);
 		window.set_cursor_visible(false);
 		window.set_cursor_visible(true);
@@ -130,12 +135,16 @@ TEST_SUITE("SdlWindowTests")
 		window.set_cursor_confined(false);
 
 		window.resize_client(Vector2I(480, 320));
-		CHECK(notify.last_size.x > 0);
-		CHECK(notify.last_size.y > 0);
+		int pixel_width = 0;
+		int pixel_height = 0;
+		CHECK(SDL_GetWindowSizeInPixels(sdl_window, &pixel_width, &pixel_height));
+		CHECK(notify.last_size == Vector2I(pixel_width, pixel_height));
 
 		window.pump_until_quit();
 		CHECK(notify.ticks == 2);
 		CHECK(window.handle() == nullptr);
 		CHECK(window.exit_code() == 0);
+		CHECK_NOTHROW(window.set_cursor_shape(static_cast<CursorShape>(99)));
+		CHECK(window.cursor_shape() == CursorShape::hand);
 	}
 }

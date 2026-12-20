@@ -1,6 +1,7 @@
 #include "bench/bench.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -105,16 +106,29 @@ namespace bench
 
 		char message[512];
 
+		if (small.n <= 0 || large.n <= small.n || allowed_growth <= 0.0)
+		{
+			std::snprintf(message, sizeof(message),
+				"%s: invalid scaling comparison (small n=%lld, large n=%lld, "
+				"allowed_growth=%.2f).",
+				small.name.c_str(),
+				static_cast<long long>(small.n),
+				static_cast<long long>(large.n),
+				allowed_growth);
+			return message;
+		}
+
 		// A zero below has nothing to grow from: the clock did not resolve the
 		// small case, or its body was optimised away. Either way no comparison
 		// was made, and passing would claim one.
-		if (small_cost <= 0.0)
+		if (small_cost <= 0.0 || large_cost <= 0.0)
 		{
 			std::snprintf(message, sizeof(message),
-				"%s: the case measured %.1f ns at n=%lld, so there is no "
-				"per-object cost to judge its scaling against.",
-				small.name.c_str(), small.median_ns,
-				static_cast<long long>(small.n));
+				"%s: non-positive per-object cost (small %.1f ns at n=%lld, "
+				"large %.1f ns at n=%lld), so no scaling comparison was made.",
+				small.name.c_str(),
+				small.median_ns, static_cast<long long>(small.n),
+				large.median_ns, static_cast<long long>(large.n));
 			return message;
 		}
 

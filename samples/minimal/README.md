@@ -41,6 +41,9 @@ next release on, the master commit that made it; the id is added when that
 release is prepared, and `git tag --contains <commit>` names the releases that
 carry it.
 
+- **2026-12-20.** `CMakeLists.txt` now installs `notices/stb.txt` and
+  `notices/lodepng.txt` on Windows when their copyright files are present in
+  `${vcpkg_share}`.
 - **2026-12-13, `c84f3203`.** Desktop audio and gamepad input now use `SDL3` (`sdl3` in
   `vcpkg.json`) instead of `DirectXTK` and `xaudio2redist`. Replace the
   `DirectXTK.txt`, `DirectXMath.txt`, and `XAudio2Redist.txt` release-notice
@@ -440,8 +443,10 @@ command above, with the font installed, writes the checksum in the table.
 
 ### Using another font
 
-Install a font you may redistribute in this form and build an atlas from it
-with [MakeSpriteFont](https://github.com/microsoft/DirectXTK/wiki/MakeSpriteFont),
+You can load a `.ttf` font directly with the `truetype_font` manifest asset
+kind (no offline atlas tool required), or install a font you may redistribute
+and build a `.spritefont` atlas with
+[MakeSpriteFont](https://github.com/microsoft/DirectXTK/wiki/MakeSpriteFont),
 from this folder:
 
 ```bat

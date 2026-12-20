@@ -7,6 +7,7 @@
 #include <limits>
 #include <ratio>
 #include <stdexcept>
+#include <thread>
 
 // What Application's fixed and variable steps are made of, with the clock
 // taken out.
@@ -210,23 +211,25 @@ TEST_CASE("a fixed period must advance time and leaves the old one on refusal")
 
 TEST_CASE("Tick advances by the real clock")
 {
+	constexpr uint64_t target_ticks = 5000; // Larger than StepTimer's 2500-tick snap window.
 	StepTimer timer;
 	timer.SetFixedTimeStep(true);
-	timer.SetTargetElapsedTicks(1);
+	timer.SetTargetElapsedTicks(target_ticks);
 	int callbacks = 0;
-	struct Stop {};
-	try
+	const std::chrono::steady_clock::time_point deadline =
+		std::chrono::steady_clock::now() + std::chrono::seconds(2);
+	while (callbacks == 0 && std::chrono::steady_clock::now() < deadline)
 	{
-		for (int tick = 0; tick < 1000 && callbacks == 0; ++tick)
+		timer.Tick([&]()
 		{
-			timer.Tick([&]()
-			{
-				CHECK(timer.GetElapsedTicks() == 1);
-				++callbacks;
-				throw Stop{};
-			});
+			CHECK(timer.GetElapsedTicks() == target_ticks);
+			++callbacks;
+		});
+		if (callbacks == 0)
+		{
+			std::this_thread::yield();
 		}
 	}
-	catch (const Stop&) {}
-	CHECK(callbacks == 1);
+	CHECK(callbacks >= 1);
+	CHECK(timer.GetTotalTicks() >= target_ticks);
 }

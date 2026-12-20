@@ -14,10 +14,12 @@ labrador_add_test_suite(AppTests
         web/dom_events_tests.cpp
     LINKS LabradorEngine
 )
+if(LABRADOR_WINDOW_BACKEND STREQUAL "win32" OR LABRADOR_WINDOW_BACKEND STREQUAL "sdl3")
+    target_sources(AppTests PRIVATE application_order_tests.cpp)
+endif()
 if(LABRADOR_WINDOW_BACKEND STREQUAL "win32")
     enable_language(RC)
     target_sources(AppTests PRIVATE
-        application_order_tests.cpp
         keyboard_input_tests.cpp
         key_labels_tests.cpp
         pointer_input_tests.cpp

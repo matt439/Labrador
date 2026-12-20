@@ -386,13 +386,12 @@ TEST_CASE("CONTRACT: a resize before the first set_view_count restarts the frame
 	// view is recording, no list is holding a barrier - so a backend that
 	// decides whether there is a frame to restart by asking what is open
 	// answers "no frame" here and skips the restart, which costs the new
-	// buffer its clear and, on D3D12, its PRESENT -> RENDER_TARGET barrier.
+	// buffer its clear and backend render-target state transition.
 	//
-	// WHAT MAKES THE MISSING BARRIER FAIL RATHER THAN PASS IS THE DEBUG LAYER
-	// AND NOT AN ASSERTION BELOW, which is worth saying because it is the
-	// half of this case a reader cannot see: engine/render/d3d12/
-	// device_resources.cpp asks the info queue to break on ERROR, and drawing
-	// into a back buffer that is still in PRESENT is one. The assertions pin
+	// WHAT MAKES A MISSING TRANSITION FAIL RATHER THAN PASS IS THE VALIDATION
+	// OR DEBUG LAYER AND NOT AN ASSERTION BELOW, which is worth saying because
+	// it is the half of this case a reader cannot see: debug/validation layers
+	// report drawing into a back buffer that is still in the wrong state. The assertions pin
 	// what pixels can pin - the buffer is the new size, the draw that came
 	// after the resize is in it, and the rest of it is the clear colour - and
 	// a driver that happens to hand back zeroed memory would satisfy the last
@@ -646,22 +645,48 @@ TEST_CASE("DrawList::draw_triangles supports per-vertex colour, clip_rect, and m
 	// vertex-buffer wraps never splits a triangle or drops vertices.
 	std::vector<PrimitiveVertex> many;
 	many.reserve(3000 * 3);
-	for (int i = 0; i < 3000; ++i)
+	for (int index = 0; index < 3000; ++index)
 	{
-		const Colour colour = (i == 2999) ? Colour::red : Colour::blue;
+		if (index == 0)
+		{
+			// Place triangle 0 in an uncovered region inside the clip rect to
+			// verify early batches survive subsequent vertex-buffer flushes.
+			many.push_back({ Vector2F(16.0f, 20.0f), Colour::lime });
+			many.push_back({ Vector2F(28.0f, 32.0f), Colour::lime });
+			many.push_back({ Vector2F(16.0f, 32.0f), Colour::lime });
+			continue;
+		}
+		const Colour colour = (index == 2999) ? Colour::red : Colour::blue;
 		many.push_back({ Vector2F(0.0f, 0.0f), colour });
 		many.push_back({ Vector2F(64.0f, 0.0f), colour });
 		many.push_back({ Vector2F(64.0f, 64.0f), colour });
 	}
 
+	// Add a per-vertex colour triangle in the lower-left uncovered corner to
+	// confirm smooth colour interpolation across vertices.
+	const PrimitiveVertex interpolated[3] = {
+		{ Vector2F(0.0f, 32.0f), Colour::red },
+		{ Vector2F(16.0f, 64.0f), Colour::green },
+		{ Vector2F(0.0f, 64.0f), Colour::blue },
+	};
+
 	DrawList list = harness.begin();
 	list.set_clip_rect(RectangleI(16, 8, 32, 24));
 	list.draw_triangles(many);
-	// Analytic chunked-batch + clip assertion.
+	list.clear_clip_rect();
+	list.draw_triangles(interpolated);
+	// Analytic chunked-batch + clip + interpolation assertion.
 	harness.end_not_comparable();
 
 	// Last triangle (red) wins inside clip [16, 48) x [8, 32) above diagonal.
 	CHECK(harness.at(32, 12) == red_pixel);
+	// First triangle (green) from the earliest batch survives below diagonal.
+	CHECK(harness.at(19, 29) == green_pixel);
+	// Interior of the interpolated triangle mixes red, green, and blue channels.
+	const Pixel blended = harness.at(4, 52);
+	CHECK(blended.r > 0);
+	CHECK(blended.g > 0);
+	CHECK(blended.b > 0);
 	// Outside clip rect stays black.
 	CHECK(harness.at(12, 8) == black_pixel);
 	CHECK(harness.at(32, 34) == black_pixel);
@@ -800,4 +825,100 @@ TEST_CASE("DrawList::set_clip_rect clips top-row-first coordinates inside a game
 	CHECK(harness.at(32, 18) == black_pixel);
 	CHECK(harness.at(20, 17) == black_pixel);
 	CHECK(harness.at(20, 28) == black_pixel);
+}
+
+TEST_CASE("Game render targets clear once when targeted out of order across views")
+{
+	Harness harness;
+	const TextureHandle target = add_render_target(
+		harness.renderer(), harness.resources(), "ooo_clear", 32, 32);
+
+	harness.begin(3);
+	harness.renderer().set_view_target(1, target);
+	harness.renderer().set_view_target(0, target);
+	harness.renderer().view(0).draw_sprite(harness.quad, Harness::white_texel(),
+		RectangleF(0.0f, 0.0f, 16.0f, 32.0f), Colour::red);
+	harness.renderer().view(1).draw_sprite(harness.quad, Harness::white_texel(),
+		RectangleF(16.0f, 0.0f, 16.0f, 32.0f), Colour::blue);
+	harness.renderer().view(2).draw_sprite(target, RectangleI(0, 0, 32, 32),
+		RectangleF(0.0f, 0.0f, 32.0f, 32.0f), Colour::white);
+	harness.end_not_comparable();
+
+	CHECK(harness.at(8, 16) == red_pixel);
+	CHECK(harness.at(24, 16) == blue_pixel);
+}
+
+TEST_CASE("Failed set_view_target preserves the view clip_rect and drawability")
+{
+	Harness harness;
+	harness.begin(1);
+	DrawList view = harness.renderer().view(0);
+	view.set_clip_rect(RectangleI(8, 8, 16, 16));
+	CHECK_THROWS_AS(harness.renderer().set_view_target(0, harness.quad), std::invalid_argument);
+	const std::optional<RectangleI> clip = view.clip_rect();
+	REQUIRE(clip.has_value());
+	CHECK(*clip == RectangleI(8, 8, 16, 16));
+	view.draw_sprite(harness.quad, Harness::white_texel(),
+		RectangleF(0.0f, 0.0f, 64.0f, 64.0f), Colour::lime);
+	harness.end_not_comparable();
+
+	CHECK(harness.at(12, 12) == green_pixel);
+	CHECK(harness.at(4, 4) == black_pixel);
+}
+
+TEST_CASE("Sampling a freshly created render target before any draw reads transparent black")
+{
+	Harness harness;
+	const TextureHandle target = add_render_target(
+		harness.renderer(), harness.resources(), "fresh_rt", 32, 32);
+
+	DrawList main = harness.begin();
+	main.draw_sprite(harness.quad, Harness::white_texel(),
+		RectangleF(0.0f, 0.0f, 64.0f, 64.0f), Colour::blue);
+	main.draw_sprite(target, RectangleI(0, 0, 32, 32),
+		RectangleF(16.0f, 16.0f, 32.0f, 32.0f), Colour::white);
+	harness.end_not_comparable();
+
+	CHECK(harness.at(32, 32) == blue_pixel);
+}
+
+TEST_CASE("Game render target composes with post effects and begin_overlay")
+{
+	Harness harness;
+	const TextureHandle target = add_render_target(
+		harness.renderer(), harness.resources(), "rt_post_overlay", 32, 32);
+	const PostEffect identity_chain[] = { PostEffect::identity };
+	harness.renderer().set_post_effects(identity_chain);
+
+	harness.begin(2);
+	harness.renderer().set_view_target(0, target);
+	harness.renderer().view(0).draw_sprite(harness.quad, Harness::white_texel(),
+		RectangleF(0.0f, 0.0f, 32.0f, 32.0f), Colour::red);
+	harness.renderer().view(1).draw_sprite(target, RectangleI(0, 0, 32, 32),
+		RectangleF(16.0f, 16.0f, 32.0f, 32.0f), Colour::white);
+	harness.renderer().begin_overlay();
+	harness.renderer().view(2).draw_sprite(harness.quad, Harness::white_texel(),
+		RectangleF(0.0f, 0.0f, 16.0f, 16.0f), Colour::lime);
+	harness.end_not_comparable();
+
+	CHECK(harness.at(32, 32) == red_pixel);
+	CHECK(harness.at(8, 8) == green_pixel);
+}
+
+TEST_CASE("Zero-sized window resize with post effects active recovers cleanly")
+{
+	Harness harness;
+	const PostEffect identity_chain[] = { PostEffect::identity };
+	harness.renderer().set_post_effects(identity_chain);
+	CHECK_NOTHROW(harness.renderer().window_size_changed(0, 0));
+	CHECK_NOTHROW(harness.renderer().window_size_changed(
+		static_cast<int>(harness.buffer_size().x),
+		static_cast<int>(harness.buffer_size().y)));
+
+	DrawList list = harness.begin();
+	list.draw_sprite(harness.quad, Harness::white_texel(),
+		RectangleF(0.0f, 0.0f, 64.0f, 64.0f), Colour::blue);
+	harness.end_not_comparable();
+
+	CHECK(harness.at(32, 32) == blue_pixel);
 }

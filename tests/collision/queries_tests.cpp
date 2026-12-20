@@ -123,6 +123,16 @@ TEST_SUITE("CollisionQueriesTests")
 		CHECK(tri_hit->normal.x == doctest::Approx(-1.0f));
 		CHECK(tri_hit->normal.y == doctest::Approx(0.0f));
 
+		const Triangle tri_cw(Point2F(10.0f, 0.0f), Point2F(10.0f, 20.0f), Point2F(20.0f, 10.0f));
+		const std::optional<ShapeHit> tri_cw_hit =
+			segment_cast_shape(Point2F(0.0f, 10.0f), Point2F(20.0f, 10.0f), tri_cw);
+		REQUIRE(tri_cw_hit.has_value());
+		CHECK(tri_cw_hit->fraction == doctest::Approx(0.5f));
+		CHECK(tri_cw_hit->point.x == doctest::Approx(10.0f));
+		CHECK(tri_cw_hit->point.y == doctest::Approx(10.0f));
+		CHECK(tri_cw_hit->normal.x == doctest::Approx(-1.0f));
+		CHECK(tri_cw_hit->normal.y == doctest::Approx(0.0f));
+
 		// Endpoint landing on triangle vertex still hits.
 		const std::optional<ShapeHit> tri_vertex =
 			segment_cast_shape(Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f), tri);

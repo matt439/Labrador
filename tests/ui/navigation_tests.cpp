@@ -184,7 +184,8 @@ TEST_CASE("the widget overload walks the same way and excludes itself by pointer
 	const std::vector<labrador::UiWidget*> widgets = { &top, &middle, &twin };
 
 	CHECK(nearest_in_direction(top, Direction::down, widgets) == &middle);
-	CHECK(nearest_in_direction(middle, Direction::up, widgets) != nullptr);
+	CHECK(nearest_in_direction(middle, Direction::up, { &top, &twin }) == &top);
+	CHECK(nearest_in_direction(top, Direction::down, { &top }) == nullptr);
 }
 
 TEST_CASE("null entries in the widget list are skipped, not dereferenced")

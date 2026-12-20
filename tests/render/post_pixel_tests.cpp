@@ -147,7 +147,6 @@ TEST_CASE("POST: a frame with no views still presents the chain over black")
 	harness.renderer().end_frame();
 
 	harness.renderer().begin_frame();
-	harness.renderer().submit();
 	harness.end_not_comparable();
 	CHECK(harness.at(0, 0) == black_pixel);
 	CHECK(harness.at(32, 32) == black_pixel);

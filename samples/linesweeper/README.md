@@ -398,10 +398,12 @@ setting up rather than merely worth more points.
 
 ### The whole screen is one white texel
 
-There is no `draw_rect` on the renderer seam, and there should not be one: a
-solid rectangle is a sprite, and the seam draws sprites. So the content grows a
-132-byte `white.dds` — one opaque texel — and every block, panel, grid line and
-banner backing on the screen is that texel with a tint on it.
+The content includes a 132-byte `white.dds` — one opaque texel — and every
+block, panel, grid line and banner backing on the screen is that texel with a
+tint on it. (`DrawList::draw_rect` now exists as a convenience wrapper over the
+engine's internal white texture; LineSweeper keeps its explicit `white.dds`
+sprite path so all solid geometry batches cleanly with its existing content
+manifest and explicit texture handles.)
 
 That keeps "this sample's content is a font and a JSON file" nearly true, which
 is the sentence the whole in-tree-samples argument rests on. It is also the

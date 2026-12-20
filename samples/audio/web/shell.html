@@ -49,8 +49,17 @@
   var waitingForGesture = true;
   var ready = "1 and 2 play XWB one-shots, A plays the WAV ping, 3 starts the drone, Space pauses it, " +
     "S stops it. Escape quits.";
-  function gestureSeen() {
+  var nonActivatingKeys = {
+    Escape: true, Shift: true, Control: true, Alt: true, Meta: true,
+    Tab: true, CapsLock: true,
+  };
+  function gestureSeen(event) {
     if (!waitingForGesture) { return; }
+    if (event && event.type === "keydown" && nonActivatingKeys[event.key]) { return; }
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive &&
+        event && event.type === "keydown") {
+      return;
+    }
     waitingForGesture = false;
     if (statusLine.className !== "error" && Module.runtimeReady) {
       statusLine.textContent = ready;
@@ -71,6 +80,8 @@
       canvas.focus();
     },
     onQuit: function () {
+      Module.runtimeReady = false;
+      waitingForGesture = false;
       statusLine.className = "";
       statusLine.textContent = "Quit. Reload the page to play again.";
     },

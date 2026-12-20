@@ -156,7 +156,7 @@ import { basename, dirname, extname, join, normalize, relative, resolve, sep } f
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CONTENT_TYPES } from '../../../website/acceptance/server.mjs';
 import { DevTools, browser_version } from './devtools.mjs';
-import { exited, module_hook } from './page_harness.mjs';
+import { close_server, exited, module_hook } from './page_harness.mjs';
 import { press_sample_key, SAMPLE_INPUT_HOOK } from './sample_key.mjs';
 import { hide_extension_script } from './webgl_extension.mjs';
 
@@ -285,6 +285,9 @@ export function parse_arguments(argv) {
 	// The page's path under the served root, as a URL path.
 	parsed.page_name = relative(parsed.root_path, parsed.page_path).split(sep).map(encodeURIComponent).join('/');
 	parsed.timeout_ms = Number(parsed.timeout ?? 300) * 1000;
+	if (!Number.isFinite(parsed.timeout_ms) || parsed.timeout_ms < 1000) {
+		fail_usage(`--timeout must be a finite number >= 1, not "${parsed.timeout}"`);
+	}
 	return parsed;
 }
 
@@ -313,7 +316,13 @@ function key_event(code) {
 
 function serve(directory) {
 	const server = createServer((request, response) => {
-		const wanted = decodeURIComponent(new URL(request.url, 'http://x').pathname);
+		let wanted;
+		try {
+			wanted = decodeURIComponent(new URL(request.url, 'http://x').pathname);
+		} catch {
+			response.writeHead(400).end();
+			return;
+		}
 		// A browser asks every origin for an icon the page never names. A
 		// development page has none and needs none, and the 404 would be a
 		// browser error that a sample's run counts as a failure of the page.
@@ -376,7 +385,7 @@ function launch(browser, profile, headed) {
 	const endpoint = new Promise((found, refused) => {
 		child.stderr.on('data', (chunk) => {
 			stderr_tail = (stderr_tail + chunk.toString()).slice(-16384);
-			const match = stderr_tail.match(/DevTools listening on (ws:\/\/\S+)/);
+			const match = stderr_tail.match(/DevTools listening on (ws:\/\/\S+)[ \t]*\r?\n/);
 			if (match) {
 				found(match[1]);
 			}
@@ -589,7 +598,27 @@ function frames_expression(count) {
 
 // A sample's page, from the runtime to Module.onQuit. Returns an outcome in
 // the shape the test page's wait gives: a code, or an abort with the reason.
-async function run_sample(devtools, session, complaints) {
+async function bounded(promise, ms, on_timeout) {
+	let timer;
+	try {
+		return await Promise.race([
+			promise,
+			new Promise((resolve_value, reject_value) => {
+				timer = setTimeout(() => {
+					try {
+						resolve_value(on_timeout());
+					} catch (error) {
+						reject_value(error);
+					}
+				}, ms);
+			}),
+		]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+async function run_sample(devtools, session, complaints, is_stopped) {
 	const heard = () => evaluate(devtools, session, 'window.labradorRun');
 	const failed = (state) => {
 		const reasons = [];
@@ -607,6 +636,7 @@ async function run_sample(devtools, session, complaints) {
 
 	let state = await heard();
 	while (!(state && state.initialized)) {
+		if (is_stopped()) { return { abort: 'stopped' }; }
 		const why = failed(state);
 		if (why) {
 			return { abort: `${why}, before the runtime was ready` };
@@ -649,6 +679,7 @@ async function run_sample(devtools, session, complaints) {
 
 	state = await heard();
 	while (!state.quit) {
+		if (is_stopped()) { return { abort: 'stopped' }; }
 		why = failed(state);
 		if (why) {
 			return { abort: why };
@@ -696,14 +727,11 @@ export function unexcused_browser_complaints(complaint_texts, console_lines) {
 }
 
 async function run() {
-	const input_driver = options.input === undefined ? undefined :
-		await import(pathToFileURL(resolve(options.input)).href);
-	const server = await serve(root);
-	const url = `http://127.0.0.1:${server.address().port}/${page_name}`;
-	const profile = mkdtempSync(join(tmpdir(), 'labrador-browser-'));
-	const { child, endpoint, diagnostics } = launch(options.browser, profile, options.headed);
-	process.stdout.write(`run_page: browser mode: ${options.headed ? 'headed' : 'headless'}\n`);
-
+	let input_driver;
+	let server;
+	let profile;
+	let child;
+	let stopped = false;
 	let exit_code = 1;
 	const browser_complaints = [];
 	// What a sample's page is failed by: everything above, and the page's own
@@ -711,20 +739,28 @@ async function run() {
 	const sample_complaints = { count: 0 };
 	let devtools;
 	let browser = 'unknown (DevTools did not answer)';
+	let diagnostics = () => 'browser not launched\n';
 	// Every console message the page logged, for --expect-console.
 	const console_heard = [];
 	try {
-		devtools = new DevTools(await Promise.race([
-			endpoint,
-			wait(30000).then(() => {
-				throw new Error('the browser did not open its DevTools port within 30 s');
-			}),
-		]));
+		input_driver = options.input === undefined ? undefined :
+			await import(pathToFileURL(resolve(options.input)).href);
+		server = await serve(root);
+		const url = `http://127.0.0.1:${server.address().port}/${page_name}`;
+		profile = mkdtempSync(join(tmpdir(), 'labrador-browser-'));
+		const launched = launch(options.browser, profile, options.headed);
+		child = launched.child;
+		const endpoint = launched.endpoint;
+		diagnostics = launched.diagnostics;
+		process.stdout.write(`run_page: browser mode: ${options.headed ? 'headed' : 'headless'}\n`);
+
+		devtools = new DevTools(await bounded(endpoint, 30000, () => {
+			throw new Error('the browser did not open its DevTools port within 30 s');
+		}));
 		await devtools.opened();
-		browser = await Promise.race([
-			browser_version(devtools),
-			wait(10000).then(() => { throw new Error('Browser.getVersion did not answer within 10 s'); }),
-		]);
+		browser = await bounded(browser_version(devtools), 10000, () => {
+			throw new Error('Browser.getVersion did not answer within 10 s');
+		});
 
 		// ONE DEADLINE FROM HERE, the setup included: a browser that stops
 		// answering while its page is attached, enabled, prepared or
@@ -765,9 +801,9 @@ async function run() {
 		await setup('Log.enable', {}, session);
 		await activate_page(setup, session);
 		if (input_driver?.prepare) {
-			await Promise.race([input_driver.prepare(page_api), wait(left()).then(() => {
+			await bounded(input_driver.prepare(page_api), left(), () => {
 				throw new Error(`the input driver's prepare did not finish within ${timeout_ms / 1000} s`);
-			})]);
+			});
 		}
 		if (options.media) {
 			const { name, value } = options.media;
@@ -809,17 +845,19 @@ async function run() {
 		// would otherwise hold the run past any check made between them.
 		const finished = input_driver?.ready !== undefined ? new Promise(() => {}) : options.keys
 			? (async () => {
-				while (await evaluate(devtools, session,
+				while (!stopped && await evaluate(devtools, session,
 					`typeof window.labradorRun === 'object' && location.href === ${JSON.stringify(url)}`) !== true) {
 					await wait(50);
 				}
-				return run_sample(devtools, session, sample_complaints);
+				if (stopped) { return { abort: 'stopped' }; }
+				return run_sample(devtools, session, sample_complaints, () => stopped);
 			})()
 			: (async () => {
-				while (await evaluate(devtools, session,
+				while (!stopped && await evaluate(devtools, session,
 					`typeof window.labradorExit === 'object' && location.href === ${JSON.stringify(url)}`) !== true) {
 					await wait(50);
 				}
+				if (stopped) { return { abort: 'stopped' }; }
 				return evaluate(devtools, session, 'window.labradorExit', true);
 			})();
 		// Settled after a timeout has already won, it has nobody to tell.
@@ -832,21 +870,23 @@ async function run() {
 		const driven = options.input === undefined ? new Promise(() => {}) :
 			(async () => {
 				const ready = input_driver.ready ?? "typeof window.labradorExit === 'object'";
-				while (await evaluate(devtools, session,
+				while (!stopped && await evaluate(devtools, session,
 					`(${ready}) && location.href === ${JSON.stringify(url)}`) !== true) {
 					await wait(50);
 				}
+				if (stopped) { return { abort: 'stopped' }; }
 				await input_driver.default(page_api);
 				return { code: 0 };
 			})().catch((error) => ({ failed: error.stack ?? String(error) }));
 
 		const page_end = options.input === undefined ? finished :
 			finished.then((ended) => (ended.code === 0 ? new Promise(() => {}) : ended));
-		const outcome = await Promise.race([
-			page_end,
-			driven,
-			wait(left()).then(() => ({ timeout: true })),
-		]);
+		const outcome = await bounded(
+			Promise.race([page_end, driven]),
+			left(),
+			() => ({ timeout: true }),
+		);
+		stopped = true;
 
 		if (outcome.timeout) {
 			process.stderr.write(`run_page: ${page_name} did not finish within ${timeout_ms / 1000} s\n`);
@@ -889,10 +929,11 @@ async function run() {
 		// A page that timed out is one whose main thread may never answer
 		// again, so it is asked nothing more; one that finished is asked with
 		// a deadline of its own all the same.
-		const asked = (expression, otherwise) => Promise.race([
+		const asked = (expression, otherwise) => bounded(
 			evaluate(devtools, session, expression),
-			wait(10000).then(() => otherwise),
-		]);
+			10000,
+			() => otherwise,
+		);
 
 		if (options.collect && !outcome.timeout) {
 			const files = await asked(collect_expression(options.collect), {});
@@ -939,24 +980,31 @@ async function run() {
 		process.stderr.write(`run_page: browser receipt: ${diagnostics()}`);
 		exit_code = 1;
 	} finally {
+		stopped = true;
 		if (!await cleanup_input_driver(input_driver, (text) => process.stderr.write(text))) exit_code = 1;
 		if (devtools) {
-			await Promise.race([devtools.send('Browser.close').catch(() => {}), wait(3000)]);
+			await bounded(devtools.send('Browser.close').catch(() => {}), 3000, () => {});
+			devtools.close();
 		}
 		// A browser that has already gone, crashed or refused its endpoint,
 		// is not waited for: its 'exit' has been and will not come again.
-		if (!(await exited(child, 5000))) {
+		if (child && !(await exited(child, 5000))) {
 			child.kill();
+			await exited(child, 5000);
 		}
-		server.close();
+		if (server) {
+			await close_server(server);
+		}
 		// The profile can stay locked for a moment after the browser exits on
 		// Windows; a leftover temporary folder is not worth failing a run for.
-		for (let attempt = 0; attempt < 10; attempt++) {
-			try {
-				rmSync(profile, { recursive: true, force: true });
-				break;
-			} catch {
-				await wait(200);
+		if (profile) {
+			for (let attempt = 0; attempt < 10; attempt++) {
+				try {
+					rmSync(profile, { recursive: true, force: true });
+					break;
+				} catch {
+					await wait(200);
+				}
 			}
 		}
 	}
@@ -969,9 +1017,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 	} catch (error) {
 		if (!(error instanceof UsageError)) { throw error; }
 		process.stderr.write(`run_page: ${error.message}\n${USAGE}`);
-		process.exit(2);
+		process.exitCode = 2;
 	}
-	({ root_path: root, page_name, timeout_ms } = options);
-	page_name += options.page_query;
-	process.exit(await run());
+	if (options) {
+		({ root_path: root, page_name, timeout_ms } = options);
+		page_name += options.page_query;
+		process.exitCode = await run();
+	}
 }

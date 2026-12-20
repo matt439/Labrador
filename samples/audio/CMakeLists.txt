@@ -74,7 +74,7 @@ else()
 
     # The finite playback check under null audio, which records the calls
     # with no output device and needs no graphics device (smoke_test.cpp).
-    # XAudio2's needs an active audio endpoint, which a build machine need
+    # SDL3 audio needs an active audio endpoint, which a build machine need
     # not have, so it is run by hand (README.md, Finite playback check).
     if(LABRADOR_AUDIO_BACKEND STREQUAL "null")
         add_test(NAME AudioSmokeTests COMMAND AudioSample --smoke-test)
@@ -82,7 +82,7 @@ else()
     endif()
 endif()
 
-find_package(doctest CONFIG REQUIRED)
+labrador_find_package(doctest)
 add_executable(AudioSampleTests sound_board_tests.cpp sound_board.cpp)
 target_link_libraries(AudioSampleTests PRIVATE
     LabradorEngine doctest::doctest labrador_settings)

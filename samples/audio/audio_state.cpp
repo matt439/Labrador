@@ -47,7 +47,7 @@ namespace audio
 			L"Web Audio: silent until the page's first key, click or touch.";
 #else
 		const std::wstring backend =
-			L"XAudio2: original PCM tones. Headphones reveal left / right pan.";
+			L"SDL3 audio: original PCM tones. Headphones reveal left / right pan.";
 #endif
 		this->scene_.add(std::make_unique<Label>(backend,
 			font, Vector2F(48.0f, 540.0f), resources));

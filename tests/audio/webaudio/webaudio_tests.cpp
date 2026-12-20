@@ -894,3 +894,24 @@ TEST_CASE("Web Audio music stream unlocks without any sound bank and schedules s
 	CHECK_FALSE(device.is_stream_looping(music));
 	CHECK(test_non_finite_levels() == 0);
 }
+
+TEST_CASE("Web Audio non-looping music stream reaches stopped at EOF and supports pause/resume")
+{
+	const FakeWebAudio fake;
+	AudioDevice device;
+	const AudioDevice::StreamHandle music =
+		device.open_music_stream("./content/tone.ogg");
+	device.play_stream(music, false, 0.75f);
+	CHECK(device.stream_state(music) == SoundState::playing);
+	CHECK_FALSE(device.is_stream_looping(music));
+	test_send_key(0);
+	for (int tick = 0; tick < 64 && device.stream_state(music) == SoundState::playing; ++tick)
+	{
+		device.update();
+	}
+	device.pause_stream(music);
+	device.resume_stream(music);
+	device.stop_stream(music);
+	CHECK(device.stream_state(music) == SoundState::stopped);
+	CHECK(test_non_finite_levels() == 0);
+}

@@ -1,7 +1,6 @@
 #include "bench/bench.h"
 
 #include <cstdio>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -10,7 +9,7 @@ void run_render_benchmarks();
 void run_text_benchmarks();
 
 // Compiled from fanout_bench_null.cpp against the null backend and from
-// fanout_bench_absent.cpp against the other four - bench/CMakeLists.txt lists
+// fanout_bench_absent.cpp against the other three - bench/CMakeLists.txt lists
 // one or the other, so nothing here knows which backend it was built against.
 // The returned string is a note for under the table: what the fan-out did on
 // this run, or where to go to see it do anything at all.

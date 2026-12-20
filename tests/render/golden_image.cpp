@@ -4,7 +4,7 @@
 #include <lodepng.h>
 
 #if defined(_WIN32)
-#include <Windows.h>
+#include <windows.h>
 #else
 #include <unistd.h>
 #endif
@@ -16,6 +16,7 @@
 #if defined(__EMSCRIPTEN__)
 #include <cstdio>
 #endif
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -328,8 +329,11 @@ namespace
 	{
 #if defined(_WIN32)
 		return GetEnvironmentVariableW(L"LABRADOR_GOLDEN_DUMP", nullptr, 0) != 0;
-#else
+#elif defined(__EMSCRIPTEN__)
 		return false;
+#else
+		const char* value = std::getenv("LABRADOR_GOLDEN_DUMP");
+		return value != nullptr && value[0] != '\0';
 #endif
 	}
 
@@ -364,8 +368,8 @@ namespace
 	// through Chrome's ANGLE. SwiftShader writes
 	// every frame byte for byte too. WARP differs on two frames, both of them
 	// blend cases, by 1. CI's run 41053232985 measured the runner's two:
-	// its Direct3D adapter, under x64-debug, x64-debug-d3d12 and x64-release
-	// alike, differs on five frames by 1 - the two blend cases and the three
+	// its Direct3D adapter, under x64-debug and x64-release (and historically
+	// x64-debug-d3d12 prior to v0.5.0), differs on five frames by 1 - the two blend cases and the three
 	// frames drawn over a never-presented one, where a half is rounded the
 	// other way - and its SwiftShader, in Chrome 156, on those three by 1,
 	// though on the desktop it is exact. No frame anywhere moved by 2. So the
@@ -405,7 +409,8 @@ bool golden::through_post_stage()
 	return emscripten_run_script_int(
 		"new URLSearchParams(location.search).has('through_post') ? 1 : 0") != 0;
 #else
-	return false;
+	const char* value = std::getenv("LABRADOR_THROUGH_POST");
+	return value != nullptr && value[0] != '\0';
 #endif
 }
 

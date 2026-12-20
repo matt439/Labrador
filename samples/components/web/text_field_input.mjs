@@ -31,7 +31,7 @@ export async function exercise_text_field(page, helpers) {
 	from = heard.length;
 	await key('R', 'KeyR', 82);
 	assert(last(from)?.includes('Name editing: PlayerR'), 'R was not fed as typed text');
-	assert(!status_since(from).some((line) => line.includes('animations restarted')),
+	assert(!status_since(from).some((line) => line.includes('Both animation previews restarted.')),
 		'R restarted previews while editing');
 	from = heard.length;
 	await key('é', 'KeyE', 69);

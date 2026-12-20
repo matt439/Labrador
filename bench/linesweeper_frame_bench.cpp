@@ -26,7 +26,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <ctime>
 #include <exception>
 #include <memory>
@@ -51,7 +50,6 @@ namespace
 	using linesweeper_frame_bench::FrameSample;
 	using linesweeper_frame_bench::Options;
 	using linesweeper_frame_bench::Result;
-	using linesweeper_frame_bench::WindowVisibility;
 
 	std::int64_t nanoseconds(Clock::duration duration)
 	{
@@ -88,7 +86,7 @@ namespace
 	class FrameBenchmark final : public WindowNotify, public DeviceNotify
 	{
 	public:
-		FrameBenchmark(const Options& options, WindowVisibility visibility) :
+		explicit FrameBenchmark(const Options& options) :
 			options_(options),
 			scene_(nullptr, nullptr)
 		{
@@ -102,13 +100,9 @@ namespace
 			window_options.window_class_name = L"LineSweeperFrameBenchWindowClass";
 			window_options.window_title = L"LineSweeper frame benchmark";
 			window_options.client_size = Vector2I(frame_width, frame_height);
-			window_options.visible = visibility == WindowVisibility::shown;
+			window_options.visible = true;
 
 			this->window_ = std::make_unique<Window>(window_options, this);
-			if (visibility == WindowVisibility::hidden)
-			{
-				this->adopt_hidden_client_size();
-			}
 			if (this->width_ != frame_width || this->height_ != frame_height)
 			{
 				throw std::runtime_error(
@@ -169,21 +163,6 @@ namespace
 		}
 
 	private:
-		// A shown window reports its client size through WM_SIZE as it
-		// appears. A hidden one is never shown, so its actual client area is
-		// queried and forwarded the same way.
-		void adopt_hidden_client_size()
-		{
-			RECT client = {};
-			if (!GetClientRect(static_cast<HWND>(this->window_->handle()), &client))
-			{
-				throw std::runtime_error(
-					"The benchmark could not query its hidden window's client area.");
-			}
-			this->on_window_size_changed(static_cast<int>(client.right - client.left),
-				static_cast<int>(client.bottom - client.top));
-		}
-
 		void validate_device()
 		{
 			const RenderDeviceInfo& info = this->renderer_.device_info();
@@ -281,10 +260,10 @@ namespace
 					return;
 				}
 
-				// A SOFTWARE DEADLINE, NOT A CLAIM ABOUT SCAN-OUT. The four APIs do
-				// not expose one common present mode here: both Direct3D backends ask
-				// for sync interval one, Vulkan uses FIFO, and GL requests interval
-				// one. Pacing the workload at the declared rate makes a missed
+				// A SOFTWARE DEADLINE, NOT A CLAIM ABOUT SCAN-OUT. The three
+				// native raster APIs do not expose one common present mode here:
+				// Direct3D 11 asks for sync interval one, Vulkan uses FIFO, and
+				// GL requests interval one. Pacing the workload at the declared rate makes a missed
 				// budget visible on every backend. The result calls this the scheduled
 				// interval and reports present() separately; the cloud host record is
 				// what records the actual display mode, which may differ from that
@@ -461,9 +440,9 @@ namespace
 		RenderResources resources_;
 		Renderer renderer_;
 
-		Scene scene_;
 		World world_;
 		TickResult last_tick_;
+		Scene scene_;
 		ParticleField* particles_ = nullptr;
 
 		std::vector<FrameSample> samples_;
@@ -507,7 +486,7 @@ namespace
 
 namespace linesweeper_frame_bench
 {
-	Result measure_frames(const Options& options, WindowVisibility visibility)
+	Result measure_frames(const Options& options)
 	{
 		if (!release_build())
 		{
@@ -516,7 +495,7 @@ namespace linesweeper_frame_bench
 		}
 
 		ComApartment com;
-		FrameBenchmark benchmark(options, visibility);
+		FrameBenchmark benchmark(options);
 		benchmark.pump();
 		return benchmark.take_result();
 	}

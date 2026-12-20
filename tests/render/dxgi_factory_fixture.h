@@ -424,8 +424,8 @@ namespace render_tests::dxgi_factory
 	};
 
 	// Call after a successful real CreateDXGIFactory1/2. The incoming COM
-	// reference is released only after the replacement has been queried in the
-	// requested interface; failure leaves the original pointer owned by caller.
+	// reference is released after wrapping; failure releases the original
+	// pointer and nulls *factory so callers never receive a leaked/unwrapped object.
 	inline HRESULT wrap_factory(REFIID iid, void** factory)
 	{
 		if (active_probe == nullptr)
@@ -436,15 +436,27 @@ namespace render_tests::dxgi_factory
 		Microsoft::WRL::ComPtr<IDXGIFactory6> real;
 		const HRESULT available = original->QueryInterface(IID_PPV_ARGS(real.GetAddressOf()));
 		if (FAILED(available))
+		{
+			original->Release();
+			*factory = nullptr;
 			return available;
+		}
 		Factory* proxy = new(std::nothrow) Factory(std::move(real));
 		if (proxy == nullptr)
+		{
+			original->Release();
+			*factory = nullptr;
 			return E_OUTOFMEMORY;
+		}
 		void* replacement = nullptr;
 		const HRESULT wrapped = proxy->QueryInterface(iid, &replacement);
 		proxy->Release();
 		if (FAILED(wrapped))
+		{
+			original->Release();
+			*factory = nullptr;
 			return wrapped;
+		}
 		original->Release();
 		*factory = replacement;
 		return S_OK;

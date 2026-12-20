@@ -196,4 +196,12 @@ if(WIN32)
         DESTINATION notices RENAME rapidjson.txt)
     install(FILES "${vcpkg_share}/sdl3/copyright"
         DESTINATION notices RENAME SDL3.txt)
+    if(EXISTS "${vcpkg_share}/stb/copyright")
+        install(FILES "${vcpkg_share}/stb/copyright"
+            DESTINATION notices RENAME stb.txt)
+    endif()
+    if(EXISTS "${vcpkg_share}/lodepng/copyright")
+        install(FILES "${vcpkg_share}/lodepng/copyright"
+            DESTINATION notices RENAME lodepng.txt)
+    endif()
 endif()

@@ -18,6 +18,8 @@ Linked into linesweeper.wasm and linesweeper.js:
   and Milo Yip. It reads the game's content manifest.
 - lodepng (zlib), Copyright (c) 2005-2018 Lode Vandevenne. The engine
   decodes PNG textures with it; LineSweeper's own textures are .dds files.
+- stb (MIT or public domain / Unlicense), by Sean Barrett. The engine links
+  stb_truetype and stb_vorbis for TrueType font and Ogg Vorbis decoding.
 - Emscripten's runtime: the JavaScript loader and glue in linesweeper.js and
   the system libraries in the module (MIT or University of Illinois/NCSA,
   at the recipient's choice), Copyright (c) 2010-2014 Emscripten authors.

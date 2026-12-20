@@ -36,7 +36,7 @@ using namespace labrador;
 // playback clock behind these calls, so a case cannot say that two
 // waves overlapped or that one was louder in any physical sense.
 // engine/audio/null/recording.h states the one place the model is deliberately
-// weaker than XAudio2's - a voice with no clock never finishes on its own - and
+// weaker than SDL3/Web Audio's - a voice with no clock never finishes on its own - and
 // asserting anything that depended on that would be asserting against this
 // backend rather than against the seam.
 
@@ -285,8 +285,8 @@ TEST_CASE("an effect is a voice that persists, and the state says so")
 
 	// NOT immediate, AND THE ANSWER IS DELIBERATELY THE SURPRISING ONE. Asking
 	// a looping voice to stop without insisting leaves the current pass playing
-	// and clears the loop, which is DirectXTK's SoundCommon.h transcribed
-	// rather than a simplification - engine/audio/null/audio_device.cpp says so
+	// and clears the loop, which is Labrador's AudioDevice contract rather than
+	// a simplification - engine/audio/null/audio_device.cpp says so
 	// where it does it. A model that tidied this up would disagree with the
 	// backend it stands in for, which is worse than having no model.
 	fixture.bank->stop_effect(effect);
@@ -297,7 +297,7 @@ TEST_CASE("an effect is a voice that persists, and the state says so")
 	CHECK(fixture.bank->effect_state(effect) == SoundState::stopped);
 }
 
-TEST_CASE("playing a paused or playing effect keeps its loop, as DirectXTK's Play does")
+TEST_CASE("playing a paused or playing effect keeps its loop under the AudioDevice contract")
 {
 	const Fixture fixture;
 	const SoundBank::EffectHandle effect =
@@ -305,7 +305,7 @@ TEST_CASE("playing a paused or playing effect keeps its loop, as DirectXTK's Pla
 
 	// Only a stopped voice takes the loop it is asked for. A paused one
 	// resumes as it was and a playing one is left alone, which is what
-	// XAudio2 and Web Audio answer, so a test here cannot pass on a loop
+	// SDL3 and Web Audio answer, so a test here cannot pass on a loop
 	// flag a real backend would not report.
 	SUBCASE("paused without a loop, asked to loop")
 	{
