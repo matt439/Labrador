@@ -1,4 +1,5 @@
 // The settings-and-saves guide's JSON writer. It owns no engine resources.
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -8,7 +9,7 @@
 
 #if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
-#else
+#elif defined(_WIN32)
 #include <windows.h>
 #include <shlobj.h>
 #endif
@@ -17,7 +18,7 @@ std::filesystem::path settings_directory()
 {
 #if defined(__EMSCRIPTEN__)
 	return "/save";
-#else
+#elif defined(_WIN32)
 	wchar_t* raw = nullptr;
 	if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_CREATE, nullptr, &raw)))
 		throw std::runtime_error("Cannot find this user's LocalAppData folder");
@@ -28,6 +29,23 @@ std::filesystem::path settings_directory()
 	};
 	const std::unique_ptr<wchar_t, FolderDeleter> folder(raw);
 	return std::filesystem::path(folder.get()) / L"MyGame";
+#else
+#if defined(__APPLE__)
+	const char* home = std::getenv("HOME");
+	if (home == nullptr || *home == '\0')
+		throw std::runtime_error("Cannot find this user's home folder (HOME is unset)");
+	return std::filesystem::path(home) / "Library/Application Support/MyGame";
+#else
+	if (const char* xdg_data_home = std::getenv("XDG_DATA_HOME");
+		xdg_data_home != nullptr && *xdg_data_home != '\0')
+	{
+		return std::filesystem::path(xdg_data_home) / "MyGame";
+	}
+	const char* home = std::getenv("HOME");
+	if (home == nullptr || *home == '\0')
+		throw std::runtime_error("Cannot find this user's data folder (XDG_DATA_HOME and HOME are unset)");
+	return std::filesystem::path(home) / ".local/share/MyGame";
+#endif
 #endif
 }
 

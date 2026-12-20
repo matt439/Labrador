@@ -12,12 +12,14 @@
 # attach it to `labrador_settings` inside `if(PROJECT_IS_TOP_LEVEL)` so
 # samples, tests and benchmarks stay strict while external consumers are free
 # to choose their own warning policy.
+add_library(labrador_base_settings INTERFACE)
 add_library(labrador_settings INTERFACE)
 add_library(labrador_strict_warnings INTERFACE)
 
 include("${CMAKE_CURRENT_LIST_DIR}/native_release_ipo.cmake")
 
-target_compile_features(labrador_settings INTERFACE cxx_std_20)
+target_compile_features(labrador_base_settings INTERFACE cxx_std_20)
+target_link_libraries(labrador_settings INTERFACE labrador_base_settings)
 
 # The standard language, not a vendor's dialect of it: CMake otherwise asks
 # clang for gnu++20. MSVC has no dialect to ask for, and /permissive- below is
@@ -34,11 +36,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(MSVC)
     target_compile_options(labrador_strict_warnings INTERFACE
         /W4          # highest regular warning level
-        /WX          # warnings are errors, zero suppressions
+        /WX          # warnings are errors on engine-authored sources
         /permissive- # standards conformance mode
         /sdl         # additional security checks
     )
-    target_compile_options(labrador_settings INTERFACE
+    target_compile_options(labrador_base_settings INTERFACE
         # UTF-8 source on every machine, matching the browser build. This sets
         # the execution encoding too: ordinary narrow string literals are UTF-8.
         /utf-8
@@ -59,16 +61,15 @@ if(MSVC)
         /fp:precise
     )
 else()
-    # Clang, which is the WebAssembly build's compiler (docs/port/web.md). The
-    # same two rules in its spelling: everything the compiler can say, and
-    # every one of them an error, with no suppression anywhere in the tree.
+    # Clang and GCC across Linux, macOS, and Emscripten. The same strict
+    # warning-as-error policy on engine-authored sources.
     target_compile_options(labrador_strict_warnings INTERFACE
         -Wall
         -Wextra
         -Wpedantic
         -Werror
     )
-    target_compile_options(labrador_settings INTERFACE
+    target_compile_options(labrador_base_settings INTERFACE
         # /fp:precise, argued again rather than translated, because clang
         # has no switch that means it. Of what the MSVC build does not do,
         # reassociation and NaN elimination come under clang only with
@@ -98,8 +99,8 @@ endif()
 # being fixed, so running out of it is an allocation failure rather than an
 # abort.
 if(EMSCRIPTEN)
-    target_compile_options(labrador_settings INTERFACE -fwasm-exceptions)
-    target_link_options(labrador_settings INTERFACE
+    target_compile_options(labrador_base_settings INTERFACE -fwasm-exceptions)
+    target_link_options(labrador_base_settings INTERFACE
         -fwasm-exceptions
         -sSTACK_SIZE=1048576
         -sALLOW_MEMORY_GROWTH=1

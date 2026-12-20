@@ -582,6 +582,9 @@ def main(arguments: list[str] | None = None, *, root: Path | None = None, inspec
                           browser=options.browser)
         if options.execute:
             if executor is None:
+                tools_dir = str(Path(__file__).resolve().parent)
+                if tools_dir not in sys.path:
+                    sys.path.insert(0, tools_dir)
                 from verification_runner import execute_plan
                 executor = execute_plan
             report = executor(plan, inspector=inspector or inspect_environment,

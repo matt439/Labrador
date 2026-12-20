@@ -1,0 +1,37 @@
+# Download/verify Mesa llvmpipe and place opengl32.dll beside device-creating tests.
+name: Configure Mesa llvmpipe
+description: Download (or reuse cached), verify SHA-256, extract and copy Mesa llvmpipe DLLs beside GL executables.
+
+inputs:
+  preset:
+    description: CMake preset name under out/build/.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Put Mesa's llvmpipe beside the tests that make a device
+      shell: pwsh
+      run: |
+        $name = "mesa3d-$env:MESA_VERSION-release-mingw.7z"
+        New-Item -ItemType Directory -Force C:\ci-downloads | Out-Null
+        $archive = Join-Path C:\ci-downloads $name
+        $uri = "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA_VERSION/$name"
+        if (-not (Test-Path $archive)) {
+          python tools/ci_download.py --url "$uri" --output "$archive"
+          if ($LASTEXITCODE -ne 0) {
+            throw "The Mesa download failed with exit code $LASTEXITCODE."
+          }
+        }
+        if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:MESA_SHA256) {
+          throw "$name does not match MESA_SHA256."
+        }
+        $mesa = Join-Path $env:RUNNER_TEMP mesa
+        7z e -y "-o$mesa" $archive x64/opengl32.dll x64/libgallium_wgl.dll | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+          throw "7z could not extract Mesa's two DLLs from $name."
+        }
+        Copy-Item "$mesa\*.dll" "out\build\${{ inputs.preset }}\tests\render"
+        Copy-Item "$mesa\*.dll" "out\build\${{ inputs.preset }}\samples\minimal"
+        Copy-Item "$mesa\*.dll" "out\build\${{ inputs.preset }}\samples\collision"
+        echo "GALLIUM_DRIVER=llvmpipe" >> $env:GITHUB_ENV

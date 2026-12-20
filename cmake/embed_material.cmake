@@ -33,8 +33,9 @@ if(NOT KIND STREQUAL "null")
         endif()
         # The fixed frame is the complete resource contract. Refuse extra
         # uniforms instead of letting an unbound resource silently draw zero.
-        string(REGEX MATCHALL "uniform[^;]+" uniforms "${shader}")
+        string(REGEX MATCHALL "(^|\n)[ \t]*uniform[ \t]+[^;]+" uniforms "${shader}")
         foreach(uniform IN LISTS uniforms)
+            string(STRIP "${uniform}" uniform)
             if(NOT uniform MATCHES "^uniform (highp )?vec4 post_frame\\[([1-9]|10|11)\\]$"
                 AND NOT uniform MATCHES "^uniform (highp )?sampler2D input_0_(point|linear)$")
                 message(FATAL_ERROR "Material ${NAME} declares a resource outside the post frame: ${uniform}")

@@ -89,13 +89,16 @@ class Runner:
 
     def command(self, phase: str, argv: list[str], *, broken: bool = False) -> dict:
         started = time.perf_counter()
-        result = self.run(argv, cwd=self.project, capture_output=True, text=True, errors="replace")
+        result = self.run(argv, cwd=self.project, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
         elapsed = time.perf_counter() - started
         output = result.stdout + result.stderr
         log = self.directory / f"{phase}.log"
+        stdout_log = self.directory / f"{phase}.stdout.log"
         log.write_text(output, encoding="utf-8")
+        stdout_log.write_text(result.stdout, encoding="utf-8")
         entry = {"phase": phase, "argv": argv, "seconds": round(elapsed, 3),
-                 "exit_code": result.returncode, "log": log.name}
+                 "exit_code": result.returncode, "log": log.name, "stdout_log": stdout_log.name}
         self.receipt.append(entry)
         print(f"{phase}: exit {result.returncode}, {elapsed:.3f} s ({log})", flush=True)
         if broken:
@@ -113,7 +116,7 @@ class Runner:
         # The engine's tests must remain absent from the consumer's inventory.
         listing = self.command(f"{name}-inventory", ["ctest", "--test-dir",
                                f"out/build/{PRESET}", "--show-only=json-v1"])
-        inventory = json.loads((self.directory / listing["log"]).read_text(encoding="utf-8"))
+        inventory = json.loads((self.directory / listing["stdout_log"]).read_text(encoding="utf-8"))
         actual = sorted(test["name"] for test in inventory["tests"])
         expected = sorted(["MyGameTests", "MyGameSmokeTests"] + (["GuideStateTests"] if state_checks else []))
         if actual != expected:

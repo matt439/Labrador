@@ -52,13 +52,10 @@ def http_error(status: int, retry_after: str | None = None) -> HTTPError:
 
 class CiDownloadTests(unittest.TestCase):
     def test_sdk_workflow_checks_download_exit_then_digest_before_installing(self):
-        workflow = (Path(__file__).resolve().parents[2] /
-                    ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        match = re.search(
-            r"(?ms)^      - name: Install the Vulkan SDK\n.*?(?=^      - name:|\Z)",
-            workflow)
-        self.assertIsNotNone(match)
-        step = match.group()
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("uses: ./.github/actions/vulkan-sdk", workflow)
+        step = (root / ".github/actions/vulkan-sdk/action.yml").read_text(encoding="utf-8")
         download = re.search(
             r'(?m)^\s*python tools/ci_download\.py --url "\$uri" --output "\$installer"\s*$',
             step)

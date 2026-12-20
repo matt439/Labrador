@@ -156,6 +156,20 @@ def build_readme_text(engine: Path, release: str | None) -> str:
     return "\r\n".join(lines)
 
 
+def resolve_vcpkg_installed_dir(build_dir: Path) -> Path:
+    """Resolve VCPKG_INSTALLED_DIR from CMakeCache.txt, falling back to build_dir/vcpkg_installed."""
+    vcpkg_installed = build_dir / "vcpkg_installed"
+    cache_path = build_dir / "CMakeCache.txt"
+    if cache_path.is_file():
+        for line in cache_path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.startswith("VCPKG_INSTALLED_DIR:") and "=" in line:
+                configured = line.split("=", 1)[1].strip()
+                if configured:
+                    return Path(configured)
+                break
+    return vcpkg_installed
+
+
 def collect_notices(engine: Path, build_dir: Path) -> dict[str, Path]:
     """Collect required and vcpkg licence notice files."""
     notices: dict[str, Path] = {}
@@ -170,21 +184,22 @@ def collect_notices(engine: Path, build_dir: Path) -> dict[str, Path]:
             raise Refusal(f"Required notice file missing: {src}")
         notices[arc_name] = src
 
-    vcpkg_share = build_dir / "vcpkg_installed" / "x64-windows" / "share"
-    optional = {
+    vcpkg_share = resolve_vcpkg_installed_dir(build_dir) / "x64-windows" / "share"
+    vcpkg_notices = {
         "notices/SDL3.txt": vcpkg_share / "sdl3" / "copyright",
         "notices/stb.txt": vcpkg_share / "stb" / "copyright",
         "notices/lodepng.txt": vcpkg_share / "lodepng" / "copyright",
     }
-    for arc_name, src in optional.items():
-        if src.is_file():
-            notices[arc_name] = src
+    for arc_name, src in vcpkg_notices.items():
+        if not src.is_file():
+            raise Refusal(f"Required third-party notice file missing: {src}")
+        notices[arc_name] = src
     return notices
 
 
 def collect_vcpkg_runtime_dlls(build_dir: Path) -> list[Path]:
     """Return runtime DLLs from vcpkg_installed/x64-windows/bin if present."""
-    bin_dir = build_dir / "vcpkg_installed" / "x64-windows" / "bin"
+    bin_dir = resolve_vcpkg_installed_dir(build_dir) / "x64-windows" / "bin"
     if not bin_dir.is_dir():
         return []
     return sorted(p for p in bin_dir.iterdir() if p.is_file() and p.suffix.lower() == ".dll")
@@ -234,6 +249,10 @@ def collect_package_entries(
         for dll in vcpkg_dlls:
             if dll.name.lower() not in included_dlls:
                 entries[f"{TOP_DIR}/{folder}/{dll.name}"] = dll
+                included_dlls.add(dll.name.lower())
+
+        if "sdl3.dll" not in included_dlls:
+            raise Refusal(f"Required runtime DLL SDL3.dll missing for sample '{folder}'.")
 
     return dict(sorted(entries.items()))
 
@@ -245,14 +264,22 @@ def write_deterministic_zip(
 ) -> tuple[str, int]:
     """Write entries to output_path deterministically and return (sha256_hex, size_bytes)."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(output_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-        for arc_name in sorted(entries.keys()):
-            value = entries[arc_name]
-            data = value if isinstance(value, bytes) else value.read_bytes()
-            info = zipfile.ZipInfo(filename=arc_name, date_time=zip_time)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            archive.writestr(info, data)
+    tmp_path = output_path.with_name(f"{output_path.name}.tmp")
+    try:
+        with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+            for arc_name in sorted(entries.keys()):
+                value = entries[arc_name]
+                data = value if isinstance(value, bytes) else value.read_bytes()
+                info = zipfile.ZipInfo(filename=arc_name, date_time=zip_time)
+                info.create_system = 3
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = 0o100644 << 16
+                archive.writestr(info, data)
+        tmp_path.replace(output_path)
+    except BaseException:
+        if tmp_path.exists():
+            tmp_path.unlink()
+        raise
     digest = hashlib.sha256(output_path.read_bytes()).hexdigest()
     size = output_path.stat().st_size
     return digest, size

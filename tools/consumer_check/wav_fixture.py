@@ -32,9 +32,6 @@ add_executable(MyGameWaveTests game/wav_consumer_tests.cpp)
 target_link_libraries(MyGameWaveTests PRIVATE LabradorEngine labrador_settings)
 target_compile_definitions(MyGameWaveTests PRIVATE
     "CONSUMER_WAV_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/game/content/waves/\"")
-if(WIN32)
-    target_link_libraries(MyGameWaveTests PRIVATE ole32)
-endif()
 if(EMSCRIPTEN)
     target_link_options(MyGameWaveTests PRIVATE -sNODERAWFS=1 -sENVIRONMENT=node)
 endif()
@@ -46,11 +43,6 @@ CONSUMER_TEST = r'''#include "engine/assets/resource_loader.h"
 #include "engine/audio/audio_resources.h"
 #include "engine/audio/sound_bank.h"
 
-#if defined(_WIN32)
-#include <Windows.h>
-#include <objbase.h>
-#endif
-
 #include <cstdio>
 #include <exception>
 #include <stdexcept>
@@ -61,23 +53,6 @@ using namespace labrador;
 
 namespace
 {
-#if defined(_WIN32)
-	class ComApartment
-	{
-	public:
-		ComApartment()
-		{
-			if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
-			{
-				throw std::runtime_error("could not initialize COM for the native audio device");
-			}
-		}
-		~ComApartment() { CoUninitialize(); }
-		ComApartment(const ComApartment&) = delete;
-		ComApartment& operator=(const ComApartment&) = delete;
-	};
-#endif
-
 	void load(ResourceLoader& loader, const std::string& name)
 	{
 		AssetManifest manifest;
@@ -91,9 +66,6 @@ int main()
 {
 	try
 	{
-#if defined(_WIN32)
-		const ComApartment com;
-#endif
 		AudioDevice device;
 		AudioResources resources;
 		ResourceLoader loader(nullptr, nullptr, &resources, &device);

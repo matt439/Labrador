@@ -270,7 +270,6 @@ def _validate_presentation(device: dict[str, Any], backend_name: str) -> bool:
         raise ValueError("benchmark presentation metadata is incomplete")
     expected = {
         "d3d11": ("dxgi_sync_interval", 1, None),
-        "d3d12": ("dxgi_sync_interval", 1, None),
         "gl": ("wgl_swap_interval", 1, 1),
         "vulkan": ("fifo", None, None),
     }[backend_name]
@@ -856,7 +855,7 @@ def analyze(folder: str | Path) -> dict[str, Any]:
     }
 
 
-LOCAL_BACKENDS = ("d3d11", "d3d12", "gl", "vulkan")
+LOCAL_BACKENDS = ("d3d11", "gl", "vulkan")
 # pacer -> (deadline_policy, interval_scope, whether the pacer's own phases are recorded)
 LOCAL_PACERS = {
     "presentation_driven": (

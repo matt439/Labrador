@@ -2,7 +2,7 @@
 # keeps a file right. Not every editor does, and a file indented with spaces
 # or carrying trailing blanks compiles exactly as well as one that is not, so
 # nothing else would notice (T5). This reads the tab-indented C++, HLSL and
-# JavaScript sources (.h, .cpp, .hlsl, .js, .mjs) under engine/, samples/,
+# JavaScript sources (.h, .cpp, .hlsl, .hlsli, .js, .mjs) under engine/, samples/,
 # tests/, bench/ and tools/, and names each line that breaks the two rules a
 # reader trips over: indentation with spaces, and whitespace at the end of a
 # line. website/, and the CMake, Python and YAML files .editorconfig also
@@ -23,6 +23,7 @@ foreach(folder IN ITEMS engine samples tests bench tools)
         "${REPO_DIR}/${folder}/*.h"
         "${REPO_DIR}/${folder}/*.cpp"
         "${REPO_DIR}/${folder}/*.hlsl"
+        "${REPO_DIR}/${folder}/*.hlsli"
         "${REPO_DIR}/${folder}/*.js"
         "${REPO_DIR}/${folder}/*.mjs")
     list(APPEND tab_indented ${found})

@@ -55,9 +55,8 @@ if(PROJECT_IS_TOP_LEVEL)
 
     # Citations from code to a document, enforced. Runs on every build.
     #
-    # Top-level only, unlike the wall above it. That one guards a hazard a
-    # consumer really has - their tree may well have a game/ beside this one -
-    # where this guards the engine's own prose against the engine's own edits.
+    # Top-level only, like check_engine_includes above: this guards the
+    # engine's own prose against the engine's own edits.
     # It reads engine/, tests/, samples/, bench/ and tools/, and a consumer
     # compiles engine/ too, but a client that renames nothing and cites
     # nothing should not be handed a build failure for a document or section
@@ -220,6 +219,8 @@ if(PROJECT_IS_TOP_LEVEL)
                     --timeout ${page_TIMEOUT}
                     ${page_ARGS}
             )
+            math(EXPR ctest_timeout "${page_TIMEOUT} + 30")
+            set_tests_properties(${name} PROPERTIES TIMEOUT ${ctest_timeout})
         endfunction()
         # A sample's development page, quit by its own keys. Arguments after
         # quit_keys are passed to the runner as they are.

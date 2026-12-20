@@ -29,8 +29,8 @@ from typing import Callable, Sequence
 
 FAILED = {"failure", "timed_out", "startup_failure"}
 TITLE = "master is red: {workflow}"
-# 80 polls 30 seconds apart end inside master-watch.yml's 45-minute timeout.
-RERUN_POLLS = 80
+# 280 polls 30 seconds apart (140 minutes) end inside master-watch.yml's 150-minute timeout.
+RERUN_POLLS = 280
 RERUN_INTERVAL = 30.0
 
 
@@ -103,7 +103,15 @@ def act(run: dict, gh: Callable[[Sequence[str]], str],
 
 
 def gh_cli(arguments: Sequence[str]) -> str:
-    return subprocess.run(["gh", *arguments], check=True, capture_output=True, text=True).stdout
+    return subprocess.run(
+        ["gh", *arguments],
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+    ).stdout
 
 
 def main(gh: Callable[[Sequence[str]], str] = gh_cli,

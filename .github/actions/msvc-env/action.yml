@@ -23,13 +23,31 @@ description: Export VCPKG_ROOT, IMAGE_VERSION and VCVARS for the Windows jobs.
 runs:
   using: composite
   steps:
-    - name: Point at the runner's vcpkg
+    - name: Point at the runner's vcpkg and find vcvars64
       shell: pwsh
       run: |
-        echo "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
-        echo "IMAGE_VERSION=$env:ImageVersion" >> $env:GITHUB_ENV
-
-    - name: Find vcvars64
-      shell: cmd
-      run: |
-        for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do echo VCVARS=%%i\VC\Auxiliary\Build\vcvars64.bat>> %GITHUB_ENV%
+        if ([string]::IsNullOrWhiteSpace($env:VCPKG_INSTALLATION_ROOT)) {
+          throw "VCPKG_INSTALLATION_ROOT is not set on this runner."
+        }
+        if ([string]::IsNullOrWhiteSpace($env:ImageVersion)) {
+          throw "ImageVersion is not set on this runner."
+        }
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+        if (-not (Test-Path -LiteralPath $vswhere)) {
+          throw "vswhere.exe not found at $vswhere"
+        }
+        $installPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if ($LASTEXITCODE -ne 0) {
+          throw "vswhere.exe failed with exit code $LASTEXITCODE"
+        }
+        $installPath = ($installPath | Select-Object -First 1)
+        if ([string]::IsNullOrWhiteSpace($installPath)) {
+          throw "vswhere.exe did not find a Visual Studio installation with VC x86/x64 tools."
+        }
+        $vcvars = Join-Path $installPath.Trim() "VC\Auxiliary\Build\vcvars64.bat"
+        if (-not (Test-Path -LiteralPath $vcvars)) {
+          throw "vcvars64.bat not found at $vcvars"
+        }
+        Add-Content -Path $env:GITHUB_ENV -Value "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT"
+        Add-Content -Path $env:GITHUB_ENV -Value "IMAGE_VERSION=$env:ImageVersion"
+        Add-Content -Path $env:GITHUB_ENV -Value "VCVARS=$vcvars"

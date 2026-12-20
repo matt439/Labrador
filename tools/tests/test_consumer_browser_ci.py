@@ -61,6 +61,36 @@ class WorkflowContractTests(unittest.TestCase):
         engine_ci = (REPOSITORY / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         self.assertIn(f"  EMSDK_VERSION: {pin}\n", engine_ci)
 
+    def test_assembled_engine_package_includes_browser_ci_files_and_js_imports(self):
+        packaged = {path.as_posix() for path in assemble.engine_package_files(REPOSITORY)}
+        text = WORKFLOW.read_text(encoding="utf-8")
+        referenced = {
+            match.group(1)
+            for match in re.finditer(r"(?:external/labrador|%engine%)/([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)", text)
+        }
+        self.assertIn("tools/web_bundle/bundle.mjs", referenced)
+        self.assertIn("tests/render/web/run_page.mjs", referenced)
+        for rel in sorted(referenced):
+            with self.subTest(referenced=rel):
+                self.assertIn(rel, packaged)
+
+        pending = [rel for rel in sorted(packaged) if rel.endswith(".mjs")]
+        seen: set[str] = set()
+        import_re = re.compile(r"""(?:from|import)\s*\(?["'](\.[^"']+)["']""")
+        while pending:
+            current = pending.pop()
+            if current in seen:
+                continue
+            seen.add(current)
+            source = (REPOSITORY / current).read_text(encoding="utf-8")
+            for match in import_re.finditer(source):
+                target = (REPOSITORY / current).parent / match.group(1)
+                resolved = target.resolve().relative_to(REPOSITORY.resolve()).as_posix()
+                with self.subTest(importer=current, imported=resolved):
+                    self.assertIn(resolved, packaged)
+                if resolved.endswith(".mjs") and resolved not in seen:
+                    pending.append(resolved)
+
 
 @unittest.skipUnless(shutil.which("node"), "Node runs the browser bundler")
 class BrowserPackageTests(unittest.TestCase):

@@ -16,7 +16,7 @@
 #include "game/states/title_state.h"
 #endif
 
-#include <Windows.h>
+#include <windows.h>
 
 #include <memory>
 #include <vector>

@@ -145,9 +145,12 @@ try {
 
     Save-Client $window (Join-Path $outPath 'before.png')
     $scan, $extended = $scans[$Key]
-    [InputDrive]::Key($scan, $extended, $false)
-    Start-Sleep -Milliseconds $HoldMilliseconds
-    [InputDrive]::Key($scan, $extended, $true)
+    try {
+        [InputDrive]::Key($scan, $extended, $false)
+        Start-Sleep -Milliseconds $HoldMilliseconds
+    } finally {
+        [InputDrive]::Key($scan, $extended, $true)
+    }
     Start-Sleep -Milliseconds 200
     Save-Client $window (Join-Path $outPath 'after.png')
     Write-Output "Held $Key for $HoldMilliseconds ms; wrote before.png and after.png to $OutDirectory."

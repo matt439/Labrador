@@ -165,31 +165,37 @@ def command(argv: list[str], cwd: Path, output: Path, label: str, records: list,
                                start_new_session=os.name != "nt")
     row["pid"] = process.pid
     try:
-        stdout, stderr = process.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired as failure:
-        row.update({"status": "timeout", "elapsed_seconds": time.monotonic() - started})
-        # npm launches Astro as a child. Stop this owned tree, not just its
-        # parent, so a timed-out command cannot leave the build running.
-        if process.poll() is None:
-            try:
-                if os.name == "nt":
-                    stopped = subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                                             capture_output=True, timeout=15, check=False)
-                    row["tree_cleanup_exit_code"] = stopped.returncode
-                else:
-                    os.killpg(process.pid, signal.SIGKILL)
-            except (OSError, subprocess.TimeoutExpired) as cleanup:
-                row["tree_cleanup_error"] = str(cleanup)
-            if process.poll() is None:
-                process.kill()
         try:
-            stdout, stderr = process.communicate(timeout=15)
-        except subprocess.TimeoutExpired:
-            stdout, stderr = failure.stdout or b"", failure.stderr or b""
-            row["tree_cleanup"] = "incomplete: output pipes still open after cleanup"
-        (output / f"{label}.stdout.log").write_bytes(stdout)
-        (output / f"{label}.stderr.log").write_bytes(stderr)
-        raise Refusal(f"{label} timed out; logs retained.") from failure
+            stdout, stderr = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired as failure:
+            row.update({"status": "timeout", "elapsed_seconds": time.monotonic() - started})
+            # npm launches Astro as a child. Stop this owned tree, not just its
+            # parent, so a timed-out command cannot leave the build running.
+            if process.poll() is None:
+                try:
+                    if os.name == "nt":
+                        stopped = subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                                                 capture_output=True, timeout=15, check=False)
+                        row["tree_cleanup_exit_code"] = stopped.returncode
+                    else:
+                        os.killpg(process.pid, signal.SIGKILL)
+                except (OSError, subprocess.TimeoutExpired) as cleanup:
+                    row["tree_cleanup_error"] = str(cleanup)
+                if process.poll() is None:
+                    process.kill()
+            try:
+                stdout, stderr = process.communicate(timeout=15)
+            except subprocess.TimeoutExpired:
+                stdout, stderr = failure.stdout or b"", failure.stderr or b""
+                row["tree_cleanup"] = "incomplete: output pipes still open after cleanup"
+            (output / f"{label}.stdout.log").write_bytes(stdout)
+            (output / f"{label}.stderr.log").write_bytes(stderr)
+            raise Refusal(f"{label} timed out; logs retained.") from failure
+    finally:
+        if process.stdout is not None:
+            process.stdout.close()
+        if process.stderr is not None:
+            process.stderr.close()
     row.update({"exit_code": process.returncode, "elapsed_seconds": time.monotonic() - started})
     (output / f"{label}.stdout.log").write_bytes(stdout)
     (output / f"{label}.stderr.log").write_bytes(stderr)

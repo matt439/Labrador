@@ -41,12 +41,10 @@ include("${CMAKE_CURRENT_LIST_DIR}/add_material.cmake")
 # is that header's path relative to the generated include root - so a backend
 # includes it the way it includes anything else, from the repository root
 # (CONVENTIONS).
-function(compile_hlsl target source profile entry symbol output)
-    # Find the Windows SDK's fxc only when a backend requests Direct3D HLSL.
-    # Including this module imposes no compiler requirement on other backends.
-    # Auto-locate installed Windows 10/11 SDK x64 bin folders (newest first)
-    # so IDE and plain-shell configures find fxc.exe without requiring PATH to
-    # have been pre-populated by vcvars64.bat.
+# Finds the Windows SDK fxc shader compiler (checking WindowsSdkDir and
+# installed Windows 10/11 SDK roots before PATH). Shared by compile_hlsl() and
+# labrador_add_material().
+function(labrador_find_fxc out_var)
     set(fxc_hints "")
     if(DEFINED ENV{WindowsSdkDir} AND NOT "$ENV{WindowsSdkDir}" STREQUAL "")
         if(DEFINED ENV{WindowsSDKVersion} AND NOT "$ENV{WindowsSDKVersion}" STREQUAL "")
@@ -74,8 +72,15 @@ function(compile_hlsl target source profile entry symbol output)
     find_program(FXC_EXECUTABLE
         NAMES fxc
         HINTS ${fxc_hints}
+        NO_CMAKE_FIND_ROOT_PATH
         DOC "The Direct3D shader compiler, from the Windows SDK"
     )
+    set(${out_var} "${FXC_EXECUTABLE}" PARENT_SCOPE)
+endfunction()
+
+function(compile_hlsl target source profile entry symbol output)
+    # Find the Windows SDK's fxc only when a backend requests Direct3D HLSL.
+    labrador_find_fxc(FXC_EXECUTABLE)
     if(NOT FXC_EXECUTABLE)
         message(FATAL_ERROR
             "No Direct3D shader compiler (fxc). The Direct3D 11 renderer, "
@@ -138,20 +143,29 @@ function(compile_hlsl_to_spirv target source profile entry symbol output)
     endif()
 
     # Find the SPIR-V compiler only when requested, so other backends do not
-    # require a Vulkan SDK merely to include this module.
-    find_program(DXC_SPIRV_EXECUTABLE
-        NAMES dxc
-        HINTS "$ENV{VULKAN_SDK}/Bin"
-        NO_DEFAULT_PATH
-        DOC "The DirectX shader compiler from the Vulkan SDK, which emits SPIR-V"
-    )
+    # require a Vulkan SDK merely to include this module. On Windows, omit PATH
+    # fallback because the Windows SDK ships a non-SPIR-V dxc.exe.
+    if(CMAKE_HOST_WIN32)
+        find_program(DXC_SPIRV_EXECUTABLE
+            NAMES dxc
+            HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin"
+            NO_DEFAULT_PATH
+            DOC "The DirectX shader compiler from the Vulkan SDK, which emits SPIR-V"
+        )
+    else()
+        find_program(DXC_SPIRV_EXECUTABLE
+            NAMES dxc
+            HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin"
+            DOC "The DirectX shader compiler from the Vulkan SDK, which emits SPIR-V"
+        )
+    endif()
     if(NOT DXC_SPIRV_EXECUTABLE)
         message(FATAL_ERROR
             "No SPIR-V compiler. This backend compiles engine/render/sprite.hlsl "
-            "to SPIR-V with the Vulkan SDK's dxc, which is looked for in "
-            "$ENV{VULKAN_SDK}/Bin and deliberately not on PATH - the Windows "
-            "SDK ships a dxc.exe of the same name that PATH finds first and "
-            "that has no SPIR-V backend compiled in. Install the Vulkan SDK "
+            "to SPIR-V with the Vulkan SDK's dxc, looked for in "
+            "$ENV{VULKAN_SDK}/Bin and $ENV{VULKAN_SDK}/bin (and on PATH on "
+            "non-Windows hosts; omitted on Windows because the Windows SDK "
+            "ships a non-SPIR-V dxc.exe). Install the Vulkan SDK "
             "(https://vulkan.lunarg.com/) so that VULKAN_SDK is set.")
     endif()
 

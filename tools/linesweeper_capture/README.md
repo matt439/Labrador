@@ -175,15 +175,17 @@ the x64-release D3D11 build wrote four files with identical SHA-256 hashes, and
 the x64-debug build wrote the same four files. The checked-in images are from
 x64-release on D3D11.
 
-The other backends were run on the same machine, and D3D12, GL and Vulkan
-write the same bytes as D3D11 for all four images. Two text rows are why that
+The other active native raster backends (GL and Vulkan) were run on the same
+machine and write the same bytes as D3D11 for all four images (the retired D3D12
+backend also matched historically before its removal in v0.5.0). Two text rows are why that
 needed a change to the sample rather than to a backend: the pause menu's
 RESTART and the top-out banner are centred by halving a measured width that is
 odd, which put them exactly half a pixel off a whole one. At half a pixel every
 pixel centre is a texel edge, and which texel the point filter picks there is
 the rasteriser's rounding, not anything the engine decides
 (`engine/render/renderer.h`, `draw_text`). GL drew those rows differently from
-the other three, by up to 240 in a channel, and none of the four drew them
+the other two active backends (and the three then-active peer backends historically),
+by up to 240 in a channel, and none of them drew them
 cleanly: each tore some glyphs along the diagonal between a quad's two
 triangles. Both positions are now rounded down to a whole pixel, and
 `RenderPixelTests` pins what fractional text that is not half way does draw.

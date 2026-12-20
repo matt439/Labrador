@@ -31,6 +31,7 @@ class FetchContentCheckTests(unittest.TestCase):
             )
 
             cmake_text = (work_dir / "CMakeLists.txt").read_text(encoding="utf-8")
+            self.assertIn("cmake_minimum_required(VERSION 3.26)", cmake_text)
             self.assertIn("include(FetchContent)", cmake_text)
             self.assertIn("FetchContent_Declare(", cmake_text)
             self.assertIn("FetchContent_MakeAvailable(labrador)", cmake_text)
@@ -75,6 +76,14 @@ class FetchContentCheckTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertTrue((work_dir / "CMakeLists.txt").is_file())
             self.assertTrue((work_dir / "vcpkg.json").is_file())
+
+    def test_refuses_non_empty_work_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            work_dir = Path(tmp) / "nonempty"
+            work_dir.mkdir()
+            (work_dir / "existing.txt").write_text("keep", encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                fetchcontent_check.generate_project(ROOT, work_dir)
 
 
 if __name__ == "__main__":

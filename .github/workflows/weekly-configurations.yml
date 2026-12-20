@@ -80,33 +80,7 @@ jobs:
       - name: Install the Vulkan SDK
         if: matrix.vulkan_sdk
         timeout-minutes: 15
-        shell: pwsh
-        run: |
-          $name = "vulkansdk-windows-X64-$env:VULKAN_SDK_VERSION.exe"
-          New-Item -ItemType Directory -Force C:\ci-downloads | Out-Null
-          $installer = Join-Path C:\ci-downloads $name
-          $uri = "https://sdk.lunarg.com/sdk/download/$env:VULKAN_SDK_VERSION/windows/$name"
-          Write-Output "Installing Vulkan SDK $env:VULKAN_SDK_VERSION from $uri"
-          if (Test-Path $installer) {
-            Write-Output "Using the cached installer."
-          } else {
-            python tools/ci_download.py --url "$uri" --output "$installer"
-            if ($LASTEXITCODE -ne 0) {
-              throw "The Vulkan SDK download failed with exit code $LASTEXITCODE."
-            }
-          }
-          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $env:VULKAN_SDK_SHA256) {
-            throw "$name does not match VULKAN_SDK_SHA256."
-          }
-          $process = Start-Process -FilePath $installer -WindowStyle Hidden -Wait -PassThru -ArgumentList `
-            "--root", "C:\VulkanSDK", "--accept-licenses", "--default-answer", "--confirm-command", "install"
-          if ($process.ExitCode -ne 0) {
-            throw "The Vulkan SDK installer exited with $($process.ExitCode). Nothing after this step can work, and every message it would produce would name the wrong cause."
-          }
-          if (-not (Test-Path "C:\VulkanSDK\Bin\dxc.exe")) {
-            throw "The Vulkan SDK installed without the dxc that cmake/compile_shaders.cmake looks for in `$VULKAN_SDK/Bin. There is no other one on this runner with a SPIR-V backend."
-          }
-          echo "VULKAN_SDK=C:\VulkanSDK" >> $env:GITHUB_ENV
+        uses: ./.github/actions/vulkan-sdk
 
       - name: Configure
         run: |
@@ -131,45 +105,14 @@ jobs:
 
       - name: Point the Vulkan loader at Chrome's SwiftShader
         if: matrix.software_device == 'SwiftShader'
-        shell: pwsh
-        run: |
-          $manifest = Get-ChildItem "$env:ProgramFiles\Google\Chrome\Application\*\vk_swiftshader_icd.json" |
-            Sort-Object FullName -Descending | Select-Object -First 1
-          if (-not $manifest) {
-            throw "This runner's Chrome has no vk_swiftshader_icd.json, so the Vulkan tests have no device."
-          }
-          Write-Output "Vulkan driver: $($manifest.FullName)"
-          New-Item -Path HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Force | Out-Null
-          New-ItemProperty -Path HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Name $manifest.FullName -PropertyType DWord -Value 0 -Force | Out-Null
-          echo "VK_DRIVER_FILES=$($manifest.FullName)" >> $env:GITHUB_ENV
+        uses: ./.github/actions/swiftshader
 
       - name: Put Mesa's llvmpipe beside the tests that make a device
         if: matrix.software_device == 'llvmpipe'
         timeout-minutes: 10
-        shell: pwsh
-        run: |
-          $name = "mesa3d-$env:MESA_VERSION-release-mingw.7z"
-          New-Item -ItemType Directory -Force C:\ci-downloads | Out-Null
-          $archive = Join-Path C:\ci-downloads $name
-          $uri = "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA_VERSION/$name"
-          if (-not (Test-Path $archive)) {
-            python tools/ci_download.py --url "$uri" --output "$archive"
-            if ($LASTEXITCODE -ne 0) {
-              throw "The Mesa download failed with exit code $LASTEXITCODE."
-            }
-          }
-          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:MESA_SHA256) {
-            throw "$name does not match MESA_SHA256."
-          }
-          $mesa = Join-Path $env:RUNNER_TEMP mesa
-          7z e -y "-o$mesa" $archive x64/opengl32.dll x64/libgallium_wgl.dll | Out-Null
-          if ($LASTEXITCODE -ne 0) {
-            throw "7z could not extract Mesa's two DLLs from $name."
-          }
-          Copy-Item "$mesa\*.dll" "out\build\${{ matrix.preset }}\tests\render"
-          Copy-Item "$mesa\*.dll" "out\build\${{ matrix.preset }}\samples\minimal"
-          Copy-Item "$mesa\*.dll" "out\build\${{ matrix.preset }}\samples\collision"
-          echo "GALLIUM_DRIVER=llvmpipe" >> $env:GITHUB_ENV
+        uses: ./.github/actions/mesa-llvmpipe
+        with:
+          preset: ${{ matrix.preset }}
 
       - name: Test
         run: |
@@ -257,6 +200,8 @@ jobs:
           call "%VCVARS%"
           if errorlevel 1 exit /b %errorlevel%
           python tools/check_ctest_inventory.py --configuration wasm-debug --build-dir out/build/wasm-debug
+      - name: Build Firefox job supervisor
+        uses: ./.github/actions/firefox-job
       - name: Run every registered test with browser and device evidence
         run: |
           call "%VCVARS%"

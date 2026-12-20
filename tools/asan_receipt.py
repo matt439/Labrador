@@ -67,17 +67,20 @@ def main(arguments: list[str] | None = None) -> int:
     try:
         commands = json.loads((build / "compile_commands.json").read_text(encoding="utf-8"))
         directives = subprocess.run(["dumpbin", "/directives", str(library)], check=True,
-                                    capture_output=True, text=True).stdout
+                                    capture_output=True, text=True,
+                                    encoding="utf-8", errors="replace", timeout=60).stdout
         imports = subprocess.run(["dumpbin", "/dependents", str(audio)], check=True,
-                                 capture_output=True, text=True).stdout
+                                 capture_output=True, text=True,
+                                 encoding="utf-8", errors="replace", timeout=60).stdout
         dependency_imports = subprocess.run(["dumpbin", "/dependents", str(dependency)], check=True,
-                                           capture_output=True, text=True).stdout
+                                           capture_output=True, text=True,
+                                           encoding="utf-8", errors="replace", timeout=60).stdout
         receipt = instrumentation(commands, directives, imports, dependency_imports)
         receipt["lodepng_sha256"] = hashlib.sha256(library.read_bytes()).hexdigest()
         receipt["sdl3_sha256"] = hashlib.sha256(dependency.read_bytes()).hexdigest()
         receipt["scope"] = "native-null MSVC Debug; dependencies not linked here are not qualified"
         print(json.dumps(receipt, indent=2))
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
         print(f"asan_receipt: {error}", file=sys.stderr)
         return 1
     return 0

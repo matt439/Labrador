@@ -1,0 +1,20 @@
+# Point the Windows Vulkan loader at Chrome's bundled SwiftShader ICD.
+# Sets both the registry value (for elevated processes) and VK_DRIVER_FILES.
+name: Configure SwiftShader Vulkan ICD
+description: Locate Chrome's vk_swiftshader_icd.json and register it with the Vulkan loader.
+
+runs:
+  using: composite
+  steps:
+    - name: Point the Vulkan loader at Chrome's SwiftShader
+      shell: pwsh
+      run: |
+        $manifest = Get-ChildItem "$env:ProgramFiles\Google\Chrome\Application\*\vk_swiftshader_icd.json" |
+          Sort-Object FullName -Descending | Select-Object -First 1
+        if (-not $manifest) {
+          throw "This runner's Chrome has no vk_swiftshader_icd.json, so the Vulkan tests have no device."
+        }
+        Write-Output "Vulkan driver: $($manifest.FullName)"
+        New-Item -Path HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Force | Out-Null
+        New-ItemProperty -Path HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Name $manifest.FullName -PropertyType DWord -Value 0 -Force | Out-Null
+        echo "VK_DRIVER_FILES=$($manifest.FullName)" >> $env:GITHUB_ENV

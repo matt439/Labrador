@@ -382,7 +382,7 @@ namespace
 		if (!symbols.function<decltype(&SymEnumLinesW)>("SymEnumLinesW")(process, base, nullptr, nullptr, collect_line, &search))
 			fail_windows("SymEnumLinesW");
 		require(!search.failed, "Could not retain the requested source lines.");
-		std::sort(search.lines.begin(), search.lines.end(), [](const SourceLine& a, const SourceLine& b) { return a.address < b.address; });
+		std::sort(search.lines.begin(), search.lines.end(), [](const SourceLine& left, const SourceLine& right) { return left.address < right.address; });
 		for (const SourceLine& line : search.lines)
 		{
 			DWORD kind = 0;

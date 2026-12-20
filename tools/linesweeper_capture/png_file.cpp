@@ -1,6 +1,6 @@
 #include "tools/linesweeper_capture/png_file.h"
 
-#include <Windows.h>
+#include <windows.h>
 #include <wincodec.h>
 #include <wrl/client.h>
 

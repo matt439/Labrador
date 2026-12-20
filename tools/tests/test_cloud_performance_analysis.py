@@ -771,7 +771,7 @@ class AnalysisTests(unittest.TestCase):
             original = json.loads((root / "output" / "results" /
                                    "result-d3d11-001.json").read_text())
             policies = {
-                "d3d12": ("dxgi_sync_interval", 1, None),
+                "d3d11": ("dxgi_sync_interval", 1, None),
                 "gl": ("wgl_swap_interval", 1, 1),
                 "vulkan": ("fifo", None, None),
             }
@@ -1003,7 +1003,7 @@ def capture(samples: list[dict], *, run: str = "local-0123456789ab-vulkan-1",
     """A capture as LineSweeperFrameBench writes it on a Radeon host."""
     presentation = {
         "vulkan": ("fifo", None, None),
-        "d3d12": ("dxgi_sync_interval", 1, None),
+        "d3d11": ("dxgi_sync_interval", 1, None),
     }[backend]
     phases = analysis.PHASES + (analysis.PACING_PHASES if software else ())
     return {
@@ -1261,12 +1261,12 @@ class LocalAnalysisTests(unittest.TestCase):
     def test_software_paced_capture_uses_the_pacer_wait_and_its_own_period(self):
         path = self.write("software.json", capture(
             frames(120, update=300_000, record=900_000, present=200_000, software=True),
-            backend="d3d12", software=True))
+            backend="d3d11", software=True))
 
         report = analysis.analyze_local([path])
 
         self.assertTrue(report["complete"], report)
-        lock = report["backends"]["d3d12"]["repetitions"][0]["presentation_lock"]
+        lock = report["backends"]["d3d11"]["repetitions"][0]["presentation_lock"]
         self.assertEqual(lock["pacer_idle_source"], "pacing_wait_ns")
         self.assertEqual(lock["verdict"], "presentation_wait_candidate")
         refused = analysis.analyze_local([path], refresh_hz=60)

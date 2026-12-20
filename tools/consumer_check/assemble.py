@@ -48,6 +48,7 @@ ENGINE_ROOT_FILES = frozenset({
     "tools/grid_sheet.py",
     "tools/input_drive/hold_key.ps1",
     "tools/web_bundle/Microsoft-LICENSE.txt",
+    "tools/web_bundle/bundle.mjs",
     "tools/consumer_check/save_fixture.py",
     "website/src/walkthrough/game-CMakeLists.txt",
     "website/acceptance/server.mjs",
@@ -55,6 +56,7 @@ ENGINE_ROOT_FILES = frozenset({
     "tests/render/web/run_page.mjs",
     "tests/render/web/devtools.mjs",
     "tests/render/web/page_harness.mjs",
+    "tests/render/web/page_wait.mjs",
     "tests/render/web/sample_key.mjs",
     "tests/render/web/webgl_extension.mjs",
 })
