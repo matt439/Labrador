@@ -89,11 +89,11 @@ check_fixture(game_other_client_name engine/core/allowed.cpp
 check_fixture(render_quote engine/app/bad.h
     "#include \"engine/render/d3d11/backend.h\"" fail backend)
 check_fixture(render_angle_spacing engine/app/bad.cpp
-    "\t# \tinclude <engine/render/d3d12/device_resources.h>" fail backend)
+    "\t# \tinclude <engine/render/vulkan/device_resources.h>" fail backend)
 check_fixture(audio_angle engine/app/bad.h
     "#include <engine/audio/null/recording.h>" fail backend)
 check_fixture(input_root engine/core/bad.cpp
-    "#include \"engine/input/xinput/xinput_gamepad.h\"" fail backend)
+    "#include \"engine/input/sdl3/sdl_gamepad.h\"" fail backend)
 check_fixture(app_root engine/core/bad.h
     "#include \"engine/app/win32/keyboard_input.h\"" fail backend)
 check_fixture(new_module_root engine/core/bad.cpp
@@ -103,19 +103,19 @@ check_fixture(render_leading_dot engine/app/bad.h
 check_fixture(render_middle_dot engine/app/bad.cpp
     "#include \"engine/render/./d3d11/backend.h\"" fail backend)
 check_fixture(render_parent_collapse engine/app/bad.h
-    "#include <engine/render/d3d11/../d3d12/backend.h>" fail backend)
+    "#include <engine/render/d3d11/../vulkan/backend.h>" fail backend)
 check_fixture(render_nested_header engine/app/bad.cpp
     "#include \"engine/render/d3d11/detail/helper.h\"" fail backend)
 check_fixture(relative_sibling engine/render/d3d11/bad.cpp
-    "#include \"../d3d12/backend.h\"" fail backend render/d3d12)
+    "#include \"../vulkan/backend.h\"" fail backend render/vulkan)
 check_fixture(relative_shell engine/app/bad.h
     "#include \"../render/d3d11/backend.h\"" fail backend render/d3d11)
 check_fixture(relative_collapse engine/app/bad.cpp
-    "#include \"../render/d3d11/../d3d12/backend.h\"" fail backend render/d3d12)
+    "#include \"../render/d3d11/../vulkan/backend.h\"" fail backend render/vulkan)
 check_fixture(relative_leading_dot engine/render/bad.h
     "#include \"./d3d11/backend.h\"" fail backend render/d3d11)
 check_fixture(relative_generated_header engine/render/d3d11/bad.cpp
-    "#include \"../d3d12/sprite_vertex_shader.h\"" fail backend render/d3d12)
+    "#include \"../vulkan/sprite_vertex_shader.h\"" fail backend render/vulkan)
 check_fixture(relative_new_module engine/core/bad.h
     "#include \"../future/platform/generated.h\"" fail backend future/platform)
 
@@ -151,7 +151,7 @@ check_fixture(vendor_dotted_repo engine/assets/allowed.cpp
 check_fixture(vendor_dotted_include engine/assets/allowed.h
     "#include <./rapidjson/error/en.h>" pass none)
 check_fixture(vendor_two_components engine/render/d3d11/allowed.cpp
-    "#include <DirectXTK/SpriteBatch.h>" pass none)
+    "#include <SDL3/SDL.h>" pass none)
 check_fixture(shared_root_headers engine/app/allowed.h
     "#include \"engine/render/renderer.h\"\n#include \"engine/audio/audio_device.h\"" pass none)
 check_fixture(shared_dotted_root engine/app/allowed.h

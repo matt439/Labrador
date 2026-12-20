@@ -150,6 +150,36 @@
       }
     },
     {
+      "name": "linux-release-null",
+      "displayName": "Linux Release (null render and audio)",
+      "inherits": "linux-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "LABRADOR_RENDER_BACKEND": "null",
+        "LABRADOR_AUDIO_BACKEND": "null"
+      }
+    },
+    {
+      "name": "linux-debug-vulkan",
+      "displayName": "Linux Debug (Vulkan)",
+      "inherits": "linux-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "LABRADOR_RENDER_BACKEND": "vulkan",
+        "LABRADOR_AUDIO_BACKEND": "sdl3"
+      }
+    },
+    {
+      "name": "linux-release-vulkan",
+      "displayName": "Linux Release (Vulkan)",
+      "inherits": "linux-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "LABRADOR_RENDER_BACKEND": "vulkan",
+        "LABRADOR_AUDIO_BACKEND": "sdl3"
+      }
+    },
+    {
       "name": "macos-base",
       "hidden": true,
       "inherits": "common",
@@ -194,6 +224,16 @@
       }
     },
     {
+      "name": "macos-release-null",
+      "displayName": "macOS Release (null render and audio)",
+      "inherits": "macos-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "LABRADOR_RENDER_BACKEND": "null",
+        "LABRADOR_AUDIO_BACKEND": "null"
+      }
+    },
+    {
       "name": "wasm-base",
       "hidden": true,
       "inherits": "common",
@@ -202,6 +242,7 @@
         "VCPKG_TARGET_TRIPLET": "wasm32-emscripten",
         "LABRADOR_RENDER_BACKEND": "gl",
         "LABRADOR_AUDIO_BACKEND": "webaudio",
+        "LABRADOR_WINDOW_BACKEND": "web",
         "LABRADOR_INPUT_BACKEND": "web"
       }
     },
@@ -231,9 +272,13 @@
     { "name": "linux-debug-gl", "configurePreset": "linux-debug-gl" },
     { "name": "linux-release-gl", "configurePreset": "linux-release-gl" },
     { "name": "linux-debug-null", "configurePreset": "linux-debug-null" },
+    { "name": "linux-release-null", "configurePreset": "linux-release-null" },
+    { "name": "linux-debug-vulkan", "configurePreset": "linux-debug-vulkan" },
+    { "name": "linux-release-vulkan", "configurePreset": "linux-release-vulkan" },
     { "name": "macos-debug-gl", "configurePreset": "macos-debug-gl" },
     { "name": "macos-release-gl", "configurePreset": "macos-release-gl" },
     { "name": "macos-debug-null", "configurePreset": "macos-debug-null" },
+    { "name": "macos-release-null", "configurePreset": "macos-release-null" },
     { "name": "wasm-debug", "configurePreset": "wasm-debug" },
     { "name": "wasm-release", "configurePreset": "wasm-release" }
   ],
@@ -255,9 +300,13 @@
     { "name": "linux-debug-gl", "configurePreset": "linux-debug-gl", "inherits": "test-base" },
     { "name": "linux-release-gl", "configurePreset": "linux-release-gl", "inherits": "test-base" },
     { "name": "linux-debug-null", "configurePreset": "linux-debug-null", "inherits": "test-base" },
+    { "name": "linux-release-null", "configurePreset": "linux-release-null", "inherits": "test-base" },
+    { "name": "linux-debug-vulkan", "configurePreset": "linux-debug-vulkan", "inherits": "test-base" },
+    { "name": "linux-release-vulkan", "configurePreset": "linux-release-vulkan", "inherits": "test-base" },
     { "name": "macos-debug-gl", "configurePreset": "macos-debug-gl", "inherits": "test-base" },
     { "name": "macos-release-gl", "configurePreset": "macos-release-gl", "inherits": "test-base" },
     { "name": "macos-debug-null", "configurePreset": "macos-debug-null", "inherits": "test-base" },
+    { "name": "macos-release-null", "configurePreset": "macos-release-null", "inherits": "test-base" },
     { "name": "wasm-debug", "configurePreset": "wasm-debug", "inherits": "test-base" },
     { "name": "wasm-release", "configurePreset": "wasm-release", "inherits": "test-base" },
     {

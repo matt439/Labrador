@@ -266,7 +266,8 @@ def record(arguments) -> int:
     cmake, ninja = values["CMAKE_COMMAND"], values["CMAKE_MAKE_PROGRAM"]
     tools = {}
     for name, executable in (("cmake", cmake), ("ninja", ninja)):
-        probe = subprocess.run([executable, "--version"], capture_output=True, check=True, text=True)
+        probe = subprocess.run([executable, "--version"], capture_output=True, check=True,
+                               text=True, encoding="utf-8", errors="replace")
         tools[name] = {"path": executable, "version": probe.stdout.strip(), "sha256": digest(Path(executable).read_bytes())}
     for name, variable in TOOL_CACHE_KEYS.items():
         if values.get(variable):

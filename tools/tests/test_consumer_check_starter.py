@@ -31,7 +31,7 @@ FIXTURE = {
     "vcpkg.json": json.dumps({
         "name": "labrador",
         "version-string": "0.3.0",
-        "dependencies": ["directxtk", {"name": "lodepng", "platform": "windows"}, "doctest"],
+        "dependencies": ["sdl3", {"name": "lodepng", "platform": "windows"}, "doctest"],
         "builtin-baseline": "0123456789abcdef0123456789abcdef01234567",
     }).encode("utf-8"),
     "engine/core/thing.h": b"#pragma once\n",
@@ -156,7 +156,7 @@ class StarterZipTests(unittest.TestCase):
         self.assertEqual(manifest, {
             "name": "mygame",
             "version-string": "0.1.0",
-            "dependencies": ["directxtk", {"name": "lodepng", "platform": "windows"}, "doctest"],
+            "dependencies": ["sdl3", {"name": "lodepng", "platform": "windows"}, "doctest"],
             "builtin-baseline": "0123456789abcdef0123456789abcdef01234567",
         })
 

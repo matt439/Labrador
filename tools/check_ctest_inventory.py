@@ -23,16 +23,20 @@ class InventoryError(ValueError):
 
 
 def expected_tests(inventory: dict, configuration: str) -> set[str]:
-    if configuration not in inventory["configurations"]:
-        raise InventoryError(f"{configuration} is not in {INVENTORY.name}'s configurations")
-    expected = set(inventory["every_configuration"])
-    for name, configurations in inventory["some_configurations"].items():
-        unknown = set(configurations) - set(inventory["configurations"])
-        if unknown:
-            raise InventoryError(f"{name} names unknown configurations: {sorted(unknown)}")
-        if configuration in configurations:
-            expected.add(name)
-    return expected
+    try:
+        configurations = inventory["configurations"]
+        if configuration not in configurations:
+            raise InventoryError(f"{configuration} is not in {INVENTORY.name}'s configurations")
+        expected = set(inventory["every_configuration"])
+        for name, listed in inventory["some_configurations"].items():
+            unknown = set(listed) - set(configurations)
+            if unknown:
+                raise InventoryError(f"{name} names unknown configurations: {sorted(unknown)}")
+            if configuration in listed:
+                expected.add(name)
+        return expected
+    except (KeyError, TypeError, AttributeError) as error:
+        raise InventoryError(f"{INVENTORY.name} cannot be read: {error}") from error
 
 
 def registered_tests(text: str) -> set[str]:
@@ -54,9 +58,13 @@ def main(arguments: list[str] | None = None, *, runner=None) -> int:
     parser.add_argument("--configuration", required=True, help="a name from the inventory")
     parser.add_argument("--build-dir", required=True, help="the configured build directory")
     options = parser.parse_args(arguments)
-    run = runner or (lambda argv: subprocess.run(argv, capture_output=True, text=True, check=False))
+    run = runner or (lambda argv: subprocess.run(
+        argv, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False))
     try:
-        inventory = json.loads(INVENTORY.read_text(encoding="utf-8"))
+        try:
+            inventory = json.loads(INVENTORY.read_text(encoding="utf-8"))
+        except ValueError as error:
+            raise InventoryError(f"{INVENTORY.name} is not valid JSON: {error}") from error
         expected = expected_tests(inventory, options.configuration)
         result = run(["ctest", "--test-dir", options.build_dir, "--show-only=json-v1"])
         if result.returncode != 0:

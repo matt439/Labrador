@@ -131,11 +131,17 @@ class WeeklyTests(unittest.TestCase):
         self.assertEqual(matrix_values(native, "vulkan_sdk"), ["false", "true", "false"])
         self.assertIn("matrix.preset != 'x64-release-null'", native)
         self.assertIn('findstr /C:"Drawing on" device.txt | findstr /C:"${{ matrix.software_device }}"', native)
-        self.assertIn("VK_DRIVER_FILES", native)
-        self.assertIn("HKLM:\\SOFTWARE\\Khronos\\Vulkan\\Drivers", native)
-        self.assertIn("GALLIUM_DRIVER=llvmpipe", native)
+        self.assertIn("uses: ./.github/actions/vulkan-sdk", native)
+        self.assertIn("uses: ./.github/actions/swiftshader", native)
+        self.assertIn("uses: ./.github/actions/mesa-llvmpipe", native)
+        self.assertIn("uses: ./.github/actions/firefox-job", self.jobs["browser"])
+        swiftshader_action = (REPOSITORY / ".github/actions/swiftshader/action.yml").read_text(encoding="utf-8")
+        self.assertIn("VK_DRIVER_FILES", swiftshader_action)
+        self.assertIn("HKLM:\\SOFTWARE\\Khronos\\Vulkan\\Drivers", swiftshader_action)
+        mesa_action = (REPOSITORY / ".github/actions/mesa-llvmpipe/action.yml").read_text(encoding="utf-8")
+        self.assertIn("GALLIUM_DRIVER=llvmpipe", mesa_action)
         for directory in ("tests\\render", "samples\\minimal", "samples\\collision"):
-            self.assertIn(f'Copy-Item "$mesa\\*.dll" "out\\build\\${{{{ matrix.preset }}}}\\{directory}"', native)
+            self.assertIn(f'Copy-Item "$mesa\\*.dll" "out\\build\\${{{{ inputs.preset }}}}\\{directory}"', mesa_action)
 
     def test_every_profile_runs_its_complete_registered_suite_and_keeps_results(self):
         native = full_test_command(self.jobs["native"])

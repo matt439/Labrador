@@ -66,12 +66,18 @@ def lan_addresses() -> list[str]:
 
 def make_server(folder: Path, port: int, cert: Path | None, key: Path | None,
                 host: str = "0.0.0.0") -> http.server.ThreadingHTTPServer:
-    handler = functools.partial(Handler, directory=str(folder))
-    server = http.server.ThreadingHTTPServer((host, port), handler)
+    context: ssl.SSLContext | None = None
     if cert is not None:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(certfile=str(cert), keyfile=str(key))
-        server.socket = context.wrap_socket(server.socket, server_side=True)
+    handler = functools.partial(Handler, directory=str(folder))
+    server = http.server.ThreadingHTTPServer((host, port), handler)
+    if context is not None:
+        try:
+            server.socket = context.wrap_socket(server.socket, server_side=True)
+        except BaseException:
+            server.server_close()
+            raise
     return server
 
 

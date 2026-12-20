@@ -6,6 +6,8 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -651,6 +653,45 @@ class PlanTests(unittest.TestCase):
                 code, _, errors = self.invoke(["--area", "render", "--browser", browser])
                 self.assertEqual(code, 2)
                 self.assertIn("absolute path", errors)
+
+    def test_execute_resolves_sibling_verification_runner_without_tools_on_sys_path(self):
+        tools_dir = str((REPOSITORY / "tools").resolve())
+        original_path = list(sys.path)
+        original_module = sys.modules.pop("verification_runner", None)
+        try:
+            sys.path = [entry for entry in sys.path if entry != tools_dir]
+            def fake_run(argv, *args, **kwargs):
+                del args, kwargs
+                if argv and argv[0] == "git":
+                    import subprocess
+                    return subprocess.CompletedProcess(argv, 0, "0" * 40 + "\n" if "rev-parse" in argv else "", "")
+                raise AssertionError(f"unexpected subprocess.run: {argv}")
+
+            with tempfile.TemporaryDirectory() as tmp:
+                out_dir = Path(tmp) / "run"
+                with (
+                    mock.patch("subprocess.run", side_effect=fake_run),
+                    mock.patch("subprocess.Popen", side_effect=AssertionError("unexpected subprocess.Popen")),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    code = planner.main(
+                        ["--area", "collision", "--execute", "--output-dir", str(out_dir)],
+                        root=self.root,
+                        inspector=lambda _: [{
+                            "id": "fixture",
+                            "configurations": ["x64-debug-null"],
+                            "category": "tooling",
+                            "status": "missing",
+                            "detail": "synthetic blocking preflight",
+                            "blocking": True,
+                        }],
+                    )
+            self.assertIn("verification_runner", sys.modules)
+            self.assertEqual(code, 1)
+        finally:
+            sys.path = original_path
+            if original_module is not None:
+                sys.modules["verification_runner"] = original_module
 
 
 if __name__ == "__main__":

@@ -1,0 +1,36 @@
+# Install the pinned Windows Vulkan SDK from the runner cache or LunarG.
+# Local composite action shared by ci.yml and weekly-configurations.yml.
+name: Install Vulkan SDK
+description: Download (or reuse cached), verify SHA-256, and install the pinned Vulkan SDK on Windows.
+
+runs:
+  using: composite
+  steps:
+    - name: Install the Vulkan SDK
+      shell: pwsh
+      run: |
+        $name = "vulkansdk-windows-X64-$env:VULKAN_SDK_VERSION.exe"
+        New-Item -ItemType Directory -Force C:\ci-downloads | Out-Null
+        $installer = Join-Path C:\ci-downloads $name
+        $uri = "https://sdk.lunarg.com/sdk/download/$env:VULKAN_SDK_VERSION/windows/$name"
+        Write-Output "Installing Vulkan SDK $env:VULKAN_SDK_VERSION from $uri"
+        if (Test-Path $installer) {
+          Write-Output "Using the cached installer."
+        } else {
+          python tools/ci_download.py --url "$uri" --output "$installer"
+          if ($LASTEXITCODE -ne 0) {
+            throw "The Vulkan SDK download failed with exit code $LASTEXITCODE."
+          }
+        }
+        if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $env:VULKAN_SDK_SHA256) {
+          throw "$name does not match VULKAN_SDK_SHA256."
+        }
+        $process = Start-Process -FilePath $installer -WindowStyle Hidden -Wait -PassThru -ArgumentList `
+          "--root", "C:\VulkanSDK", "--accept-licenses", "--default-answer", "--confirm-command", "install"
+        if ($process.ExitCode -ne 0) {
+          throw "The Vulkan SDK installer exited with $($process.ExitCode). Nothing after this step can work, and every message it would produce would name the wrong cause."
+        }
+        if (-not (Test-Path "C:\VulkanSDK\Bin\dxc.exe")) {
+          throw "The Vulkan SDK installed without the dxc that cmake/compile_shaders.cmake looks for in `$VULKAN_SDK/Bin. There is no other one on this runner with a SPIR-V backend."
+        }
+        echo "VULKAN_SDK=C:\VulkanSDK" >> $env:GITHUB_ENV

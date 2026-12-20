@@ -96,10 +96,9 @@ add_library(LabradorEngine STATIC
 # repository root (CONVENTIONS, Files), so an engine file says
 # "engine/render/renderer.h" and means it. This is also the wall ARCHITECTURE
 # describes: nothing named game/ sits beside engine/, so an engine file
-# including a game header fails in the compiler. The
-# check_engine_includes target still runs on every build, because that is only
-# true when this repository is built standalone - a consumer builds it from a
-# tree that may well have a game/ in it.
+# including a game header fails in the compiler. In top-level builds,
+# check_engine_includes runs as an extra module-boundary guard (see root
+# CMakeLists.txt); consumer builds skip it under if(PROJECT_IS_TOP_LEVEL).
 target_include_directories(LabradorEngine PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/version_values.h.in"
     "${CMAKE_CURRENT_BINARY_DIR}/generated/engine/core/version_values.h" @ONLY)
@@ -538,7 +537,12 @@ add_library(LabradorStb STATIC
     render/stb_truetype_impl.cpp
 )
 target_include_directories(LabradorStb SYSTEM PRIVATE "${Stb_INCLUDE_DIR}")
-target_link_libraries(LabradorStb PRIVATE labrador_settings)
+target_link_libraries(LabradorStb PRIVATE labrador_base_settings)
+if(MSVC)
+    target_compile_options(LabradorStb PRIVATE /w)
+else()
+    target_compile_options(LabradorStb PRIVATE -w)
+endif()
 
 target_include_directories(LabradorEngine SYSTEM PRIVATE "${Stb_INCLUDE_DIR}")
 

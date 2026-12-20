@@ -48,8 +48,8 @@ Prose before the table; with [a link](README.md) and a semicolon.
 
 | Preset pair | Render / audio | ctest entries and device requirements |
 |---|---|---|
-| `two-debug`, `two-release` | D3D11 / XAudio2 | 3; debug permits WARP fallback |
-| `three-debug`, `three-release` | D3D12 / XAudio2 | 4; debug permits WARP fallback |
+| `two-debug`, `two-release` | D3D11 / SDL3 | 3; debug permits WARP fallback |
+| `three-debug`, `three-release` | Vulkan / SDL3 | 4; debug permits WARP fallback |
 | `web-debug`, `web-release` | WebGL2 / Web Audio | 3 Debug / 4 Release with Chromium, 2 more with Firefox, 2 without; Node plus browser pages |
 
 Where configure finds a Firefox, two `Firefox*` entries run the pages.
@@ -159,7 +159,7 @@ check_brief_change(firefox_prose_absent pass
     "5 ctest counts in AGENTS.md match"
     "the prose count of `Firefox*` entries, which was not found")
 check_brief_change(row_outside_inventory pass
-    "| `web-debug`" "| `other-debug`, `other-release` | GL / XAudio2 | 9; a driver |\n| `web-debug`"
+    "| `web-debug`" "| `other-debug`, `other-release` | GL / SDL3 | 9; a driver |\n| `web-debug`"
     "9 for `other-debug`, which the inventory does not list"
     "9 for `other-release`, which the inventory does not list")
 
@@ -189,8 +189,8 @@ check_brief_change(firefox_prose_not_a_number fail
     "two `Firefox*` entries" "several `Firefox*` entries"
     "prose \"several `Firefox*` entries\"" "not a number this check reads" "derives 2")
 check_brief_change(two_counts_wrong fail
-    "| 3; debug permits WARP fallback |\n| `three-debug`, `three-release` | D3D12 / XAudio2 | 4;"
-    "| 7; debug permits WARP fallback |\n| `three-debug`, `three-release` | D3D12 / XAudio2 | 8;"
+    "| 3; debug permits WARP fallback |\n| `three-debug`, `three-release` | Vulkan / SDL3 | 4;"
+    "| 7; debug permits WARP fallback |\n| `three-debug`, `three-release` | Vulkan / SDL3 | 8;"
     "states 7 ctest entries for `two-debug`" "states 8 ctest entries for `three-debug`")
 
 # The inventory moving under an unchanged brief, which is how the counts drift.
@@ -257,8 +257,8 @@ check_brief_change(firefox_clause_removed fail
     ", 2 more with Firefox" ""
     "states no \"N more with Firefox\" for `web-release`" "derives 2")
 check_brief_change(build_type_without_preset fail
-    "| `three-debug`, `three-release` | D3D12 / XAudio2 | 4; debug"
-    "| `three-debug` | D3D12 / XAudio2 | 4 Release; debug"
+    "| `three-debug`, `three-release` | Vulkan / SDL3 | 4; debug"
+    "| `three-debug` | Vulkan / SDL3 | 4 Release; debug"
     "row `three-debug`" "\"4 Release\" matches no Release preset in the row")
 check_brief_change(table_header_renamed fail
     "| Preset pair |" "| Presets |"
@@ -267,7 +267,7 @@ check_brief_change(row_without_backticks fail
     "| `three-debug`, `three-release` |" "| three-debug, three-release |"
     "names no preset in backticks")
 check_brief_change(row_with_two_cells fail
-    "| `three-debug`, `three-release` | D3D12 / XAudio2 | 4; debug permits WARP fallback |"
+    "| `three-debug`, `three-release` | Vulkan / SDL3 | 4; debug permits WARP fallback |"
     "| `three-debug`, `three-release` | 4"
     "a row does not have three cells")
 

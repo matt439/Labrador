@@ -76,6 +76,16 @@ void main() {}
         self.assert_success(result)
         self.assertEqual(self.payload(header), b"\nvoid main() {}\n\0")
 
+    def test_uniform_substring_in_comment_or_identifier_is_allowed(self):
+        result, header = self.embed("glsl", b"""#version 300 es
+// uniform vec4 comment_only;
+void main() {
+    float uniform_scale = 1.0;
+}
+""")
+        self.assert_success(result)
+        self.assertIn(b"uniform_scale", self.payload(header))
+
     def test_extra_resources_fail_before_a_header_is_written(self):
         for resource in ("uniform sampler2D SPIRV_Cross_Combinedextra_sampler;",
                          "uniform vec4 another_block[2];",

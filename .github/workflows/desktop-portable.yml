@@ -14,45 +14,39 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+
 jobs:
-  linux-null:
-    name: linux-debug-null
+  linux:
+    name: ${{ matrix.preset }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - preset: linux-debug-null
+            extra_cmake: ''
+            check_device: false
+          - preset: linux-debug-gl
+            extra_cmake: '-DVCPKG_MANIFEST_FEATURES=materials'
+            check_device: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           allow-unsafe-pr-checkout: false
 
-      - name: Install build and SDL3 system prerequisites
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build pkg-config xvfb \
-            autoconf autoconf-archive automake libtool libltdl-dev \
-            bison flex gperf gettext python3-venv python3-jinja2 \
-            libxrender-dev libxdamage-dev \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
-            libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev \
-            libasound2-dev libgl1-mesa-dev libegl1-mesa-dev libudev-dev
+      - name: Export runner image version
+        run: echo "IMAGE_VERSION=${ImageVersion:-unknown}" >> "$GITHUB_ENV"
 
-      - name: Configure, build and test linux-debug-null
-        env:
-          VCPKG_ROOT: /usr/local/share/vcpkg
-        run: |
-          cmake --preset linux-debug-null
-          cmake --build --preset linux-debug-null --parallel
-          xvfb-run -a ctest --preset linux-debug-null --output-on-failure --no-tests=error
-
-  linux-gl:
-    name: linux-debug-gl
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Cache vcpkg binary archives
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          fetch-depth: 0
-          allow-unsafe-pr-checkout: false
+          path: ~/.cache/vcpkg/archives
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}-${{ env.IMAGE_VERSION }}
+          restore-keys: vcpkg-${{ runner.os }}-
 
       - name: Install build, SDL3 and Mesa prerequisites
         run: |
@@ -65,14 +59,33 @@ jobs:
             libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev \
             libasound2-dev libgl1-mesa-dev libgl1-mesa-dri libegl1-mesa-dev libudev-dev
 
-      - name: Configure, build and test linux-debug-gl
+      - name: Configure, build and test ${{ matrix.preset }}
         env:
           VCPKG_ROOT: /usr/local/share/vcpkg
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
-          cmake --preset linux-debug-gl -DVCPKG_MANIFEST_FEATURES=materials
-          cmake --build --preset linux-debug-gl --parallel
-          xvfb-run -a ctest --preset linux-debug-gl --output-on-failure --no-tests=error
+          cmake --preset ${{ matrix.preset }} ${{ matrix.extra_cmake }}
+          cmake --build --preset ${{ matrix.preset }} --parallel
+          xvfb-run -a ctest --preset ${{ matrix.preset }} --output-on-failure --no-tests=error
+
+      - name: Record the GL device that drew
+        if: matrix.check_device
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        working-directory: out/build/${{ matrix.preset }}/tests/render
+        run: |
+          xvfb-run -a ./RenderPixelTests -tc="the renderer reports the rasterising device it selected" > device.txt
+          cat device.txt
+          grep -F "Drawing on" device.txt | grep -Fi "llvmpipe"
+
+      - name: Keep the frames a golden check rejected
+        if: failure() && matrix.check_device
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: true
+          name: golden-actual-${{ matrix.preset }}
+          path: out/build/${{ matrix.preset }}/tests/render/golden-actual/
+          if-no-files-found: ignore
 
   macos-null:
     name: macos-debug-null
@@ -83,6 +96,16 @@ jobs:
         with:
           fetch-depth: 0
           allow-unsafe-pr-checkout: false
+
+      - name: Export runner image version
+        run: echo "IMAGE_VERSION=${ImageVersion:-unknown}" >> "$GITHUB_ENV"
+
+      - name: Cache vcpkg binary archives
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}-${{ env.IMAGE_VERSION }}
+          restore-keys: vcpkg-${{ runner.os }}-
 
       - name: Install Ninja
         run: brew install ninja

@@ -19,9 +19,10 @@ private capture is added to the normal installed game.
 (`website/src/content/docs/docs/get-started/your-project.mdx`) tells a reader
 to make, from one engine tree:
 
-- the engine at `external/labrador`: every file `git ls-files` lists in that
-  tree, tracked or new, as it is on disk, so uncommitted work is included and
-  `out/` is not;
+- the engine at `external/labrador`: the curated subset selected by
+  `ENGINE_ROOT_FILES` and `ENGINE_DIR_PREFIXES` in `assemble.py` (tracked or
+  untracked-but-not-ignored files on disk, so uncommitted work is included and
+  `out/` is excluded);
 - `samples/minimal` copied to `game/`;
 - every include the page lists edited: each line starting
   `#include "samples/minimal/` in the copied `.h` and `.cpp` files, by the rule
@@ -125,9 +126,10 @@ without the ZIP or its `README.txt`.
 
 Both assembly routes place the maintained `website/src/walkthrough/game-README.md`
 at `game/README.md` and adapt standalone comments through `game-comments.json`.
-The root ZIP instructions distinguish `game/` from the engine's look-alike
-`external/labrador/samples/minimal/`. The latter keeps the full original
-source, README and change list; assembly changes no engine files. Offline
+The root ZIP instructions distinguish `game/` from the engine's packaged
+`external/labrador/samples/minimal/`, which keeps only `README.md`,
+`game_icon.rc` and `dpi_aware.manifest` (not the sample's source files);
+assembly changes no engine files. Offline
 fixtures check comments, code-string preservation, line endings and ZIP
 contents, and compare the website's source-anchor model with real assembly.
 
@@ -263,14 +265,15 @@ ctest runs `MyGameTests` alone, under Node, and the last command must end
 `website/src/walkthrough/browser-ci.yml` is copied only when a game opts into
 the guide `website/src/content/docs/docs/guides/browser-ci.mdx`; it is absent
 from `assemble.py`'s `PLACED` list and leaves the native workflow alone.
-Its packaging step invokes the consumer's full embedded
+Its packaging step invokes the consumer's packaged
 `external/labrador/tools/web_bundle/bundle.mjs`, with the runtime files,
 licences and SDK-version input named in that step. It writes
 `out/web-release/index.html`, `MyGame.js`, `MyGame.wasm`, `NOTICE.txt` and
 `BUILD.json`. Run the page command above with
 `--page out/web-release/index.html` to qualify that packaged copy; the starter
-still quits with `Escape,Enter`. Keep the full embedded engine because the
-page runner imports sibling modules and the website server helper.
+still quits with `Escape,Enter`. `assemble.py` includes `bundle.mjs`,
+`page_wait.mjs` and the sibling modules the page runner imports from
+`tests/render/web/` and `website/acceptance/server.mjs`.
 
 `python -m unittest tools.tests.test_consumer_browser_ci` runs the offline
 workflow and real-command packaging fixtures, including missing-input
@@ -350,7 +353,7 @@ starter's own two tests or to the repository's ctest inventory.
 To add this optional fixture after the baseline checks:
 
 ```bat
-python <engine>\tools\consumer_check\scripted_pad_fixture.py C:\dev\mygame
+python <engine>\tools\consumer_check\scripted_pad_fixture.py C:\dev\mygame --source <engine>
 cd /d C:\dev\mygame
 cmake --preset x64-debug
 cmake --build --preset x64-debug --target ScriptedPadConsumerTests
@@ -436,7 +439,7 @@ a fresh copy for this fixture:
 
 ```bat
 python tools\consumer_check\assemble.py C:\dev\wav-consumer
-python tools\consumer_check\wav_fixture.py C:\dev\wav-consumer
+python tools\consumer_check\wav_fixture.py C:\dev\wav-consumer --source <engine>
 cd /d C:\dev\wav-consumer
 cmake --preset x64-debug
 cmake --build --preset x64-debug --parallel 2

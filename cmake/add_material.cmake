@@ -87,7 +87,7 @@ function(labrador_add_material target name)
             DEPENDS ${dependencies}
             COMMENT "Embedding ${name} (null material)" VERBATIM)
     elseif(LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
-        find_program(FXC_EXECUTABLE NAMES fxc NO_CMAKE_FIND_ROOT_PATH)
+        labrador_find_fxc(FXC_EXECUTABLE)
         if(NOT FXC_EXECUTABLE)
             message(FATAL_ERROR "Material ${name} needs fxc from the Windows SDK. Configure from the x64 Native Tools Command Prompt.")
         endif()
@@ -105,9 +105,13 @@ function(labrador_add_material target name)
         # may name an installation explicitly; a Vulkan SDK is a fallback.
         labrador_material_host_triplet(host_triplet)
         set(host_tools "${VCPKG_INSTALLED_DIR}/${host_triplet}/tools")
+        set(material_dxc_search_flags NO_CMAKE_FIND_ROOT_PATH)
+        if(CMAKE_HOST_WIN32)
+            list(APPEND material_dxc_search_flags NO_DEFAULT_PATH)
+        endif()
         find_program(LABRADOR_MATERIAL_DXC NAMES dxc
-            HINTS "${host_tools}/directx-dxc" "$ENV{VULKAN_SDK}/Bin"
-            NO_CMAKE_FIND_ROOT_PATH
+            HINTS "${host_tools}/directx-dxc" "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin"
+            ${material_dxc_search_flags}
             DOC "DXC with SPIR-V support, for authored post materials")
         if(NOT LABRADOR_MATERIAL_DXC)
             labrador_dependency_advice(advice "host tool DXC (dxc)" directx-dxc HOST)
@@ -126,7 +130,7 @@ function(labrador_add_material target name)
                 COMMENT "Compiling ${name} (SPIR-V)" VERBATIM)
         else()
             find_program(LABRADOR_SPIRV_CROSS NAMES spirv-cross
-                HINTS "${host_tools}/spirv-cross" "$ENV{VULKAN_SDK}/Bin"
+                HINTS "${host_tools}/spirv-cross" "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin"
                 NO_CMAKE_FIND_ROOT_PATH DOC "SPIRV-Cross, for authored post materials")
             if(NOT LABRADOR_SPIRV_CROSS)
                 labrador_dependency_advice(advice "host tool spirv-cross" spirv-cross HOST)

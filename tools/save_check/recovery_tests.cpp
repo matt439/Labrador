@@ -15,8 +15,10 @@
 #if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
 #include <unistd.h>
+#elif defined(_WIN32)
+#include <windows.h>
 #else
-#include <Windows.h>
+#include <unistd.h>
 #endif
 
 #if defined(__EMSCRIPTEN__)
@@ -226,17 +228,36 @@ int main()
 			detail::write_new_file(draft, "retried");
 			expect(get(draft) == "retried", "Explicit retry after resolving the collision works.");
 		}
-#if !defined(__EMSCRIPTEN__)
+#if defined(_WIN32)
+		struct ScopedHandle
+		{
+			HANDLE handle = INVALID_HANDLE_VALUE;
+			explicit ScopedHandle(HANDLE value) : handle(value) {}
+			~ScopedHandle()
+			{
+				if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle);
+			}
+			ScopedHandle(const ScopedHandle&) = delete;
+			ScopedHandle& operator=(const ScopedHandle&) = delete;
+			void close()
+			{
+				if (handle != INVALID_HANDLE_VALUE)
+				{
+					CloseHandle(handle);
+					handle = INVALID_HANDLE_VALUE;
+				}
+			}
+		};
 		{
 			const std::filesystem::path directory = root / "locked-interrupted-draft";
 			put(directory / "settings-a.json", record(5, 31));
 			put(directory / "settings-pending.json", record(6, 48));
 			SettingsStore store(directory);
-			const HANDLE locked = CreateFileW((directory / "settings-pending.json").c_str(), GENERIC_READ,
-				FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-			expect(locked != INVALID_HANDLE_VALUE, "Owned interrupted draft must lock.");
+			ScopedHandle locked(CreateFileW((directory / "settings-pending.json").c_str(), GENERIC_READ,
+				FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+			expect(locked.handle != INVALID_HANDLE_VALUE, "Owned interrupted draft must lock.");
 			const SaveReport failed = store.retry();
-			CloseHandle(locked);
+			locked.close();
 			expect(failed.status == SaveStatus::failed, "Cannot acknowledge an interrupted draft whose flush open failed.");
 			expect(get(directory / "settings-a.json") == record(5, 31), "Failed draft flush leaves the acknowledged generation intact.");
 			expect(store.retry().status == SaveStatus::prepared && store.complete(true).status == SaveStatus::saved,
@@ -247,11 +268,11 @@ int main()
 			put(directory / "settings-a.json", record(5, 37));
 			put(directory / "settings-b.json", record(4, 28));
 			SettingsStore store(directory);
-			const HANDLE locked = CreateFileW((directory / "settings-b.json").c_str(), GENERIC_READ,
-				FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-			expect(locked != INVALID_HANDLE_VALUE, "Owned inactive slot must lock for the real replacement failure.");
+			ScopedHandle locked(CreateFileW((directory / "settings-b.json").c_str(), GENERIC_READ,
+				FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+			expect(locked.handle != INVALID_HANDLE_VALUE, "Owned inactive slot must lock for the real replacement failure.");
 			const SaveReport failed = store.prepare(64);
-			CloseHandle(locked);
+			locked.close();
 			expect(failed.status == SaveStatus::failed, "Windows replacement denied by sharing must fail explicitly.");
 			expect(get(directory / "settings-a.json") == record(5, 37), "Failed replacement preserves last valid generation.");
 			expect(store.retry().status == SaveStatus::prepared && store.complete(true).status == SaveStatus::saved, "Replacement can retry after the lock is released.");

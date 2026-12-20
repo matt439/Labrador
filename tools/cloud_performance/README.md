@@ -43,8 +43,8 @@ Prepare a Sysprepped, account-owned Windows Server 2022 AMI with:
   automatically**, named in the image's `ConsoleUser` tag. The benchmark
   cannot run where the worker runs: SSM executes the worker as `SYSTEM` in
   session 0, whose window station has no display, and there DXGI refuses a
-  swap chain with `DXGI_ERROR_NOT_CURRENTLY_AVAILABLE` — so neither Direct3D
-  backend can start — while OpenGL and Vulkan start and present into nothing
+  swap chain with `DXGI_ERROR_NOT_CURRENTLY_AVAILABLE` — so Direct3D 11
+  cannot start — while OpenGL and Vulkan start and present into nothing
   at a throttled rate. The worker starts every repetition in that user's
   console session through a scheduled task with an interactive logon type,
   which is what a player's game gets. Write the logon into EC2Launch v2's
@@ -72,8 +72,8 @@ when qualifying or replacing the image.
 Tag it `Project=Labrador`, `ImageRole=performance-runner-v1`, `ConsoleUser`
 with the auto-logon account's name, and with the exact numeric `WindowsBuild`
 and `NvidiaDriver` that qualification observed. The worker checks the live OS,
-driver and console session against those tags. Qualify that the four raster
-backends produce `hardware_raster` results on the NVIDIA adapter **when a
+driver and console session against those tags. Qualify that the three native raster
+backends (`d3d11`, `gl`, `vulkan`) produce `hardware_raster` results on the NVIDIA adapter **when a
 scheduled task started from the SSM service session runs them in the console
 session of an instance launched from the finished image** — Sysprep is the
 step most likely to undo the auto-logon or re-enable the basic adapter, so a
@@ -104,10 +104,6 @@ cmake --preset x64-release
 if ($LASTEXITCODE) { throw 'x64-release configure failed' }
 cmake --build --preset x64-release --target LineSweeperFrameBench
 if ($LASTEXITCODE) { throw 'x64-release build failed' }
-cmake --preset x64-release-d3d12
-if ($LASTEXITCODE) { throw 'x64-release-d3d12 configure failed' }
-cmake --build --preset x64-release-d3d12 --target LineSweeperFrameBench
-if ($LASTEXITCODE) { throw 'x64-release-d3d12 build failed' }
 cmake --preset x64-release-gl
 if ($LASTEXITCODE) { throw 'x64-release-gl configure failed' }
 cmake --build --preset x64-release-gl --target LineSweeperFrameBench
@@ -121,7 +117,6 @@ $payload = 'out/cloud/payload'
 if (Test-Path -LiteralPath $payload) { throw "Refusing stale payload: $payload" }
 $builds = [ordered]@{
     d3d11 = 'out/build/x64-release/bench'
-    d3d12 = 'out/build/x64-release-d3d12/bench'
     gl = 'out/build/x64-release-gl/bench'
     vulkan = 'out/build/x64-release-vulkan/bench'
 }
@@ -163,8 +158,8 @@ of retained software-paced frame-start intervals. The worker separately attests
 the active display mode and the benchmark retains present-call time; it does not
 rename the scheduled interval as scan-out. `whole_frame_ns` is CPU-observed wall
 time across update and renderer calls, including any waits they perform, not a
-GPU timestamp. Five repetitions over four backends therefore occupy about
-thirty minutes before startup and collection overhead.
+GPU timestamp. Five repetitions over three native raster backends therefore occupy about
+twenty-three minutes before startup and collection overhead.
 
 The benchmark uses a high-resolution Windows waitable timer (Windows 10 1803
 or later), with absolute deadlines and immediate catch-up after a late frame.

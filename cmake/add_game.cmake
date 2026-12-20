@@ -1,6 +1,6 @@
 # Consumer helper for declaring a Labrador game executable across native
-# Windows and Emscripten (WebGL2) builds without duplicating per-platform
-# boilerplate.
+# Windows, Linux, macOS, and Emscripten (WebGL2) builds without duplicating
+# per-platform boilerplate. INSTALL_RELEASE is supported on Windows only.
 #
 # Usage:
 #   labrador_add_game(<target>
@@ -60,8 +60,12 @@ function(labrador_add_game target_name)
         if(NOT "${ARG_WEB_SHELL}" STREQUAL "")
             get_filename_component(web_shell_abs "${ARG_WEB_SHELL}" ABSOLUTE
                 BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+            if(web_shell_abs MATCHES "\"")
+                message(FATAL_ERROR
+                    "labrador_add_game(${target_name}): WEB_SHELL path must not contain quotes: ${web_shell_abs}")
+            endif()
             target_link_options(${target_name} PRIVATE
-                "SHELL:--shell-file ${web_shell_abs}")
+                "SHELL:--shell-file \"${web_shell_abs}\"")
             set_property(TARGET ${target_name} APPEND PROPERTY LINK_DEPENDS
                 "${web_shell_abs}")
         endif()
@@ -69,8 +73,12 @@ function(labrador_add_game target_name)
         if(NOT "${ARG_CONTENT_DIR}" STREQUAL "")
             get_filename_component(content_dir_abs "${ARG_CONTENT_DIR}" ABSOLUTE
                 BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+            if(content_dir_abs MATCHES "\"")
+                message(FATAL_ERROR
+                    "labrador_add_game(${target_name}): CONTENT_DIR path must not contain quotes: ${content_dir_abs}")
+            endif()
             target_link_options(${target_name} PRIVATE
-                "SHELL:--embed-file ${content_dir_abs}@/")
+                "SHELL:--embed-file \"${content_dir_abs}@/\"")
             foreach(dep IN LISTS ARG_CONTENT_DEPENDS)
                 get_filename_component(dep_abs "${dep}" ABSOLUTE
                     BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -133,9 +141,15 @@ function(labrador_add_game target_name)
     endif()
 
     if(ARG_INSTALL_RELEASE)
-        if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
-            install(CODE [[message(FATAL_ERROR "Install the Release build.")]])
+        if(NOT WIN32)
+            message(FATAL_ERROR
+                "labrador_add_game(${target_name}): INSTALL_RELEASE is supported on Windows builds only.")
         endif()
+        install(CODE [[
+            if(NOT "${CMAKE_INSTALL_CONFIG_NAME}" STREQUAL "Release")
+                message(FATAL_ERROR "Install the Release build (got '${CMAKE_INSTALL_CONFIG_NAME}').")
+            endif()
+        ]])
         install(TARGETS ${target_name} RUNTIME DESTINATION .)
         if(WIN32)
             install(FILES $<TARGET_RUNTIME_DLLS:${target_name}> DESTINATION .)
@@ -155,8 +169,16 @@ function(labrador_add_game target_name)
             DESTINATION notices RENAME Labrador-NOTICE.txt)
         install(FILES "${labrador_engine_dir}/../external/rapidjson/license.txt"
             DESTINATION notices RENAME rapidjson.txt)
+        get_target_property(labrador_engine_libs LabradorEngine LINK_LIBRARIES)
         set(sdl3_copyright "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/sdl3/copyright")
-        if(EXISTS "${sdl3_copyright}")
+        if(labrador_engine_libs MATCHES "SDL3::SDL3")
+            if(NOT EXISTS "${sdl3_copyright}")
+                message(FATAL_ERROR
+                    "labrador_add_game(${target_name}): SDL3 is linked but ${sdl3_copyright} was not found.")
+            endif()
+            install(FILES "${sdl3_copyright}"
+                DESTINATION notices RENAME SDL3.txt)
+        elseif(EXISTS "${sdl3_copyright}")
             install(FILES "${sdl3_copyright}"
                 DESTINATION notices RENAME SDL3.txt)
         endif()

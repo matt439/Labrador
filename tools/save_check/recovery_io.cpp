@@ -8,12 +8,12 @@
 #include <string>
 #include <system_error>
 
-#if defined(__EMSCRIPTEN__)
+#if defined(_WIN32)
+#include <windows.h>
+#else
 #include <cerrno>
 #include <fcntl.h>
 #include <unistd.h>
-#else
-#include <Windows.h>
 #endif
 
 namespace save_example::detail
@@ -30,26 +30,7 @@ namespace save_example::detail
 
 	void write_new_file(const std::filesystem::path& path, std::string_view bytes)
 	{
-#if defined(__EMSCRIPTEN__)
-		const int file = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
-		if (file < 0) throw failure(path, "exclusive staged open", static_cast<unsigned long>(errno));
-		try
-		{
-			std::size_t written = 0;
-			while (written != bytes.size())
-			{
-				const ssize_t count = ::write(file, bytes.data() + written, bytes.size() - written);
-				if (count <= 0) throw failure(path, "staged write", static_cast<unsigned long>(errno));
-				written += static_cast<std::size_t>(count);
-			}
-		}
-		catch (...)
-		{
-			::close(file);
-			throw;
-		}
-		if (::close(file) != 0) throw failure(path, "staged close", static_cast<unsigned long>(errno));
-#else
+#if defined(_WIN32)
 		const HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
 			CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
 		if (file == INVALID_HANDLE_VALUE) throw failure(path, "exclusive staged open", GetLastError());
@@ -75,15 +56,35 @@ namespace save_example::detail
 			throw;
 		}
 		if (!CloseHandle(file)) throw failure(path, "staged close", GetLastError());
+#else
+		const int file = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
+		if (file < 0) throw failure(path, "exclusive staged open", static_cast<unsigned long>(errno));
+		try
+		{
+			std::size_t written = 0;
+			while (written != bytes.size())
+			{
+				const ssize_t count = ::write(file, bytes.data() + written, bytes.size() - written);
+				if (count <= 0) throw failure(path, "staged write", static_cast<unsigned long>(errno));
+				written += static_cast<std::size_t>(count);
+			}
+#if !defined(__EMSCRIPTEN__)
+			if (::fsync(file) != 0) throw failure(path, "staged flush", static_cast<unsigned long>(errno));
+#endif
+		}
+		catch (...)
+		{
+			::close(file);
+			throw;
+		}
+		if (::close(file) != 0) throw failure(path, "staged close", static_cast<unsigned long>(errno));
 #endif
 	}
 
 	void publish_file(const std::filesystem::path& draft,
 		const std::filesystem::path& inactive)
 	{
-#if defined(__EMSCRIPTEN__)
-		std::filesystem::rename(draft, inactive);
-#else
+#if defined(_WIN32)
 		// An interrupted validated draft can be retried by a new process.
 		// Flush that existing file as well as drafts written in this session.
 		const HANDLE file = CreateFileW(draft.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
@@ -101,6 +102,8 @@ namespace save_example::detail
 			? ReplaceFileW(inactive.c_str(), draft.c_str(), nullptr, 0, nullptr, nullptr)
 			: MoveFileExW(draft.c_str(), inactive.c_str(), 0);
 		if (!replaced) throw failure(inactive, "inactive generation publication", GetLastError());
+#else
+		std::filesystem::rename(draft, inactive);
 #endif
 	}
 }

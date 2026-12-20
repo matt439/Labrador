@@ -3,6 +3,8 @@
 include("${CMAKE_CURRENT_LIST_DIR}/source_revision.cmake")
 
 function(labrador_set_version source_directory)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${source_directory}/vcpkg.json")
     file(READ "${source_directory}/vcpkg.json" manifest)
     string(JSON numeric_version ERROR_VARIABLE version_error GET "${manifest}" version-string)
     if(version_error OR NOT numeric_version MATCHES "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
@@ -41,6 +43,8 @@ function(labrador_set_version source_directory)
             endif()
         endif()
     elseif(EXISTS "${source_directory}/cmake/release_identity.txt")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+            "${source_directory}/cmake/release_identity.txt")
         # git archive expands this file; the verified release starter packer
         # writes the same format. Plain source copies retain the placeholders.
         file(STRINGS "${source_directory}/cmake/release_identity.txt" archive_identity)

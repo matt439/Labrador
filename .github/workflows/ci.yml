@@ -33,6 +33,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+
 # The pinned tool versions and SHA-256 digests the jobs install.
 env:
   # Windows SDK installer and SHA-256 published at vulkan.lunarg.com/sdk/home.
@@ -75,7 +78,7 @@ jobs:
   # A job skipped by its own if: reports as skipped, which branch protection
   # accepts. The windows matrix cannot be skipped that way - a matrix skipped
   # before it expands reports one check under its unexpanded name, and none of
-  # the six it is required as - so it runs, and each of its steps is skipped.
+  # the five it is required as - so it runs, and each of its steps is skipped.
   #
   # AND WHETHER A PULL REQUEST HAS ALREADY TESTED THIS TREE, on a push to
   # master alone. Nothing is required of a push, so there every job, the
@@ -294,7 +297,7 @@ jobs:
     #
     # THE NULL PRESET IS THE ONE THIS MACHINE CAN RUN COMPLETELY, and it is here
     # for that rather than for coverage. It has no graphics or audio API - the
-    # Win32 window and the XInput pad reader remain - so no device or sound
+    # Win32 window and the SDL3 gamepad reader remain - so no device or sound
     # card can fail it, and its own tests assert which sprites a frame
     # submitted, in what order, from which texture, and which wave an object
     # played, out of which bank, at which levels. The audio half is checkable
@@ -401,33 +404,7 @@ jobs:
         # A download and an install that take a minute or two; the installer
         # can stall without exiting, and this is what turns that into a failure.
         timeout-minutes: 15
-        shell: pwsh
-        run: |
-          $name = "vulkansdk-windows-X64-$env:VULKAN_SDK_VERSION.exe"
-          New-Item -ItemType Directory -Force C:\ci-downloads | Out-Null
-          $installer = Join-Path C:\ci-downloads $name
-          $uri = "https://sdk.lunarg.com/sdk/download/$env:VULKAN_SDK_VERSION/windows/$name"
-          Write-Output "Installing Vulkan SDK $env:VULKAN_SDK_VERSION from $uri"
-          if (Test-Path $installer) {
-            Write-Output "Using the cached installer."
-          } else {
-            python tools/ci_download.py --url "$uri" --output "$installer"
-            if ($LASTEXITCODE -ne 0) {
-              throw "The Vulkan SDK download failed with exit code $LASTEXITCODE."
-            }
-          }
-          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $env:VULKAN_SDK_SHA256) {
-            throw "$name does not match VULKAN_SDK_SHA256."
-          }
-          $process = Start-Process -FilePath $installer -WindowStyle Hidden -Wait -PassThru -ArgumentList `
-            "--root", "C:\VulkanSDK", "--accept-licenses", "--default-answer", "--confirm-command", "install"
-          if ($process.ExitCode -ne 0) {
-            throw "The Vulkan SDK installer exited with $($process.ExitCode). Nothing after this step can work, and every message it would produce would name the wrong cause."
-          }
-          if (-not (Test-Path "C:\VulkanSDK\Bin\dxc.exe")) {
-            throw "The Vulkan SDK installed without the dxc that cmake/compile_shaders.cmake looks for in `$VULKAN_SDK/Bin. There is no other one on this runner with a SPIR-V backend."
-          }
-          echo "VULKAN_SDK=C:\VulkanSDK" >> $env:GITHUB_ENV
+        uses: ./.github/actions/vulkan-sdk
 
       - name: Configure
         if: needs.changes.outputs.build == 'true'
@@ -486,17 +463,7 @@ jobs:
       # ignores VK_DRIVER_FILES in an elevated process, which a runner's may be.
       - name: Point the Vulkan loader at Chrome's SwiftShader
         if: needs.changes.outputs.build == 'true' && matrix.software_device == 'SwiftShader'
-        shell: pwsh
-        run: |
-          $manifest = Get-ChildItem "$env:ProgramFiles\Google\Chrome\Application\*\vk_swiftshader_icd.json" |
-            Sort-Object FullName -Descending | Select-Object -First 1
-          if (-not $manifest) {
-            throw "This runner's Chrome has no vk_swiftshader_icd.json, so the Vulkan tests have no device."
-          }
-          Write-Output "Vulkan driver: $($manifest.FullName)"
-          New-Item -Path HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Force | Out-Null
-          New-ItemProperty -Path HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Name $manifest.FullName -PropertyType DWord -Value 0 -Force | Out-Null
-          echo "VK_DRIVER_FILES=$($manifest.FullName)" >> $env:GITHUB_ENV
+        uses: ./.github/actions/swiftshader
 
       # After the build, so that nothing it copies lands over these. GALLIUM_DRIVER
       # because Mesa's own choice on a machine with Direct3D 12 need not be
@@ -504,30 +471,9 @@ jobs:
       - name: Put Mesa's llvmpipe beside the tests that make a device
         if: needs.changes.outputs.build == 'true' && matrix.software_device == 'llvmpipe'
         timeout-minutes: 10
-        shell: pwsh
-        run: |
-          $name = "mesa3d-$env:MESA_VERSION-release-mingw.7z"
-          New-Item -ItemType Directory -Force C:\ci-downloads | Out-Null
-          $archive = Join-Path C:\ci-downloads $name
-          $uri = "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA_VERSION/$name"
-          if (-not (Test-Path $archive)) {
-            python tools/ci_download.py --url "$uri" --output "$archive"
-            if ($LASTEXITCODE -ne 0) {
-              throw "The Mesa download failed with exit code $LASTEXITCODE."
-            }
-          }
-          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:MESA_SHA256) {
-            throw "$name does not match MESA_SHA256."
-          }
-          $mesa = Join-Path $env:RUNNER_TEMP mesa
-          7z e -y "-o$mesa" $archive x64/opengl32.dll x64/libgallium_wgl.dll | Out-Null
-          if ($LASTEXITCODE -ne 0) {
-            throw "7z could not extract Mesa's two DLLs from $name."
-          }
-          Copy-Item "$mesa\*.dll" "out\build\${{ matrix.preset }}\tests\render"
-          Copy-Item "$mesa\*.dll" "out\build\${{ matrix.preset }}\samples\minimal"
-          Copy-Item "$mesa\*.dll" "out\build\${{ matrix.preset }}\samples\collision"
-          echo "GALLIUM_DRIVER=llvmpipe" >> $env:GITHUB_ENV
+        uses: ./.github/actions/mesa-llvmpipe
+        with:
+          preset: ${{ matrix.preset }}
 
       # The benchmark is one of these targets. It asserts on complexity class
       # rather than wall-clock, so it is a real test on a shared runner where an
@@ -558,7 +504,7 @@ jobs:
         run: python tools\d3d_software_check.py --mode pixels --executable out/build/${{ matrix.preset }}/tests/render/RenderPixelTests.exe --compile-commands out/build/${{ matrix.preset }}/compile_commands.json --report out/d3d-software-${{ matrix.preset }}.json
 
       - name: Keep Direct3D default and software-test receipts
-        if: always() && matrix.d3d_software_test
+        if: always() && needs.changes.outputs.build == 'true' && matrix.d3d_software_test
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: true
@@ -735,12 +681,13 @@ jobs:
       # Verbose output preserves browser capabilities and renderer evidence;
       # sample and pixel runs refuse a different renderer in software mode.
       # This is software coverage, not physical GPU or audible-audio acceptance.
+      - name: Build Firefox job supervisor
+        uses: ./.github/actions/firefox-job
+
       - name: Run all Firefox pages on software WebGL
         run: |
           call "%VCVARS%"
           if errorlevel 1 exit /b 1
-          set "LABRADOR_FIREFOX_JOB_HELPER=%RUNNER_TEMP%\labrador-firefox-job.exe"
-          cl /nologo /std:c++20 /EHsc /W4 /WX /permissive- /utf-8 /Fo"%RUNNER_TEMP%\labrador-firefox-job.obj" /Fe"%LABRADOR_FIREFOX_JOB_HELPER%" tools\firefox_job.cpp || exit /b 1
           node --test tests/render/web/firefox_job.test.mjs || exit /b 1
           call C:\emsdk\emsdk_env.bat
           ctest --preset wasm-release -R "^Firefox" --no-tests=error -V

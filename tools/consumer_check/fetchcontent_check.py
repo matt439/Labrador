@@ -44,7 +44,7 @@ def consumer_vcpkg_manifest(engine_manifest: Path) -> dict:
 def consumer_cmakelists(engine_dir: Path) -> str:
     """Return the consumer project's CMakeLists.txt using FetchContent."""
     engine_posix = engine_dir.resolve().as_posix()
-    return f"""cmake_minimum_required(VERSION 3.24)
+    return f"""cmake_minimum_required(VERSION 3.26)
 project(FetchSmoke LANGUAGES CXX)
 
 enable_testing()
@@ -172,9 +172,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR command_line, int)
 int main(int argc, char** argv)
 {
 	bool smoke_test = false;
-	for (int i = 1; i < argc; ++i)
+	for (int index = 1; index < argc; ++index)
 	{
-		if (std::string_view(argv[i]) == "--smoke-test")
+		if (std::string_view(argv[index]) == "--smoke-test")
 		{
 			smoke_test = true;
 		}
@@ -193,6 +193,8 @@ def generate_project(
     audio_backend: str | None = None,
 ) -> list[Path]:
     """Write the FetchContent consumer project files into work_dir."""
+    if work_dir.exists() and any(work_dir.iterdir()):
+        raise RuntimeError(f"Refusing to overwrite non-empty --work-dir: {work_dir}")
     work_dir.mkdir(parents=True, exist_ok=True)
     files = {
         work_dir / "CMakeLists.txt": consumer_cmakelists(engine_dir),
