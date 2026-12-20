@@ -1167,8 +1167,12 @@ TEST_CASE("Game-owned offscreen render targets: creation, view binding, validati
 	const std::vector<RecordedSprite> draws = harness.end();
 	REQUIRE(draws.size() == 2);
 	CHECK(draws[0].view == 0);
+	CHECK(draws[0].target == target);
+	CHECK(draws[0].order == 0);
 	CHECK(draws[0].texture == harness.quad);
 	CHECK(draws[1].view == 1);
+	CHECK_FALSE(draws[1].target.valid());
+	CHECK(draws[1].order == 1);
 	CHECK(draws[1].texture == target);
 	renderer.end_frame();
 
@@ -1182,4 +1186,35 @@ TEST_CASE("Game-owned offscreen render targets: creation, view binding, validati
 	restore_render_targets(renderer, resources);
 	CHECK(resources.is_render_target(target));
 	CHECK(resources.texture_size(target) == Vector2I(32, 24));
+}
+
+TEST_CASE("null begin_overlay restores default back-buffer viewport and tracks cross-primitive order")
+{
+	Harness harness;
+	Renderer& renderer = harness.renderer();
+	add_white_texture(renderer, harness.resources());
+
+	harness.begin(1);
+	const Viewport custom(4.0f, 5.0f, 16.0f, 12.0f);
+	renderer.view(0).set_viewport(custom);
+	renderer.view(0).draw_sprite(harness.quad, Harness::whole(),
+		RectangleF(0.0f, 0.0f, 8.0f, 8.0f));
+	const PrimitiveVertex tri[3] = {
+		{ Vector2F(0.0f, 0.0f), Colour::white },
+		{ Vector2F(8.0f, 0.0f), Colour::white },
+		{ Vector2F(0.0f, 8.0f), Colour::white },
+	};
+	renderer.view(0).draw_triangles(tri);
+	renderer.begin_overlay();
+	CHECK(renderer.view(1).viewport().width == renderer.back_buffer_size().x);
+	CHECK(renderer.view(1).viewport().height == renderer.back_buffer_size().y);
+	renderer.view(1).draw_sprite(harness.quad, Harness::whole(),
+		RectangleF(1.0f, 1.0f, 4.0f, 4.0f));
+	const std::vector<RecordedSprite> sprites = harness.end();
+	const std::vector<RecordedTriangle>& triangles = recorded_triangles(renderer);
+	REQUIRE(sprites.size() == 2);
+	REQUIRE(triangles.size() == 1);
+	CHECK(sprites[0].order < triangles[0].order);
+	CHECK(triangles[0].order < sprites[1].order);
+	renderer.end_frame();
 }

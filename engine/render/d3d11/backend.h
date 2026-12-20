@@ -243,9 +243,8 @@ namespace labrador
 
 		// Flushes what is batched, takes the command list off the context and
 		// clears `bound`, because FinishCommandList(FALSE) leaves the context
-		// with none of the state bind() recorded into it. The caller owns the
-		// list and releases it.
-		ID3D11CommandList* finish();
+		// with none of the state bind() recorded into it.
+		Microsoft::WRL::ComPtr<ID3D11CommandList> finish();
 
 		// Takes the command list off the context and throws it away.
 		//
@@ -340,7 +339,6 @@ namespace labrador
 		// The first overlay view's index this frame, or -1 before
 		// begin_overlay. Views from it on bind the back buffer.
 		int overlay_start = -1;
-		std::vector<TextureHandle> cleared_targets;
 
 		Microsoft::WRL::ComPtr<ID3D11Texture2D> scene_texture;
 		Microsoft::WRL::ComPtr<ID3D11RenderTargetView> scene_target;
@@ -374,6 +372,7 @@ namespace labrador
 
 		// Everything above that belongs to the device, remade with it.
 		void create_device_dependent_resources();
+		void release_device_dependent_resources();
 
 		void OnDeviceLost() override;
 		void OnDeviceRestored() override;

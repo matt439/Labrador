@@ -13,16 +13,46 @@
 #include <string_view>
 #include <vector>
 
-// The argument checks renderer.h states for create_device, device_info,
-// set_view_count and view, made once for every backend.
+// Shared argument and state checks for engine/render/.
 //
-// They are the seam's contract rather than any backend's behaviour, so each
-// backend's Renderer calls these before its own work and none of them writes
-// the messages itself. A caller that breaks one of these rules gets the same
-// exception and the same words in every configuration.
+// They express the seam's contract rather than any backend's behaviour, so
+// each backend calls these before its own work and none writes the messages
+// itself. A caller that breaks one of these rules gets the same exception and
+// wording in every configuration. Zero graphics API types appear here
+// (engine/render/SEAM.md#4).
 
 namespace labrador
 {
+	// Shared post-frame constant layout matching post_frame.hlsli / post_shader.h:
+	// eleven float4s.
+	struct PostFrameConstants
+	{
+		float output_size[4] = {};
+		float scene_size[4] = {};
+		float frame_terms[4] = {};
+		float material_values[8][4] = {};
+	};
+	static_assert(sizeof(PostFrameConstants) == 11 * 4 * sizeof(float),
+		"The post frame is eleven float4s, as post_frame.hlsli declares");
+	static_assert(sizeof(PostFrameConstants::material_values) ==
+		sizeof(PostValues::values),
+		"PostValues fills the frame's material_values exactly");
+
+	// Packs output/scene dimensions, the Y-flip term (`flip_y`), and material
+	// values into PostFrameConstants.
+	PostFrameConstants pack_post_frame_constants(float output_width,
+		float output_height, float scene_width, float scene_height,
+		bool flip_y, const PostValues& values);
+
+	// Returns the effective built-in PostEffect for a single-pass chain,
+	// substituting PostEffect::identity for a neutral CRT pass.
+	PostEffect effective_post_effect(PostEffect requested,
+		const PostValues& values);
+
+	// Throws std::invalid_argument when a custom material is currently active
+	// while updating built-in PostEffect values.
+	void check_post_values_for_builtin(bool has_material_selection);
+
 	// Throws std::invalid_argument for a view capacity below one.
 	void check_view_capacity(int view_capacity);
 
@@ -42,8 +72,10 @@ namespace labrador
 	// naming `name`.
 	void check_texture_data(std::string_view name, const TextureData& texture);
 
-	// Throws std::out_of_range for an index outside [0, view_count).
-	void check_view_index(int index, int view_count);
+	// Throws std::out_of_range for an index outside [0, view_count), naming
+	// `caller` in the message.
+	void check_view_index(int index, int view_count,
+		std::string_view caller = "Renderer::view");
 
 	// Throws std::out_of_range for a count outside [0, capacity].
 	void check_view_count_in_capacity(int count, int capacity);
@@ -89,47 +121,14 @@ namespace labrador
 		}
 	}
 
-	inline void check_render_target_request(std::string_view name,
-		int width, int height, bool has_device, bool frame_begun,
-		std::optional<std::uint32_t> limit)
-	{
-		if (name.empty() || name.find('\0') != std::string_view::npos)
-		{
-			throw std::invalid_argument(
-				"add_render_target - name must be non-empty and NUL-free.");
-		}
-		if (width <= 0 || height <= 0)
-		{
-			throw std::invalid_argument(
-				"add_render_target - width and height must be positive.");
-		}
-		if (!has_device)
-		{
-			throw std::logic_error(
-				"add_render_target - called before create_device.");
-		}
-		if (frame_begun)
-		{
-			throw std::logic_error(
-				"add_render_target - cannot create a render target inside an open frame.");
-		}
-		check_texture_dimension_limit(name, width, height, limit);
-	}
+	// Validates add_render_target's name, positive dimensions, live device,
+	// outside-frame timing, and device texture dimension limit.
+	void check_render_target_request(std::string_view name, int width,
+		int height, bool has_device, bool frame_begun,
+		std::optional<std::uint32_t> limit);
 
-	inline void check_view_target_call(bool frame_begun, bool frame_submitted,
-		int index, int view_count, bool touched)
-	{
-		if (!frame_begun || frame_submitted)
-		{
-			throw std::logic_error(
-				"Renderer::set_view_target - must be called inside an open frame before submit().");
-		}
-		check_view_index(index, view_count);
-		if (touched)
-		{
-			throw std::logic_error(
-				"Renderer::set_view_target - cannot change target after drawing into view " +
-				std::to_string(index) + ".");
-		}
-	}
+	// Validates set_view_target's frame phase, view index, and untouched view
+	// preconditions before any backend mutates view state.
+	void check_view_target_call(bool frame_begun, bool frame_submitted,
+		int index, int view_count, bool touched);
 }

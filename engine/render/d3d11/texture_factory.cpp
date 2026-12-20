@@ -148,6 +148,7 @@ namespace labrador
 
 		resources.impl()->add_texture(name, std::make_unique<D3D11Texture>(
 			std::move(view), texture.width, texture.height));
+		resources.forget_render_target_named(name);
 	}
 
 	TextureHandle add_render_target(const Renderer& renderer,
@@ -186,6 +187,10 @@ namespace labrador
 		ThrowIfFailed(device->CreateRenderTargetView(texture_2d.Get(),
 			nullptr, rtv.GetAddressOf()),
 			("Render target '" + name + "' render target view could not be created").c_str());
+
+		const float transparent[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+		renderer.impl()->device_resources.GetD3DDeviceContext()->ClearRenderTargetView(
+			rtv.Get(), transparent);
 
 		resources.impl()->add_texture(name, std::make_unique<D3D11Texture>(
 			std::move(srv), width, height, std::move(rtv)));

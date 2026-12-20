@@ -12,6 +12,7 @@
 #include "engine/render/sprite_vertex.h"
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -72,6 +73,30 @@
 
 namespace labrador
 {
+	// Liveness and identity token shared between a GL context and the textures
+	// created against it, so ~GlTexture() never calls driver entry points on a
+	// destroyed, non-current, or restored-generation context.
+	struct GlContextToken
+	{
+		virtual ~GlContextToken() = default;
+		virtual bool is_current() const noexcept = 0;
+
+		std::uint64_t generation = 1u;
+		bool alive = true;
+	};
+
+	struct GlOffscreenTarget
+	{
+		GLuint texture = 0;
+		GLuint framebuffer = 0;
+	};
+
+	// Creates a single-level RGBA8 texture attached to a framebuffer, clears
+	// it to `clear_rgba`, and throws std::runtime_error naming `label` on
+	// incomplete framebuffer or GL error (unless `context_lost` is true).
+	GlOffscreenTarget create_gl_offscreen_target(int width, int height,
+		const float clear_rgba[4], const char* label);
+
 	// A texture, owned.
 	//
 	// A GL texture is a name rather than a pointer, so it needs a small owner
@@ -86,11 +111,15 @@ namespace labrador
 	class GlTexture
 	{
 	public:
-		GlTexture(GLuint name, int width, int height, GLuint framebuffer = 0)
+		GlTexture(GLuint name, int width, int height, GLuint framebuffer = 0,
+			std::weak_ptr<GlContextToken> context_token = {},
+			std::uint64_t context_generation = 0u)
 			: name_(name),
 			framebuffer_(framebuffer),
 			width_(width),
-			height_(height) {}
+			height_(height),
+			context_token_(std::move(context_token)),
+			context_generation_(context_generation) {}
 		~GlTexture();
 
 		GlTexture(const GlTexture&) = delete;
@@ -111,6 +140,8 @@ namespace labrador
 		GLuint framebuffer_ = 0;
 		int width_ = 0;
 		int height_ = 0;
+		std::weak_ptr<GlContextToken> context_token_;
+		std::uint64_t context_generation_ = 0u;
 	};
 
 	// Where a named texture lives, and only a texture. The font and sheet
@@ -316,10 +347,19 @@ namespace labrador
 		// again in case the drawable changed in between. Does nothing while
 		// the context is lost.
 		void update_scene_target();
+		void update_scene_target(Vector2I size);
 
-		// Deletes the scene target's names, unless the context is lost, when
-		// they died with it and are only forgotten.
+		// Deletes the scene target's names, unless the context is not ready,
+		// when they died with it and are only forgotten.
 		void release_scene_target();
+
+		// Deletes renderer-owned GL objects while the context is ready and
+		// zeroes every handle. Called by ~Impl() before destroying context and
+		// by create_device() on partial startup failure.
+		void release_gl_resources();
+
+		// Token for textures created on the currently active context.
+		std::shared_ptr<GlContextToken> current_context_token() const;
 
 		// The chain, from the scene into framebuffer 0, `output` pixels in
 		// size. Leaves framebuffer 0 bound and the sprite program's state as
@@ -356,6 +396,7 @@ namespace labrador
 		// target - makes it current, and fills in the answers above. Defined
 		// by the context.
 		void create_context(void* native_window);
+		void destroy_context();
 
 		// Hands the finished frame to whatever shows it: SwapBuffers on
 		// Windows, and nothing in a browser, which composites when the

@@ -65,7 +65,7 @@ namespace labrador
 		case ScreenLayout::four_player:
 			return 4;
 		default:
-			return 1;
+			throw std::invalid_argument("Invalid screen layout");
 		}
 	}
 
@@ -81,7 +81,7 @@ namespace labrador
 
 	std::vector<RectangleF> ViewportManager::viewport_dividers() const
 	{
-		std::vector<RectangleF> result = std::vector<RectangleF>();
+		std::vector<RectangleF> result;
 		const Vector2F res = this->resolution_manager_->resolution_vec();
 		ScreenLayout layout = this->layout_;
 
@@ -182,7 +182,7 @@ namespace labrador
 			}
 
 		default:
-			return fullscreen;
+			throw std::invalid_argument("Invalid screen layout");
 		}
 	}
 }

@@ -63,7 +63,9 @@ namespace labrador
 		check_strength(settings.aberration, "aberration");
 		check_strength(settings.brightness, "brightness");
 
-		if (!(back_buffer_size.x > 0.0f) || !(back_buffer_size.y > 0.0f))
+		if (!std::isfinite(back_buffer_size.x) ||
+			!std::isfinite(back_buffer_size.y) ||
+			!(back_buffer_size.x > 0.0f) || !(back_buffer_size.y > 0.0f))
 		{
 			throw std::invalid_argument("crt_values was given a back buffer "
 				"with no area. Pass Renderer::back_buffer_size().");

@@ -6,6 +6,7 @@
 #include "engine/render/viewport.h"
 
 #include <array>
+#include <cstddef>
 #include <optional>
 #include <vector>
 
@@ -29,7 +30,9 @@ namespace labrador
 	struct RecordedSprite
 	{
 		int view = 0;
+		std::size_t order = 0;
 		TextureHandle texture;
+		TextureHandle target;
 		TextureFilter filter = TextureFilter::point;
 		Viewport viewport;
 		std::optional<RectangleI> clip_rect;
@@ -52,6 +55,8 @@ namespace labrador
 	struct RecordedTriangle
 	{
 		int view = 0;
+		std::size_t order = 0;
+		TextureHandle target;
 		Viewport viewport;
 		std::optional<RectangleI> clip_rect;
 		std::array<SpriteVertex, 3> vertices = {};

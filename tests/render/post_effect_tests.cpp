@@ -77,6 +77,9 @@ TEST_CASE("crt_values refuses what the CRT cannot draw")
 
 	CHECK_THROWS_AS(std::ignore = crt_values(good, Vector2F(0.0f, 480.0f)),
 		std::invalid_argument);
+	CHECK_THROWS_AS(std::ignore = crt_values(good,
+		Vector2F(std::numeric_limits<float>::infinity(), 480.0f)),
+		std::invalid_argument);
 
 	// 480 / 121 is under four pixels a line; 480 / 120 is exactly four.
 	CrtSettings dense = good;

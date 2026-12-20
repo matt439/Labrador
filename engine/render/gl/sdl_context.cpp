@@ -57,16 +57,63 @@ namespace labrador
 
 		std::optional<int> configure_sdl_swap_interval(int interval)
 		{
-			if (!SDL_GL_SetSwapInterval(interval))
-			{
-				return std::nullopt;
-			}
+			static_cast<void>(SDL_GL_SetSwapInterval(interval));
 			int reported = interval;
 			if (!SDL_GL_GetSwapInterval(&reported))
 			{
 				return std::nullopt;
 			}
 			return reported;
+		}
+
+		struct SdlContextToken final : GlContextToken
+		{
+			explicit SdlContextToken(SDL_GLContext ctx) : gl_context(ctx) {}
+
+			bool is_current() const noexcept override
+			{
+				return this->gl_context != nullptr &&
+					SDL_GL_GetCurrentContext() == this->gl_context;
+			}
+
+			SDL_GLContext gl_context = nullptr;
+		};
+
+		void verify_sdl_gl_attributes()
+		{
+			int red = 0;
+			int green = 0;
+			int blue = 0;
+			int alpha = 0;
+			int double_buffer = 0;
+			int major = 0;
+			int minor = 0;
+			int profile = 0;
+			const bool ok =
+				SDL_GL_GetAttribute(SDL_GL_RED_SIZE, &red) &&
+				SDL_GL_GetAttribute(SDL_GL_GREEN_SIZE, &green) &&
+				SDL_GL_GetAttribute(SDL_GL_BLUE_SIZE, &blue) &&
+				SDL_GL_GetAttribute(SDL_GL_ALPHA_SIZE, &alpha) &&
+				SDL_GL_GetAttribute(SDL_GL_DOUBLEBUFFER, &double_buffer) &&
+				SDL_GL_GetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, &major) &&
+				SDL_GL_GetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, &minor) &&
+				SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile);
+			const bool version_ok = major > 3 || (major == 3 && minor >= 3);
+			const bool profile_ok =
+				(profile & SDL_GL_CONTEXT_PROFILE_CORE) != 0;
+			if (!ok || red < 8 || green < 8 || blue < 8 || alpha < 8 ||
+				double_buffer < 1 || !version_ok || !profile_ok)
+			{
+				throw RenderDeviceUnavailable(
+					"The SDL OpenGL context does not meet RGBA8 double-buffered "
+					"3.3 core requirements (got RGBA " +
+					std::to_string(red) + "/" + std::to_string(green) + "/" +
+					std::to_string(blue) + "/" + std::to_string(alpha) +
+					", double_buffer=" + std::to_string(double_buffer) +
+					", version=" + std::to_string(major) + "." +
+					std::to_string(minor) +
+					", profile=" + std::to_string(profile) + ").");
+			}
 		}
 	}
 
@@ -99,6 +146,10 @@ namespace labrador
 		Context() = default;
 		~Context()
 		{
+			if (this->token)
+			{
+				this->token->alive = false;
+			}
 			if (this->gl_context != nullptr)
 			{
 				static_cast<void>(SDL_GL_DestroyContext(this->gl_context));
@@ -111,10 +162,24 @@ namespace labrador
 
 		SDL_Window* window = nullptr;
 		SDL_GLContext gl_context = nullptr;
+		std::shared_ptr<SdlContextToken> token;
 	};
 
 	Renderer::Impl::Impl() = default;
-	Renderer::Impl::~Impl() = default;
+	Renderer::Impl::~Impl()
+	{
+		this->release_gl_resources();
+	}
+
+	std::shared_ptr<GlContextToken> Renderer::Impl::current_context_token() const
+	{
+		return this->context ? this->context->token : nullptr;
+	}
+
+	void Renderer::Impl::destroy_context()
+	{
+		this->context.reset();
+	}
 
 	Vector2I Renderer::Impl::drawable_size() const
 	{
@@ -184,6 +249,11 @@ namespace labrador
 			throw std::invalid_argument(
 				"Renderer::create_device requires a valid SDL window for its OpenGL context.");
 		}
+		if ((SDL_GetWindowFlags(made->window) & SDL_WINDOW_OPENGL) == 0u)
+		{
+			throw std::invalid_argument(
+				"Renderer::create_device requires an SDL window created with SDL_WINDOW_OPENGL.");
+		}
 
 		made->gl_context = SDL_GL_CreateContext(made->window);
 		if (made->gl_context == nullptr)
@@ -200,7 +270,9 @@ namespace labrador
 				SDL_GetError());
 		}
 
+		verify_sdl_gl_attributes();
 		load_context_functions(true);
+		made->token = std::make_shared<SdlContextToken>(made->gl_context);
 
 		this->software_context = false;
 		this->device_info.present_mode = "sdl_gl_swap_interval";

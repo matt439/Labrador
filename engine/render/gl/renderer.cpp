@@ -33,20 +33,6 @@ namespace labrador
 		const GLuint colour_attribute = 1;
 		const GLuint texcoord_attribute = 2;
 
-		// post_shader.h's post_frame uniform, element for element: eleven
-		// vec4s, as post_frame.hlsli's cbuffer has eleven float4s.
-		struct PostFrameConstants
-		{
-			float output_size[4];
-			float scene_size[4];
-			float frame_terms[4];
-			float material_values[8][4];
-		};
-		static_assert(sizeof(PostFrameConstants) == 11 * 4 * sizeof(float),
-			"The post frame is eleven vec4s, as post_shader.h declares");
-		static_assert(sizeof(PostFrameConstants::material_values) ==
-			sizeof(PostValues::values),
-			"PostValues fills the frame's material values exactly");
 		const GLsizei post_frame_vectors = 11;
 
 		std::string driver_string(const Renderer::Impl& impl, GLenum name,
@@ -78,6 +64,8 @@ namespace labrador
 				description.find("lavapipe") != std::string::npos ||
 				description.find("softpipe") != std::string::npos ||
 				description.find("swiftshader") != std::string::npos ||
+				description.find("apple software renderer") != std::string::npos ||
+				description.find("swrast") != std::string::npos ||
 				description.find("software rasterizer") != std::string::npos;
 		}
 
@@ -478,21 +466,62 @@ namespace labrador
 			: this->point_sampler;
 	}
 
+	GlOffscreenTarget create_gl_offscreen_target(int width, int height,
+		const float clear_rgba[4], const char* label)
+	{
+		GLuint texture = 0;
+		GLuint framebuffer = 0;
+		glGenTextures(1, &texture);
+		glBindTexture(GL_TEXTURE_2D, texture);
+		glTexParameteri(GL_TEXTURE_2D,
+			static_cast<GLenum>(GL_TEXTURE_BASE_LEVEL_), 0);
+		glTexParameteri(GL_TEXTURE_2D,
+			static_cast<GLenum>(GL_TEXTURE_MAX_LEVEL_), 0);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8,
+			static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+			GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+		glBindTexture(GL_TEXTURE_2D, 0);
+
+		glGenFramebuffers(1, &framebuffer);
+		glBindFramebuffer(GL_FRAMEBUFFER_, framebuffer);
+		glFramebufferTexture2D(GL_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_,
+			GL_TEXTURE_2D, texture, 0);
+		const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER_);
+		if (status == GL_FRAMEBUFFER_COMPLETE_)
+		{
+			glDisable(GL_SCISSOR_TEST);
+			glClearColor(clear_rgba[0], clear_rgba[1],
+				clear_rgba[2], clear_rgba[3]);
+			glClear(GL_COLOR_BUFFER_BIT);
+		}
+		glBindFramebuffer(GL_FRAMEBUFFER_, 0);
+
+		if (status != GL_FRAMEBUFFER_COMPLETE_)
+		{
+			if (framebuffer != 0)
+			{
+				glDeleteFramebuffers(1, &framebuffer);
+			}
+			if (texture != 0)
+			{
+				glDeleteTextures(1, &texture);
+			}
+			throw std::runtime_error(std::string(label) +
+				" is not a complete framebuffer on this driver.");
+		}
+		return GlOffscreenTarget{ texture, framebuffer };
+	}
+
 	void Renderer::Impl::clear_and_reset_views()
 	{
 		const Vector2I drawable = this->drawable_size();
 
-		// A lost context is cleared by nobody: every call would do nothing,
-		// and a browser warns about each one. The views below are still reset,
-		// because the frame is recorded exactly as any other.
-		//
-		// WITH A CHAIN, BOTH ARE CLEARED: the scene because the views draw
-		// into it, and framebuffer 0 so that a frame begun and never
-		// submitted presents black rather than the last frame's post output
-		// (docs/effects.md#4).
-		if (!this->context_lost())
+		// A lost/unready context is cleared by nobody: every call would do
+		// nothing, and a browser warns about each one. The views below are
+		// still reset, because the frame is recorded exactly as any other.
+		if (this->context_ready())
 		{
-			this->update_scene_target();
+			this->update_scene_target(drawable);
 
 			glDisable(GL_SCISSOR_TEST);
 			glViewport(0, 0, static_cast<GLsizei>(drawable.x),
@@ -682,7 +711,16 @@ namespace labrador
 
 	void Renderer::Impl::update_scene_target()
 	{
-		if (this->context == nullptr || this->context_lost())
+		if (!this->context_ready())
+		{
+			return;
+		}
+		this->update_scene_target(this->drawable_size());
+	}
+
+	void Renderer::Impl::update_scene_target(Vector2I size)
+	{
+		if (!this->context_ready())
 		{
 			return;
 		}
@@ -693,72 +731,41 @@ namespace labrador
 			return;
 		}
 
-		const Vector2I size = this->drawable_size();
 		if (this->scene_framebuffer != 0 && size == this->scene_size)
 		{
 			return;
 		}
 		this->release_scene_target();
 
-		// A drawable with no area - a minimised window - has no scene: the
-		// frame draws straight into framebuffer 0, which shows nothing either,
-		// until the next frame start finds an area again.
 		if (size.x <= 0 || size.y <= 0)
 		{
 			return;
 		}
 
-		// THE BACK BUFFER'S FORMAT, so the identity material writes back the
-		// byte it read and every golden survives the redirect. One level,
-		// stated, for the completeness reason texture_factory.cpp gives.
-		glGenTextures(1, &this->scene_texture);
-		glBindTexture(GL_TEXTURE_2D, this->scene_texture);
-		glTexParameteri(GL_TEXTURE_2D,
-			static_cast<GLenum>(GL_TEXTURE_BASE_LEVEL_), 0);
-		glTexParameteri(GL_TEXTURE_2D,
-			static_cast<GLenum>(GL_TEXTURE_MAX_LEVEL_), 0);
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8,
-			static_cast<GLsizei>(size.x), static_cast<GLsizei>(size.y), 0,
-			GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-		glBindTexture(GL_TEXTURE_2D, 0);
-
-		glGenFramebuffers(1, &this->scene_framebuffer);
-		glBindFramebuffer(GL_FRAMEBUFFER_, this->scene_framebuffer);
-		glFramebufferTexture2D(GL_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_,
-			GL_TEXTURE_2D, this->scene_texture, 0);
-		const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER_);
-
-		// Black, as every frame start clears it, so a target remade between
-		// a frame's start and its submit holds nothing from before.
-		if (status == GL_FRAMEBUFFER_COMPLETE_)
+		const float opaque_black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		try
 		{
-			glDisable(GL_SCISSOR_TEST);
-			glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-			glClear(GL_COLOR_BUFFER_BIT);
+			const GlOffscreenTarget target = create_gl_offscreen_target(
+				size.x, size.y, opaque_black,
+				"The post stage's scene target");
+			this->scene_texture = target.texture;
+			this->scene_framebuffer = target.framebuffer;
+			this->scene_size = size;
 		}
-		glBindFramebuffer(GL_FRAMEBUFFER_, 0);
-
-		if (status != GL_FRAMEBUFFER_COMPLETE_)
+		catch (const std::exception&)
 		{
-			// A context lost mid-way answers incomplete for everything, and
-			// restore_device makes the target again; anything else is a
-			// driver refusing an RGBA8 colour attachment, which both GL 3.3
-			// and WebGL2 require it to take.
 			this->release_scene_target();
-			if (this->context_lost())
+			if (!this->context_ready())
 			{
 				return;
 			}
-			throw std::runtime_error("The post stage's scene target is not a "
-				"complete framebuffer on this driver.");
+			throw;
 		}
-
-		this->scene_size = size;
 	}
 
 	void Renderer::Impl::release_scene_target()
 	{
-		if (!this->context_lost())
+		if (this->context_ready())
 		{
 			if (this->scene_framebuffer != 0)
 			{
@@ -774,6 +781,81 @@ namespace labrador
 		this->scene_size = Vector2I();
 	}
 
+	void Renderer::Impl::release_gl_resources()
+	{
+		const bool ready = this->context_ready();
+		if (ready)
+		{
+			if (this->scene_framebuffer != 0)
+			{
+				glDeleteFramebuffers(1, &this->scene_framebuffer);
+			}
+			if (this->scene_texture != 0)
+			{
+				glDeleteTextures(1, &this->scene_texture);
+			}
+			for (const MaterialProgram& material : this->material_programs)
+			{
+				if (material.program != 0)
+				{
+					glDeleteProgram(material.program);
+				}
+			}
+			if (this->post_crt_program != 0)
+			{
+				glDeleteProgram(this->post_crt_program);
+			}
+			if (this->post_program != 0)
+			{
+				glDeleteProgram(this->post_program);
+			}
+			if (this->program != 0)
+			{
+				glDeleteProgram(this->program);
+			}
+			if (this->post_vertex_array != 0)
+			{
+				glDeleteVertexArrays(1, &this->post_vertex_array);
+			}
+			if (this->vertex_array != 0)
+			{
+				glDeleteVertexArrays(1, &this->vertex_array);
+			}
+			if (this->index_buffer != 0)
+			{
+				glDeleteBuffers(1, &this->index_buffer);
+			}
+			if (this->vertex_buffer != 0)
+			{
+				glDeleteBuffers(1, &this->vertex_buffer);
+			}
+			if (this->linear_sampler != 0)
+			{
+				glDeleteSamplers(1, &this->linear_sampler);
+			}
+			if (this->point_sampler != 0)
+			{
+				glDeleteSamplers(1, &this->point_sampler);
+			}
+		}
+		this->scene_framebuffer = 0;
+		this->scene_texture = 0;
+		this->scene_size = Vector2I();
+		this->material_programs.clear();
+		this->post_crt_program = 0;
+		this->post_crt_frame_uniform = -1;
+		this->post_program = 0;
+		this->post_frame_uniform = -1;
+		this->program = 0;
+		this->transform_uniform = -1;
+		this->post_vertex_array = 0;
+		this->vertex_array = 0;
+		this->index_buffer = 0;
+		this->vertex_buffer = 0;
+		this->linear_sampler = 0;
+		this->point_sampler = 0;
+	}
+
 	void Renderer::Impl::draw_post(Vector2I output)
 	{
 		const float output_width = static_cast<float>(output.x);
@@ -781,27 +863,17 @@ namespace labrador
 		const float scene_width = static_cast<float>(this->scene_size.x);
 		const float scene_height = static_cast<float>(this->scene_size.y);
 
-		PostFrameConstants constants = {};
-		constants.output_size[0] = output_width;
-		constants.output_size[1] = output_height;
-		constants.output_size[2] = 1.0f / output_width;
-		constants.output_size[3] = 1.0f / output_height;
-		constants.scene_size[0] = scene_width;
-		constants.scene_size[1] = scene_height;
-		constants.scene_size[2] = 1.0f / scene_width;
-		constants.scene_size[3] = 1.0f / scene_height;
-		// THE SCENE IS BOTTOM ROW FIRST, being drawn as framebuffer 0 is, so
-		// the frame's input_uv turns v over.
-		constants.frame_terms[2] = -1.0f;
-
 		// One material a chain until multi-pass chains exist
 		// (docs/effects.md#13), so the chain's one effect is the pass.
 		const PostEffect effect = this->post_effects.front();
 		const PostValues& values =
 			this->materials.has_selection() ? this->materials.values() :
 			this->post_values[static_cast<std::size_t>(effect)];
-		std::memcpy(constants.material_values, values.values.data(),
-			sizeof(constants.material_values));
+		// THE SCENE IS BOTTOM ROW FIRST, being drawn as framebuffer 0 is, so
+		// the frame's input_uv turns v over.
+		const PostFrameConstants constants = pack_post_frame_constants(
+			output_width, output_height, scene_width, scene_height,
+			true, values);
 
 		glDisable(GL_SCISSOR_TEST);
 		glBindFramebuffer(GL_FRAMEBUFFER_, 0);
@@ -819,7 +891,7 @@ namespace labrador
 			material_program = this->material_programs[static_cast<std::size_t>(
 				this->materials.selected().index())].program;
 		}
-		else if (effect == PostEffect::crt && !crt_values_are_neutral(values))
+		else if (effective_post_effect(effect, values) == PostEffect::crt)
 		{
 			material_program = this->post_crt_program;
 			frame_uniform = this->post_crt_frame_uniform;
@@ -973,6 +1045,10 @@ namespace labrador
 			// un-truncated float would scale every sprite in a fractional pane by
 			// the ratio between the two.
 			const RectangleI pixels = run.viewport.pixel_rect();
+			if (pixels.width <= 0 || pixels.height <= 0)
+			{
+				continue;
+			}
 			if (run.clip_rect.has_value())
 			{
 				const RectangleI clipped =
@@ -1059,18 +1135,30 @@ namespace labrador
 		this->impl_->reported_height = height;
 		this->impl_->create_context(native_window);
 
-		this->impl_->views.clear();
-		this->impl_->views.reserve(static_cast<std::size_t>(view_capacity));
-		for (int i = 0; i < view_capacity; i++)
+		try
 		{
-			this->impl_->views.push_back(std::make_unique<DrawList::View>());
-			this->impl_->views.back()->owner = this->impl_.get();
-			this->impl_->views.back()->reset();
-		}
+			this->impl_->views.clear();
+			this->impl_->views.reserve(static_cast<std::size_t>(view_capacity));
+			for (int i = 0; i < view_capacity; i++)
+			{
+				this->impl_->views.push_back(std::make_unique<DrawList::View>());
+				this->impl_->views.back()->owner = this->impl_.get();
+				this->impl_->views.back()->reset();
+			}
 
-		this->impl_->create_gl_resources();
-		describe_device(*this->impl_);
-		this->impl_->texture_limit = selected_texture_limit();
+			this->impl_->create_gl_resources();
+			describe_device(*this->impl_);
+			this->impl_->texture_limit = selected_texture_limit();
+		}
+		catch (...)
+		{
+			this->impl_->release_gl_resources();
+			this->impl_->views.clear();
+			this->impl_->device_info = {};
+			this->impl_->texture_limit.reset();
+			this->impl_->destroy_context();
+			throw;
+		}
 	}
 
 	const RenderDeviceInfo& Renderer::device_info() const
@@ -1179,6 +1267,9 @@ namespace labrador
 
 	void Renderer::begin_frame()
 	{
+		// Cleared before any context-loss notification so restore_render_targets
+		// inside on_device_restored sees an inactive frame.
+		this->impl_->frame_begun = false;
 		// FIRST, SO THE FRAME THAT FOLLOWS A RESTORE DRAWS WITH IT. The shell
 		// hears both halves of the loss here and has reloaded what it holds
 		// before anything this frame names a texture. The page hears of the
@@ -1233,9 +1324,9 @@ namespace labrador
 				impl.views[static_cast<std::size_t>(index)]->touched);
 
 		DrawList::View& view = *impl.views[static_cast<std::size_t>(index)];
-		view.clip_rect.reset();
 		if (!target.valid())
 		{
+			view.clip_rect.reset();
 			view.target_handle = TextureHandle();
 			view.target_texture = 0;
 			view.target_framebuffer = 0;
@@ -1257,6 +1348,7 @@ namespace labrador
 			throw std::invalid_argument(
 				"Renderer::set_view_target - handle does not name a render target.");
 		}
+		view.clip_rect.reset();
 		const Vector2I size = resolved->texel_size();
 		view.target_handle = target;
 		view.target_texture = resolved->name();
@@ -1268,7 +1360,8 @@ namespace labrador
 
 	TextureHandle Renderer::view_target(int index) const
 	{
-		check_view_index(index, this->impl_->view_count);
+		check_view_index(index, this->impl_->view_count,
+			"Renderer::view_target");
 		return this->impl_->views[static_cast<std::size_t>(index)]->target_handle;
 	}
 
@@ -1285,7 +1378,7 @@ namespace labrador
 		// INTO NOTHING, WHILE THE CONTEXT IS LOST: the frame was recorded and
 		// is dropped here, which is what the browser would do with it anyway,
 		// without a warning per call.
-		if (this->impl_->context_lost())
+		if (!this->impl_->context_ready())
 		{
 			return;
 		}
@@ -1305,7 +1398,7 @@ namespace labrador
 		// The scene follows the drawable, in case it changed since the frame
 		// started; a target remade here is black, and nothing has drawn into
 		// the old one yet, because views replay only below.
-		impl.update_scene_target();
+		impl.update_scene_target(drawable);
 
 		// WITH A CHAIN, THE POST PASS RUNS BETWEEN THE LAST PROCESSED VIEW AND
 		// THE FIRST OVERLAY ONE - or after every view, with no overlay - and
@@ -1384,7 +1477,7 @@ namespace labrador
 		// frame of an empty size - which matches back_buffer_size, and which a
 		// caller could not tell from a window really shrunk to nothing.
 		// Vulkan throws for the same reason (T6).
-		if (this->impl_->context_lost())
+		if (!this->impl_->context_ready())
 		{
 			throw std::runtime_error("Renderer::read_back_buffer: the WebGL2 "
 				"context is lost, so there is no frame to read back. It can be "
@@ -1463,11 +1556,7 @@ namespace labrador
 
 	void Renderer::set_post_values(PostEffect effect, const PostValues& values)
 	{
-		if (this->impl_->materials.has_selection())
-		{
-			throw std::invalid_argument("set_post_values requires the selected "
-				"material's handle while a game material is active.");
-		}
+		check_post_values_for_builtin(this->impl_->materials.has_selection());
 		check_post_values(this->impl_->post_effects, effect, values);
 		this->impl_->post_values[static_cast<std::size_t>(effect)] = values;
 	}
@@ -1480,7 +1569,7 @@ namespace labrador
 		Impl::MaterialProgram made;
 		try
 		{
-			if (impl.context_lost())
+			if (!impl.context_ready())
 			{
 				throw std::runtime_error("Renderer::add_material cannot compile "
 					"a material while the OpenGL context is lost.");
@@ -1491,12 +1580,15 @@ namespace labrador
 		}
 		catch (...)
 		{
-			if (made.program != 0 && !impl.context_lost())
+			if (made.program != 0 && impl.context_ready())
 			{
 				glDeleteProgram(made.program);
 			}
 			impl.materials.remove_last();
-			glUseProgram(impl.program);
+			if (impl.context_ready())
+			{
+				glUseProgram(impl.program);
+			}
 			throw;
 		}
 		glUseProgram(impl.program);

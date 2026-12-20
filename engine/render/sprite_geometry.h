@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -349,18 +351,41 @@ namespace labrador
 	inline RectangleI intersect_clip_rect(const RectangleI& viewport_pixels,
 		const std::optional<RectangleI>& clip_rect)
 	{
+		const std::int64_t vp_left = viewport_pixels.x;
+		const std::int64_t vp_top = viewport_pixels.y;
+		const std::int64_t vp_width =
+			(std::max)(std::int64_t{ 0 },
+				static_cast<std::int64_t>(viewport_pixels.width));
+		const std::int64_t vp_height =
+			(std::max)(std::int64_t{ 0 },
+				static_cast<std::int64_t>(viewport_pixels.height));
 		if (!clip_rect.has_value())
 		{
-			return viewport_pixels;
+			return RectangleI(viewport_pixels.x, viewport_pixels.y,
+				static_cast<int>(vp_width), static_cast<int>(vp_height));
 		}
-		const int left = (std::max)(viewport_pixels.x, clip_rect->x);
-		const int top = (std::max)(viewport_pixels.y, clip_rect->y);
-		const int right = (std::min)(viewport_pixels.x + viewport_pixels.width,
-			clip_rect->x + (std::max)(0, clip_rect->width));
-		const int bottom = (std::min)(viewport_pixels.y + viewport_pixels.height,
-			clip_rect->y + (std::max)(0, clip_rect->height));
-		return RectangleI(left, top, (std::max)(0, right - left),
-			(std::max)(0, bottom - top));
+		const std::int64_t cr_left = clip_rect->x;
+		const std::int64_t cr_top = clip_rect->y;
+		const std::int64_t cr_width =
+			(std::max)(std::int64_t{ 0 },
+				static_cast<std::int64_t>(clip_rect->width));
+		const std::int64_t cr_height =
+			(std::max)(std::int64_t{ 0 },
+				static_cast<std::int64_t>(clip_rect->height));
+		const std::int64_t left = (std::max)(vp_left, cr_left);
+		const std::int64_t top = (std::max)(vp_top, cr_top);
+		const std::int64_t right = (std::min)(vp_left + vp_width,
+			cr_left + cr_width);
+		const std::int64_t bottom = (std::min)(vp_top + vp_height,
+			cr_top + cr_height);
+		const std::int64_t max_int =
+			static_cast<std::int64_t>((std::numeric_limits<int>::max)());
+		const int width = static_cast<int>((std::clamp)(
+			right - left, std::int64_t{ 0 }, max_int));
+		const int height = static_cast<int>((std::clamp)(
+			bottom - top, std::int64_t{ 0 }, max_int));
+		return RectangleI(static_cast<int>(left), static_cast<int>(top),
+			width, height);
 	}
 
 	template <typename TextureKey>

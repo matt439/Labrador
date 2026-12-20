@@ -117,6 +117,8 @@ namespace labrador
 		// Unscaled layout and glyph-cell envelope of text_ in font_. Its
 		// position can differ from the layout's (0, 0). See text_bounds().
 		RectangleF measured_bounds_ = RectangleF::zero;
+		RectangleF measure_bounds(FontHandle font,
+			std::wstring_view text) const;
 		void remeasure();
 	};
 }

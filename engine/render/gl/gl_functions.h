@@ -100,10 +100,12 @@ namespace labrador
 	// <GLES3/gl3.h> declares these entry points and Emscripten links them.
 #define LABRADOR_GL_FUNCTIONS(X)                                              \
 	X(void, glGenBuffers, (GLsizei n, GLuint* buffers))                        \
+	X(void, glDeleteBuffers, (GLsizei n, const GLuint* buffers))               \
 	X(void, glBindBuffer, (GLenum target, GLuint buffer))                      \
 	X(void, glBufferData, (GLenum target, GLsizeiptr size, const void* data,   \
 		GLenum usage))                                                         \
 	X(void, glGenVertexArrays, (GLsizei n, GLuint* arrays))                    \
+	X(void, glDeleteVertexArrays, (GLsizei n, const GLuint* arrays))           \
 	X(void, glBindVertexArray, (GLuint array))                                 \
 	X(void, glEnableVertexAttribArray, (GLuint index))                         \
 	X(void, glVertexAttribPointer, (GLuint index, GLint size, GLenum type,     \
@@ -135,6 +137,7 @@ namespace labrador
 		GLenum internal_format, GLsizei width, GLsizei height, GLint border,   \
 		GLsizei size, const void* data))                                       \
 	X(void, glGenSamplers, (GLsizei n, GLuint* samplers))                      \
+	X(void, glDeleteSamplers, (GLsizei n, const GLuint* samplers))             \
 	X(void, glBindSampler, (GLuint unit, GLuint sampler))                      \
 	X(void, glSamplerParameteri, (GLuint sampler, GLenum name, GLint value))   \
 	X(void, glBlendFuncSeparate, (GLenum source_rgb, GLenum destination_rgb,   \

@@ -156,6 +156,7 @@ namespace labrador
 		// compressed art is the common case and every font atlas is block
 		// compressed (engine/render/texture_format.h).
 		bool block_compression = false;
+		bool portability_subset = false;
 
 		// The index of a memory type that is in `allowed` and has every bit of
 		// `wanted`. Throws std::runtime_error naming `what` when there is none,
@@ -299,6 +300,7 @@ namespace labrador
 
 		// Called when the shell hands its window over, before anything else.
 		void set_window(void* window, int width, int height);
+		void teardown_device();
 
 		// Startup classifies unmet device requirements separately. Recovery
 		// leaves those failures under the existing runtime-error contract.

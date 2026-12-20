@@ -254,9 +254,15 @@ namespace labrador
         }
 #endif
 
-        ThrowIfFailed(device.As(&m_d3dDevice));
-        ThrowIfFailed(context.As(&m_d3dContext));
-        ThrowIfFailed(context.As(&m_d3dAnnotation));
+        ComPtr<ID3D11Device1> d3dDevice;
+        ComPtr<ID3D11DeviceContext1> d3dContext;
+        ComPtr<ID3DUserDefinedAnnotation> d3dAnnotation;
+        ThrowIfFailed(device.As(&d3dDevice));
+        ThrowIfFailed(context.As(&d3dContext));
+        ThrowIfFailed(context.As(&d3dAnnotation));
+        m_d3dDevice = std::move(d3dDevice);
+        m_d3dContext = std::move(d3dContext);
+        m_d3dAnnotation = std::move(d3dAnnotation);
     }
 
     // These resources need to be recreated every time the window size is changed.
