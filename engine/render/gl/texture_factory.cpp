@@ -251,10 +251,14 @@ namespace labrador
 				std::to_string(texture.height) + ".");
 		}
 
-		std::unique_ptr<GlTexture> owned = std::make_unique<GlTexture>(pending.name,
-			texture.width, texture.height);
+		const std::shared_ptr<GlContextToken> token =
+			renderer.impl()->current_context_token();
+		std::unique_ptr<GlTexture> owned = std::make_unique<GlTexture>(
+			pending.name, texture.width, texture.height, 0,
+			token, token ? token->generation : 0u);
 		pending.name = 0;
 		resources.impl()->add_texture(name, std::move(owned));
+		resources.forget_render_target_named(name);
 	}
 
 	TextureHandle add_render_target(const Renderer& renderer,
@@ -267,7 +271,7 @@ namespace labrador
 		check_render_target_request(name, width, height,
 			impl.context != nullptr, impl.frame_begun,
 			renderer.texture_dimension_limit());
-		if (!impl.context_ready() || impl.context_lost())
+		if (!impl.context_ready())
 		{
 			throw std::runtime_error("Render target '" + name +
 				"' cannot be created while the OpenGL context is lost.");
@@ -277,45 +281,42 @@ namespace labrador
 		{
 		}
 
-		TextureOwner pending_tex;
-		glGenTextures(1, &pending_tex.name);
-		glBindTexture(GL_TEXTURE_2D, pending_tex.name);
-		glTexParameteri(GL_TEXTURE_2D,
-			static_cast<GLenum>(GL_TEXTURE_BASE_LEVEL_), 0);
-		glTexParameteri(GL_TEXTURE_2D,
-			static_cast<GLenum>(GL_TEXTURE_MAX_LEVEL_), 0);
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8,
-			static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-			GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-		glBindTexture(GL_TEXTURE_2D, 0);
+		const float transparent[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+		const std::string label = "Render target '" + name + "'";
+		const GlOffscreenTarget created = create_gl_offscreen_target(
+			width, height, transparent, label.c_str());
 
-		GLuint fbo = 0;
-		glGenFramebuffers(1, &fbo);
-		glBindFramebuffer(GL_FRAMEBUFFER_, fbo);
-		glFramebufferTexture2D(GL_FRAMEBUFFER_, GL_COLOR_ATTACHMENT0_,
-			GL_TEXTURE_2D, pending_tex.name, 0);
-		const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER_);
-		if (status == GL_FRAMEBUFFER_COMPLETE_)
+		struct TargetOwner
 		{
-			glDisable(GL_SCISSOR_TEST);
-			glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
-			glClear(GL_COLOR_BUFFER_BIT);
-		}
-		glBindFramebuffer(GL_FRAMEBUFFER_, 0);
-
-		if (status != GL_FRAMEBUFFER_COMPLETE_ || glGetError() != GL_NO_ERROR)
-		{
-			if (fbo != 0)
+			GLuint texture = 0;
+			GLuint framebuffer = 0;
+			~TargetOwner()
 			{
-				glDeleteFramebuffers(1, &fbo);
+				if (this->framebuffer != 0)
+				{
+					glDeleteFramebuffers(1, &this->framebuffer);
+				}
+				if (this->texture != 0)
+				{
+					glDeleteTextures(1, &this->texture);
+				}
 			}
-			throw std::runtime_error("Render target '" + name +
-				"' is not a complete framebuffer on this driver.");
+		};
+		TargetOwner owner{ created.texture, created.framebuffer };
+
+		if (glGetError() != GL_NO_ERROR)
+		{
+			throw std::runtime_error(label +
+				" is not a complete framebuffer on this driver.");
 		}
 
+		const std::shared_ptr<GlContextToken> token =
+			impl.current_context_token();
 		std::unique_ptr<GlTexture> owned = std::make_unique<GlTexture>(
-			pending_tex.name, width, height, fbo);
-		pending_tex.name = 0;
+			owner.texture, width, height, owner.framebuffer,
+			token, token ? token->generation : 0u);
+		owner.texture = 0;
+		owner.framebuffer = 0;
 		resources.impl()->add_texture(name, std::move(owned));
 		const TextureHandle handle = resources.resolve_texture(name);
 		resources.record_render_target(name, handle, width, height);

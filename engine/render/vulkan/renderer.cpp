@@ -22,7 +22,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -106,22 +108,6 @@ namespace labrador
 			transform[2] = values.x_offset;
 			transform[3] = values.y_offset;
 		}
-
-		// post_frame.hlsli's cbuffer, field for field: eleven float4s, 176
-		// bytes - past the 128-byte minimum push-constant size, so it is a
-		// uniform buffer (docs/effects.md#4.5).
-		struct PostFrameConstants
-		{
-			float output_size[4];
-			float scene_size[4];
-			float frame_terms[4];
-			float material_values[8][4];
-		};
-		static_assert(sizeof(PostFrameConstants) == 11 * 4 * sizeof(float),
-			"The post frame is eleven float4s, as post_frame.hlsli declares");
-		static_assert(sizeof(PostFrameConstants::material_values) ==
-			sizeof(PostValues::values),
-			"PostValues fills the frame's material_values exactly");
 
 		// The post frame's registers under its binding shifts, b+0, t+1 and
 		// s+5 (engine/CMakeLists.txt; docs/effects.md#6.3).
@@ -721,7 +707,15 @@ namespace labrador
 			VK_PIPELINE_STAGE_VERTEX_INPUT_BIT, 0, 0, nullptr, 1,
 			&to_index, 0, nullptr);
 
-		this->device_resources.end_upload(upload);
+		try
+		{
+			this->device_resources.end_upload(upload);
+		}
+		catch (...)
+		{
+			std::ignore = this->device_resources.try_wait_for_gpu();
+			throw;
+		}
 
 		this->create_post_resources();
 	}
@@ -1071,6 +1065,13 @@ namespace labrador
 	{
 		this->texture_limit.reset();
 		this->device_info = {};
+		this->frame_begun = false;
+		this->frame_submitted = false;
+		this->cleared_targets.clear();
+		for (std::unique_ptr<DrawList::View>& view : this->views)
+		{
+			view->reset();
+		}
 		this->destroy_device_dependent_resources();
 
 		if (this->notify != nullptr)
@@ -1111,28 +1112,40 @@ namespace labrador
 
 		Impl& impl = *this->impl_;
 
-		impl.device_resources.set_window(native_window, width, height);
-		impl.device_resources.create_device_resources(true);
-
-		impl.views.clear();
-		impl.views.reserve(static_cast<size_t>(view_capacity));
-		for (int i = 0; i < view_capacity; i++)
+		try
 		{
-			impl.views.push_back(std::make_unique<DrawList::View>());
-			impl.views.back()->owner = &impl;
-			impl.views.back()->reset();
+			impl.device_resources.set_window(native_window, width, height);
+			impl.device_resources.create_device_resources(true);
+
+			impl.views.clear();
+			impl.views.reserve(static_cast<size_t>(view_capacity));
+			for (int i = 0; i < view_capacity; i++)
+			{
+				impl.views.push_back(std::make_unique<DrawList::View>());
+				impl.views.back()->owner = &impl;
+				impl.views.back()->reset();
+			}
+
+			// The pipeline before the colour target, because a pipeline names a
+			// render pass and a framebuffer names one too - and the render pass is
+			// the device's rather than the window's, being a description of formats
+			// and not of sizes.
+			impl.create_device_dependent_resources();
+			impl.device_resources.create_window_size_dependent_resources();
+
+			impl.reset_views();
+			impl.device_info = selected_device(impl.device_resources);
+			impl.texture_limit = selected_texture_limit(impl.device_resources);
 		}
-
-		// The pipeline before the colour target, because a pipeline names a
-		// render pass and a framebuffer names one too - and the render pass is
-		// the device's rather than the window's, being a description of formats
-		// and not of sizes.
-		impl.create_device_dependent_resources();
-		impl.device_resources.create_window_size_dependent_resources();
-
-		impl.reset_views();
-		impl.device_info = selected_device(impl.device_resources);
-		impl.texture_limit = selected_texture_limit(impl.device_resources);
+		catch (...)
+		{
+			impl.destroy_device_dependent_resources();
+			impl.device_resources.teardown_device();
+			impl.views.clear();
+			impl.device_info = {};
+			impl.texture_limit.reset();
+			throw;
+		}
 	}
 
 	const RenderDeviceInfo& Renderer::device_info() const
@@ -1192,6 +1205,8 @@ namespace labrador
 
 		if (rebuilt && restart)
 		{
+			impl.frame_begun = true;
+			impl.frame_submitted = false;
 			// Cleared and reopened against the buffer that now exists, so a
 			// DrawList the caller is still holding draws into this frame
 			// instead of into a resource that has gone. With no views declared
@@ -1305,9 +1320,9 @@ namespace labrador
 				impl.views[static_cast<size_t>(index)]->touched);
 
 		DrawList::View& view = *impl.views[static_cast<size_t>(index)];
-		view.clip_rect.reset();
 		if (!target.valid())
 		{
+			view.clip_rect.reset();
 			view.target_handle = TextureHandle();
 			view.target_texture = nullptr;
 			const VkExtent2D extent = impl.device_resources.colour_extent();
@@ -1328,6 +1343,7 @@ namespace labrador
 			throw std::invalid_argument(
 				"Renderer::set_view_target - handle does not name a render target.");
 		}
+		view.clip_rect.reset();
 		view.target_handle = target;
 		view.target_texture = resolved;
 		const Vector2I size = resolved->texel_size();
@@ -1337,7 +1353,8 @@ namespace labrador
 
 	TextureHandle Renderer::view_target(int index) const
 	{
-		check_view_index(index, this->impl_->view_count);
+		check_view_index(index, this->impl_->view_count,
+			"Renderer::view_target");
 		return this->impl_->views[static_cast<size_t>(index)]->target_handle;
 	}
 
@@ -1500,32 +1517,33 @@ namespace labrador
 			};
 			vkCmdBeginRenderPass(commands, &target_pass,
 				VK_SUBPASS_CONTENTS_INLINE);
-			try
+			struct TargetPassGuard
 			{
-				impl.record_views(commands, view_index, view_index + 1,
-					transform_slot, vertex_base);
-			}
-			catch (...)
-			{
-				vkCmdEndRenderPass(commands);
-				throw;
-			}
-			vkCmdEndRenderPass(commands);
-
-			VkImageMemoryBarrier to_shader = {};
-			to_shader.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-			to_shader.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-			to_shader.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-			to_shader.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-			to_shader.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-			to_shader.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-			to_shader.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-			to_shader.image = target->image();
-			to_shader.subresourceRange = range;
-			vkCmdPipelineBarrier(commands,
-				VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-				VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0,
-				nullptr, 1, &to_shader);
+				VkCommandBuffer commands;
+				VkImage image;
+				VkImageSubresourceRange range;
+				~TargetPassGuard()
+				{
+					vkCmdEndRenderPass(this->commands);
+					VkImageMemoryBarrier to_shader = {};
+					to_shader.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+					to_shader.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+					to_shader.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+					to_shader.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+					to_shader.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+					to_shader.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+					to_shader.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+					to_shader.image = this->image;
+					to_shader.subresourceRange = this->range;
+					vkCmdPipelineBarrier(this->commands,
+						VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+						VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0,
+						nullptr, 1, &to_shader);
+				}
+			};
+			const TargetPassGuard guard{ commands, target->image(), range };
+			impl.record_views(commands, view_index, view_index + 1,
+				transform_slot, vertex_base);
 		};
 
 		const auto record_default_views = [&](int first, int last, bool to_scene)
@@ -1691,12 +1709,20 @@ namespace labrador
 
 				const RectangleI clipped =
 					intersect_clip_rect(pixels, run.clip_rect);
-				const int scissor_x = std::max(0, clipped.x);
-				const int scissor_y = std::max(0, clipped.y);
-				const int scissor_width =
-					std::max(0, clipped.x + clipped.width - scissor_x);
-				const int scissor_height =
-					std::max(0, clipped.y + clipped.height - scissor_y);
+				const std::int64_t clip_left = clipped.x;
+				const std::int64_t clip_top = clipped.y;
+				const std::int64_t clip_right = clip_left + clipped.width;
+				const std::int64_t clip_bottom = clip_top + clipped.height;
+				const std::int64_t max_i32 =
+					static_cast<std::int64_t>((std::numeric_limits<std::int32_t>::max)());
+				const std::int64_t sx = std::clamp<std::int64_t>(clip_left, 0, max_i32);
+				const std::int64_t sy = std::clamp<std::int64_t>(clip_top, 0, max_i32);
+				const std::int64_t sright = std::clamp<std::int64_t>(clip_right, sx, max_i32);
+				const std::int64_t sbottom = std::clamp<std::int64_t>(clip_bottom, sy, max_i32);
+				const int scissor_x = static_cast<int>(sx);
+				const int scissor_y = static_cast<int>(sy);
+				const int scissor_width = static_cast<int>(sright - sx);
+				const int scissor_height = static_cast<int>(sbottom - sy);
 				if (scissor_width <= 0 || scissor_height <= 0)
 				{
 					continue;
@@ -1836,26 +1862,15 @@ namespace labrador
 		const float width = static_cast<float>(extent.width);
 		const float height = static_cast<float>(extent.height);
 
-		PostFrameConstants constants = {};
-		constants.output_size[0] = width;
-		constants.output_size[1] = height;
-		constants.output_size[2] = 1.0f / width;
-		constants.output_size[3] = 1.0f / height;
-		constants.scene_size[0] = width;
-		constants.scene_size[1] = height;
-		constants.scene_size[2] = 1.0f / width;
-		constants.scene_size[3] = 1.0f / height;
-		// Every image here is stored top row first: no flip.
-		constants.frame_terms[2] = 1.0f;
-
 		// One material a chain until multi-pass chains exist
 		// (docs/effects.md#13), so the chain's one effect is the pass.
 		const PostEffect effect = this->post_effects.front();
 		const PostValues& values = this->materials.has_selection()
 			? this->materials.values()
 			: this->post_values[static_cast<size_t>(effect)];
-		std::memcpy(constants.material_values, values.values.data(),
-			sizeof(constants.material_values));
+		// Every image here is stored top row first: no flip.
+		const PostFrameConstants constants = pack_post_frame_constants(
+			width, height, width, height, false, values);
 
 		// A CRT WITH EVERY TERM OFF DRAWS IDENTITY IN ITS PLACE. The views
 		// have already drawn into the scene, so the pass cannot be skipped,
@@ -1867,7 +1882,7 @@ namespace labrador
 			material_pipeline = this->material_pipelines[
 				static_cast<size_t>(this->materials.selected().index())];
 		}
-		else if (effect == PostEffect::crt && !crt_values_are_neutral(values))
+		else if (effective_post_effect(effect, values) == PostEffect::crt)
 		{
 			material_pipeline = this->post_crt_pipeline;
 		}
@@ -2049,13 +2064,23 @@ namespace labrador
 
 		// False means recovery rebuilt the renderer. Its old frame cannot
 		// supply pixels, and a recovery exception must keep its own error.
-		lost = !device_resources.execute();
+		try
+		{
+			lost = !device_resources.execute();
+			if (!lost)
+			{
+				// It stalls on the GPU by construction, and the seam says so.
+				device_resources.wait_for_gpu();
+			}
+		}
+		catch (...)
+		{
+			std::ignore = device_resources.try_wait_for_gpu();
+			throw;
+		}
 
 		if (!lost)
 		{
-			// It stalls on the GPU by construction, and the seam says so.
-			device_resources.wait_for_gpu();
-
 			// B AND R SWAP ON THE WAY OUT: the colour target is B8G8R8A8
 			// and the seam promises RGBA. No flip, though - Vulkan's
 			// framebuffer origin is the top left like Direct3D's, so the
@@ -2129,12 +2154,7 @@ namespace labrador
 
 	void Renderer::set_post_values(PostEffect effect, const PostValues& values)
 	{
-		if (this->impl_->materials.has_selection())
-		{
-			throw std::invalid_argument("set_post_values was given a built-in "
-				"effect while a game material is selected. Pass that material's "
-				"handle, or select the built-in with set_post_effects first.");
-		}
+		check_post_values_for_builtin(this->impl_->materials.has_selection());
 		check_post_values(this->impl_->post_effects, effect, values);
 		this->impl_->post_values[static_cast<size_t>(effect)] = values;
 	}

@@ -93,8 +93,9 @@ namespace labrador
 		{
 			return;
 		}
+		const RectangleF bounds = this->measure_bounds(this->font_, text);
 		this->text_ = text;
-		this->remeasure();
+		this->measured_bounds_ = bounds;
 	}
 
 	void TextObject::set_text(std::string_view utf8_text)
@@ -103,19 +104,23 @@ namespace labrador
 	}
 	void TextObject::set_font(const std::string& font_name)
 	{
-		this->font_ = this->render_resources()->resolve_sprite_font(font_name);
-		this->remeasure();
+		const FontHandle next_font =
+			this->render_resources()->resolve_sprite_font(font_name);
+		const RectangleF bounds = this->measure_bounds(next_font, this->text_);
+		this->font_ = next_font;
+		this->measured_bounds_ = bounds;
 	}
-	void TextObject::remeasure()
+	RectangleF TextObject::measure_bounds(FontHandle font,
+		std::wstring_view text) const
 	{
 		// Layout keeps the line spacing; culling also needs cells whose
 		// bearings or whitespace metrics put ink outside that rectangle.
 		// Both walks are eager and shared with drawing, with no backend call
 		// and no font pointer retained across device loss.
-		const Font* loaded_font = this->render_resources()->font(this->font_);
-		const Vector2F layout_size = loaded_font->measure(this->text_);
+		const Font* loaded_font = this->render_resources()->font(font);
+		const Vector2F layout_size = loaded_font->measure(text);
 		RectangleF measured_bounds(Vector2F::zero, layout_size);
-		loaded_font->for_each_glyph(this->text_,
+		loaded_font->for_each_glyph(text,
 			[&measured_bounds](const Glyph& glyph, const Vector2F& pen)
 			{
 				const RectangleF cell(pen.x, pen.y + glyph.y_offset,
@@ -123,7 +128,11 @@ namespace labrador
 					static_cast<float>(glyph.subrect.height));
 				measured_bounds = RectangleF::union_of(measured_bounds, cell);
 			});
-		this->measured_bounds_ = measured_bounds;
+		return measured_bounds;
+	}
+	void TextObject::remeasure()
+	{
+		this->measured_bounds_ = this->measure_bounds(this->font_, this->text_);
 	}
 	RectangleF TextObject::text_bounds() const
 	{

@@ -48,6 +48,7 @@ namespace labrador
 
 		resources.impl()->add_texture(name,
 			std::make_unique<NullTexture>(texture.width, texture.height));
+		resources.forget_render_target_named(name);
 	}
 
 	TextureHandle add_render_target(const Renderer& renderer,

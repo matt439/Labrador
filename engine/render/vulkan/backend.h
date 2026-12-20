@@ -109,6 +109,10 @@ namespace labrador
 		{
 			return this->framebuffer_ != VK_NULL_HANDLE;
 		}
+		const std::shared_ptr<VulkanDevice>& owner() const
+		{
+			return this->owner_;
+		}
 		Vector2I texel_size() const
 		{
 			return Vector2I(this->width_, this->height_);

@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -145,7 +146,7 @@ namespace labrador
 			return barrier;
 		}
 
-#if defined(_DEBUG)
+#if !defined(NDEBUG)
 		// The validation layers' own words, forwarded without allocation.
 		//
 		// Direct3D's debug layer says what is wrong through a message queue
@@ -503,6 +504,17 @@ namespace labrador
 		this->owner_.reset();
 	}
 
+	void DeviceResources::teardown_device()
+	{
+		if (this->owner_ && this->owner_->device != VK_NULL_HANDLE)
+		{
+			std::ignore = this->try_wait_for_gpu();
+		}
+		this->destroy_device_objects();
+		this->recording_ = false;
+		this->submitted_ = false;
+	}
+
 	void DeviceResources::set_window(void* window, int width, int height)
 	{
 		this->window_ = window;
@@ -539,9 +551,35 @@ namespace labrador
 		extensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
 #endif
 
+		bool portability_enumeration = false;
+		uint32_t available_ext_count = 0u;
+		if (vkEnumerateInstanceExtensionProperties(nullptr,
+				&available_ext_count, nullptr) == VK_SUCCESS &&
+			available_ext_count > 0u)
+		{
+			std::vector<VkExtensionProperties> available_exts(available_ext_count);
+			if (vkEnumerateInstanceExtensionProperties(nullptr,
+					&available_ext_count, available_exts.data()) == VK_SUCCESS)
+			{
+				for (const VkExtensionProperties& ext : available_exts)
+				{
+					if (std::strcmp(ext.extensionName,
+						VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) == 0)
+					{
+						portability_enumeration = true;
+						break;
+					}
+				}
+			}
+		}
+		if (portability_enumeration)
+		{
+			extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+		}
+
 		std::vector<const char*> layers;
 
-#if defined(_DEBUG)
+#if !defined(NDEBUG)
 		VkDebugUtilsMessengerCreateInfoEXT messenger = {};
 		messenger.sType =
 			VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
@@ -575,6 +613,10 @@ namespace labrador
 
 		VkInstanceCreateInfo description = {};
 		description.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+		if (portability_enumeration)
+		{
+			description.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+		}
 		description.pApplicationInfo = &application;
 		description.enabledExtensionCount =
 			static_cast<uint32_t>(extensions.size());
@@ -582,7 +624,7 @@ namespace labrador
 		description.enabledLayerCount = static_cast<uint32_t>(layers.size());
 		description.ppEnabledLayerNames = layers.data();
 
-#if defined(_DEBUG)
+#if !defined(NDEBUG)
 		// pNext covers only instance creation/destruction; the persistent
 		// messenger covers calls between them. report borrows no owner data,
 		// so the final texture can release the instance after this renderer.
@@ -603,7 +645,7 @@ namespace labrador
 		check_vk(created, "The Vulkan instance could not be created");
 		this->owner_->instance = instance;
 
-#if defined(_DEBUG)
+#if !defined(NDEBUG)
 		if (validation)
 		{
 			PFN_vkCreateDebugUtilsMessengerEXT create =
@@ -737,6 +779,38 @@ namespace labrador
 				continue;
 			}
 
+			uint32_t ext_count = 0u;
+			bool has_swapchain = false;
+			bool has_portability_subset = false;
+			if (vkEnumerateDeviceExtensionProperties(candidate, nullptr,
+					&ext_count, nullptr) == VK_SUCCESS && ext_count > 0u)
+			{
+				std::vector<VkExtensionProperties> device_exts(ext_count);
+				if (vkEnumerateDeviceExtensionProperties(candidate, nullptr,
+						&ext_count, device_exts.data()) == VK_SUCCESS)
+				{
+					for (const VkExtensionProperties& ext : device_exts)
+					{
+						if (std::strcmp(ext.extensionName,
+							VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0)
+						{
+							has_swapchain = true;
+						}
+						else if (std::strcmp(ext.extensionName,
+							"VK_KHR_portability_subset") == 0)
+						{
+							has_portability_subset = true;
+						}
+					}
+				}
+			}
+			if (!has_swapchain)
+			{
+				refusals += std::string("\n  ") + properties.deviceName +
+					": missing required VK_KHR_swapchain extension.";
+				continue;
+			}
+
 			const int score = properties.deviceType ==
 				VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 2 : 1;
 			if (score <= best_score)
@@ -749,6 +823,7 @@ namespace labrador
 			this->owner_->queue_family = chosen_family;
 			this->owner_->block_compression =
 				features.features.textureCompressionBC == VK_TRUE;
+			this->owner_->portability_subset = has_portability_subset;
 			this->owner_->uniform_alignment = std::max<VkDeviceSize>(
 				properties.limits.minUniformBufferOffsetAlignment,
 				sizeof(float) * 4);
@@ -780,7 +855,12 @@ namespace labrador
 		queue.queueCount = 1;
 		queue.pQueuePriorities = &priority;
 
-		const char* const extensions[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+		std::vector<const char*> extensions;
+		extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+		if (this->owner_->portability_subset)
+		{
+			extensions.push_back("VK_KHR_portability_subset");
+		}
 
 		VkPhysicalDeviceVulkan12Features twelve = {};
 		twelve.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
@@ -801,8 +881,9 @@ namespace labrador
 		description.pNext = &features;
 		description.queueCreateInfoCount = 1;
 		description.pQueueCreateInfos = &queue;
-		description.enabledExtensionCount = 1;
-		description.ppEnabledExtensionNames = extensions;
+		description.enabledExtensionCount =
+			static_cast<uint32_t>(extensions.size());
+		description.ppEnabledExtensionNames = extensions.data();
 
 		VkDevice made = VK_NULL_HANDLE;
 		check_vk(vkCreateDevice(this->owner_->physical_device, &description,
@@ -1006,10 +1087,20 @@ namespace labrador
 	{
 		if (this->window_ == nullptr)
 		{
-			throw std::logic_error(
-				"Call set_window with a valid Win32 window handle");
+			throw std::invalid_argument(
+				"Renderer::create_device requires a valid window handle.");
 		}
-
+#if defined(_WIN32) && !defined(LABRADOR_WINDOW_SDL3)
+		if (IsWindow(static_cast<HWND>(this->window_)) == FALSE)
+		{
+			throw std::invalid_argument(
+				"Renderer::create_device requires a valid Win32 window handle.");
+		}
+#endif
+		if (this->owner_)
+		{
+			this->teardown_device();
+		}
 		this->owner_ = std::make_shared<VulkanDevice>();
 
 		this->create_instance(startup);
@@ -1067,10 +1158,10 @@ namespace labrador
 
 	void DeviceResources::create_colour_target()
 	{
-		const uint32_t width = std::max<uint32_t>(
-			static_cast<uint32_t>(this->output_size_.x), 1u);
-		const uint32_t height = std::max<uint32_t>(
-			static_cast<uint32_t>(this->output_size_.y), 1u);
+		const uint32_t width =
+			static_cast<uint32_t>(std::max(this->output_size_.x, 1));
+		const uint32_t height =
+			static_cast<uint32_t>(std::max(this->output_size_.y, 1));
 
 		this->colour_extent_ = { width, height };
 
@@ -1358,13 +1449,60 @@ namespace labrador
 			? VkSurfaceFormatKHR{ VK_FORMAT_B8G8R8A8_UNORM,
 				VK_COLOR_SPACE_SRGB_NONLINEAR_KHR }
 			: surface_formats[0];
+		bool found_format = false;
 		for (const VkSurfaceFormatKHR& candidate : surface_formats)
 		{
 			if (candidate.format == VK_FORMAT_B8G8R8A8_UNORM &&
 				candidate.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
 			{
 				chosen = candidate;
+				found_format = true;
 				break;
+			}
+		}
+		if (!found_format)
+		{
+			for (const VkSurfaceFormatKHR& candidate : surface_formats)
+			{
+				if (candidate.format == VK_FORMAT_R8G8B8A8_UNORM &&
+					candidate.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+				{
+					chosen = candidate;
+					found_format = true;
+					break;
+				}
+			}
+		}
+		if (!found_format)
+		{
+			for (const VkSurfaceFormatKHR& candidate : surface_formats)
+			{
+				if (candidate.format == VK_FORMAT_B8G8R8A8_UNORM ||
+					candidate.format == VK_FORMAT_R8G8B8A8_UNORM)
+				{
+					chosen = candidate;
+					break;
+				}
+			}
+		}
+
+		VkCompositeAlphaFlagBitsKHR composite_alpha =
+			VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+		if ((capabilities.supportedCompositeAlpha &
+			VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR) == 0u)
+		{
+			const VkCompositeAlphaFlagBitsKHR fallbacks[] = {
+				VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
+				VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,
+				VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
+			};
+			for (const VkCompositeAlphaFlagBitsKHR flag : fallbacks)
+			{
+				if ((capabilities.supportedCompositeAlpha & flag) != 0u)
+				{
+					composite_alpha = flag;
+					break;
+				}
 			}
 		}
 
@@ -1388,7 +1526,7 @@ namespace labrador
 		description.imageUsage = swapchain_usage;
 		description.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
 		description.preTransform = capabilities.currentTransform;
-		description.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+		description.compositeAlpha = composite_alpha;
 
 		// FIFO, WHICH IS THE ONLY MODE EVERY IMPLEMENTATION MUST HAVE, unless
 		// set_vsync asked for none and the surface offers another -
@@ -1402,8 +1540,6 @@ namespace labrador
 		VkSwapchainKHR fresh = VK_NULL_HANDLE;
 		const VkResult created = vkCreateSwapchainKHR(device, &description,
 			nullptr, &fresh);
-		this->present_mode_ = present_mode;
-		this->present_mode_stale_ = false;
 
 		// The old one is retired whether or not the new one was made: it was
 		// handed to oldSwapchain, which puts it into a state where the only
@@ -1430,6 +1566,8 @@ namespace labrador
 		}
 		check_vk(created, "The swapchain could not be created");
 
+		this->present_mode_ = present_mode;
+		this->present_mode_stale_ = false;
 		this->swapchain_ = fresh;
 		this->swapchain_format_ = chosen.format;
 		this->swapchain_extent_ = extent;
@@ -1738,8 +1876,12 @@ namespace labrador
 
 		Frame& frame = this->frame();
 
-		check_vk(vkEndCommandBuffer(frame.commands),
-			"The frame's command buffer could not be ended");
+		const VkResult ended = vkEndCommandBuffer(frame.commands);
+		if (ended != VK_SUCCESS)
+		{
+			this->abandon_commands();
+			check_vk(ended, "The frame's command buffer could not be ended");
+		}
 		this->recording_ = false;
 
 		// THE VALUE THIS SUBMIT WOULD SIGNAL, NOT YET THE COUNTER. The member
@@ -1791,7 +1933,11 @@ namespace labrador
 			this->handle_device_lost();
 			return false;
 		}
-		check_vk(submitted, "The frame could not be submitted");
+		if (submitted != VK_SUCCESS)
+		{
+			this->abandon_commands();
+			check_vk(submitted, "The frame could not be submitted");
+		}
 
 		this->timeline_value_ = signalled;
 		this->submitted_ = true;
@@ -2443,8 +2589,12 @@ namespace labrador
 		}
 		catch (...)
 		{
-			vkFreeCommandBuffers(this->owner_->device, this->upload_pool_, 1,
-				&commands);
+			const VkResult waited = vkDeviceWaitIdle(this->owner_->device);
+			if (waited == VK_SUCCESS || waited == VK_ERROR_DEVICE_LOST)
+			{
+				vkFreeCommandBuffers(this->owner_->device, this->upload_pool_, 1,
+					&commands);
+			}
 			throw;
 		}
 

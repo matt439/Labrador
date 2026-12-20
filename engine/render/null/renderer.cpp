@@ -38,7 +38,9 @@ namespace labrador
 		const SpriteVertex* corners)
 	{
 		RecordedSprite sprite;
+		sprite.order = this->next_draw_order++;
 		sprite.texture = texture;
+		sprite.target = this->target_handle;
 		sprite.filter = this->filter;
 		sprite.viewport = this->viewport;
 		sprite.clip_rect = this->clip_rect;
@@ -62,6 +64,8 @@ namespace labrador
 	{
 		std::ignore = texture;
 		RecordedTriangle recorded;
+		recorded.order = this->next_draw_order++;
+		recorded.target = this->target_handle;
 		recorded.viewport = this->viewport;
 		recorded.clip_rect = this->clip_rect;
 		for (std::size_t i = 0; i < 3; ++i)
@@ -78,6 +82,7 @@ namespace labrador
 		this->filter = TextureFilter::point;
 		this->clip_rect.reset();
 		this->target_handle = TextureHandle();
+		this->next_draw_order = 0;
 		this->sprites.clear();
 		this->triangles.clear();
 		this->touched = false;
@@ -254,24 +259,28 @@ namespace labrador
 
 		check_view_capacity(view_capacity);
 
-		this->impl_->device_created = true;
-		this->impl_->width = width;
-		this->impl_->height = height;
-
-		this->impl_->views.clear();
-		this->impl_->views.reserve(static_cast<size_t>(view_capacity));
+		std::vector<std::unique_ptr<DrawList::View>> new_views;
+		new_views.reserve(static_cast<size_t>(view_capacity));
 		for (int i = 0; i < view_capacity; i++)
 		{
-			this->impl_->views.push_back(std::make_unique<DrawList::View>());
-			this->impl_->views.back()->owner = this->impl_.get();
-			this->impl_->views.back()->reset();
+			new_views.push_back(std::make_unique<DrawList::View>());
+			new_views.back()->owner = this->impl_.get();
+			new_views.back()->reset();
 		}
 
-		this->impl_->device_info.backend = "null";
-		this->impl_->device_info.present_mode = "none";
-		this->impl_->device_info.api = "none";
-		this->impl_->device_info.device_name = "No render device";
-		this->impl_->device_info.kind = RenderDeviceKind::null_device;
+		RenderDeviceInfo info;
+		info.backend = "null";
+		info.present_mode = "none";
+		info.api = "none";
+		info.device_name = "No render device";
+		info.kind = RenderDeviceKind::null_device;
+
+		this->impl_->width = width;
+		this->impl_->height = height;
+		this->impl_->views = std::move(new_views);
+		this->impl_->device_info = std::move(info);
+		this->impl_->reset_views();
+		this->impl_->device_created = true;
 	}
 
 	const RenderDeviceInfo& Renderer::device_info() const
@@ -441,7 +450,8 @@ namespace labrador
 
 	TextureHandle Renderer::view_target(int index) const
 	{
-		check_view_index(index, this->impl_->view_count);
+		check_view_index(index, this->impl_->view_count,
+			"Renderer::view_target");
 		return this->impl_->views[static_cast<size_t>(index)]->target_handle;
 	}
 
@@ -460,19 +470,23 @@ namespace labrador
 		// order rather than the order several workers happened to finish in.
 		this->impl_->recorded.clear();
 		this->impl_->recorded_triangles.clear();
+		std::size_t order_base = 0;
 		for (int i = 0; i < this->impl_->view_count; i++)
 		{
 			DrawList::View& view = *this->impl_->views[static_cast<size_t>(i)];
 			for (RecordedSprite& sprite : view.sprites)
 			{
 				sprite.view = i;
+				sprite.order += order_base;
 				this->impl_->recorded.push_back(sprite);
 			}
 			for (RecordedTriangle& triangle : view.triangles)
 			{
 				triangle.view = i;
+				triangle.order += order_base;
 				this->impl_->recorded_triangles.push_back(triangle);
 			}
+			order_base += view.next_draw_order;
 		}
 
 		// One pass per material per frame, whatever the view count, between
@@ -497,9 +511,7 @@ namespace labrador
 			// The material a device backend draws: identity for a CRT with
 			// every term off.
 			const PostEffect drawn =
-				effect == PostEffect::crt && crt_values_are_neutral(values)
-					? PostEffect::identity
-					: effect;
+				effective_post_effect(effect, values);
 			this->impl_->passes.push_back(RecordedPass{ drawn, values,
 				processed, this->impl_->width, this->impl_->height });
 		}
@@ -514,11 +526,7 @@ namespace labrador
 
 	void Renderer::set_post_values(PostEffect effect, const PostValues& values)
 	{
-		if (this->impl_->materials.has_selection())
-		{
-			throw std::invalid_argument("set_post_values was given a built-in "
-				"effect while a user material is selected.");
-		}
+		check_post_values_for_builtin(this->impl_->materials.has_selection());
 		check_post_values(this->impl_->post_effects, effect, values);
 		this->impl_->post_values[static_cast<size_t>(effect)] = values;
 	}
@@ -552,6 +560,9 @@ namespace labrador
 			i < impl.views.size(); i++)
 		{
 			impl.views[i]->reset();
+			impl.views[i]->viewport = Viewport(0.0f, 0.0f,
+				static_cast<float>(impl.width),
+				static_cast<float>(impl.height));
 		}
 		impl.overlay_start = overlay;
 		this->set_view_count(overlay + 1);

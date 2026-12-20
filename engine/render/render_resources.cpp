@@ -150,6 +150,19 @@ namespace labrador
 		}
 	}
 
+	void RenderResources::forget_render_target_named(std::string_view name)
+	{
+		for (std::size_t i = 0; i < this->render_targets_.size(); ++i)
+		{
+			if (this->render_targets_[i].name == name)
+			{
+				this->render_targets_.erase(
+					this->render_targets_.begin() + static_cast<std::ptrdiff_t>(i));
+				return;
+			}
+		}
+	}
+
 	std::wstring RenderResources::wrap_text(FontHandle font,
 		std::wstring_view text, float width) const
 	{

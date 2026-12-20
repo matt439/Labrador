@@ -321,9 +321,12 @@ namespace labrador
 		// Throws std::out_of_range if `texture` is unresolved.
 		bool is_render_target(TextureHandle texture) const;
 
+		// Internal resource-factory hooks (called by engine/render/<backend>/
+		// when creating, overwriting, or releasing textures and targets).
 		void record_render_target(const std::string& name, TextureHandle handle,
 			int width, int height);
 		void forget_render_target(TextureHandle handle);
+		void forget_render_target_named(std::string_view name);
 		const std::vector<RenderTargetDescriptor>& render_target_descriptors() const
 		{
 			return this->render_targets_;

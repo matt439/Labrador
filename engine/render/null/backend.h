@@ -97,6 +97,7 @@ namespace labrador
 		Viewport viewport;
 		std::optional<RectangleI> clip_rect;
 		TextureHandle target_handle;
+		std::size_t next_draw_order = 0;
 
 		// Whether anything has been recorded this frame - what makes a dropped
 		// view detectable. See Renderer::set_view_count.

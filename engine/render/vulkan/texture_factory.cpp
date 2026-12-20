@@ -395,6 +395,7 @@ namespace labrador
 		// (render_resources.cpp says why that absence is the interesting
 		// difference from the D3D12 file).
 		resources.impl()->add_texture(name, std::move(owned_texture));
+		resources.forget_render_target_named(name);
 	}
 
 	TextureHandle add_render_target(const Renderer& renderer,
@@ -412,6 +413,34 @@ namespace labrador
 		const VulkanDevice& owner = device_resources.owner();
 		VkDevice device = owner.device;
 
+		VkPhysicalDeviceProperties properties = {};
+		vkGetPhysicalDeviceProperties(owner.physical_device, &properties);
+		if (static_cast<uint32_t>(width) > properties.limits.maxFramebufferWidth ||
+			static_cast<uint32_t>(height) > properties.limits.maxFramebufferHeight)
+		{
+			throw std::runtime_error("Render target '" + name + "' at " +
+				std::to_string(width) + "x" + std::to_string(height) +
+				" exceeds the device's framebuffer dimension limit.");
+		}
+
+		const VkImageUsageFlags usage =
+			VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+			VK_IMAGE_USAGE_SAMPLED_BIT |
+			VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+		VkImageFormatProperties format_properties = {};
+		check_vk(vkGetPhysicalDeviceImageFormatProperties(
+				owner.physical_device, VK_FORMAT_B8G8R8A8_UNORM,
+				VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, usage, 0,
+				&format_properties),
+			"The render target image format is not supported");
+		if (static_cast<uint32_t>(width) > format_properties.maxExtent.width ||
+			static_cast<uint32_t>(height) > format_properties.maxExtent.height)
+		{
+			throw std::runtime_error("Render target '" + name + "' at " +
+				std::to_string(width) + "x" + std::to_string(height) +
+				" exceeds the format's maximum image extent.");
+		}
+
 		VkImageCreateInfo description = {};
 		description.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
 		description.imageType = VK_IMAGE_TYPE_2D;
@@ -422,9 +451,7 @@ namespace labrador
 		description.arrayLayers = 1;
 		description.samples = VK_SAMPLE_COUNT_1_BIT;
 		description.tiling = VK_IMAGE_TILING_OPTIMAL;
-		description.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
-			VK_IMAGE_USAGE_SAMPLED_BIT |
-			VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+		description.usage = usage;
 		description.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 		description.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 
@@ -450,8 +477,11 @@ namespace labrador
 				requirements.memoryTypeBits,
 				VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
 				"A render target image");
-			check_vk(vkAllocateMemory(device, &allocation, nullptr, &memory),
+			VkDeviceMemory created_memory = VK_NULL_HANDLE;
+			check_vk(vkAllocateMemory(device, &allocation, nullptr,
+					&created_memory),
 				"Render target image memory could not be allocated");
+			memory = created_memory;
 			check_vk(vkBindImageMemory(device, image, memory, 0),
 				"Render target image memory could not be bound");
 
@@ -463,8 +493,11 @@ namespace labrador
 			view_info.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
 			view_info.subresourceRange.levelCount = 1;
 			view_info.subresourceRange.layerCount = 1;
-			check_vk(vkCreateImageView(device, &view_info, nullptr, &view),
+			VkImageView created_view = VK_NULL_HANDLE;
+			check_vk(vkCreateImageView(device, &view_info, nullptr,
+					&created_view),
 				"A render target image view could not be created");
+			view = created_view;
 
 			VkFramebufferCreateInfo fb_info = {};
 			fb_info.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
@@ -474,8 +507,11 @@ namespace labrador
 			fb_info.width = static_cast<uint32_t>(width);
 			fb_info.height = static_cast<uint32_t>(height);
 			fb_info.layers = 1;
-			check_vk(vkCreateFramebuffer(device, &fb_info, nullptr, &framebuffer),
+			VkFramebuffer created_framebuffer = VK_NULL_HANDLE;
+			check_vk(vkCreateFramebuffer(device, &fb_info, nullptr,
+					&created_framebuffer),
 				"A render target framebuffer could not be created");
+			framebuffer = created_framebuffer;
 
 			// Clear to transparent black and transition to SHADER_READ_ONLY_OPTIMAL
 			// so the target is immediately safe to sample or render into.
@@ -528,11 +564,11 @@ namespace labrador
 			{
 				vkDestroyImageView(device, view, nullptr);
 			}
+			vkDestroyImage(device, image, nullptr);
 			if (memory != VK_NULL_HANDLE)
 			{
 				vkFreeMemory(device, memory, nullptr);
 			}
-			vkDestroyImage(device, image, nullptr);
 			throw;
 		}
 

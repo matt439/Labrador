@@ -128,9 +128,31 @@ namespace labrador
 	// about (GlTexture's destructor says how that is avoided).
 	struct Renderer::Impl::Context
 	{
+		struct WebContextToken final : GlContextToken
+		{
+			WebContextToken(EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx, bool* lost_flag) :
+				handle(ctx), lost(lost_flag)
+			{
+			}
+
+			bool is_current() const noexcept override
+			{
+				return this->handle != 0 && !*this->lost &&
+					emscripten_webgl_get_current_context() == this->handle &&
+					!emscripten_is_webgl_context_lost(this->handle);
+			}
+
+			EMSCRIPTEN_WEBGL_CONTEXT_HANDLE handle = 0;
+			bool* lost = nullptr;
+		};
+
 		Context() = default;
 		~Context()
 		{
+			if (this->token)
+			{
+				this->token->alive = false;
+			}
 			if (this->handle != 0)
 			{
 				// Unhooked first, because the callback is handed this object
@@ -148,6 +170,7 @@ namespace labrador
 
 		std::string target;
 		EMSCRIPTEN_WEBGL_CONTEXT_HANDLE handle = 0;
+		std::shared_ptr<WebContextToken> token;
 
 		// Set by the lost callback, cleared by take_restored_context.
 		bool lost = false;
@@ -237,7 +260,20 @@ namespace labrador
 	}
 
 	Renderer::Impl::Impl() = default;
-	Renderer::Impl::~Impl() = default;
+	Renderer::Impl::~Impl()
+	{
+		this->release_gl_resources();
+	}
+
+	std::shared_ptr<GlContextToken> Renderer::Impl::current_context_token() const
+	{
+		return this->context ? this->context->token : nullptr;
+	}
+
+	void Renderer::Impl::destroy_context()
+	{
+		this->context.reset();
+	}
 
 	bool Renderer::Impl::context_lost() const
 	{
@@ -276,6 +312,10 @@ namespace labrador
 			return false;
 		}
 		this->context->lost = false;
+		if (this->context->token)
+		{
+			++this->context->token->generation;
+		}
 		enable_extensions(*this);
 		return true;
 	}
@@ -429,6 +469,8 @@ namespace labrador
 				"The canvas's WebGL2 context could not be made current.");
 		}
 
+		made->token = std::make_shared<Context::WebContextToken>(
+			made->handle, &made->lost);
 		emscripten_set_webglcontextlost_callback(made->target.c_str(),
 			made.get(), false, on_context_lost);
 

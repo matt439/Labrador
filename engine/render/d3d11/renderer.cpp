@@ -113,8 +113,8 @@ namespace labrador
 
 			return { static_cast<float>(pixels.x),
 				static_cast<float>(pixels.y),
-				static_cast<float>(pixels.width),
-				static_cast<float>(pixels.height),
+				static_cast<float>((std::max)(0, pixels.width)),
+				static_cast<float>((std::max)(0, pixels.height)),
 				viewport.minDepth, viewport.maxDepth };
 		}
 
@@ -130,20 +130,25 @@ namespace labrador
 		static_assert(sizeof(PixelsToClip) == 4 * sizeof(float),
 			"The transform constant buffer is four floats");
 
-		// post_frame.hlsli's cbuffer, field for field: eleven float4s.
-		struct PostFrameConstants
+		template <typename Text>
+		void draw_text_impl(DrawList::View& view, FontHandle font,
+			const Text& text, const Vector2F& position, const Colour& tint,
+			float scale, float rotation, const Vector2F& origin)
 		{
-			float output_size[4];
-			float scene_size[4];
-			float frame_terms[4];
-			float material_values[8][4];
-		};
-		static_assert(sizeof(PostFrameConstants) == 11 * 4 * sizeof(float),
-			"The post frame is eleven float4s, as post_frame.hlsli declares");
-		static_assert(sizeof(PostFrameConstants::material_values) ==
-			sizeof(PostValues::values),
-			"PostValues fills the frame's material_values exactly");
-
+			const RenderResources& resources = *view.owner->resources;
+			const Font& the_font = *resources.font(font);
+			const D3D11Texture* atlas =
+				resources.impl()->texture(the_font.atlas());
+			if (view.target_srv != nullptr && atlas->view() == view.target_srv)
+			{
+				throw std::logic_error(
+					"DrawList::draw_text - a view cannot sample the render target it is drawing into.");
+			}
+			const ResolvedTexture<ID3D11ShaderResourceView*> resolved{
+				atlas->view(), atlas->size() };
+			record_text(view, the_font, resolved, text, position, tint,
+				scale, rotation, origin);
+		}
 	}
 
 	// --- DrawList::View ------------------------------------------------------
@@ -340,16 +345,17 @@ namespace labrador
 		this->bound = false;
 	}
 
-	ID3D11CommandList* DrawList::View::finish()
+	Microsoft::WRL::ComPtr<ID3D11CommandList> DrawList::View::finish()
 	{
 		this->flush();
 
-		ID3D11CommandList* commands = nullptr;
+		Microsoft::WRL::ComPtr<ID3D11CommandList> commands;
 		// FALSE: the deferred context's state is not restored afterwards, and
 		// `bound` is cleared below to say so - set_view_count binds again on
 		// the next frame, which is the only thing that puts a render target
 		// back on this context.
-		ThrowIfFailed(this->context->FinishCommandList(FALSE, &commands),
+		ThrowIfFailed(this->context->FinishCommandList(FALSE,
+			commands.GetAddressOf()),
 			"A view's command list could not be finished");
 		this->bound = false;
 		return commands;
@@ -373,12 +379,9 @@ namespace labrador
 		// have device loss at all - this one, d3d12, vulkan from
 		// VK_ERROR_DEVICE_LOST rather than from DXGI, and gl in a browser, whose
 		// WebGL2 context can be taken away.
-		ID3D11CommandList* stranded = nullptr;
-		if (SUCCEEDED(this->context->FinishCommandList(FALSE, &stranded)) &&
-			stranded != nullptr)
-		{
-			stranded->Release();
-		}
+		Microsoft::WRL::ComPtr<ID3D11CommandList> stranded;
+		static_cast<void>(this->context->FinishCommandList(FALSE,
+			stranded.GetAddressOf()));
 		this->bound = false;
 	}
 
@@ -526,18 +529,8 @@ namespace labrador
 		float layer_depth)
 	{
 		std::ignore = layer_depth;
-
-		// The font is the seam's table and its atlas this folder's
-		// (engine/render/render_resources.h).
-		const RenderResources& resources = *this->view_->owner->resources;
-		const Font& the_font = *resources.font(font);
-		const D3D11Texture* atlas =
-			resources.impl()->texture(the_font.atlas());
-
-		const ResolvedTexture<ID3D11ShaderResourceView*> resolved{
-			atlas->view(), atlas->size() };
-		record_text(*this->view_, the_font, resolved, text, position, tint,
-			scale, rotation, origin);
+		draw_text_impl(*this->view_, font, text, position, tint, scale,
+			rotation, origin);
 	}
 
 	void DrawList::draw_text(FontHandle font,
@@ -550,16 +543,8 @@ namespace labrador
 		float layer_depth)
 	{
 		std::ignore = layer_depth;
-
-		const RenderResources& resources = *this->view_->owner->resources;
-		const Font& the_font = *resources.font(font);
-		const D3D11Texture* atlas =
-			resources.impl()->texture(the_font.atlas());
-
-		const ResolvedTexture<ID3D11ShaderResourceView*> resolved{
-			atlas->view(), atlas->size() };
-		record_text(*this->view_, the_font, resolved, text, position, tint,
-			scale, rotation, origin);
+		draw_text_impl(*this->view_, font, text, position, tint, scale,
+			rotation, origin);
 	}
 
 	// --- Renderer::Impl ------------------------------------------------------
@@ -800,23 +785,19 @@ namespace labrador
 		}
 	}
 
-	void Renderer::Impl::OnDeviceLost()
+	void Renderer::Impl::release_device_dependent_resources()
 	{
 		this->device_info = {};
 		this->texture_limit.reset();
+		this->frame_begun = false;
+		this->frame_submitted = false;
 
 		for (std::unique_ptr<DrawList::View>& view : this->views)
 		{
 			view->vertices.Reset();
 			view->transform.Reset();
 			view->context.Reset();
-			view->batch.clear();
-			view->batch_texture = nullptr;
-			view->buffer_position = 0;
-			// The context that held the bind has gone with the device, so the
-			// next one starts unbound. Without this, set_view_count would skip
-			// binding a fresh context that has never been bound at all.
-			view->bound = false;
+			view->reset();
 		}
 
 		this->indices.Reset();
@@ -837,7 +818,11 @@ namespace labrador
 		this->scene_view.Reset();
 		this->scene_target.Reset();
 		this->scene_texture.Reset();
+	}
 
+	void Renderer::Impl::OnDeviceLost()
+	{
+		this->release_device_dependent_resources();
 		if (this->notify != nullptr)
 		{
 			this->notify->on_device_lost();
@@ -871,15 +856,19 @@ namespace labrador
 			return;
 		}
 
-		// The back buffer's own size, read from it rather than from what the
-		// shell last said, for the reason back_buffer_size() gives.
-		const RECT size = this->device_resources.GetOutputSize();
+		// The back buffer's own size, read from the screen viewport rather than
+		// from what the shell last said, for the reason back_buffer_size() gives.
+		const D3D11_VIEWPORT viewport = this->device_resources.GetScreenViewport();
+		if (viewport.Width <= 0.0f || viewport.Height <= 0.0f)
+		{
+			return;
+		}
 
 		// THE BACK BUFFER'S FORMAT, so the identity material writes back the
 		// byte it read and every golden survives the redirect.
 		D3D11_TEXTURE2D_DESC description = {};
-		description.Width = static_cast<UINT>(size.right - size.left);
-		description.Height = static_cast<UINT>(size.bottom - size.top);
+		description.Width = static_cast<UINT>(viewport.Width);
+		description.Height = static_cast<UINT>(viewport.Height);
 		description.MipLevels = 1;
 		description.ArraySize = 1;
 		description.Format = back_buffer_format;
@@ -916,26 +905,17 @@ namespace labrador
 	{
 		const D3D11_VIEWPORT viewport = this->device_resources.GetScreenViewport();
 
-		PostFrameConstants constants = {};
-		constants.output_size[0] = viewport.Width;
-		constants.output_size[1] = viewport.Height;
-		constants.output_size[2] = 1.0f / viewport.Width;
-		constants.output_size[3] = 1.0f / viewport.Height;
-		constants.scene_size[0] = viewport.Width;
-		constants.scene_size[1] = viewport.Height;
-		constants.scene_size[2] = 1.0f / viewport.Width;
-		constants.scene_size[3] = 1.0f / viewport.Height;
-		// Direct3D stores every target top row first: no flip.
-		constants.frame_terms[2] = 1.0f;
-
 		// One material a chain until multi-pass chains exist
 		// (docs/effects.md#13), so the chain's one effect is the pass.
 		const PostEffect effect = this->post_effects.front();
 		const PostValues& values = this->materials.has_selection()
 			? this->materials.values()
 			: this->post_values[static_cast<size_t>(effect)];
-		std::memcpy(constants.material_values, values.values.data(),
-			sizeof(constants.material_values));
+		// Direct3D stores every target top row first: no flip.
+		const PostFrameConstants constants = pack_post_frame_constants(
+			viewport.Width, viewport.Height,
+			viewport.Width, viewport.Height,
+			false, values);
 
 		// A CRT WITH EVERY TERM OFF DRAWS IDENTITY IN ITS PLACE. The views
 		// have already drawn into the scene, so the pass cannot be skipped,
@@ -947,7 +927,7 @@ namespace labrador
 			material_shader = this->material_shaders[static_cast<std::size_t>(
 				this->materials.selected().index())].Get();
 		}
-		else if (effect == PostEffect::crt && !crt_values_are_neutral(values))
+		else if (effective_post_effect(effect, values) == PostEffect::crt)
 		{
 			material_shader = this->post_crt_shader.Get();
 		}
@@ -1013,27 +993,41 @@ namespace labrador
 		const HWND window = static_cast<HWND>(native_window);
 		if (!IsWindow(window))
 		{
-			throw std::logic_error("create_device requires a valid Win32 window handle");
+			throw std::invalid_argument("create_device requires a valid Win32 window handle");
 		}
 		this->impl_->texture_limit.reset();
 
-		this->impl_->device_resources.SetWindow(window, width, height);
-		this->impl_->device_resources.CreateDeviceResources(true);
-
-		this->impl_->views.clear();
-		this->impl_->views.reserve(static_cast<size_t>(view_capacity));
-		for (int i = 0; i < view_capacity; i++)
+		try
 		{
-			this->impl_->views.push_back(std::make_unique<DrawList::View>());
-		}
+			this->impl_->device_resources.SetWindow(window, width, height);
+			this->impl_->device_resources.CreateDeviceResources(true);
 
-		this->impl_->create_device_dependent_resources();
-		this->impl_->device_resources.CreateWindowSizeDependentResources();
-		this->impl_->create_scene_target();
-		this->impl_->device_info = selected_device(
-			this->impl_->device_resources.GetD3DDevice(), this->impl_->vsync);
-		this->impl_->texture_limit = texture_limit_for_feature_level(
-			this->impl_->device_resources.GetD3DDevice()->GetFeatureLevel());
+			this->impl_->views.clear();
+			this->impl_->views.reserve(static_cast<size_t>(view_capacity));
+			for (int i = 0; i < view_capacity; i++)
+			{
+				this->impl_->views.push_back(std::make_unique<DrawList::View>());
+			}
+
+			this->impl_->create_device_dependent_resources();
+			this->impl_->device_resources.CreateWindowSizeDependentResources();
+			this->impl_->create_scene_target();
+			this->impl_->device_info = selected_device(
+				this->impl_->device_resources.GetD3DDevice(), this->impl_->vsync);
+			this->impl_->texture_limit = texture_limit_for_feature_level(
+				this->impl_->device_resources.GetD3DDevice()->GetFeatureLevel());
+		}
+		catch (...)
+		{
+			this->impl_->release_device_dependent_resources();
+			this->impl_->views.clear();
+			this->impl_->device_info = {};
+			this->impl_->texture_limit.reset();
+			DeviceResources fresh(back_buffer_format);
+			fresh.RegisterDeviceNotify(this->impl_.get());
+			this->impl_->device_resources = std::move(fresh);
+			throw;
+		}
 	}
 
 	const RenderDeviceInfo& Renderer::device_info() const
@@ -1050,10 +1044,6 @@ namespace labrador
 	void Renderer::set_vsync(bool vsync)
 	{
 		this->impl_->vsync = vsync;
-		if (!this->impl_->device_info.backend.empty())
-		{
-			this->impl_->device_info.requested_swap_interval = vsync ? 1 : 0;
-		}
 	}
 
 	bool Renderer::vsync() const
@@ -1111,9 +1101,9 @@ namespace labrador
 		// leaves it to be drawn into without the clear below. Impl::frame_begun
 		// is the interval renderer.h actually names.
 		const bool restart = impl.frame_begun;
+		impl.frame_begun = false;
 
 		const int capacity = static_cast<int>(impl.views.size());
-		impl.cleared_targets.clear();
 		for (int i = 0; i < capacity; i++)
 		{
 			DrawList::View& view = *impl.views[static_cast<size_t>(i)];
@@ -1132,6 +1122,7 @@ namespace labrador
 
 		if (rebuilt && restart)
 		{
+			impl.frame_begun = true;
 			// Cleared and rebound against the buffer that now exists, so a
 			// DrawList the caller is still holding draws into this frame
 			// instead of into a view with no target bound at all.
@@ -1194,7 +1185,6 @@ namespace labrador
 		context->OMSetRenderTargets(1, &render_target, nullptr);
 		context->RSSetViewports(1, &viewport);
 		this->impl_->overlay_start = -1;
-		this->impl_->cleared_targets.clear();
 
 		// Every view records into its own deferred context, so each needs the
 		// same target and viewport bound before it is drawn into - and needs it
@@ -1243,7 +1233,13 @@ namespace labrador
 		// restart by then.
 		this->impl_->frame_begun = false;
 
-		this->impl_->device_resources.Present(this->impl_->vsync ? 1u : 0u);
+		const UINT interval = this->impl_->vsync ? 1u : 0u;
+		if (!this->impl_->device_info.backend.empty())
+		{
+			this->impl_->device_info.requested_swap_interval =
+				static_cast<int>(interval);
+		}
+		this->impl_->device_resources.Present(interval);
 	}
 
 	void Renderer::set_view_count(int count)
@@ -1315,11 +1311,7 @@ namespace labrador
 
 	void Renderer::set_post_values(PostEffect effect, const PostValues& values)
 	{
-		if (this->impl_->materials.has_selection())
-		{
-			throw std::invalid_argument("set_post_values requires the selected "
-				"MaterialHandle while a custom material is set.");
-		}
+		check_post_values_for_builtin(this->impl_->materials.has_selection());
 		check_post_values(this->impl_->post_effects, effect, values);
 		this->impl_->post_values[static_cast<size_t>(effect)] = values;
 	}
@@ -1368,10 +1360,10 @@ namespace labrador
 				impl.views[static_cast<size_t>(index)]->touched);
 
 		DrawList::View& view = *impl.views[static_cast<size_t>(index)];
-		view.discard();
-		view.clip_rect.reset();
 		if (!target.valid())
 		{
+			view.discard();
+			view.clip_rect.reset();
 			view.target_handle = TextureHandle();
 			view.target_srv = nullptr;
 			const D3D11_VIEWPORT screen_viewport =
@@ -1391,6 +1383,8 @@ namespace labrador
 				"Renderer::set_view_target - handle does not name a render target.");
 		}
 
+		view.discard();
+		view.clip_rect.reset();
 		view.target_handle = target;
 		view.target_srv = resolved->view();
 		const Vector2I size = resolved->texel_size();
@@ -1398,21 +1392,12 @@ namespace labrador
 			Viewport(0.0f, 0.0f, static_cast<float>(size.x),
 				static_cast<float>(size.y)));
 		view.bind(resolved->render_target(), target_viewport);
-
-		const bool already_cleared = std::find(impl.cleared_targets.begin(),
-			impl.cleared_targets.end(), target) != impl.cleared_targets.end();
-		if (!already_cleared)
-		{
-			const float transparent[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-			view.context->ClearRenderTargetView(resolved->render_target(),
-				transparent);
-			impl.cleared_targets.push_back(target);
-		}
 	}
 
 	TextureHandle Renderer::view_target(int index) const
 	{
-		check_view_index(index, this->impl_->view_count);
+		check_view_index(index, this->impl_->view_count,
+			"Renderer::view_target");
 		return this->impl_->views[static_cast<size_t>(index)]->target_handle;
 	}
 
@@ -1452,7 +1437,7 @@ namespace labrador
 		bool post_drawn = false;
 
 		const int capacity = static_cast<int>(impl.views.size());
-		impl.cleared_targets.clear();
+		std::vector<TextureHandle> cleared_targets;
 		for (int i = 0; i < capacity; i++)
 		{
 			if (chain && !post_drawn && i == post_at)
@@ -1467,12 +1452,29 @@ namespace labrador
 				continue;
 			}
 
-			ID3D11CommandList* commands = view.finish();
+			Microsoft::WRL::ComPtr<ID3D11CommandList> commands = view.finish();
 			if (i < impl.view_count)
 			{
-				immediate->ExecuteCommandList(commands, FALSE);
+				if (view.target_handle.valid() && impl.resources != nullptr)
+				{
+					const bool already_cleared = std::find(
+						cleared_targets.begin(), cleared_targets.end(),
+						view.target_handle) != cleared_targets.end();
+					if (!already_cleared)
+					{
+						const D3D11Texture* target =
+							impl.resources->impl()->texture(view.target_handle);
+						if (target != nullptr && target->is_render_target())
+						{
+							const float transparent[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+							immediate->ClearRenderTargetView(
+								target->render_target(), transparent);
+							cleared_targets.push_back(view.target_handle);
+						}
+					}
+				}
+				immediate->ExecuteCommandList(commands.Get(), FALSE);
 			}
-			commands->Release();
 		}
 
 		if (chain && !post_drawn)
@@ -1483,14 +1485,23 @@ namespace labrador
 
 	Vector2F Renderer::back_buffer_size() const
 	{
-		const RECT size = this->impl_->device_resources.GetOutputSize();
-		return { static_cast<float>(size.right - size.left),
-			static_cast<float>(size.bottom - size.top) };
+		if (!this->impl_->has_device())
+		{
+			return { 0.0f, 0.0f };
+		}
+		const D3D11_VIEWPORT viewport =
+			this->impl_->device_resources.GetScreenViewport();
+		return { viewport.Width, viewport.Height };
 	}
 
 	void Renderer::read_back_buffer(std::vector<unsigned char>& pixels)
 	{
 		DeviceResources& device = this->impl_->device_resources;
+		if (!this->impl_->has_device() || device.GetRenderTargetView() == nullptr)
+		{
+			throw std::logic_error(
+				"Renderer::read_back_buffer requires an initialized device and back buffer.");
+		}
 
 		// Through the view rather than a GetRenderTarget() accessor, because
 		// the view is what the seam already needs and one reader does not
@@ -1517,6 +1528,10 @@ namespace labrador
 			nullptr, staging.ReleaseAndGetAddressOf()),
 			"The read-back staging texture could not be created");
 
+		const size_t width = static_cast<size_t>(description.Width);
+		const size_t height = static_cast<size_t>(description.Height);
+		pixels.resize(width * height * 4);
+
 		ID3D11DeviceContext1* context = device.GetD3DDeviceContext();
 		context->CopyResource(staging.Get(), back_buffer.Get());
 
@@ -1524,10 +1539,6 @@ namespace labrador
 		ThrowIfFailed(context->Map(staging.Get(), 0, D3D11_MAP_READ, 0,
 			&mapped),
 			"The read-back staging texture could not be mapped");
-
-		const size_t width = static_cast<size_t>(description.Width);
-		const size_t height = static_cast<size_t>(description.Height);
-		pixels.resize(width * height * 4);
 
 		// Row pitch is the driver's, not width * 4, so the rows are walked
 		// rather than the buffer memcpy'd. B and R swap on the way out: the

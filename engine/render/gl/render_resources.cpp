@@ -22,23 +22,23 @@ namespace labrador
 
 	GlTexture::~GlTexture()
 	{
-		// ONLY A NAME THE CURRENT CONTEXT OWNS IS DELETED. A texture made
-		// before a WebGL2 context was lost is released after the restore
-		// (Renderer::Impl::restore_device tells the shell to), and by then its
-		// object died with the old context: glIsTexture answers false for it
-		// without complaint, where a delete is an error the browser reports.
-		// On WGL a name is never stale. A texture released while the context
-		// is current is that context's own, and one released at shutdown,
-		// after ~Renderer has deleted the context (render_resources.h says why
-		// the table outlives the renderer), finds no context current, so the
-		// question answers false and nothing is deleted - which a delete would
-		// not have done either, the context having taken its names with it.
-		if (this->framebuffer_ != 0 &&
-			glIsFramebuffer(this->framebuffer_) == GL_TRUE)
+		// Only delete names on the live, current context generation that made
+		// them: a texture released after ~Renderer or after a WebGL2 context
+		// restore must never call driver entry points or delete another
+		// context's objects.
+		const std::shared_ptr<GlContextToken> token =
+			this->context_token_.lock();
+		if (!token || !token->alive ||
+			token->generation != this->context_generation_ ||
+			!token->is_current())
+		{
+			return;
+		}
+		if (this->framebuffer_ != 0)
 		{
 			glDeleteFramebuffers(1, &this->framebuffer_);
 		}
-		if (this->name_ != 0 && glIsTexture(this->name_) == GL_TRUE)
+		if (this->name_ != 0)
 		{
 			glDeleteTextures(1, &this->name_);
 		}

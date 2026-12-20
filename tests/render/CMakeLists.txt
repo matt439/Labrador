@@ -150,10 +150,14 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
     elseif(LABRADOR_WINDOW_BACKEND STREQUAL "sdl3")
         find_package(SDL3 CONFIG REQUIRED)
         target_compile_definitions(RenderPixelTests PRIVATE LABRADOR_WINDOW_SDL3=1)
-        target_sources(RenderPixelTests PRIVATE sdl3/test_window.cpp)
+        target_sources(RenderPixelTests PRIVATE
+            sdl3/test_window.cpp
+            presentation_lifecycle_tests.cpp
+        )
         target_link_libraries(RenderPixelTests PRIVATE SDL3::SDL3)
         if(LABRADOR_RENDER_BACKEND STREQUAL "gl")
             target_compile_definitions(RenderPixelTests PRIVATE LABRADOR_RENDER_GL=1)
+            target_sources(RenderPixelTests PRIVATE gl/sdl_context_tests.cpp)
         elseif(LABRADOR_RENDER_BACKEND STREQUAL "vulkan")
             target_compile_definitions(RenderPixelTests PRIVATE LABRADOR_RENDER_VULKAN=1)
         endif()

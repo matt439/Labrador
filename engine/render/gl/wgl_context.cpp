@@ -210,14 +210,37 @@ namespace labrador
 	// create_context that throws part-way releases what it had made and
 	// leaves Impl::context null - which is what everything else reads as
 	// "there is no device yet".
+	namespace
+	{
+		struct WglContextToken final : GlContextToken
+		{
+			explicit WglContextToken(HGLRC ctx) : gl_context(ctx) {}
+
+			bool is_current() const noexcept override
+			{
+				return this->gl_context != nullptr &&
+					wglGetCurrentContext() == this->gl_context;
+			}
+
+			HGLRC gl_context = nullptr;
+		};
+	}
+
 	struct Renderer::Impl::Context
 	{
 		Context() = default;
 		~Context()
 		{
+			if (this->token)
+			{
+				this->token->alive = false;
+			}
 			if (this->gl_context != nullptr)
 			{
-				wglMakeCurrent(this->device_context, nullptr);
+				if (wglGetCurrentContext() == this->gl_context)
+				{
+					wglMakeCurrent(this->device_context, nullptr);
+				}
 				wglDeleteContext(this->gl_context);
 			}
 			if (this->device_context != nullptr && this->window != nullptr)
@@ -232,6 +255,7 @@ namespace labrador
 		HWND window = nullptr;
 		HDC device_context = nullptr;
 		HGLRC gl_context = nullptr;
+		std::shared_ptr<WglContextToken> token;
 	};
 
 	namespace
@@ -248,7 +272,20 @@ namespace labrador
 	}
 
 	Renderer::Impl::Impl() = default;
-	Renderer::Impl::~Impl() = default;
+	Renderer::Impl::~Impl()
+	{
+		this->release_gl_resources();
+	}
+
+	std::shared_ptr<GlContextToken> Renderer::Impl::current_context_token() const
+	{
+		return this->context ? this->context->token : nullptr;
+	}
+
+	void Renderer::Impl::destroy_context()
+	{
+		this->context.reset();
+	}
 
 	Vector2I Renderer::Impl::drawable_size() const
 	{
@@ -482,6 +519,7 @@ namespace labrador
 		// wglGetProcAddress answers for whatever is current, and the 1.1
 		// context has none of these.
 		load_context_functions(true);
+		made->token = std::make_shared<WglContextToken>(made->gl_context);
 
 		// What this context answers. The swap interval is asked for here
 		// because it is a property of the context rather than of a frame, and

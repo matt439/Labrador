@@ -2,11 +2,55 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 
 namespace labrador
 {
+	PostFrameConstants pack_post_frame_constants(float output_width,
+		float output_height, float scene_width, float scene_height,
+		bool flip_y, const PostValues& values)
+	{
+		PostFrameConstants constants = {};
+		constants.output_size[0] = output_width;
+		constants.output_size[1] = output_height;
+		constants.output_size[2] = output_width > 0.0f
+			? 1.0f / output_width : 0.0f;
+		constants.output_size[3] = output_height > 0.0f
+			? 1.0f / output_height : 0.0f;
+		constants.scene_size[0] = scene_width;
+		constants.scene_size[1] = scene_height;
+		constants.scene_size[2] = scene_width > 0.0f
+			? 1.0f / scene_width : 0.0f;
+		constants.scene_size[3] = scene_height > 0.0f
+			? 1.0f / scene_height : 0.0f;
+		constants.frame_terms[2] = flip_y ? -1.0f : 1.0f;
+		std::memcpy(constants.material_values, values.values.data(),
+			sizeof(constants.material_values));
+		return constants;
+	}
+
+	PostEffect effective_post_effect(PostEffect requested,
+		const PostValues& values)
+	{
+		if (requested == PostEffect::crt && crt_values_are_neutral(values))
+		{
+			return PostEffect::identity;
+		}
+		return requested;
+	}
+
+	void check_post_values_for_builtin(bool has_material_selection)
+	{
+		if (has_material_selection)
+		{
+			throw std::invalid_argument(
+				"set_post_values(PostEffect, ...) cannot be called while a "
+				"custom material is active.");
+		}
+	}
+
 	void check_view_capacity(int view_capacity)
 	{
 		if (view_capacity < 1)
@@ -25,13 +69,13 @@ namespace labrador
 		}
 	}
 
-	void check_view_index(int index, int view_count)
+	void check_view_index(int index, int view_count, std::string_view caller)
 	{
 		if (index < 0 || index >= view_count)
 		{
-			throw std::out_of_range("Renderer::view(" + std::to_string(index) +
-				") - this frame has " + std::to_string(view_count) +
-				" views.");
+			throw std::out_of_range(std::string(caller) + "(" +
+				std::to_string(index) + ") - this frame has " +
+				std::to_string(view_count) + " views.");
 		}
 	}
 
@@ -193,4 +237,47 @@ namespace labrador
 		}
 	}
 
+	void check_render_target_request(std::string_view name, int width,
+		int height, bool has_device, bool frame_begun,
+		std::optional<std::uint32_t> limit)
+	{
+		if (name.empty() || name.find('\0') != std::string_view::npos)
+		{
+			throw std::invalid_argument(
+				"add_render_target - name must be non-empty and NUL-free.");
+		}
+		if (width <= 0 || height <= 0)
+		{
+			throw std::invalid_argument(
+				"add_render_target - width and height must be positive.");
+		}
+		if (!has_device)
+		{
+			throw std::logic_error(
+				"add_render_target - called before create_device.");
+		}
+		if (frame_begun)
+		{
+			throw std::logic_error(
+				"add_render_target - cannot create a render target inside an open frame.");
+		}
+		check_texture_dimension_limit(name, width, height, limit);
+	}
+
+	void check_view_target_call(bool frame_begun, bool frame_submitted,
+		int index, int view_count, bool touched)
+	{
+		if (!frame_begun || frame_submitted)
+		{
+			throw std::logic_error(
+				"Renderer::set_view_target - must be called inside an open frame before submit().");
+		}
+		check_view_index(index, view_count, "Renderer::set_view_target");
+		if (touched)
+		{
+			throw std::logic_error(
+				"Renderer::set_view_target - cannot change target after drawing into view " +
+				std::to_string(index) + ".");
+		}
+	}
 }
