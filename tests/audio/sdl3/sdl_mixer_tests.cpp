@@ -6,7 +6,9 @@
 #include "engine/audio/wave_data.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdint>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -448,4 +450,56 @@ TEST_CASE("SDL3 AudioDevice opens and pumps streamed Ogg Vorbis music")
 	device.stop_stream(music);
 	CHECK(device.stream_state(music) == SoundState::stopped);
 	CHECK_FALSE(device.is_stream_looping(music));
+	device.close_music_stream(music);
+	CHECK_THROWS_AS(std::ignore = device.stream_state(music), std::out_of_range);
+}
+
+TEST_CASE("SDL3 SoftwareMixer sanitizes NaN streams, wraps extreme pitch, and stops empty looping streams")
+{
+	detail::SoftwareMixer mixer;
+	detail::MixerBank bank;
+	bank.waves.push_back(make_mono_wave({ 1000, -1000, 1000, -1000 }));
+	const int bank_idx = mixer.add_bank(std::move(bank));
+	const int voice_idx = mixer.add_voice(bank_idx, 0);
+
+	// Extreme finite and infinite pitch must never hang mix_source.
+	mixer.play_voice(voice_idx, true, 0.5f, 100.0f, 0.0f);
+	float out[16] = {};
+	mixer.mix(out, 8);
+	for (const float sample : out)
+	{
+		CHECK(std::isfinite(sample));
+	}
+	mixer.set_voice_pitch(voice_idx, std::numeric_limits<float>::infinity());
+	mixer.mix(out, 8);
+	for (const float sample : out)
+	{
+		CHECK(std::isfinite(sample));
+	}
+	mixer.stop_voice(voice_idx, true);
+
+	// NaN samples from a corrupt stream are clamped to 0 rather than leaking NaN.
+	const int stream = mixer.add_stream(8);
+	mixer.play_stream(stream, false, 1.0f);
+	const std::uint64_t gen = mixer.stream_generation(stream);
+	const float nan_frame[2] = {
+		std::numeric_limits<float>::quiet_NaN(),
+		std::numeric_limits<float>::infinity()
+	};
+	mixer.push_stream_frames(stream, nan_frame, 1, false, gen);
+	float stream_out[2] = {};
+	mixer.mix(stream_out, 1);
+	CHECK(stream_out[0] == 0.0f);
+	CHECK(stream_out[1] == 0.0f);
+
+	// Looping stream reaching EOF with no buffered frames stops cleanly.
+	const int loop_stream = mixer.add_stream(8);
+	mixer.play_stream(loop_stream, true, 1.0f);
+	const std::uint64_t loop_gen = mixer.stream_generation(loop_stream);
+	mixer.push_stream_frames(loop_stream, nullptr, 0, true, loop_gen);
+	CHECK(mixer.stream_state(loop_stream) == SoundState::stopped);
+
+	mixer.close_stream(stream);
+	CHECK(mixer.stream_state(stream) == SoundState::stopped);
+	CHECK(mixer.stream_writable_frames(stream) == 0);
 }

@@ -36,6 +36,7 @@ namespace labrador::detail
 	public:
 		void reserve_bank();
 		int add_bank(MixerBank bank);
+		void reserve_voice();
 		int add_voice(int bank_index, int wave_index);
 
 		void play_one_shot(int bank_index, int wave_index, float volume,
@@ -53,7 +54,11 @@ namespace labrador::detail
 		SoundState voice_state(int voice_index) const;
 		bool is_voice_looping(int voice_index) const;
 
+		void reserve_stream();
 		int add_stream(int ring_capacity_frames = 24000);
+		int add_stream_with_ring(std::vector<float> ring,
+			int ring_capacity_frames);
+		void close_stream(int stream_index);
 		void play_stream(int stream_index, bool loop, float volume);
 		void stop_stream(int stream_index);
 		void pause_stream(int stream_index);
@@ -105,6 +110,7 @@ namespace labrador::detail
 			SoundState state = SoundState::stopped;
 			bool looping = false;
 			bool eof_reached = false;
+			bool closed = false;
 			float volume = 1.0f;
 			std::uint64_t generation = 0;
 			int capacity_frames = 0;

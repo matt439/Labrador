@@ -186,6 +186,13 @@ namespace labrador
 		// opened, decoded, or has unsupported channel count / sample rate.
 		StreamHandle open_music_stream(const std::string& path);
 
+		// Stops playback, closes the underlying decoder/file handle, and
+		// releases the slot's buffers. Idempotent on an already-closed valid
+		// handle; throws std::out_of_range for an out-of-range or default
+		// handle. Playback and query verbs on a closed handle throw
+		// std::out_of_range.
+		void close_music_stream(StreamHandle stream) const;
+
 		// Stream playback verbs. Levels arrive clamped in [0, 1]. Throws
 		// std::out_of_range for an invalid handle.
 		//

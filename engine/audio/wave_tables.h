@@ -87,6 +87,17 @@ namespace labrador
 			}
 		}
 
+		// Reserve before another backend-owned table publishes its voice. The
+		// subsequent add_voice then needs no allocation.
+		void reserve_voice()
+		{
+			if (this->voices_.size() >= static_cast<size_t>(std::numeric_limits<int>::max()))
+			{
+				throw std::length_error("Audio voice table exceeds the handle index range.");
+			}
+			this->voices_.reserve(this->voices_.size() + 1);
+		}
+
 		// Keeps a voice's state and returns the index it was kept at.
 		int add_voice(const VoiceRecord& voice)
 		{

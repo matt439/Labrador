@@ -103,4 +103,28 @@ TEST_CASE("MusicStream and AudioResources manage lifecycle, clamping, and group 
 
 	resources.release_music(resolved);
 	CHECK_THROWS_AS(resources.music(resolved), std::out_of_range);
+
+	// Releasing MusicStream closes its underlying AudioDevice handle.
+	CHECK_THROWS_AS(std::ignore = device.stream_state(handle), std::out_of_range);
+	CHECK_NOTHROW(device.close_music_stream(handle));
+}
+
+TEST_CASE("MusicStream constructor validates arguments and close_music_stream enforces lifetime")
+{
+	AudioDevice device;
+	const AudioDevice::StreamHandle handle =
+		device.open_music_stream("./content/tone.ogg");
+
+	CHECK_THROWS_AS(MusicStream(nullptr, handle), std::invalid_argument);
+	CHECK_THROWS_AS(MusicStream(&device, AudioDevice::StreamHandle()),
+		std::out_of_range);
+	CHECK_THROWS_AS(device.close_music_stream(AudioDevice::StreamHandle()),
+		std::out_of_range);
+
+	{
+		MusicStream owned(&device, handle);
+		CHECK(owned.audible());
+	}
+	CHECK_THROWS_AS(std::ignore = device.stream_state(handle), std::out_of_range);
+	CHECK_NOTHROW(device.close_music_stream(handle));
 }

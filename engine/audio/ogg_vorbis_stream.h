@@ -31,14 +31,19 @@ namespace labrador::detail
 		int channels() const noexcept { return this->channels_; }
 		int sample_rate() const noexcept { return this->sample_rate_; }
 
-		void rewind();
-		void seek_frame(unsigned int frame);
+		// Rewinds to the beginning of the stream. Returns false if seeking fails.
+		bool rewind();
 
 		// Decodes up to `max_frames` stereo float frames (interleaved L, R)
 		// into `out_stereo` (which must hold at least max_frames * 2 floats).
 		// Mono sources are automatically duplicated to stereo. Returns the
-		// number of frames decoded, or 0 at end of stream.
+		// number of frames decoded, or 0 at end of stream or decode error
+		// (see last_error()). Throws std::bad_alloc on VORBIS_outofmem.
 		int read_interleaved_stereo_float(float* out_stereo, int max_frames);
+
+		// Last stb_vorbis error code observed when decoding returned 0 frames
+		// (0 means clean EOF or no error).
+		int last_error() const noexcept { return this->last_error_; }
 
 	private:
 		explicit OggVorbisStream(void* decoder, void* file, int channels,
@@ -49,5 +54,6 @@ namespace labrador::detail
 		void* file_ = nullptr;
 		int channels_ = 0;
 		int sample_rate_ = 0;
+		int last_error_ = 0;
 	};
 }

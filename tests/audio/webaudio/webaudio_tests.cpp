@@ -90,6 +90,7 @@ EM_JS(void, test_install_fake_web_audio, (), {
 		}
 		suspend() {
 			this.state = "suspended";
+			return Promise.resolve();
 		}
 		resume() {
 			this.state = "running";
@@ -97,6 +98,7 @@ EM_JS(void, test_install_fake_web_audio, (), {
 		}
 		close() {
 			this.state = "closed";
+			return Promise.resolve();
 		}
 	};
 	globalThis.AudioBuffer = class {

@@ -274,3 +274,104 @@ test('PCM byte pointers keep their unsigned wasm32 address without a multi-gigab
 	assert.equal(f.sources[0].loopEnd, 0);
 	f.api.close(f.id);
 });
+
+test('play_wave drops one-shots while AudioContext is not running', () => {
+	const f = bank_fixture();
+	const bank = f.api.add_bank(f.id);
+	assert.equal(f.api.add_wave(f.id, bank, 1, 8000, 2, 0, 0, 0), 1);
+	f.listeners.get('keydown')({ type: 'keydown', key: 'a' });
+	const device = f.api.devices[f.id];
+	device.context.state = 'suspended';
+	f.api.play_wave(f.id, bank, 0, 1, 1, 0);
+	assert.equal(f.sources.length, 0);
+	device.context.state = 'running';
+	f.api.play_wave(f.id, bank, 0, 1, 1, 0);
+	assert.equal(f.sources.length, 1);
+	f.api.close(f.id);
+});
+
+test('rapid suspend and resume converge to desired state and close releases slot on throw', async () => {
+	const f = fixture();
+	const first_resume = f.device.resume_pending;
+	f.api.suspend(f.id);
+	assert.equal(f.device.suspended, true);
+	f.context.resolve();
+	await first_resume;
+	assert.equal(f.context.state, 'suspended');
+
+	f.context.close = () => { throw new Error('close exploded'); };
+	assert.throws(() => f.api.close(f.id), /close exploded/);
+	assert.equal(f.api.devices[f.id], null);
+});
+
+test('stream_push uses unsigned wasm32 pointers and pause/resume preserves chunks without wedging at EOF', () => {
+	const heap = new Float32Array(8);
+	const listeners = new Map();
+	const sources = [];
+	class Node { connect() {} disconnect() {} }
+	class Buffer {
+		constructor(options) {
+			this.duration = options.length / options.sampleRate;
+			this.channels = Array.from({ length: options.numberOfChannels }, () => new Float32Array(options.length));
+		}
+		getChannelData(channel) { return this.channels[channel]; }
+	}
+	class Context {
+		constructor() { this.state = 'running'; this.currentTime = 0; this.destination = new Node(); }
+		suspend() { this.state = 'suspended'; return Promise.resolve(); }
+		resume() { this.state = 'running'; return Promise.resolve(); }
+		close() { this.state = 'closed'; return Promise.resolve(); }
+	}
+	class Source extends Node {
+		constructor(context, options) { super(); Object.assign(this, options); sources.push(this); }
+		start(when, offset = 0) { this.when = when; this.offset = offset; }
+		stop() { this.stopped = true; }
+	}
+	class Gain extends Node {
+		constructor(context, options) { super(); this.gain = { value: options.gain }; }
+	}
+	const Module = {};
+	const proxyHeap = new Proxy(heap, {
+		get(target, prop) {
+			if (prop === 'subarray') {
+				return (begin, end) => {
+					assert.ok(begin >= 0, `expected unsigned pointer index, got ${begin}`);
+					return new Float32Array(end - begin);
+				};
+			}
+			return target[prop];
+		},
+	});
+	vm.runInNewContext('(function() {' + body + '})()', {
+		Module, HEAPF32: proxyHeap, AudioContext: Context, AudioBuffer: Buffer,
+		AudioBufferSourceNode: Source, GainNode: Gain, StereoPannerNode: Node,
+		window: {
+			addEventListener(name, listener) { listeners.set(name, listener); },
+			removeEventListener(name) { listeners.delete(name); },
+		},
+	});
+	const api = Module.labradorAudio;
+	const id = api.open();
+	const stream = api.add_stream(id, 100);
+	listeners.get('keydown')({ type: 'keydown', key: 'a' });
+	api.stream_play(id, stream, 0.5);
+	api.stream_push(id, stream, -2147483648, -2147483648, 100, 1);
+	assert.equal(sources.length, 1);
+
+	// Pause mid-chunk preserves remaining audio and resumes from the offset.
+	api.devices[id].context.currentTime = 0.25;
+	api.stream_pause(id, stream);
+	assert.equal(api.stream_finished(id, stream), 0);
+	api.stream_resume(id, stream);
+	assert.equal(sources.length, 2);
+	assert.ok(sources[1].offset > 0.2);
+
+	// Pause past the end of an EOF stream finishes cleanly instead of wedging.
+	api.devices[id].context.currentTime = 10.0;
+	api.stream_pause(id, stream);
+	assert.equal(api.stream_finished(id, stream), 1);
+
+	api.stream_close(id, stream);
+	assert.equal(api.devices[id].streams[stream], null);
+	api.close(id);
+});

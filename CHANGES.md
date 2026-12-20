@@ -130,6 +130,15 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-20 — Fix audio streaming, ownership, SDL3 mixer, and Web Audio defects (H03)
+
+**RAII stream closing, mono Ogg stereo duplication, resampler continuity, and Web Audio lifecycle fixes.**
+- Added `AudioDevice::close_music_stream(StreamHandle)` across SDL3, Web Audio, and Null backends (with tombstone slots so existing handles remain valid and closed handles throw `std::out_of_range`).
+- `MusicStream` is now non-copyable and non-movable, validates non-null `device` and valid `stream` in its public constructor (keeping `MusicStream::silent()` separate), and closes its stream automatically in `~MusicStream()`.
+- `OggVorbisStream` duplicates mono channels to L+R, clamps `max_frames` against `int` overflow, mirrors `byte_reader.cpp` file/directory checks, propagates `VORBIS_outofmem` as `std::bad_alloc`, returns `bool` from `rewind()`, tracks `last_error()`, and removes unused `seek_frame()`.
+- SDL3 audio adds a persistent source-frame carry buffer for non-48 kHz streams (eliminating dropped frames and phase resets), preallocates stream rings outside the audio mutex, moves `WaveTables` access off the audio mutex, reserves parallel voice/stream tables before committing, stops empty looping streams on EOF, resets playback before resuming recovered output (checking `SDL_ResumeAudioStreamDevice`), and sanitizes NaN/extreme pitch/loop wrapping in `SoftwareMixer`.
+- Web Audio preserves unplayed chunks across `stream_pause`/`stream_resume` and finishes cleanly instead of wedging near EOF, settles stream completion before branching in stream verbs, reserves C++ tables before JS mutation with rollback in `add_stream`, uses unsigned `>>> 2` pointers in `stream_push`, tracks/converges `suspend()`/`resume()` promises, releases device slots in `finally` on `close()` throw, drops `play_wave` when `context.state !== "running"`, and reuses `pump_stream` scratch buffers.
+
 ### 2026-12-20 — Harden untrusted input parsers, texture admission, and JSON/save safety (H05)
 
 **Stricter validation and safer writes across parsers, render texture upload, and save paths.**

@@ -82,6 +82,20 @@ namespace labrador
 		void release_sound_bank(SoundBankHandle sound_bank);
 
 		// Streamed Ogg Vorbis music tracks, managed by name like sound banks.
+		//
+		// resolve_music throws std::out_of_range naming the track if absent.
+		// music() is const and non-mutating: it throws std::out_of_range if
+		// absent or released, and the returned pointer is borrowed until this
+		// table is destroyed or add_music replaces/empties that name's slot.
+		// Keep a handle rather than a raw pointer across replacement/release.
+		//
+		// add_music takes ownership (a null pointer empties the slot).
+		// Replacing or releasing a track destroys its previous MusicStream,
+		// whose destructor stops playback and closes the underlying
+		// AudioDevice stream handle and decoder file. If adding a new name
+		// throws, that name remains absent and previously registered tracks
+		// and handles are unchanged. release_music throws std::out_of_range
+		// for an unresolved handle.
 		MusicHandle resolve_music(const std::string& music_name) const;
 		MusicStream* music(MusicHandle music) const;
 		MusicStream* music(const std::string& music_name) const;

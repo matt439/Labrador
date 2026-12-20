@@ -20,8 +20,17 @@ namespace labrador
 	class MusicStream
 	{
 	public:
+		// `device` is borrowed and must outlive this MusicStream (and any
+		// AudioResources table holding it). Throws std::invalid_argument if
+		// `device` is null and std::out_of_range if `stream` is invalid.
 		MusicStream(const AudioDevice* device,
 			AudioDevice::StreamHandle stream);
+		~MusicStream() noexcept;
+
+		MusicStream(const MusicStream&) = delete;
+		MusicStream& operator=(const MusicStream&) = delete;
+		MusicStream(MusicStream&&) = delete;
+		MusicStream& operator=(MusicStream&&) = delete;
 
 		// A no-op stream substituted for an optional manifest "music" entry
 		// whose .ogg file was unavailable. Every call validates levels and
@@ -46,6 +55,8 @@ namespace labrador
 
 	private:
 		friend class AudioResources;
+		struct SilentTag {};
+		explicit MusicStream(SilentTag) noexcept;
 
 		float effective_volume() const;
 		void check_group(SoundGroupHandle group) const;
