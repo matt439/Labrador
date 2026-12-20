@@ -10,14 +10,16 @@
 #include <optional>
 #include <vector>
 
-// The null backend's submitted sprites, for headless tests and benchmarks.
+// The null backend's submitted draw and post-pass records, for headless tests
+// and benchmarks.
 //
 // Tests and benchmarks built with null render may include this header.
 // cmake/check_engine_includes.cmake scans engine/ and forbids includes from
 // outside engine/render/null/; this recording interface grants no exception
 // to engine code. Its fields use the render seam's handles and geometry.
 //
-// A recording exposes sprite order, textures, filtering, viewports and corners.
+// A recording exposes sprite and triangle order, textures, filtering,
+// viewports, clip rects, corners, and post passes.
 // It produces no pixels and cannot establish rasterization or visual agreement
 // with another backend. Renderer::read_back_buffer throws std::logic_error,
 // and tests/render/CMakeLists.txt omits RenderPixelTests for null render.
@@ -62,6 +64,11 @@ namespace labrador
 		std::array<SpriteVertex, 3> vertices = {};
 	};
 
+	// Every untextured triangle drawn since the last begin_frame, in view
+	// order and then in call order. Filled by submit() and cleared by
+	// begin_frame(); end_frame() leaves the recording intact. The renderer
+	// owns the vector; copy entries needed beyond its lifetime or the next
+	// frame.
 	const std::vector<RecordedTriangle>& recorded_triangles(
 		const Renderer& renderer);
 

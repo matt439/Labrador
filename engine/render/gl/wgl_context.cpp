@@ -1,6 +1,7 @@
 // The WGL context: an OpenGL 3.3 core context on a Win32 window, and the
 // loader that makes its entry points callable. web_context.cpp is the other
-// context, and engine/CMakeLists.txt compiles exactly one of the two.
+// context (alongside sdl_context.cpp), and engine/CMakeLists.txt compiles
+// exactly one of the three.
 
 #include "engine/render/gl/backend.h"
 

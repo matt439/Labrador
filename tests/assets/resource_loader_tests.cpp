@@ -123,7 +123,7 @@ TEST_CASE("a missing optional container reports its real reason through the diag
 	CHECK(capture.messages().starts_with("no audio: Failed to open wave bank:"));
 	CHECK(capture.messages().find(bank.name + ".xwb") != std::string_view::npos);
 	CHECK(capture.messages().ends_with(". The manifest marks this bank optional, "
-		"so it plays nothing. See the repository's README, 'Audio'.\n"));
+		"so it plays nothing. See samples/audio/README.md.\n"));
 
 	// Required content still throws, and neither the callback nor the silent
 	// substitute receives that fatal load failure.

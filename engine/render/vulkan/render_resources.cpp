@@ -89,23 +89,20 @@ namespace labrador
 
 	// --- RenderResources -----------------------------------------------------
 	//
-	// The same short list the other four backends keep, for the same reason:
+	// The same short list every backend keeps, for the same reason:
 	// each of these either touches the texture table or needs Impl complete to
 	// make or destroy one. Everything else the class declares is compiled once,
 	// in engine/render/render_resources.cpp.
 	//
-	// NO descriptor_slot HERE, WHICH IS THE INTERESTING DIFFERENCE FROM THE
-	// D3D12 FILE RATHER THAN THE ONLY ONE. That backend keeps a fixed-size
-	// shader-visible heap and has to hand a re-loaded name back the slot it
-	// already held, or a client re-walking its manifest runs the heap out. Here
-	// a descriptor set is allocated per run out of a pool the frame resets
-	// (renderer.cpp, submit), so a texture holds no descriptor at all and
-	// re-loading one costs exactly the image it makes and the image it
-	// destroys.
+	// NO descriptor_slot HERE: a descriptor set is allocated per run out of a
+	// pool the frame resets (renderer.cpp, submit), so a texture holds no
+	// descriptor at all and re-loading one costs exactly the image it makes
+	// and the image it destroys.
 	//
 	// The other differences are this API not owning anything: a
-	// ~VulkanTexture that frees three handles against a device it holds a
-	// reference to, and a size() the quad arithmetic asks for.
+	// ~VulkanTexture that frees four handles (framebuffer_, view_, image_,
+	// memory_) against a device it holds a reference to, and a size() the
+	// quad arithmetic asks for.
 
 	RenderResources::RenderResources() : impl_(std::make_unique<Impl>())
 	{

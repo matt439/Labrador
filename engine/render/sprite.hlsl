@@ -1,40 +1,39 @@
-// The only shader this engine has, and it is not a backend's.
+// The sprite shader, shared across the HLSL-compiling backends.
 //
-// IT LIVES IN engine/render/ RATHER THAN IN ANY BACKEND'S FOLDER, because three
-// backends compile HLSL and the source they compile is character for character
-// the same: the transform is a float4 at b0 whichever way a backend binds it,
-// the texture is t0, the sampler is s0, and every decision that shows on screen
-// was settled on the CPU before any of them saw a vertex. A copy of this file
-// under d3d11/, d3d12/ or vulkan/ would be a generated artifact by another name
-// - a file that can disagree with its source and have nothing notice, which is
-// the failure cmake/compile_shaders.cmake refuses to check bytecode in to avoid.
+// IT LIVES IN engine/render/ RATHER THAN IN ANY BACKEND'S FOLDER, alongside
+// post_frame.hlsli and materials/*.hlsl, because both HLSL-compiling backends
+// (d3d11 and vulkan) compile this exact source: the transform is a float4 at
+// b0 whichever way a backend binds it, the texture is t0, the sampler is s0,
+// and every decision that shows on screen was settled on the CPU before either
+// saw a vertex. A copy of this file under d3d11/ or vulkan/ would be a
+// generated artifact by another name - a file that can disagree with its
+// source and have nothing notice, which is the failure
+// cmake/compile_shaders.cmake refuses to check bytecode in to avoid.
 //
-// THE THIRD READER USES A DIFFERENT COMPILER AND INTERMEDIATE. The Vulkan backend
-// compiles this file with the Vulkan SDK's dxc into SPIR-V, where the two
-// Direct3D ones use fxc and get DXBC, from the same source. What it needs is
-// three register shifts on the command line, because HLSL has a register
-// space per resource kind and Vulkan has one binding number per descriptor
-// set - so b0, t0 and s0 would all arrive at the same slot.
-// cmake/compile_shaders.cmake makes that shift and says why it belongs to the
-// build rather than to this file, which is the same argument as the profile
-// below, one level further out.
+// VULKAN USES A DIFFERENT COMPILER AND INTERMEDIATE. The Vulkan backend
+// compiles this file with the Vulkan SDK's dxc into SPIR-V, where D3D11 uses
+// fxc and gets DXBC, from the same source. What it needs is three register
+// shifts on the command line, because HLSL has a register space per resource
+// kind and Vulkan has one binding number per descriptor set - so b0, t0 and s0
+// would all arrive at the same slot. cmake/compile_shaders.cmake makes that
+// shift and says why it belongs to the build rather than to this file, which
+// is the same argument as the profile below, one level further out.
 //
 // WHAT A BACKEND DOES OWN IS THE PROFILE AND THE BINDING, and they are written
 // down in two different places. The profile is in engine/CMakeLists.txt where
 // the backend is chosen - D3D11 asks for vs_4_0_level_9_1 and ps_4_0_level_9_1,
-// D3D12 for 5_1, Vulkan for 6_0 - along with the header each one's bytes land
-// in. The binding is in each backend's renderer.cpp, because it is a call and
-// not a build setting: D3D11 gives the vertex shader its b0 through a constant
-// buffer, D3D12 gives it the same b0 as four root constants, and Vulkan as a
-// uniform buffer in a descriptor set. One difference reaches this file and it
-// is worth knowing before that sentence is read as none: the declaration
-// order of VertexIn's three members is an ABI term on the Vulkan backend,
-// because dxc assigns SPIR-V locations in declaration order and a Vulkan
-// pipeline binds attributes by number rather than by semantic. It is
-// stated again where those members are, which is where somebody would reorder
-// them. The OpenGL backend is not a counter-example either way: GLSL is a
-// different language, not a different profile, and render/gl/sprite_shader.h
-// says what that costs.
+// Vulkan for 6_0 - along with the header each one's bytes land in. The binding
+// is in each backend's renderer.cpp (or vulkan/pipelines.cpp), because it is a
+// call and not a build setting: D3D11 gives the vertex shader its b0 through a
+// constant buffer, and Vulkan through a uniform buffer in a descriptor set. One
+// difference reaches this file and it is worth knowing before that sentence is
+// read as none: the declaration order of VertexIn's three members is an ABI
+// term on the Vulkan backend, because dxc assigns SPIR-V locations in
+// declaration order and a Vulkan pipeline binds attributes by number rather
+// than by semantic. It is stated again where those members are, which is where
+// somebody would reorder them. The OpenGL backend is not a counter-example
+// either way: GLSL is a different language, not a different profile, and
+// render/gl/sprite_shader.h says what that costs.
 //
 // IT DOES ALMOST NOTHING, AND THAT IS THE DESIGN. Every term of the pixel
 // contract is settled on the CPU in engine/render/sprite_geometry.cpp, which
@@ -44,20 +43,18 @@
 // backend's shader is a transliteration of this file rather than a
 // reimplementation of anything.
 //
-// COMPILED AT BUILD TIME: 4_0_level_9_1 for D3D11, 5_1 for D3D12 and 6_0
-// for Vulkan's dxc. These are selected compiler targets, not API minimums;
-// docs/review/d3d12/STATUS.md records the measured profile-acceptance scope.
-// There are no loops, branches or integer arithmetic in this source, so the
-// equations need no change between profiles. The shared golden images check
-// rendered output, with the per-channel allowance in tests/render/golden_image.cpp.
-// They do not prove identical compiler arithmetic or lower-profile rendering.
+// COMPILED AT BUILD TIME: 4_0_level_9_1 for D3D11 and 6_0 for Vulkan's dxc.
+// These are selected compiler targets, not API minimums. There are no loops,
+// branches or integer arithmetic in this source, so the equations need no
+// change between profiles. The shared golden images check rendered output,
+// with the per-channel allowance in tests/render/golden_image.cpp. They do
+// not prove identical compiler arithmetic or lower-profile rendering.
 //
 // THE PROFILE IS NOT THE FEATURE-LEVEL FLOOR. The D3D11 backend's
 // DeviceResources requests no level below D3D_FEATURE_LEVEL_10_0
 // (engine/render/d3d11/device_resources.cpp), so the engine does not run on a
 // 9.1 machine. The floor is 10.0 and the shader profile is below it, which is
-// the safe direction for the two to differ. The D3D12 backend's floor is 11_0,
-// because that API has no level below it.
+// the safe direction for the two to differ.
 
 // Pixels to clip space, as two multiply-adds rather than a 4x4 matrix.
 //
@@ -82,15 +79,15 @@ cbuffer ViewportTransform : register(b0)
 Texture2D<float4> sprite_texture : register(t0);
 SamplerState sprite_sampler : register(s0);
 
-// AND THE ORDER OF THESE THREE IS AN ABI TERM ON ONE OF THE FIVE BACKENDS,
+// AND THE ORDER OF THESE THREE IS AN ABI TERM ON ONE OF THE FOUR BACKENDS,
 // which is the one place a backend difference does reach this file. dxc assigns
 // SPIR-V input locations in declaration order and there is no semantic in the
 // Vulkan pipeline's attribute descriptions to bind by, so
-// engine/render/vulkan/renderer.cpp gives location 0 the offsetof(position), 1
+// engine/render/vulkan/pipelines.cpp gives location 0 the offsetof(position), 1
 // the colour and 2 the texcoord and would go on doing so if these three were
-// reordered. The two Direct3D backends bind by semantic name and would not
-// notice, and the GL one does not read this file at all. Reordering these
-// members means changing that array too.
+// reordered. D3D11 binds by semantic name and would not notice, and the GL
+// backend does not read this file at all. Reordering these members means
+// changing that array too.
 struct VertexIn
 {
 	float2 position : POSITION;

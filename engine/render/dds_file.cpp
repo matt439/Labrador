@@ -245,9 +245,8 @@ namespace labrador
 		//
 		// HERE RATHER THAN IN A BACKEND, because every backend inherits this
 		// list and the count is a fact about the file rather than about an API.
-		// A backend with a limit of its own still states it - D3D12's is 15 and
-		// its texture factory says so - but it is stating a second wall, not
-		// the first.
+		// A backend with a limit of its own still states it as a second wall,
+		// not the first.
 		const uint32_t possible = full_chain_length(width, height);
 		if (levels > possible)
 		{

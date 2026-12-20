@@ -24,12 +24,15 @@
 // a non-looping voice does not finish by itself, and stop_voice(false) does not
 // stop its tail. A looping voice's non-immediate stop clears its loop flag;
 // an immediate stop changes the state to stopped. This models explicit state
-// transitions without the asynchronous buffer completion XAudio2 reports.
+// transitions without the asynchronous buffer completion SDL3 and Web Audio
+// report.
 //
 // open_wave_bank stores the supplied wave names without opening a container.
 // Its missing-container failures cannot be exercised through this backend.
-// WAV assets read and validate their file above the seam on every backend,
-// so their optional-file fallback is observable under null too.
+// WAV assets and Ogg Vorbis music streams (open_music_stream) read and
+// validate their files on every backend, so their missing/corrupt file
+// failures and optional-file fallback are observable under null too. Music
+// streams do not advance or report natural EOF under null.
 // File-backed loop regions stay in the unread container. play_voice records
 // the loop it was asked for; recorded_memory_bank additionally exposes owned
 // PCM samples and frame-based regions for the in-memory route. Neither record
@@ -39,8 +42,9 @@
 namespace labrador
 {
 	// Which of the seam's verbs was called. One enumerator per method that
-	// changes something; wave_index, voice_state and is_voice_looping are
-	// questions and are not recorded, because their answers are the assertion.
+	// changes something; wave_index, voice_state, is_voice_looping,
+	// stream_state and is_stream_looping are questions and are not recorded,
+	// because their answers are the assertion.
 	enum class SoundCall
 	{
 		play_wave,
@@ -60,10 +64,13 @@ namespace labrador
 
 	// One call, exactly as the seam received it.
 	//
-	// Every call fills bank and wave; voice calls also fill voice. play_wave
-	// and play_voice fill the three levels, and play_voice also fills loop.
-	// Level setters fill the level they set, and stop_voice fills immediate.
-	// Fields unused by the call retain the defaults below.
+	// Wave and voice calls fill bank and wave; voice calls also fill voice.
+	// play_wave and play_voice fill the three levels, and play_voice also
+	// fills loop. Voice level setters fill the level they set, and
+	// stop_voice fills immediate. Stream calls fill stream (leaving bank and
+	// wave at their defaults); play_stream fills loop and volume, and
+	// set_stream_volume fills volume. Fields unused by the call retain the
+	// defaults below.
 	struct RecordedSound
 	{
 		SoundCall call = SoundCall::play_wave;

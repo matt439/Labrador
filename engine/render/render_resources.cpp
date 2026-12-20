@@ -16,7 +16,8 @@ namespace labrador
 	//
 	// WHAT IS WRITTEN ONCE PER BACKEND, and it is the honest remainder rather
 	// than an oversight: the constructor, the destructor, the moves,
-	// resolve_texture, texture_size and release_device_resources. Each either
+	// resolve_texture, release_texture, texture_size, is_render_target and
+	// release_device_resources. Each either
 	// touches the texture table or needs Impl complete in order to make or
 	// destroy one, which is the rule this class states.
 

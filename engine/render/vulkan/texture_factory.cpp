@@ -44,8 +44,8 @@ namespace labrador
 		//
 		// b4g4r4a4_unorm is a BIT ORDER, and this is the second backend to
 		// refuse it: gl/texture_factory.cpp throws on it unconditionally, and
-		// both Direct3D backends take it, one of them only if the device says
-		// it can. DXGI_FORMAT_B4G4R4A4_UNORM puts blue in the low nibble,
+		// D3D11 takes it only if the device says it can.
+		// DXGI_FORMAT_B4G4R4A4_UNORM puts blue in the low nibble,
 		// which is Vulkan's VK_FORMAT_A4R4G4B4_UNORM_PACK16 read the other way
 		// up - a format that arrived in 1.3, is optional there, and is not what
 		// VK_FORMAT_B4G4R4A4_UNORM_PACK16 means. texture_format.h has the
@@ -97,10 +97,10 @@ namespace labrador
 		}
 	}
 
-	// The whole of this backend's share of loading content. As on D3D12, this
-	// API has no initial-data parameter, and nothing here owns anything - the
-	// image, its memory and the staging buffer are three handles this file
-	// has to put back on every path that can throw.
+	// The whole of this backend's share of loading content. This API has no
+	// initial-data parameter, and nothing here owns anything - the image, its
+	// memory and the staging buffer are three handles this file has to put
+	// back on every path that can throw.
 	//
 	// WHAT A TEXTURE COSTS HERE. An image in device-local memory, an allocation
 	// to bind to it because this API never pairs the two, a staging buffer in
@@ -108,16 +108,16 @@ namespace labrador
 	// buffer, two barriers that say when the copy may start and when it has
 	// finished, and a wait - because the staging buffer is a local and the GPU
 	// has to be done reading it before it goes. D3D11 takes an array of
-	// D3D11_SUBRESOURCE_DATA and is done; GL takes the bytes; this and D3D12
-	// do the work themselves.
+	// D3D11_SUBRESOURCE_DATA and is done; GL takes the bytes; Vulkan does the
+	// staging copy and barriers explicitly.
 	//
 	// A FULL STALL PER TEXTURE, AND THAT IS THE RIGHT ANSWER HERE RATHER THAN A
-	// SHORTCUT. Loading is a synchronous, blocking path on all five
-	// (resource_factory.h says why it reads its file that way); only this one
-	// and the D3D12 one wait on a GPU inside it. It runs at load and never on
-	// the frame path, and the alternative - keeping every staging buffer alive
-	// until some later timeline value - is a pool and a lifetime rule for a
-	// path that reads files off a disk.
+	// SHORTCUT. Loading is a synchronous, blocking path on every backend
+	// (resource_factory.h says why it reads its file that way); Vulkan waits
+	// on the GPU inside it. It runs at load and never on the frame path, and
+	// the alternative - keeping every staging buffer alive until some later
+	// timeline value - is a pool and a lifetime rule for a path that reads
+	// files off a disk.
 	void add_texture_asset(const Renderer& renderer,
 		RenderResources& resources,
 		const std::string& name,
@@ -161,8 +161,8 @@ namespace labrador
 		description.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 		description.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 
-		// ASKED BEFORE IT IS MADE, WHICH IS THE ONE THING THIS API OFFERS THAT
-		// THE OTHER FOUR DO NOT. vkGetPhysicalDeviceImageFormatProperties
+		// ASKED BEFORE IT IS MADE, WHICH IS SOMETHING THE OTHER BACKENDS DO
+		// NOT OFFER. vkGetPhysicalDeviceImageFormatProperties
 		// answers "would this image be legal" without creating anything, so a
 		// format or a size the device will not take is a sentence naming both
 		// rather than a creation failure carrying a number.
@@ -241,9 +241,7 @@ namespace labrador
 			// The staging copy, which is the engine's own bytes unchanged.
 			// TextureData packs every level contiguously and says what each
 			// one's offset is, so this is one memcpy and a copy region per
-			// level rather than a row walk - which is where this backend is
-			// cheaper than the D3D12 one, whose runtime pads every row to 256
-			// bytes and has to be asked to what.
+			// level rather than a row walk with padding.
 			staging.emplace(device_resources.shared_device(),
 				static_cast<VkDeviceSize>(texture.pixels.size()),
 				VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
@@ -391,9 +389,8 @@ namespace labrador
 		// ADDED LAST, so the table only ever holds a texture that exists. A
 		// name that already has one is replaced and the old one destroyed by
 		// Registry::add - which on this backend costs exactly the image it
-		// frees, there being no descriptor slot to give back
-		// (render_resources.cpp says why that absence is the interesting
-		// difference from the D3D12 file).
+		// frees, there being no persistent descriptor slot to give back
+		// (render_resources.cpp explains why).
 		resources.impl()->add_texture(name, std::move(owned_texture));
 		resources.forget_render_target_named(name);
 	}

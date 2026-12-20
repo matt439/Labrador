@@ -20,13 +20,13 @@
 
 // The parts of OpenGL this engine uses, and no more.
 //
-// TWO CONTEXTS SHARE THIS FILE, and it is the one place they differ in
-// vocabulary rather than in how a context is made. On Windows the list below
-// is a loader; in a browser it is nothing, because Emscripten links every
-// GLES 3.0 entry point directly and <GLES3/gl3.h> declares them. The code that
-// calls them is the same code either way (this header's #if blocks,
-// wgl_context.cpp and web_context.cpp are the only places that know which one
-// they are in).
+// THREE CONTEXTS SHARE THIS FILE (WGL, SDL3 desktop GL and WebGL2), and it is
+// the one place they differ in vocabulary rather than in how a context is
+// made. On desktop the list below is a loader; in a browser it is nothing,
+// because Emscripten links every GLES 3.0 entry point directly and
+// <GLES3/gl3.h> declares them. The code that calls them is the same code
+// either way (this header's #if blocks, wgl_context.cpp, sdl_context.cpp and
+// web_context.cpp are the only places that know which one they are in).
 //
 // WHY THERE IS A LOADER AT ALL. Windows ships opengl32.dll at version 1.1 and
 // nothing later: every entry point added after 1993 has to be fetched from the
@@ -181,7 +181,7 @@ namespace labrador
 #endif
 
 	// Whether the current context advertises `extension`, by its registry name
-	// - "GL_EXT_texture_compression_s3tc" and so on. WGL only: a
+	// - "GL_EXT_texture_compression_s3tc" and so on. Desktop GL only: a
 	// browser answers whether an extension is there by enabling it
 	// (web_context.cpp), which a desktop context has no call for.
 	//

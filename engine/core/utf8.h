@@ -17,7 +17,10 @@ namespace labrador
 
 	// Decodes one UTF-8 code point starting at `utf8[index]` and advances
 	// `index` past the consumed sequence (at least one byte when
-	// `index < utf8.size()`). Ill-formed sequences yield U+FFFD following the
-	// maximal-subpart boundaries shared with render/text_encoding.h's widen().
+	// `index < utf8.size()`; returns U+FFFD without advancing when
+	// `index >= utf8.size()`). Ill-formed sequences yield U+FFFD following the
+	// MultiByteToWideChar-compatible boundary rule shared with
+	// render/text_encoding.h's widen() (a rejected second continuation byte is
+	// consumed with its lead byte as one replacement character).
 	char32_t next_utf8_code_point(std::string_view utf8, std::size_t& index);
 }

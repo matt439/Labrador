@@ -7,12 +7,12 @@ namespace labrador
 	// The pixel layouts this engine's content actually arrives in, named in the
 	// engine's own vocabulary rather than in any one API's.
 	//
-	// WHY THIS EXISTS AT ALL. A .dds and a .spritefont carry a texture and say
-	// what format it is in, and both say it as a DXGI number - a .dds because
-	// that is the file format, a .spritefont because MakeSpriteFont wrote one
-	// down. A DXGI number is a thing the engine may not repeat outside
-	// engine/render/<backend>/. This enum is the translation. A .png states no
-	// DXGI number; its reader decodes every PNG to r8g8b8a8_unorm. The .dds,
+	// WHY THIS EXISTS AT ALL. A .dds describes its format with FourCC codes
+	// and bitmasks (DX10 headers are refused by dds_file.cpp), and a
+	// .spritefont writes a DXGI format number. A DXGI number is a thing the
+	// engine may not repeat outside engine/render/<backend>/. This enum is the
+	// translation. A .png states no DXGI number; its reader decodes every PNG
+	// to r8g8b8a8_unorm. The .dds,
 	// .spritefont and .png readers and the block decoder (block_decode.h)
 	// produce one, and the backends consume one - every backend with a device
 	// consumes it, by a different route and with a different answer about

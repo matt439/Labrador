@@ -196,6 +196,9 @@ namespace labrador
 				: candidate->bounds());
 		}
 
+		// Exclude `from` by pointer before delegating with skip_equal_box =
+		// false (distinct widgets sharing `from.bounds()` are already
+		// non-navigable under the edge-gap rule).
 		const int index = find_nearest_index(origin, direction, boxes, wrap, false);
 		return index < 0 ? nullptr : candidates[static_cast<size_t>(index)];
 	}

@@ -31,16 +31,14 @@ namespace labrador
 			throw std::runtime_error(message);
 		}
 
-		// THE FLOOR, AND IT IS THE HIGHEST OF THE FIVE.
+		// THE FLOOR, AND IT IS THE HIGHEST OF THE FOUR BACKENDS.
 		//
 		// engine/render/d3d11/device_resources.cpp puts this engine's floor at
-		// feature level 10.0, the D3D12 one at 11_0 and Windows 10, and the GL
-		// one at 3.3 core - 2010 hardware. This is Vulkan 1.2, which is 2020,
-		// and the reason is one feature rather than a wish: a timeline
-		// semaphore. That is what makes this backend's synchronisation the same
-		// three rules D3D12's is, in the same shapes, instead of a lattice of
-		// binary semaphores and fences that says the same thing in more places
-		// (device_resources.h says so at length).
+		// feature level 10.0, and the GL one at 3.3 core - 2010 hardware. This
+		// is Vulkan 1.2 (2020), and the reason is one feature rather than a
+		// wish: a timeline semaphore. That keeps synchronisation to one counter
+		// and a value per frame slot instead of a lattice of binary semaphores
+		// and fences (device_resources.h explains).
 		//
 		// IT IS NOT WHERE THE PLATFORM ARGUMENT LIVES, AND IT IS THE ONE NUMBER
 		// THAT DECIDES WHICH PHONES THIS BACKEND CAN RUN ON. docs/port/
@@ -53,10 +51,10 @@ namespace labrador
 		// and says which version it found. That is a deliberate price rather
 		// than an oversight, and the alternative is spelt out so that whoever
 		// pays it knows what they are buying: binary semaphores and fences say
-		// the same thing as a timeline in three objects and two rules, and the
-		// whole of this file's synchronisation would stop being D3D12's
-		// transliterated. If the tier a port targets turns out to include those
-		// devices, that is the work - not a smaller edit here.
+		// the same thing as a timeline in three objects and two rules, at the
+		// cost of replacing the single-counter synchronisation here. If the
+		// tier a port targets turns out to include those devices, that is the
+		// work - not a smaller edit here.
 		const uint32_t min_api_version = VK_API_VERSION_1_2;
 
 		// How many descriptor sets one pool holds. A set is one run - one
@@ -270,9 +268,8 @@ namespace labrador
 #if !defined(NDEBUG)
 		// The validation layers' own words, forwarded without allocation.
 		//
-		// Direct3D's debug layer says what is wrong through a message queue
-		// the D3D12 file asks to break on; Vulkan's says it through a
-		// callback, and it checks strictly more - every barrier, every
+		// Vulkan reports validation diagnostics through a callback, and checks
+		// strictly more than Direct3D's debug layer - every barrier, every
 		// layout, every descriptor a draw names - because the API has no
 		// runtime to check them for you. A backend written against a silent
 		// validation layer is a backend nobody has checked.
@@ -483,9 +480,8 @@ namespace labrador
 				0), what);
 
 			// MAPPED ONCE AND NEVER UNMAPPED, for the host-visible ones. That is
-			// the documented way to write from the CPU in this API and it is what
-			// the D3D12 backend's upload-heap pages do; a map per frame would be a
-			// call per frame to say the same thing.
+			// the documented way to write from the CPU in this API; a map per
+			// frame would be a call per frame to say the same thing.
 			if ((memory & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0u)
 			{
 				void* mapped = nullptr;
@@ -620,8 +616,7 @@ namespace labrador
 
 		// Released rather than destroyed: anything still holding one of these -
 		// a texture whose owner has not got round to dropping it - keeps the
-		// old device alive until it does, which is exactly the guarantee COM
-		// gives the D3D12 backend for free.
+		// old device alive until it does.
 		this->owner_.reset();
 	}
 
@@ -714,10 +709,9 @@ namespace labrador
 		messenger.pfnUserCallback = report;
 
 		// The validation layers are an optional install (they ship with the
-		// Vulkan SDK), so this asks and carries on - the same shape the D3D12
-		// file's debug-layer probe has, and for the same reason: a machine
-		// without them is the normal case for a shipped build and is not a
-		// reason to refuse to run.
+		// Vulkan SDK), so this asks and carries on: a machine without them is
+		// the normal case for a shipped build and is not a reason to refuse
+		// to run.
 		const bool validation =
 			layer_available("VK_LAYER_KHRONOS_validation");
 		if (validation)
@@ -1288,9 +1282,9 @@ namespace labrador
 
 		// EXACTLY THE SIZE THE SHELL SAID, WHICH A SWAPCHAIN IMAGE CANNOT BE.
 		// renderer.h's back_buffer_size makes the size of the buffer a term of
-		// the seam and says both Direct3D backends answer the size they were
-		// told; this is how this backend answers the same, on an API whose
-		// surface reports minImageExtent == maxImageExtent == the window.
+		// the seam and says Direct3D 11 answers the size it was told; this is
+		// how this backend answers the same, on an API whose surface reports
+		// minImageExtent == maxImageExtent == the window.
 		//
 		// NOT SAMPLED: it is what present copies and read-back reads, and
 		// nothing draws it as a texture.
@@ -1612,15 +1606,11 @@ namespace labrador
 		// create_window_size_dependent_resources' comment describes: a device
 		// loss can land between the wait and this call, and this path runs
 		// inside a window procedure, where a throw closes the window.
-		// engine/render/d3d12/device_resources.cpp answers
-		// DXGI_ERROR_DEVICE_REMOVED out of ResizeBuffers as well as out of the
-		// wait, for the same reason.
 		//
-		// ONLY WHEN THERE WAS ONE TO REPLACE, for the reason the D3D12 file's
-		// `if (this->swap_chain_)` gives without stating it: the recovery
-		// re-enters this function with a fresh device and no previous
-		// swapchain, so a device that is dead in a way a rebuild cannot fix
-		// throws on the second attempt instead of recursing.
+		// ONLY WHEN THERE WAS ONE TO REPLACE: recovery re-enters this function
+		// with a fresh device and no previous swapchain, so a device that is
+		// dead in a way a rebuild cannot fix throws on the second attempt
+		// instead of recursing.
 		if (created == VK_ERROR_DEVICE_LOST && previous != VK_NULL_HANDLE)
 		{
 			return false;
@@ -1800,12 +1790,10 @@ namespace labrador
 		// Nothing may be released while the GPU is still reading it, and the
 		// colour target is the thing most likely to be.
 		//
-		// AND IT ANSWERS RATHER THAN THROWS, for the reason
-		// engine/render/d3d12/device_resources.cpp gives at the same place: the
-		// device-lost branch is a few lines below, this wait is the first thing
-		// to touch the device after a removal, and a throw here unwinds out of
-		// a window procedure, which the shell can only answer by closing the
-		// window.
+		// AND IT ANSWERS RATHER THAN THROWS: the device-lost branch is a few
+		// lines below, this wait is the first thing to touch the device after
+		// a removal, and a throw here unwinds out of a window procedure, which
+		// the shell can only answer by closing the window.
 		if (!this->try_wait_for_gpu())
 		{
 			this->handle_device_lost();
@@ -1951,9 +1939,7 @@ namespace labrador
 		// device loss - an out-of-memory answer, most plausibly - leaves
 		// timeline_value_ naming a value nothing will ever signal, and
 		// wait_for_gpu waits on it with UINT64_MAX. That is a hang where the
-		// throw below is a message. engine/render/d3d12/device_resources.cpp
-		// keeps the equivalent order: its waits target frame_fences_, written
-		// only after a successful Signal.
+		// throw below is a message.
 		const uint64_t signalled = this->timeline_value_ + 1;
 
 		// THE TIMELINE ALWAYS, THE BINARY ONE ONLY WHEN A PRESENT IS COMING.
@@ -2013,10 +1999,9 @@ namespace labrador
 		this->scene_.layout_submitted = this->scene_.layout;
 
 		// WHICH FRAME'S WORK THIS WAS, RECORDED FOR THE PASS THAT REUSES IT.
-		// Written after every submit rather than only at a present, for the
-		// reason engine/render/d3d12/device_resources.h gives on signal_frame:
-		// a client that draws, submits and never presents is not hypothetical,
-		// and under signal-at-present it would reset a command pool the GPU was
+		// Written after every submit rather than only at a present: a client
+		// that draws, submits and never presents is not hypothetical, and
+		// under signal-at-present it would reset a command pool the GPU was
 		// still reading.
 		frame.timeline_value = this->timeline_value_;
 		return true;
@@ -2103,11 +2088,9 @@ namespace labrador
 		// create_colour_target both set the members themselves, immediately
 		// after this returns.
 		//
-		// THE D3D12 BACKEND CANNOT HAVE THIS, AND THE DIFFERENCE IS ONE LINE OF
-		// ITS open_frame: it executes the clear immediately, so its
-		// back_buffer_state is true the moment it is written. This backend
-		// records the whole frame into one command buffer and submits once,
-		// which is cheaper and puts the burden here.
+		// RECORDING THE WHOLE FRAME INTO ONE COMMAND BUFFER means
+		// open_frame's clear is not executed until submit/present, so
+		// abandon_commands must restore submitted_layout_ explicitly.
 		//
 		// AND THE SCENE TARGET THE SAME, for the same reason: a frame's clear
 		// and its views' pass move it too, and missing it here is the hazard
@@ -2174,7 +2157,7 @@ namespace labrador
 			// THE NEWS THE SEAM HAS NO DOOR FOR, AND IT NEEDS NONE. A
 			// presentation engine can declare its images stale with no window
 			// message anywhere near it - docs/port/android.md calls this the
-			// term the fifth backend exists to stress - and what it invalidates
+			// term this backend exists to stress - and what it invalidates
 			// is the swapchain, which is not what the seam calls the back
 			// buffer. So it is answered here, in full, and
 			// Renderer::window_size_changed never hears about it.
@@ -2438,10 +2421,8 @@ namespace labrador
 		}
 
 		// GROWN, NOT WRAPPED, and doubled so that a frame that grows once does
-		// not grow again on the next sprite. The D3D12 backend reaches the same
-		// answer with pages and the GL one by letting its vertex store grow
-		// without a cap; what none of the three does is overwrite memory a
-		// draw call already recorded points at.
+		// not grow again on the next sprite. GL similarly lets its vertex
+		// store grow without overwriting memory a recorded draw points at.
 		//
 		// SAFE TO DESTROY THE OLD ONE HERE, which is the only reason this can
 		// be a resize rather than a pool: the caller is submit(), which is
@@ -2632,8 +2613,7 @@ namespace labrador
 		this->timeline_value_ = signalled;
 
 		// A FULL STALL PER UPLOAD, AND IT IS THE RIGHT ANSWER HERE RATHER THAN
-		// A SHORTCUT - the same sentence engine/render/d3d12/texture_factory.cpp
-		// writes about its own. The staging buffer above this call is a local
+		// A SHORTCUT. The staging buffer above this call is a local
 		// and the GPU has to be done reading it before it goes; the
 		// alternative is a pool and a lifetime rule for a path that reads files
 		// off a disk.

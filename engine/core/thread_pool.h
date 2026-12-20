@@ -14,16 +14,13 @@ namespace labrador
 	// hand the whole Win32 surface to every module that wants a worker -
 	// engine/scene/scene.cpp and engine/app/application.h are the two - out of
 	// core/, which is the one module everything else is allowed to lean on.
-	// core/registry.h makes the same refusal for COM.
 	//
-	// WHAT IS BEHIND THE POINTER ON WINDOWS IS THE WIN32 THREAD POOL -
-	// CreateThreadpoolWork, SubmitThreadpoolWork, a cleanup group - because it
-	// works and it is tested, and replacing it with std::thread would be
-	// rewriting a working primitive (T1). Everywhere else it is serial: each
-	// task runs inside add_task and the wait reports what happened, which
-	// keeps every promise below, because none of them is that two tasks
-	// overlap. That is the WebAssembly build, which has no threads
-	// (docs/port/web.md).
+	// WHAT IS BEHIND THE POINTER: on Windows, the Win32 thread pool
+	// (CreateThreadpoolWork, SubmitThreadpoolWork, a cleanup group); on Linux
+	// and macOS, a C++20 std::thread worker pool; on Emscripten (which has no
+	// threads, docs/port/web.md), a serial fallback that runs each task inside
+	// add_task and reports its outcome on wait. All three keep every promise
+	// below, because none promises that two tasks overlap.
 	//
 	// THE INDIRECTION IS NOT ON A HOT PATH. Scene::draw submits one task per
 	// slice of the view list per frame, and the slices are bounded by

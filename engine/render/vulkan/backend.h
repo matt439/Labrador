@@ -40,8 +40,8 @@
 // SwiftShader ICD Chrome carries, which is a software device and not a real
 // driver; tools/ci_gap_report.py covers the real-driver run.
 //
-// WHAT THIS BACKEND ANSWERS THAT NONE OF THE OTHER FOUR COULD. Every one of
-// them learns about a resize from the window and from nowhere else;
+// WHAT THIS BACKEND ANSWERS THAT THE OTHER BACKENDS DO NOT. Every other
+// backend learns about a resize from the window and from nowhere else;
 // renderer.h's window_size_changed is written entirely in terms of a caller
 // who already knows the size changed. Vulkan is the first API behind this seam where the
 // PRESENTATION ENGINE says so instead - VK_ERROR_OUT_OF_DATE_KHR comes back
@@ -81,11 +81,10 @@ namespace labrador
 	// AND A REFERENCE TO THE DEVICE, WHICH IS THE ONE FIELD NO OTHER BACKEND'S
 	// TEXTURE HAS. render_resources.h makes it a term of the seam that a
 	// RenderResources outlives the Renderer it was filled against, and closes
-	// by saying a texture needs nothing of the renderer because "an
-	// ID3D12Resource holds its own reference on the device". A VkImage holds
-	// none: it is a handle, and vkDestroyImage takes the device as an argument.
-	// So the reference COM gives that backend for free is a shared_ptr here,
-	// and device_resources.h carries the argument.
+	// closing note says a texture needs nothing of the renderer. A VkImage
+	// holds no reference to its device: it is a handle, and vkDestroyImage
+	// takes the device as an argument. So each texture holds a shared_ptr to
+	// the device wrapper below, and device_resources.h carries the argument.
 	//
 	// The size rides along because engine/render/sprite_geometry.h needs it
 	// every draw and this API will not answer for an image it has already made.
@@ -191,15 +190,11 @@ namespace labrador
 		// LEGISLATES AND NOT ONE THE COMMAND BUFFER CAN ANSWER FOR. A resize
 		// arriving before the first set_view_count still has a frame to
 		// restart, and command-buffer recording state is not the question:
-		// engine/render/d3d12/backend.h can say its command lists answer no,
-		// because its open_frame executes the frame list on the way out, but
 		// here open_frame leaves the buffer recording from the frame's first
-		// barrier onwards. It also stops recording mid-frame,
-		// every time read_back_buffer submits, which is the half that would
-		// actually get this wrong: a resize arriving in that window would find
-		// no frame to restart when there is one. So the frame is tracked rather
-		// than inferred, and this is the whole of the tracking - the same term
-		// as D3D12's, reached for a different reason.
+		// barrier onwards, and read_back_buffer stops recording mid-frame
+		// whenever it submits. A resize arriving in that window would find no
+		// frame to restart when there is one. So the frame is tracked rather
+		// than inferred, and this is the whole of the tracking.
 		bool frame_begun = false;
 
 		// The first overlay view's index this frame, or -1 before

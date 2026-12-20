@@ -20,7 +20,7 @@ namespace labrador
 		// Grows the shape by moving every part of its boundary `amount`
 		// outward, along that part's own normal.
 		//
-		// One contract for all four implementations, because a virtual with
+		// One contract for every implementation, because a virtual with
 		// three different meanings is worse than three differently named
 		// functions. A box's faces each move out by `amount`; a circle's
 		// radius grows by `amount`; a polygon's edges each move out by

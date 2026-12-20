@@ -43,7 +43,7 @@ namespace labrador
 	// policy for it in every client, which is the policy this function exists
 	// to stop existing.
 	//
-	// SCREEN CONVENTION, +y DOWN, which is what gamepad.h converts to at the
+	// SCREEN CONVENTION, +y DOWN, which is what gamepad.h exposes at the
 	// seam and what every rectangle, viewport and camera in this engine uses.
 	// So a stick pushed away from the player reports negative y and comes back
 	// as `up`. Nothing above this line has to remember that.

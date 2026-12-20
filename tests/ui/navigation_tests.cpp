@@ -177,8 +177,8 @@ TEST_CASE("the widget overload walks the same way and excludes itself by pointer
 {
 	StubWidget top(100.0f, 0.0f, 300.0f, 100.0f);
 	StubWidget middle(100.0f, 140.0f, 300.0f, 100.0f);
-	// Same box as `top`, deliberately: by-value self-exclusion would drop
-	// this one too, and only one of them is `top`.
+	// Same box as `top`: the widget overload excludes `top` by pointer, and
+	// under the edge-gap rule an identical box is non-navigable either way.
 	StubWidget twin(100.0f, 0.0f, 300.0f, 100.0f);
 
 	const std::vector<labrador::UiWidget*> widgets = { &top, &middle, &twin };

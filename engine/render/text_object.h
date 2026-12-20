@@ -12,12 +12,10 @@ namespace labrador
 {
 	// A string drawn in one font.
 	//
-	// Text is held wide, which the seam requires and renderer.h explains. The
-	// short of it: a glyph table is keyed by code unit, so a narrow entry point
-	// is a conversion, and a conversion on the draw path is either an
-	// allocation per string per view per frame or a buffer shared between
-	// workers. widen() in text_encoding.h is where narrow content comes across,
-	// once.
+	// TextObject stores text as std::wstring (use widen() in text_encoding.h
+	// once when converting narrow content); DrawList::draw_text and
+	// Font::for_each_glyph also accept zero-allocation UTF-8 std::string_view
+	// directly when no TextObject is used.
 	//
 	// The font name is resolved to a handle at construction. A handle rather than
 	// a cached font pointer, because the registry slot is what survives a device

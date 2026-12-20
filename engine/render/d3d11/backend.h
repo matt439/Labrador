@@ -130,8 +130,8 @@ namespace labrador
 	};
 
 	// One view's recording state: a deferred context, the buffers that feed it,
-	// and the three things set_viewport / set_camera / set_filter remember
-	// between draws.
+	// and the state set_viewport / set_camera / set_filter / set_clip_rect /
+	// set_view_target remember between draws.
 	//
 	// DrawList holds a pointer to one of these and nothing else, which is what
 	// makes a DrawList trivially copyable and free to pass.
@@ -206,7 +206,7 @@ namespace labrador
 		// this view's deferred context.
 		//
 		// A deferred context holds every command recorded into it until
-		// FinishCommandList takes them away, and binding is itself two recorded
+		// FinishCommandList takes them away, and binding itself records
 		// commands. So a context that is bound and never finished accumulates
 		// them for the life of the process.
 		//
@@ -253,12 +253,11 @@ namespace labrador
 		// Takes the command list off the context and throws it away.
 		//
 		// FOR A FRAME THAT WAS BEGUN AND NEVER SUBMITTED, which is the one
-		// state where this backend could differ from the other four about what a
-		// frame is. On three of those four - gl, null and vulkan - a view's
-		// recording is a std::vector that reset() empties; on the fourth it is
-		// a command list that d3d12 closes without executing; here it is a
-		// deferred context, which holds what has been recorded into it until
-		// something takes it away. Clearing `bound` without draining first
+		// state where this backend could differ from the others about what a
+		// frame is. On gl, null and vulkan a view's recording is a std::vector
+		// that reset() empties; here it is a deferred context, which holds
+		// what has been recorded into it until something takes it away.
+		// Clearing `bound` without draining first
 		// would leave an abandoned frame's already-flushed geometry to arrive
 		// prepended to the next frame's command list, over the top of the next
 		// frame's clear. Does nothing on a view that is not bound, so the
@@ -299,8 +298,7 @@ namespace labrador
 		// not been called yet. A resize arriving in that window still has a
 		// frame to restart, and asking the views whether there is one answers
 		// no - which would cost that frame its clear. See
-		// Renderer::window_size_changed; the D3D12 backend tracks the same
-		// term for the same reason and a worse consequence.
+		// Renderer::window_size_changed.
 		bool frame_begun = false;
 
 		// Whether submit() has already run for this frame. renderer.h makes a

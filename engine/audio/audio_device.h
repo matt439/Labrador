@@ -181,9 +181,11 @@ namespace labrador
 		bool is_voice_looping(VoiceHandle voice) const;
 
 		// Load-time. Opens an Ogg Vorbis file at UTF-8 `path` for incremental
-		// streaming. Throws std::out_of_range naming `path` if the file does
-		// not exist, and std::runtime_error naming `path` if it cannot be
-		// opened, decoded, or has unsupported channel count / sample rate.
+		// streaming. Throws std::invalid_argument if `path` contains an
+		// embedded NUL, std::out_of_range naming `path` if the file does not
+		// exist, std::bad_alloc on allocation failure, and std::runtime_error
+		// naming `path` if it cannot be opened, decoded, or has unsupported
+		// channel count / sample rate.
 		StreamHandle open_music_stream(const std::string& path);
 
 		// Stops playback, closes the underlying decoder/file handle, and
@@ -213,9 +215,10 @@ namespace labrador
 		// update() processes audio once a frame, after the states have updated.
 		// SDL3 retries an unavailable default output once a second while
 		// active, with an immediate attempt on the next update after resume().
-		// Recovery drops one-shots and stops persistent voices; their handles
-		// remain valid, and the game may play them again. Other reset failures
-		// propagate as exceptions. No output is recreated while suspended.
+		// Recovery drops one-shots and stops persistent voices and active
+		// music streams; their handles remain valid, and the game may play
+		// them again. Other reset failures propagate as exceptions. No output
+		// is recreated while suspended.
 		void update();
 
 		// The window was minimised, the system power-suspended or the page
@@ -226,8 +229,9 @@ namespace labrador
 		// A one-shot asked for while suspended is dropped on every backend,
 		// for the reason the gesture paragraph below gives: a sound effect
 		// that plays late plays wrong, and the game's updates go on while it
-		// is minimised. Persistent voices keep their states and calls; what
-		// is playing is heard again after resume(), from where it stopped.
+		// is minimised. Persistent voices and music streams keep their states
+		// and calls; what is playing is heard again after resume(), from where
+		// it stopped.
 		void suspend();
 		void resume();
 
@@ -236,9 +240,10 @@ namespace labrador
 		// or touch, and the Web Audio backend waits for that event itself, so
 		// nothing is asked of a caller. What a caller sees before then: a
 		// one-shot from play_wave is dropped, because a sound effect that plays
-		// late plays wrong; a voice asked to play answers playing and starts
-		// from where it was when sound is allowed, which is what music started
-		// at boot wants. Every other call behaves as it always does. A platform
+		// late plays wrong; a voice or music stream asked to play answers
+		// playing and starts from where it was when sound is allowed, which is
+		// what music started at boot wants. Every other call behaves as it
+		// always does. A platform
 		// with no audio output at all answers the same way for ever.
 		//
 		// A GAMEPAD BUTTON IS NOT THAT EVENT. The backend hears keys, mouse

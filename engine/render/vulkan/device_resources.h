@@ -22,13 +22,12 @@
 //
 // THE PART OF AN API THAT IS NOT ABOUT DRAWING, which is what
 // engine/render/SEAM.md#4 says a backend's fourth translation unit is for.
-// Both Direct3D folders have one of these, and the GL folder has one per
-// context (wgl_context.cpp or web_context.cpp, one per build); this is the
-// same kind of file, holding everything that exists before a frame does and
-// outlives every frame after it. It is written the way CONVENTIONS says -
-// snake_case, trailing underscore on privates, accessors named for the noun
-// - for the reason engine/render/d3d12/device_resources.h gives: nothing
-// here is vendored, so nothing here has somebody else's style to preserve.
+// D3D11 has one of these, and the GL folder has one per context
+// (wgl_context.cpp, sdl_context.cpp or web_context.cpp, one per build); this
+// is the same kind of file, holding everything that exists before a frame does
+// and outlives every frame after it. It is written the way CONVENTIONS says -
+// snake_case, trailing underscore on privates, accessors named for the noun -
+// because nothing here is vendored and nothing has another style to preserve.
 //
 // WHAT THIS BACKEND OWNS THAT NO OTHER ONE DOES, and it is one thing rather
 // than a list: THE IMAGE THE FRAME IS DRAWN INTO IS NOT A SWAPCHAIN IMAGE. On
@@ -50,12 +49,12 @@
 //    never presented (renderer.h, begin_frame); a swapchain image does not.
 //  - A Win32 surface reports minImageExtent == maxImageExtent == the window's
 //    client area, so a swapchain CANNOT be a size other than the window's.
-//    renderer.h's back_buffer_size says both Direct3D backends "answer the size
-//    they were told and let Present stretch", and that a drag-resize is exactly
-//    when the two disagree. A swapchain cannot be in that state.
+//    renderer.h's back_buffer_size says Direct3D 11 "answers the size it was
+//    told and lets Present stretch", and that a drag-resize is exactly when
+//    the two disagree. A swapchain cannot be in that state.
 //  - VK_ERROR_OUT_OF_DATE_KHR comes back from acquire and from present with no
 //    window message anywhere near it. docs/port/android.md calls this the term
-//    the fifth backend exists to stress.
+//    this backend exists to stress.
 //
 // SO THE COLOUR TARGET IS THE ENGINE'S AND THE SWAPCHAIN IS THE PRESENTATION
 // ENGINE'S, and the frame ends with a blit from the first into the second.
@@ -69,15 +68,14 @@
 // what tested it - and the cost is one full-screen blit per present, which for
 // an engine that draws textured quads is not what a frame spends its time on.
 //
-// THE SYNCHRONISATION IS THE D3D12 ONE, SPELT DIFFERENTLY, AND THAT IS WHY THE
-// FLOOR IS 1.2. A VkSemaphore of type TIMELINE is an ID3D12Fence: a monotonic
-// counter the queue signals and the CPU waits on a value of. So this file has
-// one counter, a value per frame in flight, and the same rule about who waits
-// for what and when that engine/render/d3d12/device_resources.h states at
-// length. Timeline semaphores are core in Vulkan 1.2 (2020); binary semaphores
-// and fences would express the same thing in three objects and two rules, and
-// the presentation engine still needs binary ones - which is why both kinds are
-// below.
+// TIMELINE SYNCHRONISATION, AND THAT IS WHY THE FLOOR IS 1.2. A VkSemaphore
+// of type TIMELINE is a monotonic counter the queue signals and the CPU waits
+// on a value of. So this file keeps one counter and a value per frame in
+// flight: a slot is reused only after waiting for the value signalled by its
+// previous submission. Timeline semaphores are core in Vulkan 1.2 (2020);
+// binary semaphores and fences would express the same thing in three objects
+// and two rules, and the presentation engine still needs binary ones - which
+// is why both kinds are below.
 
 namespace labrador
 {
@@ -109,19 +107,17 @@ namespace labrador
 	// reason this is a type rather than four members of DeviceResources.
 	//
 	// render_resources.h states as a term of the seam that a RenderResources
-	// outlives the Renderer it was filled against, and closes with "nothing
-	// here needs the renderer to still be alive: a texture releases itself, and
-	// an ID3D12Resource holds its own reference on the device." The first half
-	// is true here and the second is not: a VkImage is a handle with no
+	// outlives the Renderer it was filled against, and that nothing in it
+	// needs the renderer to still be alive. A VkImage is a handle with no
 	// reference in it, and vkDestroyImage takes the VkDevice as its first
 	// argument. A texture destroyed after the device would be a call into a
 	// device that has gone, which is the one shape of undefined behaviour this
 	// API gives no diagnostic for.
 	//
-	// So the reference D3D12 gets from COM is supplied here by hand: every
-	// VulkanTexture holds a shared_ptr to this, and the device and the instance
-	// outlive the last thing that names them. It costs one atomic per texture
-	// per load and nothing at all per draw.
+	// So the reference is supplied here by hand: every VulkanTexture holds a
+	// shared_ptr to this, and the device and the instance outlive the last
+	// thing that names them. It costs one atomic per texture per load and
+	// nothing at all per draw.
 	// Read-back also retains its creating generation until its local buffer
 	// is released, including when recovery replaces DeviceResources' owner.
 	class VulkanDevice
@@ -168,10 +164,10 @@ namespace labrador
 
 	// A buffer and the memory under it, which this API never pairs for you.
 	//
-	// Every other backend's buffer carries its own allocation - a
-	// D3D12_HEAP_TYPE is a field of the resource description, a GL buffer's
-	// store is glBufferData - and here they are two objects with two lifetimes.
-	// Pairing them in one struct is what stops the second from being forgotten.
+	// Every other backend's buffer carries its own allocation - a GL buffer's
+	// store is glBufferData, D3D11's is ID3D11Buffer - and here they are two
+	// objects with two lifetimes. Pairing them in one struct is what stops the
+	// second from being forgotten.
 	struct VulkanBuffer
 	{
 		VkBuffer buffer = VK_NULL_HANDLE;
@@ -180,8 +176,7 @@ namespace labrador
 
 		// Non-null only for the host-visible ones, which are mapped once at
 		// creation and never unmapped - the documented way to write from the
-		// CPU, and what replaces D3D11's Map(DISCARD) for the reason
-		// engine/render/d3d12/backend.h gives on VertexPage.
+		// CPU without a per-frame map/unmap pair.
 		void* mapped = nullptr;
 	};
 
@@ -242,17 +237,15 @@ namespace labrador
 	class DeviceResources
 	{
 	public:
-		// HOW MANY FRAMES THE CPU MAY RUN AHEAD. Two, for the reason
-		// engine/render/d3d12/device_resources.h gives: three is the answer for
-		// a title that wants the GPU never to starve, two is the answer for a
-		// 2D sprite engine sized for the low tier, where the per-frame cost of
-		// a third set is a command pool, a vertex buffer and a transform ring
-		// nobody asked for.
+		// HOW MANY FRAMES THE CPU MAY RUN AHEAD. Three keeps a heavy GPU fed;
+		// two is the right size for a 2D sprite engine targeting the low tier,
+		// where a third slot would add a command pool, vertex buffer and
+		// transform ring nobody asked for.
 		//
-		// IT IS NOT THE SWAPCHAIN IMAGE COUNT HERE, WHERE ON D3D12 IT IS THE
-		// SAME NUMBER. The presentation engine says how many images it has and
-		// this backend takes what it is given, because the frame is not drawn
-		// into one of them - see the top of this file.
+		// IT IS NOT THE SWAPCHAIN IMAGE COUNT HERE. The presentation engine
+		// says how many images it has and this backend takes what it is given,
+		// because the frame is not drawn into one of them - see the top of
+		// this file.
 		//
 		// The samples and LineSweeperFrameBench repeatedly wrap this ring.
 		// Native presentation_lifecycle_tests.cpp also presents several frames
@@ -279,9 +272,8 @@ namespace labrador
 			VkSemaphore acquired = VK_NULL_HANDLE;
 
 			// The vertices of every view of this frame, copied in at submit()
-			// and grown rather than wrapped - the same answer d3d12's vertex
-			// pages give, reached without pages because this backend builds the
-			// whole frame's buffer in one place (renderer.cpp, submit).
+			// and grown rather than wrapped, so recorded draws never overwrite
+			// memory in use.
 			VulkanBuffer vertices;
 
 			// One padded float4 per run, which is what the sprite shader reads
@@ -347,17 +339,13 @@ namespace labrador
 		// the transition back of a read-back.
 		//
 		// AND IT IS EXACTLY HOW ONE ENTRY POINT ADDS TO WHAT AN EARLIER ONE
-		// RECORDED, WHICH IS THIS BACKEND'S FRAME SHAPE. It is NOT D3D12's
-		// protocol - "every entry point executes before it returns, so there is
-		// never an open buffer between them" - and reading it as though it were
-		// is the mistake this paragraph exists to prevent.
-		// Here begin_frame and every submit return with recording_ still true,
-		// and execute() is called from present() and read_back_buffer alone:
-		// one buffer holds the whole frame and goes to the queue once. That is
-		// cheaper, and it is why abandon_commands has a layout to think about
-		// and why the barrier that opens a frame has to order itself against
-		// the previous frame's submit - the hazard class the validation layers
-		// found here, and which the D3D12 reading says cannot exist.
+		// RECORDED, WHICH IS THIS BACKEND'S FRAME SHAPE. Here begin_frame and
+		// every submit return with recording_ still true, and execute() is
+		// called from present() and read_back_buffer alone: one buffer holds
+		// the whole frame and goes to the queue once. That is cheaper, and it
+		// is why abandon_commands has a layout to think about and why the
+		// barrier that opens a frame has to order itself against the previous
+		// frame's submit.
 		VkCommandBuffer commands();
 
 		// Ends and submits it, and moves the timeline on. Does nothing if
@@ -431,9 +419,8 @@ namespace labrador
 		// THE SAME WAIT, FOR THE PLACES WHERE THROWING DOES MORE DAMAGE THAN
 		// THE FAILURE IT REPORTS - two destructors, which are implicitly
 		// noexcept, and the resize path, which is reached from a window
-		// procedure with nowhere above it to catch. Answers false instead.
-		// engine/render/d3d12/device_resources.h carries the whole argument;
-		// T6 is "not a licence for throwing on the way out".
+		// procedure with nowhere above it to catch. Answers false instead;
+		// T6 is not a licence for throwing on the way out.
 		bool try_wait_for_gpu() noexcept;
 
 		// --- What the renderer needs to know ----------------------------------
@@ -490,10 +477,9 @@ namespace labrador
 
 		Vector2I output_size() const { return this->output_size_; }
 
-		// WHAT LAYOUT THE COLOUR TARGET IS IN, TRACKED RATHER THAN ASSUMED, and
-		// it is the same member D3D12 keeps for the same reason: the one
-		// resource whose state depends on what the client did rather than on
-		// where in the frame we are. A frame that is read back leaves it having
+		// WHAT LAYOUT THE COLOUR TARGET IS IN, TRACKED RATHER THAN ASSUMED:
+		// it is the one resource whose state depends on what the client did
+		// rather than on where in the frame we are. A frame that is read back leaves it having
 		// been a transfer source, a frame that is presented leaves it having
 		// been one too, and a frame that is neither leaves it a colour
 		// attachment. A barrier from the wrong assumed layout is a validation
@@ -658,10 +644,9 @@ namespace labrador
 		TrackedImage scene_;
 		bool scene_wanted_ = false;
 
-		// B8G8R8A8_UNORM, which is what both Direct3D backends' back buffers
-		// are and what a Win32 surface always offers. Matching them costs
-		// nothing and keeps read_back_buffer's swizzle the same sentence in
-		// three files.
+		// B8G8R8A8_UNORM, which matches Direct3D 11's back buffer and what a
+		// Win32 surface always offers. Matching it costs nothing and keeps
+		// read_back_buffer's swizzle the same across both APIs.
 		VkFormat colour_format_ = VK_FORMAT_B8G8R8A8_UNORM;
 
 		VkRenderPass render_pass_ = VK_NULL_HANDLE;

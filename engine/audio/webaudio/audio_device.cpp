@@ -23,7 +23,7 @@
 // only file in this repository that names it.
 //
 // WHAT THIS FILE OWNS THAT THE SEAM DOES NOT. Five things, the first of them
-// the one xaudio2/ also lists and the rest the browser's:
+// shared with sdl3/ and the rest the browser's:
 //
 //  - THE CONTENT. The container route reads .xwb through the engine's reader
 //    (engine/audio/xwb_file.h); the memory route takes owned decoded samples.
@@ -33,20 +33,21 @@
 //    AudioBuffer refuses fails the load with a runtime_error naming it.
 //  - THE NODE GRAPH. A voice is an AudioBufferSourceNode through a GainNode
 //    and a StereoPannerNode, the three levels the seam hands over. Pitch is
-//    DirectXTK's: an octave either way at the ends of [-1,1], so the rate is
-//    two to the power of the pitch.
+//    an octave either way at the ends of [-1,1], so the rate is two to the
+//    power of the pitch.
 //  - PAUSE, WHICH WEB AUDIO DOES NOT HAVE. A source node plays once and is
 //    thrown away. A pause here records where the voice had got to, by the
 //    context's clock and the rate it was playing at, and a resume starts a new
 //    node from there; a pitch change while playing rebases that arithmetic so
-//    the position stays true. It is the one piece of bookkeeping XAudio2 does
-//    for its caller and this API does not.
+//    the position stays true. This backend tracks that offset explicitly
+//    because Web Audio does not expose a mutable playback cursor.
 //  - THE GESTURE. A browser lets a page make sound only after the person has
 //    pressed, clicked or touched something (the autoplay policy). This backend
 //    creates its AudioContext inside the first such event, or when its first
 //    bank opens if the page has had one already, and before then there is
-//    nothing to play through. A device that never opens a bank never makes a
-//    context, so a game with no sound costs the page none. audio_device.h
+//    nothing to play through. A device that opens neither a bank nor a music
+//    stream never makes a context, so a game with no sound costs the page
+//    none. audio_device.h
 //    states what the wait means for a caller, because it is a contract rather
 //    than a detail: a one-shot asked for before then is dropped, and a
 //    persistent voice asked to play starts when sound is allowed and answers
@@ -58,8 +59,9 @@
 //  - NO AUDIO AT ALL, which is a page without Web Audio and is also Node, where
 //    this configuration's tests run. The device then has no context and never
 //    will; banks are still read and checked, every handle and every state
-//    transition still behaves, and nothing sounds. It is the answer XAudio2
-//    gives on a machine with no audio endpoint, and the reason the tests under
+//    transition still behaves, and nothing sounds. It matches how SDL3
+//    behaves on a machine with no audio endpoint, and the reason the tests
+//    under
 //    Node exercise this file rather than skip it.
 //
 // THE LISTENER IS THE BACKEND'S, ON THE WINDOW, NOT THE ENGINE WINDOW'S,
@@ -74,16 +76,11 @@
 // around the canvas counts. They are registered while a device exists and
 // removed when it dies.
 //
-// WHAT IS NOT THE SAME AS XAUDIO2, said where it is decided. A voice told to
-// stop without `immediate` that is not looping plays out to the end of its
-// wave and then answers stopped. XAudio2, under DirectXTK, falls silent at
-// once and goes on answering playing until it is stopped immediately, because
-// the stop it asks for keeps the buffer queued; this backend gives the outcome
-// the seam's words describe instead. The null backend has no clock, so it
-// keeps answering playing as XAudio2 does (engine/audio/null/recording.h),
-// and only this backend reports the natural end. A non-looping voice that
-// reaches its end answers stopped from the next voice_state(), exactly as
-// DirectXTK's GetState does.
+// NATURAL COMPLETION AND NON-IMMEDIATE STOP. A voice told to stop without
+// `immediate` that is not looping plays out to the end of its wave and then
+// answers stopped. The null backend has no clock, so it keeps answering
+// playing (engine/audio/null/recording.h); both SDL3's software mixer and
+// this backend report the natural end from the next voice_state().
 
 // Runtime implemented in engine/audio/webaudio/audio_library.js and linked
 // via --js-library in engine/CMakeLists.txt.
@@ -127,16 +124,15 @@ namespace labrador
 {
 	namespace
 	{
-		// The one place this backend spells the container; xaudio2/ spells
-		// it the same way in its own copy.
+		// Shared bank-name validation rule (engine/audio/audio_device.h).
 		std::string container_path(const std::string& directory,
 			const std::string& name)
 		{
 			return directory + name + ".xwb";
 		}
 
-		// DirectXTK's mapping, so a pitch sounds the same on both backends:
-		// XAudio2SemitonesToFrequencyRatio(pitch * 12), which is 2^pitch.
+		// Pitch mapping shared across audio backends: 2^pitch (one octave per
+		// unit across [-1, 1]).
 		double playback_rate(float pitch)
 		{
 			return std::exp2(static_cast<double>(pitch));
@@ -305,8 +301,8 @@ namespace labrador
 			return this->tables.voice(handle);
 		}
 
-		// DirectXTK's auto-stop: a playing voice whose wave has run out
-		// answers stopped from the next question anybody asks about it.
+		// Auto-stop: a playing voice whose wave has run out answers stopped
+		// from the next question anybody asks about it.
 		detail::VoiceRecord& settled(VoiceHandle handle)
 		{
 			detail::VoiceRecord& state = this->voice(handle);
@@ -393,13 +389,14 @@ namespace labrador
 		detail::VoiceRecord& state = this->impl_->settled(voice);
 		const int device = this->impl_->device;
 
-		// The levels first, as xaudio2/ sets them before Play.
+		// Apply the levels before starting playback.
 		labrador_audio_voice_volume(device, voice.index(), volume);
 		labrador_audio_voice_rate(device, voice.index(), playback_rate(pitch));
 		labrador_audio_voice_pan(device, voice.index(), pan);
 
-		// DirectXTK's Play: a paused voice resumes where it was and keeps its
-		// loop, a playing one is left alone, and only a stopped one starts
+		// Audio seam play contract: a paused voice resumes where it was and
+		// keeps its loop, a playing one is left alone, and only a stopped one
+		// starts
 		// from the beginning with the loop it was asked for.
 		if (state.state == SoundState::paused)
 		{
@@ -418,8 +415,8 @@ namespace labrador
 	{
 		detail::VoiceRecord& state = this->impl_->settled(voice);
 
-		// DirectXTK's three branches in its order; the top of this file says
-		// where the third one parts from what XAudio2 does.
+		// Audio seam stop branches in order (see the natural-completion note
+		// at the top of this file).
 		if (immediate)
 		{
 			labrador_audio_voice_stop(this->impl_->device, voice.index());

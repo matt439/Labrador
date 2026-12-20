@@ -183,9 +183,10 @@ endif()
 # choice fails at link rather than at run time (T5). This is where that choice
 # is made, and it is the whole of what selecting a backend involves - three
 # translation units, at most one more for the part of the API that is not about
-# drawing (device_resources.cpp, or for gl/ one of its two context files, chosen
-# by platform below; docs/port/web.md, D1), and whatever that backend needs to
-# build its shader.
+# drawing (device_resources.cpp, or for gl/ one of its context files - WGL,
+# SDL3 or WebGL2 - chosen by platform and window backend below;
+# docs/port/web.md, D1), and whatever that backend needs to
+# build its shaders.
 #
 # Nothing outside engine/render/<backend>/ names any of the four folders, which
 # is what makes this a list of files rather than a set of #ifdefs.
@@ -235,8 +236,9 @@ if(LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
     )
     target_link_libraries(LabradorEngine PUBLIC d3d11 dxgi dxguid)
 
-    # Its two shaders, compiled to byte arrays this build writes and the
-    # backend includes (cmake/compile_shaders.cmake). The generated headers
+    # Its sprite and post shaders, compiled to byte arrays this build writes
+    # and the backend includes (cmake/compile_shaders.cmake). The generated
+    # headers
     # land under engine/render/d3d11/ in the build tree, so renderer.cpp
     # includes them from the repository root like everything else - and
     # check_engine_includes.cmake's rule about who may include a backend
@@ -283,11 +285,11 @@ elseif(LABRADOR_RENDER_BACKEND STREQUAL "gl")
         render/gl/texture_factory.cpp
     )
 
-    # ONE BACKEND, TWO CONTEXTS, AND A BUILD COMPILES ONE OF THEM
-    # (docs/port/web.md, D1): a 3.3 core context through WGL on Windows, and
-    # WebGL2 on the page's canvas in a browser. render/gl/backend.h says what
-    # each one answers. Chosen by the platform, like the window above, because
-    # neither can be built for the other's.
+    # ONE BACKEND, THREE CONTEXTS, AND A BUILD COMPILES ONE OF THEM
+    # (docs/port/web.md, D1): a 3.3 core context through WGL on Windows, an
+    # SDL3 desktop GL context when LABRADOR_WINDOW_BACKEND=sdl3, and WebGL2 on
+    # the page's canvas in a browser. render/gl/backend.h says what
+    # each one answers. Chosen by platform and window backend.
     if(EMSCRIPTEN)
         target_sources(LabradorEngine PRIVATE
             render/gl/web_context.cpp
@@ -420,8 +422,9 @@ endif()
 # the configurations a machine with no hardware at all can run end to end, and
 # audio was the half of that claim which was not true.
 #
-# ONE TRANSLATION UNIT PER BACKEND, which is the whole of what selecting one
-# involves - an audio API is a smaller surface than a graphics API, and
+# ONE FOLDER PER BACKEND, which is the whole of what selecting one
+# involves (sdl3 uses audio_device.cpp and mixer.cpp) - an audio API is a
+# smaller surface than a graphics API, and
 # engine/audio/audio_device.h is exactly as wide as what the thing does. The
 # null backend adds recording.h beside its own, exactly as engine/render/null/
 # does, so a test can read back what it was asked to play.
@@ -575,9 +578,10 @@ endif()
 
 # SDL3 IS PRIVATE. Linked PUBLIC, it would put <SDL3/SDL.h> on the command
 # line of every sample, every test and every downstream game. No public engine
-# header names an SDL_ type: the audio seam (engine/audio/audio_device.h) and
-# input seam (engine/input/gamepad_reader.h) keep it behind backend folders.
-# A browser build selects neither and has no SDL3 to find.
+# header names an SDL_ type: the audio seam (engine/audio/audio_device.h),
+# input seam (engine/input/gamepad_reader.h), and window seam
+# (engine/app/window.h, plus render/gl/sdl_context.cpp) keep it behind backend
+# folders. A browser build selects none of them and has no SDL3 to find.
 if(LABRADOR_AUDIO_BACKEND STREQUAL "sdl3" OR
     LABRADOR_INPUT_BACKEND STREQUAL "sdl3" OR
     LABRADOR_WINDOW_BACKEND STREQUAL "sdl3")

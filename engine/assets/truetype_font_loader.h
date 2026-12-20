@@ -23,12 +23,12 @@ namespace labrador
 	//   - "ranges" (optional array of [first, last] integer code point pairs;
 	//     replaces the default printable ASCII range [32, 126] when present)
 	//   - "characters" (optional UTF-8 string of extra code points to include)
-	//   - "padding" (optional integer >= 1; default 1)
+	//   - "padding" (optional integer in [1, 64]; default 1)
 	//   - "stand_in" (optional integer code point or single-character UTF-8
 	//     string; default 0 for automatic '?' / ' ' selection)
 	//
 	// Unknown or repeated keys throw std::runtime_error. Missing definition
-	// files throw std::out_of_range.
+	// files throw std::runtime_error.
 	TrueTypeFontDefinition read_truetype_font_definition(
 		const std::string& directory,
 		const std::string& name);

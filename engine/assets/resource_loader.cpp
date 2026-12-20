@@ -142,10 +142,10 @@ namespace labrador
 		}
 	}
 
-	// The two kinds that only exist on a device are built by the backend's own
-	// factory (engine/render/resource_factory.h). What is left here is the half
-	// that decides a manifest entry becomes one - which is this module's job and
-	// names no graphics type.
+	// The three kinds that only exist on a device are built by the backend's
+	// own factory (engine/render/resource_factory.h). What is left here is the
+	// half that decides a manifest entry becomes one - which is this module's
+	// job and names no graphics type.
 	void ResourceLoader::load_texture(const std::string& directory,
 		const std::string& name)
 	{
@@ -242,7 +242,7 @@ namespace labrador
 			// able to find out without reading this file.
 			report_diagnostic(std::string("no audio: ") + missing.what() +
 				". The manifest marks this bank optional, so it plays nothing. "
-				"See the repository's README, 'Audio'.\n");
+				"See samples/audio/README.md.\n");
 
 			this->audio_resources_->add_sound_bank(name, SoundBank::silent());
 			return;
@@ -270,7 +270,7 @@ namespace labrador
 			if (!optional) return false;
 			report_diagnostic(std::string("no audio: ") + error.what() +
 				". The manifest marks this wave optional, so it plays nothing. "
-				"See the repository's README, 'Audio'.\n");
+				"See samples/audio/README.md.\n");
 			this->audio_resources_->add_sound_bank(name, SoundBank::silent());
 			return true;
 		};
@@ -326,7 +326,7 @@ namespace labrador
 			}
 			report_diagnostic(std::string("no audio: ") + error.what() +
 				". The manifest marks this music optional, so it plays "
-				"nothing. See the repository's README, 'Audio'.\n");
+				"nothing. See samples/audio/README.md.\n");
 			this->audio_resources_->add_music(name, MusicStream::silent());
 			return true;
 		};

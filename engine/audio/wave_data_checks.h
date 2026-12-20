@@ -10,7 +10,7 @@
 
 namespace labrador::detail
 {
-	// The portable route must fit XAudio2's submitted-source-buffer maximum.
+	// Portable PCM size ceiling (2 GiB), keeping allocations bounded across backends.
 	inline constexpr size_t max_pcm_bytes = 0x80000000u;
 
 	constexpr bool portable_pcm_size_fits(size_t samples, size_t frames) noexcept

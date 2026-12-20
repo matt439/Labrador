@@ -516,7 +516,7 @@ namespace labrador
 		// says the answer is false (renderer.h). Reached by a shell that gets a
 		// WM_SIZE between creating its window and creating its device, which is
 		// an ordering Win32 allows and nothing here forbids -
-		// tests/render/renderer_seam_tests.cpp holds all five backends to it.
+		// tests/render/renderer_seam_tests.cpp holds all backends to it.
 		if (impl.device_resources.device() == VK_NULL_HANDLE)
 		{
 			return false;
@@ -582,10 +582,9 @@ namespace labrador
 		Impl& impl = *this->impl_;
 
 		// BEFORE ANYTHING RESETS A COMMAND POOL OR OVERWRITES A VERTEX BUFFER,
-		// which is the whole of what this backend adds to the seam's frame -
-		// and it is the same line the D3D12 one adds, because the two APIs ask
-		// the same thing of the engine. Nothing above the seam knows or needs
-		// to.
+		// which is the whole of what this backend adds to the seam's frame:
+		// wait until the frame slot being reused has finished on the GPU.
+		// Nothing above the seam knows or needs to.
 		impl.device_resources.wait_for_frame();
 
 		// A FRAME BEGUN AND NEVER SUBMITTED CONTRIBUTES NOTHING TO THE NEXT ONE
@@ -1096,15 +1095,11 @@ namespace labrador
 					sizeof(transform));
 				transform_slot++;
 
-				// A DESCRIPTOR SET PER RUN, THROWN AWAY WITH THE FRAME. D3D12
-				// keeps one shader-visible heap and gives every texture a slot
-				// in it for the life of the process, which is a fixed capacity
-				// and a re-load rule (its render_resources.cpp carries both).
-				// This is the other answer: the pool is the frame's, resetting
-				// it frees every set at once, and a texture holds no descriptor
-				// state at all. What it costs is one allocate and one update
-				// per run per frame, on a path that already touches the driver
-				// once per run.
+				// A DESCRIPTOR SET PER RUN, THROWN AWAY WITH THE FRAME. The
+				// pool is the frame's, resetting it frees every set at once,
+				// and a texture holds no descriptor state at all. What it costs
+				// is one allocate and one update per run per frame, on a path
+				// that already touches the driver once per run.
 				VkDescriptorSet set =
 					this->device_resources.allocate_descriptor_set(
 						this->pipelines.set_layout);
@@ -1331,11 +1326,9 @@ namespace labrador
 		device_resources.transition_colour(
 			VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
 
-		// TIGHTLY PACKED, WHICH IS WHY THERE IS NO ROW PITCH HERE AND THERE
-		// IS ONE ON D3D12. A zero bufferRowLength means "as wide as the
-		// image", so the copy lands exactly width * height * 4 bytes with
-		// nothing between the rows - where a D3D12 copy pads every row to
-		// 256 bytes and the runtime is the only thing that knows to what.
+		// TIGHTLY PACKED, SO THERE IS NO ROW PITCH. A zero bufferRowLength
+		// means "as wide as the image", so the copy lands exactly
+		// width * height * 4 bytes with nothing between the rows.
 		VkBufferImageCopy copy = {};
 		copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
 		copy.imageSubresource.layerCount = 1;
@@ -1426,9 +1419,8 @@ namespace labrador
 		}
 	}
 
-	// THE THREE MARKERS DO NOTHING, AND THAT IS THE HONEST ANSWER RATHER THAN A
-	// GAP - which is worth arguing here rather than pointing at the D3D12 and
-	// GL backends that say it, because this is the one API that HAS the feature.
+	// THE THREE MARKERS DO NOTHING, AND THAT IS THE HONEST ANSWER RATHER THAN
+	// A GAP, because this is an API that has debug labels as an extension.
 	// VK_EXT_debug_utils' labels are real and are in the box. What they are not
 	// is available where this seam puts them WITHOUT A CHOICE THIS FILE WOULD
 	// HAVE TO MAKE: the useful label belongs to a COMMAND BUFFER, and these
@@ -1440,10 +1432,10 @@ namespace labrador
 	// where it was called. D3D11 has no such split, because
 	// ID3DUserDefinedAnnotation hangs off the device context and is always
 	// there. So the honest choices here are a marker that means two things or
-	// one that never does anything, and renderer.h settles the axis
-	// for all five: markers are advisory, a backend may discard them, and this
-	// one does (T6, T9 - the extension is optional and nothing in this
-	// repository reads a capture).
+	// one that never does anything, and renderer.h settles the axis for all
+	// backends: markers are advisory, a backend may discard them, and this one
+	// does (T6, T9 - the extension is optional and nothing in this repository
+	// reads a capture).
 	void Renderer::begin_marker(const wchar_t* name)
 	{
 		std::ignore = name;

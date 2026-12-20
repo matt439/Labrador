@@ -10,8 +10,9 @@ namespace labrador
 {
 	namespace
 	{
-		// The three filters, cheapest first, for one candidate pair. Shared so
-		// that the swept and the indexed enumerations cannot drift.
+		// The three filters, cheapest first, for one candidate pair in the
+		// exhaustive sweep (mirroring BroadPhase::find_colliding_pairs plus
+		// narrow_phase).
 		void measure_pair(CollisionObject* a, CollisionObject* b,
 			std::vector<Contact>& contacts)
 		{
