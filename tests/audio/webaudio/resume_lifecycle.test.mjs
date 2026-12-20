@@ -6,15 +6,17 @@ import vm from 'node:vm';
 import test from 'node:test';
 
 const librarySource = readFileSync(new URL('../../../engine/audio/webaudio/audio_library.js', import.meta.url), 'utf8');
+const streamLibrarySource = readFileSync(new URL('../../../engine/audio/webaudio/audio_stream_library.js', import.meta.url), 'utf8');
 
 function installAudioLibrary(globals) {
-	let captured = null;
-	vm.runInNewContext(librarySource, {
-		...globals,
-		addToLibrary(entries) { captured = entries; },
-	});
-	assert.ok(captured && typeof captured.labrador_audio_install === 'function');
+	const captured = {};
+	const addToLibrary = (entries) => { Object.assign(captured, entries); };
+	vm.runInNewContext(librarySource, { ...globals, addToLibrary });
+	vm.runInNewContext(streamLibrarySource, { ...globals, addToLibrary });
+	assert.equal(typeof captured.labrador_audio_install, 'function');
+	assert.equal(typeof captured.labrador_audio_stream_install, 'function');
 	captured.labrador_audio_install();
+	captured.labrador_audio_stream_install();
 	return captured;
 }
 

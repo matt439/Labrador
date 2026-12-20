@@ -47,6 +47,7 @@ review's and the release audit's.
 | `cmake/check_engine_includes.cmake` | Enforces the engine include wall on top-level Labrador builds. |
 | `engine/app/web/window_dependencies.js` | Declares the browser window's private JavaScript/native link dependencies. |
 | `engine/audio/webaudio/audio_library.js` | Implements the browser Web Audio backend's JavaScript runtime library. |
+| `engine/audio/webaudio/audio_stream_library.js` | Implements the browser Web Audio backend's music-streaming JavaScript runtime library. |
 
 This inventory follows the root's includes, `engine/` subdirectories and
 consumer build commands, including the optional material route. It does not
@@ -130,6 +131,12 @@ the release heading. Use `not consumer-visible` for that bookkeeping change.
 and build against the release.
 
 ## Unreleased
+
+### 2026-12-20 — Split SDL3 window/audio helpers and extract Web Audio streaming library
+
+**Consumer build-input addition (Web Audio).**
+- Music-streaming JavaScript helpers moved from `engine/audio/webaudio/audio_library.js` into `engine/audio/webaudio/audio_stream_library.js`, which `engine/CMakeLists.txt` links alongside `audio_library.js` via `--js-library` and lists in `INTERFACE_LINK_DEPENDS`. It joins the consumer build-input inventory above.
+- No public C++ API or behaviour changed. Consumers linking `LabradorEngine` via CMake pick up the second `--js-library` automatically.
 
 ### 2026-12-20 — Organise `tools/` into category subfolders and `samples/components/` into `gallery/` and `tests/`
 

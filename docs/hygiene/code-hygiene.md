@@ -684,3 +684,52 @@ this commit records the mechanical responsibility cuts that replaced them:
 - `tools/`: split `tools/cloud_performance/analysis.py` into `statistics.py`,
   `evidence.py`, and `local.py`, and shared `tools/lib/deterministic_zip.py` and
   `tools/lib/strict_json.py` across callers (`C378`).
+
+## Repository & long-file tidy-up, 2026-12-20
+
+Six bounded commits on `tidy/repo-and-long-files` (P1, P2, P3, P6, P4, P5),
+with raw 2026-11-17 evidence bundles and closed `v0.1.0`–`v0.5.0` backlog
+history preserved under the annotated tag `archive/evidence-2026`:
+
+- **P1 (`docs/`):** deleted 9 dated root memos, retired `d3d12` docs,
+  `docs/repo-split.md`, and 2026-11-17 raw evidence bundles; grouped remaining
+  root docs into `docs/{verification,hygiene,website,ops,features}/` (leaving
+  `docs/effects.md` at root for its 26 C++ `#N` citations); compacted
+  `docs/product/BACKLOG.md` (5,697 → 383 lines) and
+  `docs/port/web-to-be-tested.md` (1,118 → 241 lines).
+- **P2 (`tests/` and CMake):** moved Win32 app tests into `tests/app/win32/`,
+  null render tests into `tests/render/null/`, and 27 shared browser
+  runner/protocol/bundle `.mjs` files into `tests/web/`; extracted Emscripten
+  page-test registration from root `CMakeLists.txt` into
+  `cmake/web_page_tests.cmake`.
+- **P3 (`samples/components/` and `tools/`):** organised
+  `samples/components/` into `gallery/` and `tests/` (keeping the 11 copyable
+  component pairs at root); grouped `tools/` into
+  `{lib,checks,ci,release,verify,dev}/` and mirrored `tools/tests/` into
+  subpackages.
+- **P6 (tests, tools, and acceptance suite):** split
+  `tools/tests/cloud_performance/test_cloud_performance_analysis.py`,
+  `tests/assets/json_tests.cpp`, `tests/render/pixel_tests.cpp`,
+  `tests/audio/null/null_tests.cpp`, `tests/audio/webaudio/webaudio_tests.cpp`,
+  `tools/flash_check/flash_check.mjs` (`png_reader.mjs`),
+  `tests/web/run_page.mjs` (`chromium_process.mjs`, `chromium_driver.mjs`),
+  `tests/web/run_safari.mjs` (`safari_protocol.mjs`), and
+  `website/acceptance/suite.mjs` (`checks-{shared,pages,layout,search}.mjs`).
+- **P4 (render backends):** extracted `engine/render/vulkan/vulkan_device.{h,cpp}`,
+  `device_setup.{h,cpp}`, `draw_list.cpp`, and `post_stage.cpp`; decomposed
+  `DeviceResources::create_swapchain()` and `present()` into private helpers;
+  extracted `engine/render/gl/draw_list.cpp`. Verified on all four native
+  backends, `wasm-debug`, both Vulkan probes, and Vulkan `validate_sync` (0
+  errors / 0 `SYNC-HAZARD`s).
+- **P5 (SDL3 and Web Audio):** extracted `engine/app/sdl3/window_cursor.{h,cpp}`
+  and `touch_tracker.{h,cpp}` (with `tests/app/sdl3/touch_tracker_tests.cpp`),
+  decomposed `dispatch_event` into per-category handlers with concise
+  rationale comments, extracted `engine/audio/sdl3/stream_decoder.{h,cpp}`, and
+  split `engine/audio/webaudio/audio_stream_library.js` out of
+  `audio_library.js`.
+
+**Justified keeps (not split):** `engine/app/win32/window.cpp` and
+`engine/app/web/window.cpp` (already decomposed in `H07`; further splits would
+scatter ownership), `engine/render/throw_if_failed.h` (stable consumer path),
+and `website/src/content/docs/docs/guides/` (flat URLs published across
+versions).

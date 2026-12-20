@@ -1,6 +1,8 @@
 #include "engine/app/window.h"
 #include "engine/app/modifier_sides.h"
 #include "engine/app/sdl3/sdl_keys.h"
+#include "engine/app/sdl3/touch_tracker.h"
+#include "engine/app/sdl3/window_cursor.h"
 #include "engine/core/utf8.h"
 
 #include <SDL3/SDL_error.h>
@@ -36,8 +38,12 @@ namespace labrador
 
 			SdlVideoSubsystem()
 			{
+				// Window lifetime is managed explicitly through WindowNotify
+				// rather than SDL's automatic quit-on-last-window event.
 				static_cast<void>(SDL_SetHint(
 					SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0"));
+				// Keep raw touch contacts separate from synthesized mouse events
+				// so touch and pointer handlers never double-dispatch input.
 				static_cast<void>(SDL_SetHint(
 					SDL_HINT_TOUCH_MOUSE_EVENTS, "0"));
 				this->initialized = SDL_InitSubSystem(SDL_INIT_VIDEO);
@@ -63,13 +69,6 @@ namespace labrador
 
 			SdlVideoSubsystem(const SdlVideoSubsystem&) = delete;
 			SdlVideoSubsystem& operator=(const SdlVideoSubsystem&) = delete;
-		};
-
-		struct ActiveTouch
-		{
-			SDL_TouchID touch_id = 0u;
-			SDL_FingerID finger_id = 0u;
-			std::uint32_t point = 0u;
 		};
 
 		bool is_valid_key_label(std::string_view label) noexcept
@@ -130,7 +129,7 @@ namespace labrador
 		SdlVideoSubsystem subsystem;
 		SDL_Window* window = nullptr;
 		SDL_WindowID window_id = 0u;
-		SDL_Cursor* active_cursor = nullptr;
+		SdlWindowCursor cursor;
 		WindowNotify* notify = nullptr;
 
 		bool visible = true;
@@ -139,9 +138,6 @@ namespace labrador
 		bool fullscreen = false;
 		bool minimized = false;
 		bool focused = false;
-		bool cursor_visible = true;
-		bool cursor_confined = false;
-		std::optional<CursorShape> cursor_shape;
 
 		bool closed = false;
 		bool close_guard = false;
@@ -152,8 +148,7 @@ namespace labrador
 		std::exception_ptr failure;
 		ModifierSides modifiers;
 		bool key_labels_dirty = true;
-		std::vector<ActiveTouch> active_touches;
-		std::uint32_t next_touch_point = 1u;
+		SdlTouchTracker touches;
 
 		~Impl()
 		{
@@ -167,32 +162,19 @@ namespace labrador
 				this->held_buttons = 0;
 				static_cast<void>(SDL_CaptureMouse(false));
 			}
-			if (this->active_cursor != nullptr)
-			{
-				SDL_Cursor* default_cursor = SDL_GetDefaultCursor();
-				if (default_cursor != nullptr)
-				{
-					static_cast<void>(SDL_SetCursor(default_cursor));
-				}
-				SDL_DestroyCursor(this->active_cursor);
-				this->active_cursor = nullptr;
-			}
-			if (!this->cursor_visible)
-			{
-				static_cast<void>(SDL_ShowCursor());
-				this->cursor_visible = true;
-			}
+			this->cursor.destroy(this->window);
 			if (this->window != nullptr)
 			{
-				static_cast<void>(SDL_SetWindowMouseRect(this->window, nullptr));
 				static_cast<void>(SDL_StopTextInput(this->window));
 				SDL_DestroyWindow(this->window);
 				this->window = nullptr;
 			}
+			// Drop queued events for the destroyed window so a recreated
+			// window cannot inherit stale quit or lifecycle notifications.
 			SDL_FlushEvents(SDL_EVENT_WINDOW_FIRST, SDL_EVENT_WINDOW_LAST);
 			SDL_FlushEvent(SDL_EVENT_QUIT);
 			this->window_id = 0u;
-			this->active_touches.clear();
+			this->touches.clear();
 			this->closed = true;
 		}
 
@@ -213,86 +195,6 @@ namespace labrador
 				static_cast<int>(std::lround(
 					static_cast<float>(pixel_height) / density)));
 			return Vector2I(logical_w, logical_h);
-		}
-
-		std::uint32_t find_or_add_touch(SDL_TouchID touch_id,
-			SDL_FingerID finger_id)
-		{
-			for (const ActiveTouch& active : this->active_touches)
-			{
-				if (active.touch_id == touch_id &&
-					active.finger_id == finger_id)
-				{
-					return active.point;
-				}
-			}
-			std::uint32_t candidate = this->next_touch_point;
-			if (candidate == 0u)
-			{
-				candidate = 1u;
-			}
-			while (true)
-			{
-				bool used = false;
-				for (const ActiveTouch& active : this->active_touches)
-				{
-					if (active.point == candidate)
-					{
-						used = true;
-						break;
-					}
-				}
-				if (!used)
-				{
-					break;
-				}
-				++candidate;
-				if (candidate == 0u)
-				{
-					candidate = 1u;
-				}
-			}
-			this->next_touch_point = candidate + 1u;
-			if (this->next_touch_point == 0u)
-			{
-				this->next_touch_point = 1u;
-			}
-			this->active_touches.push_back(ActiveTouch{
-				touch_id, finger_id, candidate });
-			return candidate;
-		}
-
-		std::optional<std::uint32_t> take_touch(SDL_TouchID touch_id,
-			SDL_FingerID finger_id)
-		{
-			for (std::size_t index = 0u; index < this->active_touches.size();
-				++index)
-			{
-				if (this->active_touches[index].touch_id == touch_id &&
-					this->active_touches[index].finger_id == finger_id)
-				{
-					const std::uint32_t point = this->active_touches[index].point;
-					this->active_touches.erase(
-						this->active_touches.begin() +
-						static_cast<std::ptrdiff_t>(index));
-					return point;
-				}
-			}
-			return std::nullopt;
-		}
-
-		std::optional<std::uint32_t> find_touch(SDL_TouchID touch_id,
-			SDL_FingerID finger_id) const
-		{
-			for (const ActiveTouch& active : this->active_touches)
-			{
-				if (active.touch_id == touch_id &&
-					active.finger_id == finger_id)
-				{
-					return active.point;
-				}
-			}
-			return std::nullopt;
 		}
 
 		void size_to_monitor_bounds() const
@@ -359,71 +261,25 @@ namespace labrador
 			{
 				return;
 			}
-			this->apply_cursor_confinement();
+			this->cursor.apply_confinement(this->window, this->focused,
+				this->shown, this->minimized);
 			this->notify->on_resuming();
-		}
-
-		void apply_cursor_visibility() const
-		{
-			if (this->window == nullptr)
-			{
-				return;
-			}
-			if (this->cursor_visible)
-			{
-				static_cast<void>(SDL_ShowCursor());
-			}
-			else
-			{
-				static_cast<void>(SDL_HideCursor());
-			}
-		}
-
-		void apply_cursor_shape(std::optional<CursorShape> shape)
-		{
-			if (this->window == nullptr)
-			{
-				return;
-			}
-			const SDL_SystemCursor system_cursor = shape.has_value()
-				? sdl_cursor_for(*shape)
-				: SDL_SYSTEM_CURSOR_DEFAULT;
-			SDL_Cursor* next = SDL_CreateSystemCursor(system_cursor);
-			if (next == nullptr)
-			{
-				throw std::runtime_error(
-					std::string("SDL_CreateSystemCursor failed: ") +
-					SDL_GetError());
-			}
-			static_cast<void>(SDL_SetCursor(next));
-			if (this->active_cursor != nullptr)
-			{
-				SDL_DestroyCursor(this->active_cursor);
-			}
-			this->active_cursor = next;
-			this->cursor_shape = shape;
 		}
 
 		void apply_cursor_confinement() const
 		{
-			if (this->window == nullptr)
+			this->cursor.apply_confinement(this->window, this->focused,
+				this->shown, this->minimized);
+		}
+
+		void release_mouse_capture()
+		{
+			if (this->held_buttons > 0)
 			{
-				return;
+				this->held_buttons = 0;
+				static_cast<void>(SDL_CaptureMouse(false));
+				this->notify->on_mouse_capture_lost();
 			}
-			if (this->cursor_confined && this->focused && this->shown &&
-				!this->minimized)
-			{
-				int width = 0;
-				int height = 0;
-				SDL_GetWindowSize(this->window, &width, &height);
-				if (width > 0 && height > 0)
-				{
-					const SDL_Rect rect = { 0, 0, width, height };
-					static_cast<void>(SDL_SetWindowMouseRect(this->window, &rect));
-					return;
-				}
-			}
-			static_cast<void>(SDL_SetWindowMouseRect(this->window, nullptr));
 		}
 
 		void scale_mouse_to_pixels(float logical_x, float logical_y,
@@ -445,13 +301,8 @@ namespace labrador
 			pixel_y = static_cast<int>(std::lround(logical_y * scale_y));
 		}
 
-		void dispatch_event(const SDL_Event& event)
+		void on_window_event(const SDL_Event& event)
 		{
-			if (this->closed || this->notify == nullptr || this->window == nullptr)
-			{
-				return;
-			}
-
 			switch (event.type)
 			{
 			case SDL_EVENT_QUIT:
@@ -461,6 +312,8 @@ namespace labrador
 				{
 					return;
 				}
+				// Re-entrancy guard: on_close_requested() may pump events or
+				// trigger teardown while this handler is already active.
 				if (this->close_guard)
 				{
 					return;
@@ -512,15 +365,10 @@ namespace labrador
 				{
 					this->minimized = true;
 					this->modifiers.clear();
-					if (this->held_buttons > 0)
+					this->release_mouse_capture();
+					if (this->closed)
 					{
-						this->held_buttons = 0;
-						static_cast<void>(SDL_CaptureMouse(false));
-						this->notify->on_mouse_capture_lost();
-						if (this->closed)
-						{
-							return;
-						}
+						return;
 					}
 					this->apply_cursor_confinement();
 					this->notify->on_suspending();
@@ -585,70 +433,69 @@ namespace labrador
 				}
 				this->focused = false;
 				this->modifiers.clear();
-				if (this->held_buttons > 0)
+				this->release_mouse_capture();
+				if (this->closed)
 				{
-					this->held_buttons = 0;
-					static_cast<void>(SDL_CaptureMouse(false));
-					this->notify->on_mouse_capture_lost();
-					if (this->closed)
-					{
-						return;
-					}
+					return;
 				}
 				this->apply_cursor_confinement();
 				this->notify->on_deactivated();
 				return;
 
-			case SDL_EVENT_KEYMAP_CHANGED:
-				this->key_labels_dirty = true;
-				return;
-
-			case SDL_EVENT_KEY_DOWN:
-			case SDL_EVENT_KEY_UP:
-			{
-				if (event.key.windowID != this->window_id)
-				{
-					return;
-				}
-				const Key key = key_from_sdl_scancode(event.key.scancode);
-				if (key == Key::none)
-				{
-					return;
-				}
-				const bool down = event.type == SDL_EVENT_KEY_DOWN;
-				const bool right = is_right_sdl_modifier(event.key.scancode);
-				if (!this->modifiers.update(key, right, down))
-				{
-					return;
-				}
-				if (down)
-				{
-					this->notify->on_key_down(key);
-				}
-				else
-				{
-					this->notify->on_key_up(key);
-				}
+			default:
 				return;
 			}
+		}
 
-			case SDL_EVENT_TEXT_INPUT:
+		void on_key_event(const SDL_Event& event)
+		{
+			if (event.key.windowID != this->window_id)
 			{
-				if (event.text.windowID != this->window_id ||
-					event.text.text == nullptr)
-				{
-					return;
-				}
-				const std::string_view text(event.text.text);
-				std::size_t index = 0u;
-				while (index < text.size())
-				{
-					const char32_t code_point = next_utf8_code_point(text, index);
-					this->notify->on_text(code_point);
-				}
 				return;
 			}
+			const Key key = key_from_sdl_scancode(event.key.scancode);
+			if (key == Key::none)
+			{
+				return;
+			}
+			const bool down = event.type == SDL_EVENT_KEY_DOWN;
+			const bool right = is_right_sdl_modifier(event.key.scancode);
+			// ModifierSides suppresses duplicate generic transitions when both
+			// left and right halves of the same modifier are held.
+			if (!this->modifiers.update(key, right, down))
+			{
+				return;
+			}
+			if (down)
+			{
+				this->notify->on_key_down(key);
+			}
+			else
+			{
+				this->notify->on_key_up(key);
+			}
+		}
 
+		void on_text_event(const SDL_Event& event)
+		{
+			if (event.text.windowID != this->window_id ||
+				event.text.text == nullptr)
+			{
+				return;
+			}
+			const std::string_view text(event.text.text);
+			std::size_t index = 0u;
+			while (index < text.size())
+			{
+				const char32_t code_point = next_utf8_code_point(text, index);
+				this->notify->on_text(code_point);
+			}
+		}
+
+		void on_mouse_event(const SDL_Event& event)
+		{
+			switch (event.type)
+			{
 			case SDL_EVENT_MOUSE_MOTION:
 			{
 				if (event.motion.windowID != this->window_id ||
@@ -722,64 +569,119 @@ namespace labrador
 				}
 				return;
 
+			default:
+				return;
+			}
+		}
+
+		void on_touch_event(const SDL_Event& event)
+		{
+			// Ignore indirect trackpad gestures and mouse-synthesized contacts;
+			// only direct touchscreen devices map onto engine touch points.
+			if (event.tfinger.windowID != this->window_id ||
+				event.tfinger.touchID == SDL_MOUSE_TOUCHID ||
+				SDL_GetTouchDeviceType(event.tfinger.touchID) !=
+					SDL_TOUCH_DEVICE_DIRECT)
+			{
+				return;
+			}
+			const std::uint64_t touch_id =
+				static_cast<std::uint64_t>(event.tfinger.touchID);
+			const std::uint64_t finger_id =
+				static_cast<std::uint64_t>(event.tfinger.fingerID);
+			if (event.type == SDL_EVENT_FINGER_CANCELED)
+			{
+				const std::optional<std::uint32_t> point =
+					this->touches.take(touch_id, finger_id);
+				if (point.has_value())
+				{
+					this->notify->on_touch_cancel(*point);
+				}
+				return;
+			}
+			int pixel_width = 0;
+			int pixel_height = 0;
+			SDL_GetWindowSizeInPixels(this->window, &pixel_width, &pixel_height);
+			const int pixel_x = static_cast<int>(
+				std::lround(event.tfinger.x * static_cast<float>(pixel_width)));
+			const int pixel_y = static_cast<int>(
+				std::lround(event.tfinger.y * static_cast<float>(pixel_height)));
+			if (event.type == SDL_EVENT_FINGER_DOWN)
+			{
+				const std::uint32_t point =
+					this->touches.find_or_add(touch_id, finger_id);
+				this->notify->on_touch_down(point, pixel_x, pixel_y);
+			}
+			else if (event.type == SDL_EVENT_FINGER_MOTION)
+			{
+				const std::optional<std::uint32_t> point =
+					this->touches.find(touch_id, finger_id);
+				if (point.has_value())
+				{
+					this->notify->on_touch_move(*point, pixel_x, pixel_y);
+				}
+			}
+			else
+			{
+				const std::optional<std::uint32_t> point =
+					this->touches.take(touch_id, finger_id);
+				if (point.has_value())
+				{
+					this->notify->on_touch_up(*point, pixel_x, pixel_y);
+				}
+			}
+		}
+
+		void dispatch_event(const SDL_Event& event)
+		{
+			if (this->closed || this->notify == nullptr || this->window == nullptr)
+			{
+				return;
+			}
+
+			switch (event.type)
+			{
+			case SDL_EVENT_QUIT:
+			case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+			case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+			case SDL_EVENT_WINDOW_RESIZED:
+			case SDL_EVENT_WINDOW_MOVED:
+			case SDL_EVENT_WINDOW_MINIMIZED:
+			case SDL_EVENT_WINDOW_RESTORED:
+			case SDL_EVENT_WINDOW_MAXIMIZED:
+			case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+			case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+			case SDL_EVENT_WINDOW_FOCUS_GAINED:
+			case SDL_EVENT_WINDOW_FOCUS_LOST:
+				this->on_window_event(event);
+				return;
+
+			case SDL_EVENT_KEYMAP_CHANGED:
+				this->key_labels_dirty = true;
+				return;
+
+			case SDL_EVENT_KEY_DOWN:
+			case SDL_EVENT_KEY_UP:
+				this->on_key_event(event);
+				return;
+
+			case SDL_EVENT_TEXT_INPUT:
+				this->on_text_event(event);
+				return;
+
+			case SDL_EVENT_MOUSE_MOTION:
+			case SDL_EVENT_MOUSE_BUTTON_DOWN:
+			case SDL_EVENT_MOUSE_BUTTON_UP:
+			case SDL_EVENT_MOUSE_WHEEL:
+				this->on_mouse_event(event);
+				return;
+
 			case SDL_EVENT_FINGER_DOWN:
 			case SDL_EVENT_FINGER_MOTION:
 			case SDL_EVENT_FINGER_UP:
 			case SDL_EVENT_FINGER_CANCELED:
-			{
-				if (event.tfinger.windowID != this->window_id ||
-					event.tfinger.touchID == SDL_MOUSE_TOUCHID ||
-					SDL_GetTouchDeviceType(event.tfinger.touchID) !=
-						SDL_TOUCH_DEVICE_DIRECT)
-				{
-					return;
-				}
-				if (event.type == SDL_EVENT_FINGER_CANCELED)
-				{
-					const std::optional<std::uint32_t> point =
-						this->take_touch(event.tfinger.touchID,
-							event.tfinger.fingerID);
-					if (point.has_value())
-					{
-						this->notify->on_touch_cancel(*point);
-					}
-					return;
-				}
-				int pixel_width = 0;
-				int pixel_height = 0;
-				SDL_GetWindowSizeInPixels(this->window, &pixel_width, &pixel_height);
-				const int pixel_x = static_cast<int>(
-					std::lround(event.tfinger.x * static_cast<float>(pixel_width)));
-				const int pixel_y = static_cast<int>(
-					std::lround(event.tfinger.y * static_cast<float>(pixel_height)));
-				if (event.type == SDL_EVENT_FINGER_DOWN)
-				{
-					const std::uint32_t point = this->find_or_add_touch(
-						event.tfinger.touchID, event.tfinger.fingerID);
-					this->notify->on_touch_down(point, pixel_x, pixel_y);
-				}
-				else if (event.type == SDL_EVENT_FINGER_MOTION)
-				{
-					const std::optional<std::uint32_t> point =
-						this->find_touch(event.tfinger.touchID,
-							event.tfinger.fingerID);
-					if (point.has_value())
-					{
-						this->notify->on_touch_move(*point, pixel_x, pixel_y);
-					}
-				}
-				else
-				{
-					const std::optional<std::uint32_t> point =
-						this->take_touch(event.tfinger.touchID,
-							event.tfinger.fingerID);
-					if (point.has_value())
-					{
-						this->notify->on_touch_up(*point, pixel_x, pixel_y);
-					}
-				}
+				this->on_touch_event(event);
 				return;
-			}
 
 			default:
 				return;
@@ -804,8 +706,8 @@ namespace labrador
 		this->impl_->visible = options.visible;
 		this->impl_->defer_show = defer_show;
 		this->impl_->fullscreen = options.fullscreen;
-		this->impl_->cursor_visible = options.cursor_visible;
-		this->impl_->cursor_confined = options.cursor_confined;
+		this->impl_->cursor.init(options.cursor_visible,
+			options.cursor_confined);
 
 		SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN |
 			SDL_WINDOW_HIGH_PIXEL_DENSITY;
@@ -851,8 +753,8 @@ namespace labrador
 			static_cast<void>(SDL_SetWindowSize(this->impl_->window,
 				logical_size.x, logical_size.y));
 		}
-		this->impl_->apply_cursor_shape(options.cursor_shape);
-		this->impl_->apply_cursor_visibility();
+		this->impl_->cursor.set_shape(this->impl_->window, options.cursor_shape);
+		this->impl_->cursor.apply_visibility(this->impl_->window);
 		static_cast<void>(SDL_StartTextInput(this->impl_->window));
 
 		if (options.fullscreen)
@@ -1095,8 +997,7 @@ namespace labrador
 		{
 			return;
 		}
-		this->impl_->cursor_visible = visible;
-		this->impl_->apply_cursor_visibility();
+		this->impl_->cursor.set_visible(this->impl_->window, visible);
 	}
 
 	void Window::set_cursor_shape(std::optional<CursorShape> shape) const
@@ -1106,12 +1007,12 @@ namespace labrador
 			return;
 		}
 		Window::validate_cursor_shape(shape);
-		this->impl_->apply_cursor_shape(shape);
+		this->impl_->cursor.set_shape(this->impl_->window, shape);
 	}
 
 	std::optional<CursorShape> Window::cursor_shape() const
 	{
-		return this->impl_->cursor_shape;
+		return this->impl_->cursor.shape();
 	}
 
 	void Window::set_cursor_confined(bool confined) const
@@ -1120,8 +1021,8 @@ namespace labrador
 		{
 			return;
 		}
-		this->impl_->cursor_confined = confined;
-		this->impl_->apply_cursor_confinement();
+		this->impl_->cursor.set_confined(this->impl_->window, confined,
+			this->impl_->focused, this->impl_->shown, this->impl_->minimized);
 	}
 
 	void Window::refresh_key_labels() const

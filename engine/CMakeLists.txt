@@ -167,7 +167,9 @@ elseif(LABRADOR_WINDOW_BACKEND STREQUAL "sdl3")
     target_sources(LabradorEngine PRIVATE
         app/sdl3/motion_preference.cpp
         app/sdl3/sdl_keys.cpp
+        app/sdl3/touch_tracker.cpp
         app/sdl3/window.cpp
+        app/sdl3/window_cursor.cpp
     )
     target_compile_definitions(LabradorEngine PRIVATE LABRADOR_WINDOW_SDL3=1)
 else()
@@ -463,6 +465,7 @@ if(LABRADOR_AUDIO_BACKEND STREQUAL "sdl3")
     target_sources(LabradorEngine PRIVATE
         audio/sdl3/audio_device.cpp
         audio/sdl3/mixer.cpp
+        audio/sdl3/stream_decoder.cpp
     )
 elseif(LABRADOR_AUDIO_BACKEND STREQUAL "webaudio")
     target_sources(LabradorEngine PRIVATE
@@ -470,10 +473,14 @@ elseif(LABRADOR_AUDIO_BACKEND STREQUAL "webaudio")
     )
     set(labrador_audio_library
         "${CMAKE_CURRENT_SOURCE_DIR}/audio/webaudio/audio_library.js")
+    set(labrador_audio_stream_library
+        "${CMAKE_CURRENT_SOURCE_DIR}/audio/webaudio/audio_stream_library.js")
     target_link_options(LabradorEngine INTERFACE
-        "--js-library=${labrador_audio_library}")
+        "--js-library=${labrador_audio_library}"
+        "--js-library=${labrador_audio_stream_library}")
     set_property(TARGET LabradorEngine APPEND PROPERTY INTERFACE_LINK_DEPENDS
-        "${labrador_audio_library}")
+        "${labrador_audio_library}"
+        "${labrador_audio_stream_library}")
 elseif(LABRADOR_AUDIO_BACKEND STREQUAL "null")
     target_sources(LabradorEngine PRIVATE
         audio/null/audio_device.cpp

@@ -82,11 +82,13 @@
 // playing (engine/audio/null/recording.h); both SDL3's software mixer and
 // this backend report the natural end from the next voice_state().
 
-// Runtime implemented in engine/audio/webaudio/audio_library.js and linked
-// via --js-library in engine/CMakeLists.txt.
+// Runtime implemented in engine/audio/webaudio/audio_library.js and
+// engine/audio/webaudio/audio_stream_library.js, linked via --js-library in
+// engine/CMakeLists.txt.
 extern "C"
 {
 	void labrador_audio_install();
+	void labrador_audio_stream_install();
 	int labrador_audio_open();
 	void labrador_audio_close(int device);
 	int labrador_audio_add_bank(int device);
@@ -144,6 +146,7 @@ namespace labrador
 		Impl()
 		{
 			labrador_audio_install();
+			labrador_audio_stream_install();
 			this->device = labrador_audio_open();
 		}
 

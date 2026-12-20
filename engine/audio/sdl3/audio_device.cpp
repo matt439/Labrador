@@ -1,7 +1,7 @@
 #include "engine/audio/audio_device.h"
-#include "engine/audio/ogg_vorbis_stream.h"
 #include "engine/audio/sdl3/device_recovery.h"
 #include "engine/audio/sdl3/mixer.h"
+#include "engine/audio/sdl3/stream_decoder.h"
 #include "engine/audio/wave_data.h"
 #include "engine/audio/wave_data_checks.h"
 #include "engine/audio/wave_tables.h"
@@ -103,40 +103,13 @@ namespace labrador
 	struct AudioDevice::Impl
 	{
 		static constexpr int stream_ring_frames = 24000;
-		static constexpr int stream_chunk_frames = 2048;
-
-		struct StreamDecoder
-		{
-			detail::OggVorbisStream decoder;
-			int source_rate = detail::mixer_sample_rate;
-			double resample_phase = 0.0;
-			bool eof_reached = false;
-			bool source_eof = false;
-			bool closed = false;
-			std::vector<float> source_carry;
-			std::vector<float> decoded_scratch;
-			std::vector<float> output_scratch;
-
-			std::size_t carry_frames() const noexcept
-			{
-				return this->source_carry.size() / 2u;
-			}
-
-			void reset_stream_state() noexcept
-			{
-				this->resample_phase = 0.0;
-				this->eof_reached = false;
-				this->source_eof = false;
-				this->source_carry.clear();
-			}
-		};
 
 		bool audio_initialized = false;
 		SDL_AudioStream* stream = nullptr;
 		mutable std::mutex mutex;
 		detail::WaveTables tables;
 		detail::SoftwareMixer mixer;
-		std::vector<std::unique_ptr<StreamDecoder>> stream_decoders;
+		std::vector<std::unique_ptr<detail::StreamDecoder>> stream_decoders;
 		detail::DeviceRecovery recovery;
 
 		void check_stream_index(StreamHandle handle) const
@@ -155,31 +128,9 @@ namespace labrador
 			}
 		}
 
-		void refill_source_carry(StreamDecoder& entry, bool looping)
-		{
-			while (entry.carry_frames() < static_cast<std::size_t>(stream_chunk_frames) &&
-				!entry.source_eof)
-			{
-				const int want = stream_chunk_frames -
-					static_cast<int>(entry.carry_frames());
-				bool rewound = false;
-				const int got = entry.decoder.read_looping_stereo_float(
-					entry.decoded_scratch.data(), want, looping, rewound);
-				if (got == 0)
-				{
-					entry.source_eof = true;
-					break;
-				}
-				entry.source_carry.insert(entry.source_carry.end(),
-					entry.decoded_scratch.begin(),
-					entry.decoded_scratch.begin() +
-						static_cast<std::ptrdiff_t>(got) * 2);
-			}
-		}
-
 		void refill_stream(int index, std::uint64_t expected_generation)
 		{
-			StreamDecoder& entry =
+			detail::StreamDecoder& entry =
 				*this->stream_decoders[static_cast<std::size_t>(index)];
 			if (entry.closed)
 			{
@@ -199,93 +150,13 @@ namespace labrador
 				looping = this->mixer.is_stream_looping(index);
 			}
 
-			if (writable < stream_chunk_frames || entry.eof_reached)
+			if (writable < detail::StreamDecoder::chunk_frames ||
+				entry.eof_reached)
 			{
 				return;
 			}
 
-			entry.output_scratch.clear();
-			int produced = 0;
-			const double ratio = static_cast<double>(entry.source_rate) /
-				static_cast<double>(detail::mixer_sample_rate);
-
-			if (entry.source_rate == detail::mixer_sample_rate)
-			{
-				while (produced < writable && !entry.eof_reached)
-				{
-					const int want_out =
-						std::min(writable - produced, stream_chunk_frames);
-					bool rewound = false;
-					const int got = entry.decoder.read_looping_stereo_float(
-						entry.decoded_scratch.data(), want_out, looping,
-						rewound);
-					if (got == 0)
-					{
-						entry.eof_reached = true;
-						break;
-					}
-					entry.output_scratch.insert(entry.output_scratch.end(),
-						entry.decoded_scratch.begin(),
-						entry.decoded_scratch.begin() +
-							static_cast<std::ptrdiff_t>(got) * 2);
-					produced += got;
-				}
-			}
-			else
-			{
-				while (produced < writable && !entry.eof_reached)
-				{
-					this->refill_source_carry(entry, looping);
-					const std::size_t available = entry.carry_frames();
-					if (available == 0)
-					{
-						entry.eof_reached = true;
-						break;
-					}
-
-					double position = entry.resample_phase;
-					// Stop one frame before the end while more source remains
-					// so interpolation always has a genuine lookahead sample.
-					const double limit = entry.source_eof
-						? static_cast<double>(available)
-						: static_cast<double>(available > 1u ? available - 1u : 0u);
-					while (produced < writable && position < limit)
-					{
-						const std::size_t frame0 = static_cast<std::size_t>(position);
-						const std::size_t frame1 = std::min(frame0 + 1u, available - 1u);
-						const float fraction =
-							static_cast<float>(position - static_cast<double>(frame0));
-						const std::size_t offset0 = frame0 * 2u;
-						const std::size_t offset1 = frame1 * 2u;
-						const float left = entry.source_carry[offset0] +
-							(entry.source_carry[offset1] - entry.source_carry[offset0]) * fraction;
-						const float right = entry.source_carry[offset0 + 1u] +
-							(entry.source_carry[offset1 + 1u] - entry.source_carry[offset0 + 1u]) * fraction;
-						entry.output_scratch.push_back(left);
-						entry.output_scratch.push_back(right);
-						produced++;
-						position += ratio;
-					}
-
-					const std::size_t consumed = std::min(
-						available, static_cast<std::size_t>(position));
-					if (consumed > 0)
-					{
-						entry.source_carry.erase(
-							entry.source_carry.begin(),
-							entry.source_carry.begin() +
-								static_cast<std::ptrdiff_t>(consumed) * 2);
-						position -= static_cast<double>(consumed);
-					}
-					entry.resample_phase = position;
-
-					if (entry.source_eof && entry.carry_frames() == 0)
-					{
-						entry.eof_reached = true;
-						break;
-					}
-				}
-			}
+			const int produced = entry.decode_frames(writable, looping);
 
 			const std::lock_guard<std::mutex> lock(this->mutex);
 			this->mixer.push_stream_frames(index,
@@ -564,18 +435,18 @@ namespace labrador
 	{
 		detail::OggVorbisStream decoded =
 			detail::OggVorbisStream::open_file(path);
-		std::unique_ptr<Impl::StreamDecoder> entry =
-			std::make_unique<Impl::StreamDecoder>();
+		std::unique_ptr<detail::StreamDecoder> entry =
+			std::make_unique<detail::StreamDecoder>();
 		entry->source_rate = decoded.sample_rate();
 		entry->decoder = std::move(decoded);
 		entry->decoded_scratch.resize(
-			static_cast<std::size_t>(Impl::stream_chunk_frames) * 2u, 0.0f);
+			static_cast<std::size_t>(detail::StreamDecoder::chunk_frames) * 2u, 0.0f);
 		entry->output_scratch.reserve(
 			static_cast<std::size_t>(Impl::stream_ring_frames) * 2u);
 		if (entry->source_rate != detail::mixer_sample_rate)
 		{
 			entry->source_carry.reserve(
-				static_cast<std::size_t>(Impl::stream_chunk_frames) * 4u);
+				static_cast<std::size_t>(detail::StreamDecoder::chunk_frames) * 4u);
 		}
 		// Preallocate and zero-fill the ring outside the audio-thread mutex.
 		std::vector<float> ring(
@@ -595,20 +466,14 @@ namespace labrador
 	void AudioDevice::close_music_stream(StreamHandle stream) const
 	{
 		this->impl_->check_stream_index(stream);
-		Impl::StreamDecoder& entry =
+		detail::StreamDecoder& entry =
 			*this->impl_->stream_decoders[static_cast<std::size_t>(stream.index())];
 		{
 			const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 			this->impl_->mixer.close_stream(stream.index());
 			entry.closed = true;
 		}
-		entry.decoder = detail::OggVorbisStream();
-		entry.reset_stream_state();
-		entry.source_carry.shrink_to_fit();
-		entry.decoded_scratch.clear();
-		entry.decoded_scratch.shrink_to_fit();
-		entry.output_scratch.clear();
-		entry.output_scratch.shrink_to_fit();
+		entry.release();
 	}
 
 	void AudioDevice::play_stream(StreamHandle stream, bool loop,
@@ -628,7 +493,7 @@ namespace labrador
 
 		if (started_fresh)
 		{
-			Impl::StreamDecoder& entry =
+			detail::StreamDecoder& entry =
 				*this->impl_->stream_decoders[
 					static_cast<std::size_t>(stream.index())];
 			entry.reset_stream_state();
