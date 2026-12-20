@@ -17,7 +17,8 @@ to include those types. A wave owns interleaved signed 16-bit samples;
 
 The new portable input route accepts mono/stereo at 8000–96000 Hz, with
 nonempty whole frames and at most 2 GiB decoded PCM per wave. That payload cap
-matches XAudio2's submitted-source-buffer limit, and is checked before
+is a portable engine bound (matching the historical XAudio2 submitted-buffer
+limit), and is checked before
 publication or WAV expansion. Frame counts fit the signed browser bridge.
 Bank/wave names are nonempty and NUL-free, and wave names are unique in a bank.
 These are format/API limits; they impose no total device memory budget.
@@ -44,11 +45,11 @@ can destroy or reuse its containers. No backend borrows their storage:
 
 | Backend | Retained playback storage | Nominal sample payload |
 |---|---|---|
-| XAudio2 | Toolkit SoundEffects own one format/PCM allocation per wave | 2 bytes/sample plus format |
+| SDL3 | Owned PCM16 waves in the engine's software mixer | 2 bytes/sample |
 | Web Audio | Native AudioBuffers own float channel arrays before activation | 4 bytes/sample |
 | null | Owned WaveBankData, including its vector capacity | 2 bytes/sample plus unused capacity |
 
-XAudio2/Web Audio conversion temporarily holds the input's 2-byte samples
+Web Audio conversion temporarily holds the input's 2-byte samples
 alongside the destination. An lvalue additionally retains the caller's copy;
 reading a WAV also holds the source file while decoding. Browser/device
 implementation overhead and resampling storage are not measured by these
@@ -60,7 +61,7 @@ stop its effects first.
 
 Null recordings expose the owned samples and loop metadata without a mixer or
 clock. Web Audio copies every interleaved sample into its native channel
-storage; XAudio2 hands an owning allocation to the real Toolkit constructor.
+storage; SDL3 moves or copies the PCM16 frames into its software mixer.
 The bank tables publish only after validation and backend preparation.
 AudioBuffer refusals preserve their browser reason in a named runtime_error;
 C++ allocation failures propagate as bad_alloc.
@@ -87,7 +88,9 @@ It forwards native audio methods and verifies the WAV AudioBuffer's identity,
 all 3,528 samples, output-graph connection, levels, running context and trusted
 natural end, followed by genuine quit. It provides backend/processing evidence.
 Listening, physical speaker quality and endpoint-loss/recovery acceptance stay
-with WEB#3 and REV#8. Compressed codecs and streamed music remain separate work.
+with WEB#3 and REV#8. Streamed Ogg Vorbis music (`engine/audio/music_stream.h`,
+`engine/audio/ogg_vorbis_stream.h`, `AudioDevice::open_music_stream`, and
+`music` manifest entries) shipped in `v0.5.0`.
 
 ## Local qualification, 2026-11-17
 

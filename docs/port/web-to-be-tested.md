@@ -228,8 +228,9 @@ gate. It stays closed until both are complete. No Android phone is available;
       and Android Chrome, and the sound triggered by that same key is heard.
 - [ ] Backgrounding the tab pauses and resumes the context without leaving it
       stuck suspended.
-- [ ] An ADPCM bank written by Microsoft's own tools is read, and XAudio2 plays
-      the test fixture `ping_adpcm.xwb`.
+- [ ] An ADPCM bank written by Microsoft's own tools is read via
+      `engine/audio/xwb_file.cpp`, and SDL3 native playback and Web Audio both
+      play the test fixture `ping_adpcm.xwb`.
 
 ## The live demo (M5), checked 2026-10-13
 

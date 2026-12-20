@@ -25,11 +25,11 @@ the evidence and owner; it does not put a frozen review ahead of that order.
 | `rtcd/` *(archived at `archive/reviews-2026`)* | *Real-Time Collision Detection* candidate sweep | Frozen candidate list; reopen a technique only against a current need. |
 | `backend-equivalence/` *(archived at `archive/reviews-2026`)* | Three-backend audit at `57b65b3`; INVENTORY, TEST-GAP, DRIFT and GAPS | Superseded by the five-backend sweep. Use [backend-equivalence-2/STATUS.md](backend-equivalence-2/STATUS.md). |
 | `backend-equivalence-2/` *(source archived at `archive/reviews-2026`)* | Five-backend sweep at `ca5b2e3` | [STATUS.md](backend-equivalence-2/STATUS.md) is live: G6a now has its native-null live Application/viewport regression; the named low-tier p99 remains. See [remaining verification](#remaining-verification-and-hardware). |
-| `d3d12/` *(source archived at `archive/reviews-2026`)* | Fourth-backend review | [STATUS.md](d3d12/STATUS.md) is live until Phase 3 removes `render/d3d12`. |
+| `d3d12/` *(source archived at `archive/reviews-2026`)* | Fourth-backend review (`render/d3d12` removed in `v0.5.0`) | [STATUS.md](d3d12/STATUS.md) remains live for the D3D11 same-size factory-refresh item (`REV#3`). |
 | [vulkan/README.md](vulkan/README.md) *(candidates archived at `archive/reviews-2026`)* | Fifth-backend review at `4d91b91` | `vulkan/README.md` stays live for its section 2 synchronization-validation settings; [Vulkan tracking below](#vulkan-tracking) records Section 6 resolutions. |
 | `gpt6/` *(archived at `archive/reviews-2026`)* | Review at `9dea4516` on 2026-09-17 | The eleven numbered findings are closed in [the resolution map below](#gpt-6-resolution-map). REV#7 is closed; other opportunities remain in TODO.md as REV#8 to REV#10. |
 | `2026-09-26/` *(probes/evidence archived at `archive/reviews-2026`)* | September 26 review, supplement and reproduction evidence | [STATUS.md](2026-09-26/STATUS.md) is live. All 23 numbered resolutions and four hardening candidates are closed; REV#12's manual checks remain. |
-| [colourwars-reports/](colourwars-reports/README.md) | Engine decisions on client reports, assessed at `0c15f34` | Live client decision ledger. Its decision table records the answers to the fifteen original reports, all withdrawn from filing. [OCA-87](../product/BACKLOG.md#oca-87) records report 19's native first-frame change and qualification. v0.4.0 ships [SM-78](../product/BACKLOG.md#sm-78)'s scripted pad source and [OCA-120](../product/BACKLOG.md#oca-120)'s exception type. The later backend mappings, [SM-98](../product/BACKLOG.md#sm-98)'s software-selection policy and [PI-25](../product/BACKLOG.md#pi-25)'s mutable contact participants are on master. The [public tracker responses](../../TODO.md#client-tracker-responses) for #122 to #125 remain due. PI-09's approved disclosure boundary excludes client ledger detail. |
+| [colourwars-reports/](colourwars-reports/README.md) | Engine decisions on client reports, assessed at `0c15f34` | Live client decision ledger. Its decision table records the answers to the fifteen original reports, all withdrawn from filing. [OCA-87](../product/BACKLOG.md#oca-87) records report 19's native first-frame change and qualification. v0.4.0 ships [SM-78](../product/BACKLOG.md#sm-78)'s scripted pad source and [OCA-120](../product/BACKLOG.md#oca-120)'s exception type. The later backend mappings, [SM-98](../product/BACKLOG.md#sm-98)'s software-selection policy and [PI-25](../product/BACKLOG.md#pi-25)'s mutable contact participants are on master. PI-09's approved disclosure boundary excludes client ledger detail. |
 | `vulkan/2026-10-28-device-ownership.md` *(archived at `archive/reviews-2026`)* | Source-only SM-53 review at `15c6979`, 2026-10-28 | [Code hygiene](../code-hygiene.md#sm-53-vulkan-devicebuffer-ownership-review) records the keep verdict and [SM-56](../code-hygiene.md#sm-56-vulkan-exceptional-cleanup) records the verified fixes. |
 | `2026-10-28-renderer-construction.md` *(archived at `archive/reviews-2026`)* | Source-only SM-54 review at `8048e24`, 2026-10-28 | [Code hygiene](../code-hygiene.md#sm-54-renderer-construction-review) records the per-backend verdicts and completed fixes. |
 | `2026-10-28-webaudio-transport.md` *(archived at `archive/reviews-2026`)* | Source-only SM-55 review at `8048e24`, 2026-10-28 | [Code hygiene](../code-hygiene.md#sm-55-web-audio-transport-review) closes the keep verdict. |
@@ -50,7 +50,7 @@ defect for items 1 and 4. A creation-only experiment refutes item 6's claimed
 5_1 minimum for the named D3D12 configuration; the selected build profiles
 remain unchanged and the ledger records the experiment's limits.
 
-Source: [D3D12 review, section 6](d3d12/README.md#6-not-verified).
+Source: `d3d12/README.md#6-not-verified` *(archived at tag `archive/reviews-2026`)*.
 Work index: **REV#3** in TODO.md. Its display session was approved on
 2026-11-16 and remains blocked on owner-attended hardware; the
 [live ledger](d3d12/STATUS.md#approved-display-acceptance-2026-11-16) identifies
@@ -78,8 +78,8 @@ the actual D3D11 same-size factory-refresh question and retains its limits.
 
 ## Vulkan tracking
 
-The 2026-10-28 [device ownership](vulkan/2026-10-28-device-ownership.md) and
-[construction](2026-10-28-renderer-construction.md) source reviews add three
+The 2026-10-28 device ownership (`vulkan/2026-10-28-device-ownership.md`) and
+construction (`2026-10-28-renderer-construction.md`) source reviews *(archived at tag `archive/reviews-2026`)* add three
 confirmed exception-cleanup gaps, independent of the historical candidates:
 wrapper allocation after texture raw-handle cleanup ends, read-back cleanup
 against a replaced device when recovery throws, and a vertex module left
@@ -93,7 +93,7 @@ all three fixes have deterministic failure-path cases that ran on a real
 device, and Vulkan `RenderPixelTests` ran clean under `validate_sync`.
 
 Source: [Vulkan review](vulkan/README.md), sections 6 and 7, and its
-[all-findings.md](vulkan/all-findings.md) final candidate list. The verified
+`vulkan/all-findings.md` *(archived at tag `archive/reviews-2026`)* final candidate list. The verified
 must-fix, should-fix and minor findings have their follow-up commits; the
 later G9 closure is `6168700`. Those repairs do not turn unverified candidates
 into verified findings.
@@ -121,8 +121,8 @@ into verified findings.
   missing disclosure. This closes the documentation question, while the
   bounded lifecycle execution evidence is recorded under **REV#7**, below.
 - [x] **Section 7: source adjudication.** All 65 originals are preserved
-  verbatim and in order in [1-40](vulkan/CANDIDATES.md) and
-  [41-65](vulkan/CANDIDATES-41-65.md), with current source dispositions.
+  verbatim and in order in `vulkan/CANDIDATES.md` and
+  `vulkan/CANDIDATES-41-65.md` *(archived at tag `archive/reviews-2026`)*, with current source dispositions.
   Confirmed fixes include injected submission cleanup, measured allocation
   reuse, instance diagnostics, exact CI filters, unused internal accessors
   and contract/prose corrections. The historical count is not a defect count.
@@ -130,7 +130,7 @@ into verified findings.
   follows Vulkan's documented instance lifecycle contract: a `pNext`
   registration covers instance creation/destruction, and the persistent
   messenger covers calls between them. Both use the same stateless callback
-  with null user data. The [candidate record](vulkan/CANDIDATES.md#candidate-20)
+  with null user data. The candidate record (`vulkan/CANDIDATES.md#candidate-20`, *archived at tag `archive/reviews-2026`*)
   links the primary contract and the registration/lifetime regression evidence.
   Device-selection policy (18) is documented without changing scoring. Transfer
   resilience (47) has bounded offline-tested retries, the reset ordering (60)
@@ -190,10 +190,10 @@ removal or every possible instance-lifecycle diagnostic.
 
 ## GPT-6 resolution map
 
-The numbered findings in [gpt6/README.md](gpt6/README.md) describe the reviewed
+The numbered findings in `gpt6/README.md` *(archived at tag `archive/reviews-2026`)* describe the reviewed
 revision. These commits answer all eleven; they are an implementation record,
 not a new run of the review. The September 26 review's
-[historical findings and evidence limits](2026-09-26/README.md#historical-findings-and-remaining-evidence-limits)
+historical findings and evidence limits (`2026-09-26/README.md`, *archived at tag `archive/reviews-2026`*)
 also records the earlier repairs as present.
 
 | Findings | Resolution commit |
@@ -228,11 +228,11 @@ qualification and the limits of the existing Sandbox evidence.
 | **REV#1**, five-backend G6a, closed 2026-10-26 | [backend-equivalence-2/STATUS.md](backend-equivalence-2/STATUS.md), section 3: native-null `AppTests` resizes a live Application and compares the actual HWND size with both caches. Raster-backend/interactive acceptance is not claimed. |
 | Named low-tier p99, **SM-07** | The same STATUS.md, section 4: the Radeon/four-core measurement, after SM-01 to SM-05. EC2's L4 results do not substitute for this machine. |
 | **REV#7**, GPT-6 opportunity 2, closed 2026-10-26 | [Presentation lifecycle evidence below](#presentation-lifecycle-evidence): both backends have actual presented-slot pending observations, controlled reuse/resize/teardown waits and final-device observations. Runtime and diagnostic limits stay explicit. |
-| **REV#8**, GPT-6 opportunity 4 | Bounded XAudio2 silent-output retries and six deterministic policy cases are implemented; native XAudio2/null audio regressions pass. Real endpoint loss/reappearance, retained-bank playback and suspension/resume remain unverified. |
+| **REV#8**, GPT-6 opportunity 4 | Bounded silent-output retries and deterministic policy cases are implemented (`engine/audio/sdl3/device_recovery.h`); native SDL3/null audio regressions pass. Real endpoint loss/reappearance, retained-bank playback and suspension/resume remain unverified. |
 | **REV#9**, GPT-6 opportunity 3 | TODO.md: replay/file-version work is deferred until a client needs it (T1). |
 | **REV#10**, GPT-6 opportunity 5 | TODO.md: the overlay remains deferred until a client needs it. `Application::frame_timings()` supplies phase measurements, not the proposed distribution overlay or low-tier p99. |
 | **REV#11**, September 26 hardening, closed 2026-10-26 | [Hardening verification below](#hardening-verification) records all four candidate dispositions and their test limits. |
-| **REV#12**, September 26 manual limits | [STATUS.md](2026-09-26/STATUS.md) and [FIXES.md](2026-09-26/FIXES.md): real device removal, interactive minimize/restore/drag, physical layouts/device changes and real sleep/wake need a person and devices. |
+| **REV#12**, September 26 manual limits | [STATUS.md](2026-09-26/STATUS.md) and `2026-09-26/FIXES.md` *(archived at tag `archive/reviews-2026`)*: real device removal, interactive minimize/restore/drag, physical layouts/device changes and real sleep/wake need a person and devices. |
 | **SM-19**, September 26 priority 3 | [STATUS.md](2026-09-26/STATUS.md): the offline Windows CI gate is implemented. The 2026-10-27 local run passed all 81 tests with no skips, superseding the local execution-policy blocker; on the same day a deliberately failing throwaway test turned the [lint job](https://github.com/matt439/Labrador/actions/runs/40470680489/job/122076786279) red, closing the story. |
 
 When a status owner closes an item, update its TODO row and story box in the
@@ -257,7 +257,7 @@ The D3D12 debug interface was available (`D3D12GetDebugInterface` returned
 its device diagnostic queue as a test assertion.
 
 **Debug D3D12 diagnostic follow-up, 2026-10-26.**
-[d3d12/presentation_diagnostics_tests.cpp](../../tests/render/d3d12/presentation_diagnostics_tests.cpp)
+`tests/render/d3d12/presentation_diagnostics_tests.cpp` *(pre-`v0.5.0`, retired with `render/d3d12`)*
 requires a real `ID3D12InfoQueue` and first retrieves an exact application INFO
 message as a calibration control. Missing Debug diagnostics fail the case;
 Release omits these two cases. Scoped empty storage/retrieval filters expose
@@ -289,8 +289,8 @@ test shape or clean captured diagnostics.
 
 **Instrumented D3D12 pending-work waits, 2026-10-26.**
 The isolated `D3D12SynchronizationTests` executable compiles the actual
-[DeviceResources translation unit](../../engine/render/d3d12/device_resources.cpp)
-through [a test wrapper](../../tests/render/d3d12/instrumented_device_resources.cpp).
+DeviceResources translation unit (`engine/render/d3d12/device_resources.cpp`, *pre-`v0.5.0`*)
+through a test wrapper (`tests/render/d3d12/instrumented_device_resources.cpp`, *pre-`v0.5.0`*).
 Only its `WaitForSingleObjectEx` call is redirected; production sources,
 class layout and the normal engine binary are unchanged. Normal static linking
 selects that object without whole-archive or duplicate-definition suppression.
@@ -298,7 +298,7 @@ The wrapper's defined `wait_for_frame` and external bounded-wait reference,
 the recorded link command and successful runtime observations establish that
 the isolated executable used the instrumented object.
 
-[Three cases](../../tests/render/d3d12/pending_submission_tests.cpp) enqueue an
+Three cases (`tests/render/d3d12/pending_submission_tests.cpp`, *pre-`v0.5.0`*) enqueue an
 external queue fence wait, a witness signal and real renderer drawing without
 presenting. The witness remains exactly zero immediately before the operation
 and at its observed production wait, whose event is also unsignaled. The test
@@ -356,7 +356,7 @@ pending presentation at device idle or final device destruction. The later
 observations below extend this evidence without changing those limits.
 
 **D3D12 destruction callback observation, 2026-10-26.**
-The opt-in [D3D12DestructionProbe](../../tests/render/d3d12/destruction_probe.cpp)
+The opt-in `D3D12DestructionProbe` (`tests/render/d3d12/destruction_probe.cpp`, *pre-`v0.5.0`, retired with `render/d3d12`*)
 links the ordinary engine. It requires Debug, queries `ID3D12InfoQueue1` and
 `ID3DDestructionNotifier` on the actual device, and registers separate message
 and destruction callbacks. Both diagnostic interfaces are released before
@@ -404,7 +404,7 @@ outside CTest because these optional interfaces have a newer runtime
 requirement than the engine's Windows 10 floor. Default test counts stay put.
 The four standalone CMake checks and website check, 21 contract tests and
 production build also pass; no hosted CI run is claimed.
-To repeat the bounded observation from a developer shell:
+*(Historical command — `x64-debug-d3d12` and `D3D12DestructionProbe` were retired with `render/d3d12` in `v0.5.0`:)*
 
 ```text
 cmake --build --preset x64-debug-d3d12 --target D3D12DestructionProbe --parallel 2
@@ -422,7 +422,7 @@ is 1. Updated source SHA-256 is
 receipts use `d3d12-destruction-final-*` in the same local directory.
 
 **D3D12 presented-slot pending-work observation, 2026-10-26.**
-The optional [D3D12PresentedSlotsProbe](../../tests/render/d3d12/presented_slots_probe.cpp)
+The optional `D3D12PresentedSlotsProbe` (`tests/render/d3d12/presented_slots_probe.cpp`, *pre-`v0.5.0`, retired with `render/d3d12`*)
 uses the existing instrumented DeviceResources translation unit and its own
 bounded wait observer. It warms six ordinary presents, requires both actual
 swapchain indices and drains before holding the queue on a CPU-owned fence.
@@ -463,7 +463,7 @@ Probe SHA-256 is
 The target is `EXCLUDE_FROM_ALL`, outside CTest and changes no default test
 counts or required CI contexts. Both configurations compile, four standalone
 CMake checks and the website check, 21 contract tests and build pass.
-Run the bounded probe from a developer shell:
+*(Historical command — `x64-debug-d3d12` and `D3D12PresentedSlotsProbe` were retired with `render/d3d12` in `v0.5.0`:)*
 
 ```text
 cmake --build --preset x64-debug-d3d12 --target D3D12PresentedSlotsProbe --parallel 2

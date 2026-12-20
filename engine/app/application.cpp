@@ -132,15 +132,25 @@ namespace labrador
 			throw std::logic_error(
 				"Application::initialize() was called more than once.");
 		}
-		// Initialize the COM apartment the Windows audio and image APIs are
-		// called from; a browser build has no counterpart.
+		// Initialize the COM apartment on Windows for callers and platform
+		// libraries that expect one; a browser build has no counterpart. If
+		// the calling thread already joined an apartment (e.g., STA via SDL3
+		// or shell dialogs), tolerate RPC_E_CHANGED_MODE without taking
+		// ownership of it (do not call CoUninitialize on destruction).
 #if defined(_WIN32)
 		const HRESULT hr = CoInitializeEx(nullptr, COINITBASE_MULTITHREADED);
-		if (FAILED(hr))
+		if (hr == RPC_E_CHANGED_MODE)
+		{
+			this->com_apartment_.initialized = false;
+		}
+		else if (FAILED(hr))
 		{
 			throw std::runtime_error("CoInitializeEx failed.");
 		}
-		this->com_apartment_.initialized = true;
+		else
+		{
+			this->com_apartment_.initialized = true;
+		}
 #endif
 
 		this->resolution_manager_ = std::make_unique<ResolutionManager>();

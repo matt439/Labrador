@@ -36,7 +36,7 @@ Almost everything below falls out of one rule:
   PHILOSOPHY.md); Hungarian notation encodes what the type system already
   enforces (T5).
 - Acronyms are cased as words: `JsonLoader`, `UiButton`. Proper nouns and
-  trademarks keep their own spelling: `D3D11Renderer`, `XInputDevice`.
+  trademarks keep their own spelling: `D3D11Renderer`, `VulkanDevice`.
 - Template parameters are types, so they follow types: `T`, `VertexType`.
 - One exception: a member alias a template exposes for generic code keeps
   the standard library's lowercase member-type spelling (`value_type`), as
@@ -147,7 +147,7 @@ Almost everything below falls out of one rule:
 - Tests are named for their subject: `vector2_tests.cpp`.
 - A test of one backend's or one platform's code sits in a folder named
   for it inside its module's tests, as that code sits in the engine:
-  `tests/render/d3d12/`, `tests/audio/null/`, `tests/input/web/`,
+  `tests/render/vulkan/`, `tests/audio/null/`, `tests/input/web/`,
   `tests/app/web/`. Tests of what every backend shares stay at the
   module's top, so where a test lives says which backend's or platform's
   code it exercises, not which builds compile it:

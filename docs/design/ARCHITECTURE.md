@@ -65,9 +65,10 @@ flowchart TD
         components["ComponentsExample"]
     end
     subgraph edge["the bought edge (T9)"]
-        sdks["platform SDKs<br/>graphics · DirectXTK · XInput"]
+        sdks["platform SDKs<br/>graphics · SDL3"]
         rapidjson["rapidjson"]
         lodepng["lodepng"]
+        stb["stb (LabradorStb)"]
     end
     game --> engine
     sample --> engine
@@ -92,6 +93,7 @@ flowchart TD
     engine --> sdks
     engine --> rapidjson
     engine --> lodepng
+    engine --> stb
 ```
 
 The sample game is a target from the day the split lands: it is the
@@ -108,14 +110,16 @@ platform (Targets and layout, PHILOSOPHY.md) cannot be reached from a
 - The root `CMakeLists.txt` declares the targets and nothing else; each
   target directory owns its own. Nothing IDE-specific is committed — a
   solution file, for whoever wants one, is generated output.
-- The shared-settings job is an `INTERFACE` target every real target
-  links: the language standard, `/W4`, warnings-as-errors, in exactly one
-  place — so a game is compiled as strictly as the engine that hosts it
-  (T5).
+- The shared-settings job is an `INTERFACE` target (`labrador_settings`) that
+  every target links: the language standard, ABI, floating-point and platform
+  flags in one place. Strict warnings (`/W4`, warnings-as-errors) live in the
+  separate `labrador_strict_warnings` target linked by engine, sample and test
+  targets, so consumers opt in separately (T5).
 - The bought edge (T9) is declared, not clicked: `vcpkg.json` (manifest
-  mode) names DirectXTK with the XAudio2 redistributable on Windows,
-  lodepng for the engine's PNG decoding and doctest for the tests;
-  header-only rapidjson stays vendored in `external/`.
+  mode) names `sdl3` (`vulkan` on Windows/macOS; `vulkan` and `alsa` on Linux),
+  `lodepng` for PNG decoding, `stb` for TrueType font baking and Ogg Vorbis
+  streaming, and `doctest` for the tests; header-only rapidjson stays vendored
+  in `external/`.
 - Tests use a portable test framework and register with CTest: `ctest`
   runs everything, on a contributor's machine or in CI, with no IDE
   present. CI is `.github/workflows/ci.yml` - debug and release, configure,
@@ -140,13 +144,14 @@ being load-bearing.
 /
 ├── CMakeLists.txt          the root build file: lists the targets, nothing else
 ├── CMakePresets.json       the configurations: debug and release for each
-│                           of the four render backends, and for the
-│                           browser build, plus native-null ASan qualification
+│                           of the four render backends on Windows, SDL3
+│                           GL/null presets for Linux and macOS, the browser
+│                           builds, and native-null ASan qualification
 ├── vcpkg.json              the bought edge, declared (T9)
 ├── cmake/                  the shared settings target, helper modules
 ├── engine/                 the product
 │   ├── math/               LabradorMath — depends on nothing, and links
-│   │                       nothing: no DirectXTK, no D3D11, no Windows
+│   │                       nothing: no SDL3, no D3D11, no Windows
 │   ├── core/               game loop, fixed-step timing, states, services,
 │   │                       registries, the thread pool and the partitioner
 │   │                       that slices its work, reading numbers out of a
@@ -161,9 +166,10 @@ being load-bearing.
 │   │   ├── materials/      post materials, one function each in that frame
 │   │   ├── d3d11/          the D3D11 backend: a device, buffers, five states
 │   │   ├── gl/             the OpenGL backend: 3.3 core through WGL on
-│   │   │                   Windows and WebGL2 in a browser, one context
-│   │   │                   file each, a loader for the entry points WGL
-│   │   │                   has to fetch, and the same shader in GLSL
+│   │   │                   Windows (default), SDL3 on Linux/macOS (and opt-in
+│   │   │                   Windows), and WebGL2 in a browser — one context
+│   │   │                   file each (`wgl_context.cpp`, `sdl_context.cpp`,
+│   │   │                   `web_context.cpp`), and the same shader in GLSL
 │   │   │                   under a #version line per context
 │   │   ├── vulkan/         the Vulkan backend: the one API that reaches
 │   │   │                   other platforms, and the one where the
@@ -190,22 +196,22 @@ being load-bearing.
 │   │                       combines sources is its own rule. A Direction
 │   │                       is not an action map: it names what a
 │   │                       device did, not what the game calls it
-│   │   ├── xinput/         the XInput backend. There is no win32/ beside
-│   │   │                   it: the fed devices have no backend to
-│   │   │                   select, because their platform edge is the
-│   │   │                   window and it already exists
+│   │   ├── sdl3/           the SDL3 gamepad backend on desktop (Windows,
+│   │   │                   Linux and macOS). The fed devices have no backend
+│   │   │                   to select because their platform edge is the window
 │   │   └── web/            the browser Gamepad API, which is polled exactly
-│   │                       as XInput is
-│   ├── audio/              playback, mixing. AudioDevice is the seam and it
-│   │   │                   is the whole of what an audio API does - open a
-│   │   │                   container, find a name in it, build a voice, and
-│   │   │                   start, stop, adjust or report one. Which wave a
-│   │   │                   name means, which handles are valid and where a
-│   │   │                   level is clamped are above it, and so is the
-│   │   │                   .xwb reader, engine code as render/'s readers are
-│   │   ├── xaudio2/        the XAudio2 backend, through DirectXTK, and the
-│   │   │                   only file in the tree that includes <Audio.h>. It
-│   │   │                   owns the container: a wave bank is an .xwb here
+│   │                       as SDL3 is
+│   ├── audio/              playback, mixing, and streamed Ogg Vorbis music.
+│   │   │                   AudioDevice is the seam and it is the whole of
+│   │   │                   what an audio API does - open a container, find a
+│   │   │                   name in it, build a voice, and start, stop, adjust
+│   │   │                   or report one. Which wave a name means, which
+│   │   │                   handles are valid and where a level is clamped are
+│   │   │                   above it, and so is the .xwb reader, engine code
+│   │   │                   as render/'s readers are
+│   │   ├── sdl3/           the SDL3 backend and software mixer on desktop
+│   │   │                   (Windows, Linux and macOS), using the engine's
+│   │   │                   .xwb, .wav and Ogg Vorbis readers
 │   │   ├── webaudio/       the browser's Web Audio, through the engine's
 │   │   │                   .xwb reader. Its AudioContext is made on the
 │   │   │                   page's first key, click or touch, which is when
@@ -218,8 +224,10 @@ being load-bearing.
 │   └── app/                the application shell: window, device, services,
 │       │                   main loop, state stack. window.h is neutral and
 │       │                   stays here, with the platform behind it below
-│       ├── win32/          the Win32 window: the pump, and every message
-│       │                   translated into WindowNotify
+│       ├── win32/          the default Windows window: the pump, and every
+│       │                   message translated into WindowNotify
+│       ├── sdl3/           the SDL3 desktop window (default on Linux/macOS,
+│       │                   opt-in on Windows via LABRADOR_WINDOW_BACKEND=sdl3)
 │       └── web/            the page's canvas: its DOM events translated the
 │                           same way, and a frame loop the browser owns
 ├── samples/               a starter, a whole game, focused guide examples
@@ -266,8 +274,8 @@ being load-bearing.
 │   │                       the website: a scripted match through the rules,
 │   │                       drawn on a device and read back
 │   └── web_bundle/         a browser sample's bundle, for a host site
-├── external/               third-party source: rapidjson. DirectXTK is not
-│                           here — it is a vcpkg package (vcpkg.json)
+├── external/               third-party source: rapidjson. SDL3, lodepng, stb
+│                           and doctest are vcpkg packages (vcpkg.json)
 ├── website/                the public website, built with npm and never by
 │                           CMake. It reads docs/design/, the samples and the
 │                           engine headers from this same checkout, so what it
@@ -295,19 +303,18 @@ being load-bearing.
 Every target directory owns its own `CMakeLists.txt`; the root file only
 lists them. Every file picks its home the day it is created.
 Platform-specific code
-lives only in the backend subfolders (`render/d3d11/`, `audio/xaudio2/`,
-`audio/webaudio/`, `input/xinput/`, `app/win32/`), behind engine-owned interfaces, so a second
-platform is an addition, not a rewrite. The last of those is the shell's
-window, and it is named here rather than left to be discovered. `app` is
-already the one module allowed to depend on everything, PHILOSOPHY lists
-windowing alongside the rendering backend as platform code at the edge,
-and the seam is the same shape as the others — `Window` translates
-messages and `WindowNotify` is what the owner implements, so nothing
-above it names a platform type. `app/window.h` is neutral, `Window` holds
-an `Impl` that `app/win32/` and `app/web/` each define, and the platform
-being built for picks one, which is the one way this seam differs from
-the three backend axes: there is no cache variable, because neither half
-can be built for the other's platform.
+lives only in the backend subfolders (`render/d3d11/`, `audio/sdl3/`,
+`audio/webaudio/`, `input/sdl3/`, `app/win32/`, `app/sdl3/`, `app/web/`), behind
+engine-owned interfaces, so a second platform is an addition, not a rewrite. The
+last of those is the shell's window, and it is named here rather than left to be
+discovered. `app` is already the one module allowed to depend on everything,
+PHILOSOPHY lists windowing alongside the rendering backend as platform code at
+the edge, and the seam is the same shape as the others — `Window` translates
+messages and `WindowNotify` is what the owner implements, so nothing above it
+names a platform type. `app/window.h` is neutral, `Window` holds an `Impl` that
+`app/win32/`, `app/sdl3/` and `app/web/` each define, selected by
+`LABRADOR_WINDOW_BACKEND` (`win32` default on Windows, `sdl3` default on
+Linux/macOS and opt-in on Windows, `web` on Emscripten).
 
 **This paragraph used to say that when a second platform arrived the pair
 would move down a folder without renaming the class or touching a call
@@ -326,8 +333,9 @@ what a check is for.
 
 That third case now carries three of the four input devices, and the
 asymmetry is worth stating because it looks like an inconsistency and is
-not. A gamepad is **read**: `input/xinput/` asks XInput for a complete
-snapshot whenever `Gamepads::poll` wants one, and owes the window
+not. A gamepad is **read**: `input/sdl3/` asks SDL3 (or `input/web/` asks the
+browser Gamepad API) for a complete snapshot whenever `Gamepads::poll` wants
+one, and owes the window
 nothing. A keyboard, a mouse and a touchscreen are **fed**: they reach a
 Win32 program only as messages in a window's queue, and a page only as
 events on its canvas, and one of their channels — typed text — cannot be rebuilt from
@@ -369,7 +377,7 @@ held, not spent — the same escalation as promoting a folder to a library.
 `GamepadReader` also accepts a `ScriptedGamepadSource` explicitly at
 construction. A consumer's fixture needs chosen snapshots and observable
 output while linking the same engine library as its game, so this source is
-available beside the configured XInput or web implementation. It constructs
+available beside the configured SDL3 or web implementation. It constructs
 and calls no platform pad backend. The source owns copied snapshots, a
 controlled clock and bounded records; the reader borrows it, and
 `ApplicationOptions::scripted_gamepad_source` selects that same path for the
@@ -392,10 +400,10 @@ already is (T5). That option is held, not spent.
 | `math` | nothing — and it links nothing, which is what makes this true |
 | `core` | math |
 | `collision` | core, math |
-| `render` | core, math, lodepng — D3D11 inside `d3d11/`, D3D12 inside `d3d12/`, OpenGL inside `gl/`, Vulkan inside `vulkan/`, nothing inside `null/` |
+| `render` | core, math, lodepng, stb — D3D11 inside `d3d11/`, OpenGL inside `gl/`, Vulkan inside `vulkan/`, nothing inside `null/` |
 | `scene` | core, math, collision, render |
-| `input` | core, math — XInput inside `xinput/`, the browser Gamepad API inside `web/` |
-| `audio` | core, math — XAudio2 inside `xaudio2/`, Web Audio inside `webaudio/`, nothing inside `null/` |
+| `input` | core, math — SDL3 inside `sdl3/`, the browser Gamepad API inside `web/` |
+| `audio` | core, math, stb — SDL3 inside `sdl3/`, Web Audio inside `webaudio/`, nothing inside `null/` |
 | `ui` | core, math, render, input |
 | `assets` | core, math, render, audio, rapidjson |
 | `app` | everything |
@@ -424,9 +432,8 @@ literally true rather than nearly true: `assets/json.h` hands out
 `JsonDocument` and `JsonValue`, whose only rapidjson is a `void*`
 recovered inside `json.cpp`, so no engine header names the parser and no
 client needs it to include one. `tests/assets` used to ask for rapidjson
-on its own account and no longer does, which is the check. The game still
-does, for one reason that will not go away: the save file is the one JSON
-this project *writes*, and `assets` only reads.
+on its own account and no longer does, which is the check. `assets/json.h` also provides `JsonWriter` and `write_json_file` for writing
+JSON without exposing rapidjson headers to callers.
 
 `JsonValue` is also the module's answer to a question every loader had
 answered separately, or not at all. rapidjson's accessors assert on a
@@ -444,11 +451,11 @@ like a missing key.
 A backend supplies `renderer.cpp`, `render_resources.cpp` and
 `texture_factory.cpp`, plus the part of its API that is not about drawing: one
 file, or for `render/gl/` one per platform it reaches (`wgl_context.cpp` for a
-Win32 window, `web_context.cpp` for a WebGL2 canvas), of which a build compiles
-exactly one, plus whatever it needs to build its shader. A backend may add a
-private owner of API objects whose lifetime its renderer still coordinates:
-`render/d3d12/sprite_pipeline.cpp` owns the root signature and pipeline state
-while `renderer.cpp` keeps heaps, lists, uploads and device-loss order.
+Win32 window, `sdl_context.cpp` for SDL3, `web_context.cpp` for a WebGL2
+canvas), of which a build compiles exactly one, plus whatever it needs to build
+its shader. A backend may add private owners of API objects whose lifetime its
+renderer still coordinates, such as `d3d11/sprite_pipeline.{h,cpp}`,
+`d3d11/post_stage.{h,cpp}`, and `vulkan/pipelines.{h,cpp}`.
 `render/gl/` is one backend with two contexts rather than two backends because everything that
 draws is the same on both, which `docs/port/web.md` argues as D1.
 `texture_factory.cpp` is there because exactly one step of loading content names a graphics
@@ -458,18 +465,18 @@ written once for every backend.
 
 **What a backend needs to build its shader is not always in its folder, and
 that is the one thing above it that is shared rather than written twice.**
-`render/sprite.hlsl` is compiled by three backends — at `4_0_level_9_1` for
-D3D11, `5_1` for D3D12 and `6_0` for Vulkan, into three byte arrays that never
-meet — because the source they compile is character for character the same
-file. Two of those go through `fxc` and produce DXBC; the third goes through
-the Vulkan SDK's `dxc` and produces SPIR-V, which is a different compiler and a
-different intermediate for one unchanged source. A backend owns the profile it
-asks for and the binding it gives the shader's `b0` — a constant buffer, four
-root constants, a uniform buffer at a shifted descriptor binding — and it does
-not own the arithmetic, which is the same rule as everything else on this
-page. The post stage's `render/post_frame.hlsli` and its materials are compiled
-by the same three backends under the same rule, and GL carries both shaders as
-hand transliterations beside each other in its folder.
+`render/sprite.hlsl` is compiled by two backends — at `4_0_level_9_1` for
+D3D11 and `6_0` for Vulkan, into two byte arrays that never meet — because the
+source they compile is character for character the same file. D3D11 goes through
+`fxc` and produces DXBC; Vulkan goes through the Vulkan SDK's `dxc` and produces
+SPIR-V, which is a different compiler and a different intermediate for one
+unchanged source. A backend owns the profile it asks for and the binding it gives
+the shader's `b0` — a constant buffer on D3D11, a uniform buffer at a shifted
+descriptor binding on Vulkan — and it does not own the arithmetic, which is the
+same rule as everything else on this page. The post stage's
+`render/post_frame.hlsli` and its materials are compiled by the same two
+backends under the same rule, and GL carries both shaders as hand
+transliterations beside each other in its folder.
 
 A game's post material follows the same frame. `labrador_add_material` wraps
 one HLSL pixel function and generates a `MaterialSource` byte header for the
@@ -482,28 +489,20 @@ each source and owns its `MaterialHandle` and backend pipeline for its lifetime,
 including recreating it after device or context loss. No backend type enters
 the game's C++.
 
-**There are five backends**: `render/d3d11/`, `render/d3d12/`, `render/gl/`,
-`render/vulkan/` and `render/null/`, chosen by `LABRADOR_RENDER_BACKEND` at
-configure time. The first four are held to the same `RenderPixelTests` and to
-the same images in `tests/render/golden/`; the fifth has no graphics API and
-records what it was asked to draw, which is what makes drawing assertable where
-there is no driver. Nothing outside any of the five folders names it, which is
-what makes selection a list of files rather than a set of `#ifdef`s.
+**There are four backends**: `render/d3d11/`, `render/gl/`, `render/vulkan/`
+and `render/null/`, chosen by `LABRADOR_RENDER_BACKEND` at configure time. The
+first three are held to the same `RenderPixelTests` and to the same images in
+`tests/render/golden/`; the fourth has no graphics API and records what it was
+asked to draw, which is what makes drawing assertable where there is no driver.
+Nothing outside any of the four folders names it, which is what makes selection
+a list of files rather than a set of `#ifdef`s.
 
-**A fourth backend was worth having for one claim the first three could not
-test.** D3D11 and OpenGL both hide the CPU/GPU boundary behind a driver, and
-the null backend has no GPU to be out of step with — so until D3D12 the seam
-had never met an API where the engine owns synchronisation. Frames in flight,
-a command allocator that may not be reused until a fence says so, a vertex
-page that is still being read next frame, an upload the load path has to wait
-for: all four are below the seam in `render/d3d12/`, and none of them reached
-a line of `render/renderer.h`. It reaches *less* hardware than the backend
-beside it — feature level 11_0, against 10.0 — so it is a seam
-test and a second rasteriser CI can run, and never a way down onto the low
-tier.
+(`render/d3d12/` previously validated explicit engine-owned fence
+synchronisation; it was removed in `v0.5.0` after Vulkan carried that role
+alongside cross-platform reach.)
 
-**The fifth is the first one that is about a platform rather than about the
-seam, and it still found a term the seam had never been asked.**
+**Vulkan carries cross-platform reach and explicit synchronisation**, and it
+still found a term the seam had never been asked.
 `render/vulkan/` is here because Vulkan is the single API meant to carry the
 engine to Android, Linux and — through MoltenVK — the Apple platforms, so an
 engine that has it needs no further backend per platform to get there;
@@ -526,7 +525,7 @@ on the machine: SPIR-V at build time means the Vulkan SDK, which
 **`audio` is the second module with a seam and several backends, and it is the
 one that shows the rule is about modules rather than about `render`.**
 `engine/audio/audio_device.h` is a concrete class chosen at build time by
-`LABRADOR_AUDIO_BACKEND`, exactly as the renderer is, with `audio/xaudio2/` and
+`LABRADOR_AUDIO_BACKEND`, exactly as the renderer is, with `audio/sdl3/` and
 the browser's `audio/webaudio/` behind it and `audio/null/` — which records
 what it was asked to play — as the headless implementation PHILOSOPHY requires
 of every seam. What is *above* the
@@ -538,22 +537,21 @@ and sit above the test for whether there is anything to play. Below it is what
 an audio API actually does and nothing else. **The file-bank route delegates
 its container**: `open_wave_bank` takes a directory and a bank
 name, never a file name, so the extension and the reader are the backend's —
-an `.xwb` on `xaudio2/` and on `webaudio/`, and on `null/` the list of wave names the definition
+an `.xwb` on `sdl3/` and on `webaudio/`, and on `null/` the list of wave names the definition
 JSON gave it, because that JSON is content this engine parses and the container
 is not. What the format *is* the engine still writes down once:
-`audio/xwb_file.h` reads an `.xwb` into 16-bit samples for any backend whose
-API has no reader of its own, as `render/dds_file.h` reads a texture for every
-backend — `webaudio/` is one, and makes each wave an `AudioBuffer` — and a
-backend whose API has one may keep it.
+`audio/xwb_file.h` reads an `.xwb` into 16-bit samples for every backend that
+reads it, as `render/dds_file.h` reads a texture for every backend.
 
 `open_memory_bank` takes the common owned `WaveBankData` instead. Its signed
 16-bit PCM and frame-based loop regions are independent of a file container;
 `audio/wav_file.h` supplies the bounded RIFF/PCM reader and generated sounds
-use the same data. XAudio2 retains owned SoundEffects, Web Audio copies into
-owned AudioBuffers, and null retains samples and metadata for recording.
-No caller storage is borrowed after the call. The `wave` asset kind builds a
-one-wave bank without a separate authoring tool; compressed streaming remains
-a separate mechanism.
+use the same data. SDL3 retains owned PCM16 frames in its software mixer, Web
+Audio copies into owned AudioBuffers, and null retains samples and metadata for
+recording. No caller storage is borrowed after the call. The `wave` asset kind
+builds a one-wave bank without a separate authoring tool, and `music` manifest
+entries stream Ogg Vorbis audio via `stb_vorbis` (`audio/music_stream.h`,
+`audio/ogg_vorbis_stream.h`).
 
 A backend may publish a second header beside `backend.h` **as long as it names
 no backend type** — `render/null/recording.h` is one, `audio/null/recording.h`
@@ -671,8 +669,9 @@ Its anatomy is the sample's anatomy:
   maths and not the engine, a doctest target that runs them with no
   window and no device, and a `--smoke-test` switch that starts the game
   hidden, draws a few frames and quits, registered as a test beside it.
-- **the shared settings target** — linked like everyone else's, so a
-  game is compiled exactly as strictly as the engine that hosts it (T5).
+- **the shared settings target** — `labrador_settings` supplies required
+  language, ABI, floating-point and platform flags; strict warnings
+  (`labrador_strict_warnings`) are opt-in for consumer games (T5).
 
 ## The boundary
 

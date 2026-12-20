@@ -178,11 +178,10 @@ supplying engine rather than platform.
 **Amended 2026-12-13 (decision C3):** SDL3 is selected as the bought
 platform-edge library behind `Window`, `GamepadReader` and `AudioDevice` to
 unlock native Windows, Linux and macOS desktop builds, non-Xbox controllers
-and zero-DLL audio (retiring `DirectXTK` and `xaudio2redist`). `render/d3d12`
-has been removed so the active render backend roster is four (Direct3D 11,
-OpenGL 3.3 / WebGL2, Vulkan, Null). Until Phase 3 lands and CI verifies Linux
-and macOS, Windows and desktop browsers remain the currently verified
-platforms.
+and zero-DLL audio (retiring `DirectXTK` and `xaudio2redist`). `render/d3d12` has been removed so the active render backend roster is four
+(Direct3D 11, OpenGL 3.3 / WebGL2, Vulkan, Null). Phase 3 landed in `v0.5.0`
+with Linux and macOS SDL3 GL/null builds verified in
+`.github/workflows/desktop-portable.yml`.
 
 ### T10. One language over a scripting layer
 
@@ -320,7 +319,8 @@ the tests share one dependency direction and one compiler-settings target
 | Target | Type | Directory | Depends on |
 |---|---|---|---|
 | `LabradorMath` | static library | `engine/math/` | nothing |
-| `LabradorEngine` | static library | `engine/` | LabradorMath, platform SDKs |
+| `LabradorStb` | static library | `engine/` (wraps vcpkg `stb`) | nothing |
+| `LabradorEngine` | static library | `engine/` | LabradorMath, LabradorStb, platform SDKs |
 | `MinimalRules` | static library | `samples/minimal/rules/` | LabradorMath |
 | `MinimalSample` | application | `samples/minimal/` | MinimalRules, LabradorEngine |
 | `LineSweeperRules` | static library | `samples/linesweeper/rules/` | nothing — the settings target carries no libraries |
@@ -335,6 +335,7 @@ the tests share one dependency direction and one compiler-settings target
 | `ComponentsGallery` | application | `samples/components/` | ComponentsExample |
 | `LabradorBench` | benchmark application | `bench/` | LabradorEngine |
 | `LineSweeperFrameBench` | hardware-measurement application | `bench/` | LineSweeperRules, LabradorEngine |
+| `LineSweeperCapture` | exact-image capture tool | `tools/linesweeper_capture/` | LineSweeperRules, LabradorEngine |
 | tests | applications | `tests/` | the libraries they test |
 
 A client's own application target lives in the client's repository, linking
@@ -361,21 +362,20 @@ without the structure: DirectXTK's `<Audio.h>` sat in four public engine
 headers, a sound bank was constructed from a `DirectX::WaveBank`, and asking
 what a piece of music was doing meant naming XAudio2 to ask — so a second
 platform was a rewrite of the module and not an addition beside it. It is
-`engine/audio/audio_device.h` now, with `audio/xaudio2/`, the browser's
+`engine/audio/audio_device.h` now, with `audio/sdl3/`, the browser's
 `audio/webaudio/` and `audio/null/` behind it, and the check that fails the build for a file reaching into a
 backend folder covers both modules rather than only `render/`.
 
 This paragraph used to end "today there is one backend (D3D11, XInput), kept
 behind seams that don't presume it is the only one", and the amendment is
-worth stating rather than hiding. **There are five render backends now**:
-Direct3D 11, Direct3D 12, OpenGL 3.3 core, Vulkan, and a null one that records
-what it was asked to draw and never draws it, selected by
-`LABRADOR_RENDER_BACKEND` at configure time. The first four pass the same
-`RenderPixelTests` and, since
+worth stating rather than hiding. **There are four render backends now**:
+Direct3D 11, OpenGL 3.3 core, Vulkan, and a null one that records what it was
+asked to draw and never draws it, selected by `LABRADOR_RENDER_BACKEND` at
+configure time. The first three pass the same `RenderPixelTests` and, since
 that stopped being enough on its own, draw the same pixels: every frame those
 cases read back is compared against a checked-in image of it, so they are held
 to each other and not only to the same sentences. A backend is chosen at build
-time, so this is four runs — the images are what pass between them.
+time, so this is three rasterising runs — the images are what pass between them.
 
 That is not cross-platform arriving early, and it is not the speculative
 framework T1 rules out. The second backend was written for a reason a single
@@ -393,29 +393,23 @@ moved everything decision-bearing out of the backend first — the glyph walk,
 both file readers, the quad arithmetic. A backend is now a device, a texture
 from bytes, a buffer, a shader — and, with a post chain set, a scene target
 and one full-screen pass — and however few state objects its API spells the
-blend, the rasteriser and the two filters as — five on D3D11, one pipeline
-state object and two samplers on D3D12, two samplers and some `glEnable` on GL,
-one pipeline and two samplers on Vulkan, none at all on the null one — and
-**nothing a backend does decides where a
+blend, the rasteriser and the two filters as — five on D3D11, two samplers and
+some `glEnable` on GL, one pipeline and two samplers on Vulkan, none at all on
+the null one — and **nothing a backend does decides where a
 pixel goes.** That is the property worth having, and it
 is only demonstrable with two.
 
-**The fourth backend tests a different claim.** D3D11 and OpenGL both hide the
-CPU/GPU boundary behind a driver;
+**Explicit synchronisation is tested by `render/vulkan/`** (the retired
+`render/d3d12/` previously validated that claim too before removal in
+`v0.5.0`). D3D11 and OpenGL both hide the CPU/GPU boundary behind a driver;
 the null backend has no GPU to be out of step with. So "the seam is what a
-platform is added at" had never been asked of an API where the engine, not the
-driver, owns synchronisation — frames in flight, a command allocator that
-cannot be reused until a fence says so, a vertex page still being read next
-frame, an upload that has to be waited for. `render/d3d12/` owns all four and
-`render/renderer.h` did not change. Note what that backend is *not*: it reaches
-less hardware than the one beside it (feature level 11_0, against 10.0), so
-it is a test of the seam and a second rasteriser CI can run, never a way down
-onto smaller hardware.
+platform is added at" had to meet an API where the engine, not the driver, owns
+synchronisation — frames in flight, command buffers that cannot be reused until
+a fence or semaphore says so, a vertex page still being read next frame, an
+upload that has to be waited for — and `render/renderer.h` did not change.
 
-That paragraph used to open "and it is the last one this seam had left", and
-**the fifth backend is the amendment.** There was one more, and it was not
-about synchronisation: **who is entitled to say the window changed.** All four
-of the others learn it from Win32, and `Renderer::window_size_changed` is
+**Vulkan also tests who is entitled to say the window changed.** The other
+backends learn it from the window, and `Renderer::window_size_changed` is
 written entirely in terms of a caller that already knows the new size. Vulkan's
 presentation engine says it instead — `VK_ERROR_OUT_OF_DATE_KHR`, out of an
 acquire or a present, on a frame no window message touched. The contract holds
@@ -577,27 +571,26 @@ engine API to depend on.
 - The seam has two clients and owes a backend to each: a headless one with no
   device, and a second platform's. A seam with a single implementation behind
   it is a shape that has been cut, not a claim that has been tested. **Both
-  are built, and two more kinds after them.** `render/gl/` is OpenGL 3.3 core
-  and
-  passes the same `RenderPixelTests`; `render/null/` has no graphics API and
+  are built, with four active render backends.** `render/gl/` is OpenGL 3.3 core
+  and passes the same `RenderPixelTests`; `render/null/` has no graphics API and
   records what it was asked to draw, so a test can assert which sprites a frame
   submitted, in what order and from which texture, on a machine with no driver
-  at all; `render/d3d12/` is the one where the engine owns the fence rather
-  than the driver; `render/vulkan/` is the one where the presentation engine,
-  not the window, says the size changed — and the one whose API a second
-  platform would actually be reached through, which is the half of this bullet
-  that was hypothetical until it landed. Writing any of them changed nothing
-  above the seam.
+  at all; `render/vulkan/` owns explicit synchronisation and lets the
+  presentation engine, not the window, say the size changed — and is the one
+  whose API a second platform such as Android would be reached through. Writing
+  any of them changed nothing above the seam.
 
   **The audio seam owes the same two and now has both of them.**
   `audio/null/` records what it was asked to play — which wave, out of which
   bank, at which levels, in what order — so a test can assert playing on a
-  machine with no sound card, and `audio/xaudio2/` is the platform's. The
+  machine with no sound card, and `audio/sdl3/` is the desktop platform's. The
   second platform is the browser, `audio/webaudio/`, which plays the same
   banks through the engine's own `.xwb` reader. An owned PCM route also takes
   WAV or generated wave data on all three backends: each owns its playback
-  storage, and null exposes the samples as well as the calls. Containers and
-  platform types stay outside game code; streaming is a separate mechanism.
+  storage, and null exposes the samples as well as the calls. Streamed Ogg
+  Vorbis music (`music_stream.h`, `AudioDevice::open_music_stream`) also ships
+  across all three backends in `v0.5.0`. Containers and platform types stay
+  outside game code.
   Android's backend is the whole of what `docs/port/android.md` §3.2
   has left. What the headless one bought was measured before it was written:
   with only DirectXTK behind that module, eight of `SoundBank`'s thirteen instance methods and five sites of level
@@ -753,18 +746,17 @@ engine API to depend on.
   throughput regression is a defect, not a curiosity.
 - Beyond the designed shape, optimisation follows a profile — measured, not
   guessed.
-- **"The low tier" is a named configuration, and this is it.** Four backend
+- **"The low tier" is a named configuration, and this is it.** Backend
   comments size real decisions against that phrase, and it is defined here
-  because it is a target and not a report: the 2048-sprite vertex page in `render/d3d11/backend.h`, which
-  `render/d3d12/backend.h` copies, and the two-frame pipeline depth in
-  `render/d3d12/device_resources.h`, which `render/vulkan/device_resources.h`
-  defers to. It means the Radeon Graphics adapter integrated into the Ryzen
-  9000 desktop package (PCI `1002:13C0`) — two RDNA 2 compute units drawing on
-  shared system memory — at 1280x720, with the process
+  because it is a target and not a report: the 2048-sprite vertex page in
+  `render/d3d11/backend.h` and the two-frame pipeline depth in
+  `render/vulkan/device_resources.h`. It means the Radeon Graphics adapter
+  integrated into the Ryzen 9000 desktop package (PCI `1002:13C0`) — two RDNA 2
+  compute units drawing on shared system memory — at 1280x720, with the process
   held to four cores. **A configuration rather than a purchased part**, because
   naming hardware nobody can boot leaves every number exactly where it was
   while reading as though something had been decided, and because this one is a
-  real driver: all four rasterising backends run on it the way they ship. WARP
+  real driver: all three rasterising backends run on it the way they ship. WARP
   is not the alternative. A CPU rasteriser on a sixteen-core part is a fast CPU
   imitating a GPU, and it fails in a different shape from a slow GPU.
 - **It names a GPU, and nothing has been measured on it yet.** Holding the
@@ -883,8 +875,8 @@ engine API to depend on.
   The name leaves by the route a pin already takes: an entry in CHANGES.md
   naming it, the reason and what replaces it, carried by the next tag and
   linked from its notes. Before 1.0 there is no alias and no `[[deprecated]]`
-  (T1), and the attribute would not be gentler: the template a game copies
-  links `labrador_settings`, whose `/sdl` and `/WX` make it an error. From 1.0
+  (T1), and the attribute would not be gentler when a game links
+  `labrador_strict_warnings`, whose `/sdl` and `/WX` make it an error. From 1.0
   a name leaves only at a tag that moves the first number.
 - **The same count does not settle a decision about what the library is
   for.** A name with no caller today is evidence about today; a client can

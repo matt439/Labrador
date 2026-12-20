@@ -106,7 +106,7 @@ The manifest baseline remains `d92484ed3c5020c6679d095ad3e5add907887b62`.
 
 Logs and the raw receipt are retained locally under
 `out/asan-qualification/`; CTest's JUnit is in the sanitizer build directory.
-The earlier [November 13 rehearsal](review/2026-11-10/2026-11-13-asan-null-run.md)
+The earlier November 13 rehearsal (`review/2026-11-10/2026-11-13-asan-null-run.md`, *archived at tag `archive/reviews-2026`*)
 remains historical: its annotation opt-out and failed allocation suite do not
 qualify this configuration.
 
@@ -158,8 +158,8 @@ requirements unchanged; their green results do not qualify this ASan lane.
 
 The local qualification preceded workflow publication. On 2026-11-20 GitHub
 listed the sanitizer workflow as active on `master` at `f7b717c4` and
-reported zero runs. Inspect the first hosted result for the 24-entry inventory
-and instrumentation and detection probes on the runner.
+reported zero runs. That pre-run check is superseded by the passing hosted
+qualification below (run `49733616593`, 2026-12-16).
 [Sanitizer runs](https://github.com/matt439/Labrador/actions/workflows/sanitizers.yml)
 
 **2026-12-15 receipt fix and local qualification.** The first four scheduled

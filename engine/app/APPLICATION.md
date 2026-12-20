@@ -46,11 +46,12 @@ instead names the field rather than the parameter.
 before the renderer resizes its back buffer, whichever way the size changed:
 `set_resolution`, `set_fullscreen`, or a user dragging an edge.
 
-Without that, neither holds. A `set_fullscreen` that restyles to `WS_POPUP` and
-shows maximised while the resolution manager still reports the last requested
-preset has `ViewportManager` lay out every viewport and divider for 1280x720
-inside a 1440p back buffer, and the game renders into the top-left corner of its
-own window with the rest cleared black. A dragged window edge is the same door.
+Without that, neither holds. On Win32, a `set_fullscreen` that restyles to
+`WS_POPUP` and shows maximised while the resolution manager still reports the
+last requested preset has `ViewportManager` lay out every viewport and divider
+for 1280x720 inside a 1440p back buffer, and the game renders into the top-left
+corner of its own window with the rest cleared black. A dragged window edge is
+the same door.
 
 Application creates a native window without showing it. A requested full-screen
 window is sized to its monitor while hidden, and the actual client size reaches
@@ -60,7 +61,7 @@ startup command is applied explicitly at reveal, because preparing placement
 can consume the platform's initial show handling. Pending maximized geometry
 is checked again before the first draw, after any initial-state full-screen or
 resolution changes. After the first successful `end_frame`, the
-window performs its initial show with the normal STARTUPINFO contract. An
+window performs its initial show (with the normal STARTUPINFO contract on Win32). An
 explicitly hidden window never makes that call, even if the launcher requested
 a visible window. The class has no background brush to erase rendered content
 during reveal or subsequent sizing. Direct owners of `Window` retain its public
@@ -85,33 +86,33 @@ only because it is inherited from.
 ## 4. Why the members are declared in the order they are
 
 **The COM apartment before everything.** On Windows `initialize()` opens a
-COM apartment on its thread, and the XAudio2 engine and the other Windows
-services are made under it. Closing it with `CoUninitialize` in the
+COM apartment on its thread when none is already active (tolerating
+`RPC_E_CHANGED_MODE` if the thread already joined an apartment, without calling
+`CoUninitialize` in that case). Closing it with `CoUninitialize` in the
 destructor's body would close it before any member had been destroyed, with
-those services still alive. It is a member declared first instead, so its
+other Windows services still alive. It is a member declared first instead, so its
 destructor runs after every other member's.
 
 **The audio device first among the services.** What order the audio objects die in is not the
-shell's business, which is what the audio seam bought. DirectXTK requires its
-`AudioEngine` to outlive every `WaveBank` and `SoundEffectInstance`; that rule
-sits beside the library that imposes it, in
-`engine/audio/xaudio2/audio_device.cpp`, where another backend can have a
-different one without the shell learning it. All the shell has to know is that
+shell's business, which is what the audio seam bought. Each backend keeps its
+own lifetime rule inside its own folder (`engine/audio/sdl3/`,
+`engine/audio/webaudio/` or `engine/audio/null/`), where another backend can have
+a different one without the shell learning it. All the shell has to know is that
 the device owns what was opened against it, so it dies last.
 
 **The texture table before the renderer.** The table holds whatever a backend
 calls a texture, and on a backend that owns its own synchronisation that is a
-resource the GPU may still be reading, an `ID3D12Resource` on D3D12 or a
-`VkImage` on Vulkan, whose only wait is in `~Renderer::Impl`. Declared the other
-way round, which is the order they are created in, every texture would be
-released ahead of that wait on every normal exit, and only those backends would
-show it. `render_resources.h` states it as a term of the render seam.
+resource the GPU may still be reading — such as a `VkImage` on Vulkan — whose
+only wait is in `~Renderer::Impl`. Declared the other way round, which is the
+order they are created in, every texture would be released ahead of that wait on
+every normal exit, and only those backends would show it. `render_resources.h`
+states it as a term of the render seam.
 
 ## 5. Why the window callbacks stay on Application
 
 They stay on `Application` rather than moving into `Window` with the rest of
-the Win32 code, and that is a choice about layering rather than a constraint:
-nothing below the seam needs telling. Publishing a `Renderer::display_changed()`
+the platform window code, and that is a choice about layering rather than a
+constraint: nothing below the seam needs telling. Publishing a `Renderer::display_changed()`
 would free them, at the price of a permanent seam method serving a call that
 changes nothing.
 
@@ -143,7 +144,7 @@ teardown after the Application is gone.
 
 ## 7. A browser quit releases what the destructor would
 
-On Windows, `run()` returns, `main` returns and `~Application` releases the
+On native platforms, `run()` returns, `main` returns and `~Application` releases the
 states and every service. In a browser `run()` never returns and the
 Application is a static, so nothing runs its destructor. Stopping the loop is
 not enough. The Web Audio device's capture-phase gesture listeners on the
@@ -160,9 +161,9 @@ declaration order (§4). The page is told first, synchronously, so its callbacks
 keep their timing. The window itself is kept. It made the call, it is closed
 and it listens to nothing.
 
-A Win32 window never calls the hook, because its owner is destroyed on the
+A native window never calls the hook, because its owner is destroyed on the
 normal path. An exception the window catches from a frame or a handler
-releases the same way, as one leaving `main` does on Windows. A startup
+releases the same way, as one leaving `main` does on native platforms. A startup
 exception that the entry point catches itself and reports through
 `Module.onError` is not released. The window never closed, so the instance
 keeps what `initialize()` built until the page drops it, and a page offering
@@ -170,7 +171,7 @@ another try loses that canvas's context itself.
 
 ## 8. A minimised window is stepped, not drawn
 
-The Win32 loop ticks whenever its queue is empty and waits for nothing: the
+The native loop ticks whenever its queue is empty and waits for nothing: the
 present is what paces it. A minimised window has no present to wait on, so
 left to itself the same loop runs thousands of frames a second into no area,
 each one asking a backend what presenting into nothing means. Measured once,
@@ -197,14 +198,14 @@ would cost a slow step its time.
 
 **The gate is the window's minimised state, not whether it is shown.** A window
 created hidden (`ApplicationOptions::visible`) is what a smoke test and a
-capture tool run under, and both draw. The Win32 window reads the state it
-tracks from `WM_SIZE`, so a test minimises a hidden window with the message
-alone. `shown_` (§6) is not the gate either: it is also false through a power
+capture tool run under, and both draw. The native window reads the state it
+tracks (from `WM_SIZE` on Win32, or SDL window events under SDL3), so a test
+minimises a hidden window with that event alone. `shown_` (§6) is not the gate either: it is also false through a power
 suspend, and in a browser it follows the page, where the frame loop is the
 browser's and already stops for a hidden tab.
 
 **Why the window asks and the owner answers.** The loop is the window's and
-the clock is the owner's. A wait in `Application` would need a Win32 call above
+the clock is the owner's. A wait in `Application` would need a platform wait call above
 the seam; a step length in `Window` would give it a clock. One call that
 returns a duration keeps each where it was. An owner that does not override it
 gets `tick` and no wait.
@@ -216,8 +217,9 @@ first frame back has no interval.
 
 ## 9. A close request is distinct from final shutdown
 
-The native window receives the player's X, Alt+F4 and system-menu Close as
-`WM_CLOSE`. It asks `WindowNotify::on_close_requested`; `Application` asks its
+The native window receives the player's X, Alt+F4 and system-menu Close (e.g.,
+`WM_CLOSE` on Win32 or `SDL_EVENT_WINDOW_CLOSE_REQUESTED` under SDL3). It asks
+`WindowNotify::on_close_requested`; `Application` asks its
 top state through `StateContext::notify_close_requested`. True closes the
 window immediately and false leaves it running. Defaults at both seams allow
 closure, including an application with no states. The state owns any question

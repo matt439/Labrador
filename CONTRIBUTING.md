@@ -205,9 +205,13 @@ The separate [native sanitizer workflow](.github/workflows/sanitizers.yml)
 runs `x64-debug-null-asan` on Monday 03:47 UTC or manual dispatch. It is a
 non-required maintainer check, outside the nineteen required contexts above;
 it adds no pull-request job or branch-protection requirement.
-[Its qualification record](docs/verification-asan.md) distinguishes the
-passing local suite from hosted execution, which remains to be verified
-after publication. It does not replace the release/driver sweep below.
+[Its qualification record](docs/verification-asan.md) records the passing
+local suite and the passing hosted run `49733616593` on 2026-12-16. It does not
+replace the release/driver sweep below.
+
+The separate [portable desktop workflow](.github/workflows/desktop-portable.yml)
+builds and tests the SDL3 GL/null presets on Linux (`ubuntu-latest`) and macOS
+(`macos-latest`). It is also non-required and outside the required PR contexts.
 
 **A merge is tested once, by its pull request.** On a push to `master`, both
 workflows run [tools/ci_tested_tree.py](tools/ci_tested_tree.py) first. When
@@ -605,7 +609,7 @@ qualifications separately from a printed plan or fake-command test result.
 - A green pull request needs no local test run. CI runs every test on
   every backend, the Direct3D, GL and Vulkan device tests on software rasterisers.
   Qualification outside required PR CI is `python tools/ci_gap_report.py --execute`:
-  Direct3D, GL and Vulkan device tests on a real driver, the four additional native
+  Direct3D, GL and Vulkan device tests on a real driver, the three additional native
   Release presets and `wasm-debug`. Weekly software results do not qualify a
   later candidate or replace real-driver evidence. The sweep runs before a release is tagged (step 3 of *Cutting a
   release*), and on a pull request only when it changes golden images or the

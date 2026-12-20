@@ -32,7 +32,7 @@ python tools/verify_changes.py --path engine\render\vulkan --preflight
 python tools/verify_changes.py --area render --preflight --browser "C:/Program Files/Chromium/chrome.exe"
 python tools/verify_changes.py --path engine/collision/contacts.cpp --path engine/scene/scene.h
 python tools/verify_changes.py --area audio --area input
-python tools/verify_changes.py --path engine/audio/xaudio2 --path engine/app/win32/window.cpp
+python tools/verify_changes.py --path engine/audio/sdl3 --path engine/app/win32/window.cpp
 ```
 
 From another directory, provide the absolute or relative path to this checkout's
@@ -57,15 +57,14 @@ JSON argv arrays and their cwd/effects; these are unambiguous data, including
 paths with spaces, rather than shell-ready command strings. JSON output has
 `schema_version: 2`, a `scope` of the selected `areas` and `paths`, and stable ordering.
 
-## The seven configurations
+## The six configurations
 
 | Planned selection | Render / audio / input | Build type |
 | --- | --- | --- |
-| x64-debug | d3d11 / xaudio2 / xinput | Debug |
-| x64-debug-d3d12 | d3d12 / xaudio2 / xinput | Debug |
-| x64-debug-gl | gl / xaudio2 / xinput | Debug |
-| x64-debug-vulkan | vulkan / xaudio2 / xinput | Debug |
-| x64-debug-null | null / null / xinput | Debug |
+| x64-debug | d3d11 / sdl3 / sdl3 | Debug |
+| x64-debug-gl | gl / sdl3 / sdl3 | Debug |
+| x64-debug-vulkan | vulkan / sdl3 / sdl3 | Debug |
+| x64-debug-null | null / null / sdl3 | Debug |
 | wasm-debug | gl / webaudio / web | Debug |
 | wasm-release-null, CI override | null / null / web | Release |
 
@@ -73,10 +72,10 @@ Each area plans a subset of these tracks, in this order:
 
 | Area | Tracks | Registrations it adds to each track | Manual obligations it adds |
 | --- | --- | --- | --- |
-| render | all seven | `RenderTests`, `SceneTests`, `AudioTests`; native rasterizing tracks add `RenderPixelTests`, `RenderPixelTestsThroughPost`, `MinimalSmokeTests` and `CollisionSmokeTests`, D3D12 adds `D3D12SynchronizationTests` | Vulkan synchronization validation, required for an `engine/render/vulkan` path |
-| audio | x64-debug, x64-debug-null, wasm-debug, wasm-release-null | `AudioTests`, `AudioSampleTests`; native null adds `AudioSmokeTests` | the XAudio2 endpoint smoke and listening (`WEB#3`) |
+| render | all six | `RenderTests`, `SceneTests`, `AudioTests`; native rasterizing tracks add `RenderPixelTests`, `RenderPixelTestsThroughPost`, `MinimalSmokeTests` and `CollisionSmokeTests` | Vulkan synchronization validation, required for an `engine/render/vulkan` path |
+| audio | x64-debug, x64-debug-null, wasm-debug, wasm-release-null | `AudioTests`, `AudioSampleTests`; native null adds `AudioSmokeTests` | the `sdl3-endpoint-smoke` and listening (`WEB#3`) |
 | input | the same four | `InputTests` | real pads and touchscreens |
-| app | all seven | `AppTests`; native tracks add `MinimalSmokeTests` and `CollisionSmokeTests`, native null adds `LocalMultiplayerSmokeTests` | Vulkan synchronization validation, conditional |
+| app | all six | `AppTests`; native tracks add `MinimalSmokeTests` and `CollisionSmokeTests`, native null adds `LocalMultiplayerSmokeTests` | Vulkan synchronization validation, conditional |
 | collision | x64-debug, x64-debug-null, wasm-release-null | `CollisionTests`, `SceneTests`, `CollisionSampleTests`, `Benchmarks`; both native tracks add `CollisionSmokeTests` | none specific |
 | scene | x64-debug, x64-debug-null, wasm-release-null | `SceneTests`, `CollisionSampleTests`, `Benchmarks`, `LocalMultiplayerTests`; both native tracks add `CollisionSmokeTests`, native null adds `LocalMultiplayerSmokeTests` | none specific |
 
@@ -95,11 +94,11 @@ Check edited guide steps with the [starter guide pilot](../tools/consumer_check/
 in `website/` for affected published guides and header excerpts. These checks
 run separately from the planner.
 
-Audio and input have one backend on each side: XAudio2 or null and XInput
+Audio and input have one desktop backend and one browser backend: SDL3 or null
 natively, Web Audio or null and web input in the browser. The default native
 preset, native null (recorded waves, synthetic input with hidden windows) and
 both browser tracks therefore cover them. The window and application loop
-reach every render backend, so app keeps all seven. A union plans every track
+reach every render backend, so app keeps all six. A union plans every track
 any selected area needs, with every selected area's applicable registrations on each track. The browser
 registrations below belong to the track, whichever area selects it. Each
 required registration must be in `tests/ctest_inventory.json` for its track,
@@ -126,7 +125,7 @@ The restricted rule reader validates the current version-6 local preset shapes,
 matching build/test links, single-parent inheritance (for a test preset,
 only from hidden presets that hold nothing but its output), backend defaults,
 SDK-only dxc lookup and CI override. It models only the exact native-base
-condition `${hostSystemName}` equals `Windows`: all ten native Debug/Release
+condition `${hostSystemName}` equals `Windows`: all eight Windows Debug/Release
 presets inherit it, and both wasm presets have no host condition. Booleans,
 null, compound predicates and other condition shapes fail explicitly.
 Default planning validates that condition without inspecting the host and
@@ -193,9 +192,9 @@ Planning/preflight exit codes:
 Configure/build can write build trees, reconfigure and download dependencies;
 wasm builds can use SDK caches. Native full CTest is mixed runtime: hidden
 windows/processes, graphics devices/sample drawing on rasterizing backends,
-and audio-backend initialization for XAudio2 selections. AudioSampleTests is
+and audio-backend initialization for SDL3 selections. AudioSampleTests is
 headless doctest coverage; endpoint smoke/listening remains separate.
-D3D12SynchronizationTests is a device runtime suite. Null removes graphics/audio
+Null removes graphics/audio
 APIs without removing every platform fixture or application loop.
 
 Full wasm CTest executes generated modules and can run real DOM/sample pages.
@@ -209,11 +208,11 @@ pixel/context/bundle/iframe/pacing entries; the first two come from the inventor
 rejects zero selected tests and absent required pages, then reports the selection.
 `--no-tests=error` cannot detect a missing page while unrelated tests still exist.
 
-The Release counterparts of the planned tracks, such as five native Release
+The Release counterparts of the planned tracks, such as four native Release
 configurations and wasm-release GL for render, remain separate unrun obligations. Vulkan source paths activate the synchronization-validation reminder
 with validate_sync and shell-visible layer output. Generic render or app selection
-shows that requirement conditionally. Audio selections name the XAudio2 endpoint
-smoke and listening; input selections name real pads and touchscreens. Website/lints,
+shows that requirement conditionally. Audio selections name the `sdl3-endpoint-smoke`
+and listening; input selections name real pads and touchscreens. Website/lints,
 consumer packaging, opt-in probe builds and capture review keep their existing
 owners and remain unrun.
 
@@ -525,15 +524,15 @@ results; hosted CI retains its own qualification.
 ## Release and real-driver qualification
 
 Ordinary required PR CI runs `RenderPixelTests`, `MinimalSmokeTests` and
-`CollisionSmokeTests` on the two Direct3D Debug presets and `x64-release` with
+`CollisionSmokeTests` on `x64-debug` and `x64-release` with
 [explicit WARP selection](render-software-tests.md), and on `x64-debug-gl` and
-`x64-debug-vulkan` with Mesa's llvmpipe and Chrome's SwiftShader. These five
-configurations leave real-driver drawing to local qualification. Their
-separate default-OFF Direct3D Release builds verify startup refusal. The matrix
-also leaves out the four native Release presets other than `x64-release`
-and `wasm-debug`. The [additional weekly workflow](verification-weekly.md)
-runs those five as non-required software checks against their existing exact
-inventories. [Cutting a release](../CONTRIBUTING.md#cutting-a-release) requires
+`x64-debug-vulkan` with Mesa's llvmpipe and Chrome's SwiftShader. These four
+configurations leave real-driver drawing to local qualification. The
+separate default-OFF Direct3D 11 Release build verifies startup refusal. The matrix
+also leaves out the three native Release presets other than `x64-release`
+(`x64-release-gl`, `x64-release-vulkan`, `x64-release-null`) and `wasm-debug`.
+The [additional weekly workflow](verification-weekly.md) runs those four as
+non-required software checks against their existing exact inventories. [Cutting a release](../CONTRIBUTING.md#cutting-a-release) requires
 the local candidate and real-driver sweep. See
 [Before opening a pull request](../CONTRIBUTING.md#before-opening-a-pull-request)
 for when to run this sweep for a PR.
@@ -556,7 +555,7 @@ so the record covers every selected preset. Results come from JUnit, because
 `LastTest.log` writes "Test Passed." for a test whose executable is missing
 and `LastTestsFailed.log` survives later runs. Any failed, skipped or disabled
 case, a nonzero ctest exit, or a required test that was never registered makes
-the preset fail. In the five driver-only configurations the tool requires
+the preset fail. In the four driver-only configurations the tool requires
 passing pixel and smoke tests and a reported hardware-kind device.
 Direct3D qualification explicitly configures
 `LABRADOR_D3D_SOFTWARE_TEST=OFF`. Each whole candidate qualification must register

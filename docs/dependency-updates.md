@@ -18,7 +18,7 @@ passed the checks below.
 
 | Input | Source of truth and current selection | Meaning |
 | --- | --- | --- |
-| Engine packages | [vcpkg.json](../vcpkg.json): builtin-baseline `d92484ed3c5020c6679d095ad3e5add907887b62`; directxtk with xaudio2redist on Windows, doctest and lodepng | The full baseline commit fixes the registry baseline. There are no top-level overrides. The optional `materials` feature adds host directx-dxc and spirv-cross for authored GL/WebGL2 materials; ordinary starters do not opt in. |
+| Engine packages | [vcpkg.json](../vcpkg.json): builtin-baseline `d92484ed3c5020c6679d095ad3e5add907887b62`; `sdl3` (`vulkan` on Windows/macOS; `vulkan` and `alsa` on Linux), `doctest`, `lodepng` and `stb` | The full baseline commit fixes the registry baseline. There are no top-level overrides. The optional `materials` feature adds host directx-dxc and spirv-cross for authored GL/WebGL2 materials; ordinary starters do not opt in. |
 | Vendored rapidjson | [external/rapidjson/README.md](../external/rapidjson/README.md): upstream Tencent/rapidjson commit `24b5e7a8b27f42fa16b96fc70aade9106cf7102f` (2025-02-05), copied 2026-08-06 | Exact commit of the checked-in `include/rapidjson/` and `license.txt`; not fetched or resolved by vcpkg. Upstream has tagged nothing since 1.1.0, so a move names a commit, not a release. |
 | Installed vcpkg | [CMakePresets.json](../CMakePresets.json): VCPKG_ROOT; CI uses VCPKG_INSTALLATION_ROOT | A toolchain location, not an exact installed vcpkg version. |
 | Emscripten | [.github/workflows/ci.yml](../.github/workflows/ci.yml): EMSDK_VERSION, currently 6.0.12 | Exact SDK release shared by the browser jobs. |
@@ -27,7 +27,7 @@ passed the checks below.
 | Mesa llvmpipe | ci.yml: MESA_VERSION, currently 26.2.6, and MESA_SHA256 | Exact mesa-dist-win MinGW archive and checked digest, for the GL job's software rasteriser. Keep the two fields together. |
 | ccache | ci.yml: CCACHE_VERSION, currently 4.14.1, and CCACHE_SHA256; installed by the local Emscripten action | Exact Windows x86_64 archive and checked digest. |
 | Native build requirements | [CMakeLists.txt](../CMakeLists.txt), [engine/CMakeLists.txt](../engine/CMakeLists.txt), [cmake/settings.cmake](../cmake/settings.cmake) | CMake 3.26 minimum, C++20 and Vulkan 1.2 minimum are requirements, not installed tool versions. |
-| Runner images | ci.yml and [website.yml](../.github/workflows/website.yml): windows-latest and ubuntu-latest | Moving labels. Visual Studio/MSVC, Windows SDK, CMake, Ninja, vcpkg, Python and installed Chrome may change with the image. Chrome's version also sets the SwiftShader the Vulkan job draws on. |
+| Runner images | ci.yml, [website.yml](../.github/workflows/website.yml) and [desktop-portable.yml](../.github/workflows/desktop-portable.yml): windows-latest, ubuntu-latest and macos-latest | Moving labels. Visual Studio/MSVC, Windows SDK, CMake, Ninja, vcpkg, Python and installed Chrome may change with the image. Chrome's version also sets the SwiftShader the Vulkan job draws on. |
 | Remote Actions | Repository workflows/composites and optional starter recipes use the full commit selectors in [.github/action-versions.json](../.github/action-versions.json): checkout 7.0.1, cache 6.1.0, setup-node 7.1.0, upload-artifact 7.0.2 and download-artifact 8.0.2 | Reviewed Node 24/ESM source, with explicit migration guards; the local composites come from this checkout. [The dated audit](action-runtime-updates.md) retains source identities, settings receipts and hosted gates. |
 | Website Node major | [website/.node-version](../website/.node-version), currently 24; every setup-node step in website.yml reads it with node-version-file, and Cloudflare's build reads it in the root directory | A major-version selector, not an exact patch. |
 | Screen-reader job tools | website.yml's acceptance-screen-reader job: `npm install --no-save` of `@guidepup/guidepup` and `@guidepup/setup` at exact versions, currently 0.40.0 and 0.29.3 | Exact npm versions installed outside the website's manifest and lock, so no integrity value is recorded for them. Update the two together. |
@@ -74,10 +74,11 @@ substituting the runner's vcpkg checkout revision for the manifest baseline.
 vcpkg reads the top-level project's manifest. The public
 [ConsumerManifest component](../website/src/components/ConsumerManifest.astro)
 and [consumer assembler's derived_manifest](../tools/consumer_check/assemble.py)
-both copy every engine dependency and the builtin-baseline: lodepng because
-the engine decodes PNG textures with it, doctest for the copied game's tests.
-They preserve dependency objects such as directxtk's Windows condition and
-xaudio2redist feature. Keep both derivation rules in agreement.
+both copy every engine dependency and the builtin-baseline: `lodepng` for PNG
+decoding, `stb` for TrueType font baking and Ogg Vorbis streaming, `sdl3` for
+desktop windowing/input/audio, and `doctest` for the copied game's tests.
+They preserve dependency objects such as `sdl3`'s platform conditions and
+features. Keep both derivation rules in agreement.
 
 A baseline move therefore changes what a newly generated adopter manifest
 pins. An existing game's vcpkg.json is not rewritten by moving its engine
@@ -209,9 +210,10 @@ checks, not a pretend dependency bump or an unauthorized runtime sweep.
 - Run the [local lint sequence](../CONTRIBUTING.md#before-opening-a-pull-request)
   and current required CI checks. Record the commands that ran and any
   stopped cases.
-- Configure, build and test all five native Debug render selections:
-  x64-debug, x64-debug-d3d12, x64-debug-gl, x64-debug-vulkan and x64-debug-null.
-  Retain x64-release and the Release/consumer checks CI runs. Include further
+- Configure, build and test all four Windows Debug render selections:
+  `x64-debug`, `x64-debug-gl`, `x64-debug-vulkan` and `x64-debug-null`, plus
+  the Linux/macOS SDL3 presets (`linux-*`, `macos-*`) where applicable.
+  Retain `x64-release` and the Release/consumer checks CI runs. Include further
   Release/device qualification demanded by the affected owner.
 - Run the rasterizing golden/pixel set on applicable backends with devices.
   CI's llvmpipe and SwiftShader runs cover software rendering. Native null

@@ -14,7 +14,9 @@ distributes copyable code. The UI section of
 [PHILOSOPHY.md](docs/design/PHILOSOPHY.md) governs when a component belongs in
 the engine. Game bindings and rebinding stay with the game. Online play, 3D, an editor and scripting are outside the project scope. The
 current render backend roster has four backends (`d3d11`, `gl`, `vulkan`,
-`null`), with SDL3 selected for Windows/Linux/macOS in Phase 3
+`null`), with SDL3 for desktop audio/input on Windows (default `win32`
+windowing; `LABRADOR_WINDOW_BACKEND=sdl3` opt-in) and window/audio/input on
+Linux and macOS
 ([BACKLOG.md](docs/product/BACKLOG.md#decisions-only-the-owner-can-make)). See
 [the Android port plan](docs/port/android.md) for the mobile platform boundary.
 
@@ -117,7 +119,11 @@ standalone policy and consumer boundary.
 Use `LABRADOR_TEST_BROWSER` for Chromium and `LABRADOR_TEST_FIREFOX` for
 Firefox. The registrations are independent. On rasterizing builds, the
 eleven `Firefox*` entries cover six samples, the window, the bundle and
-three pixel variants. Safari uses a separate hosted workflow job. See
+three pixel variants. Safari uses a separate hosted workflow job. Linux and
+macOS also define SDL3 GL/null presets (`linux-debug-gl`, `linux-release-gl`,
+`linux-debug-null`, `macos-debug-gl`, `macos-release-gl`, `macos-debug-null`)
+exercised by the non-required `.github/workflows/desktop-portable.yml` workflow.
+See
 [the browser build and host contract](docs/port/web.md) and
 [the browser verification ledger](docs/port/web-to-be-tested.md).
 
