@@ -6,6 +6,7 @@ labrador_add_test_suite(AssetsTests
         asset_manifest_loader_tests.cpp
         grid_sheet_loader_tests.cpp
         json_tests.cpp
+        json_writer_tests.cpp
         music_loader_tests.cpp
         resource_loader_tests.cpp
         sound_bank_loader_tests.cpp

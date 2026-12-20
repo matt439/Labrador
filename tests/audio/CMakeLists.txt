@@ -61,7 +61,10 @@ add_dependencies(AudioTests audio_test_content)
 # It is where SoundBank's effect verbs say what they did, and where the level
 # clamp is read back off the numbers that reached the device.
 if(LABRADOR_AUDIO_BACKEND STREQUAL "null")
-    target_sources(AudioTests PRIVATE null/null_tests.cpp null/memory_bank_tests.cpp)
+    target_sources(AudioTests PRIVATE
+        null/null_tests.cpp
+        null/memory_bank_tests.cpp
+        null/sound_group_tests.cpp)
     target_compile_definitions(AudioTests PRIVATE LABRADOR_TEST_NULL_AUDIO)
 endif()
 
@@ -75,5 +78,8 @@ endif()
 # tests run under Node with no Web Audio, so these are what that backend answers
 # without making a sound; webaudio_tests.cpp says what is left for a page.
 if(LABRADOR_AUDIO_BACKEND STREQUAL "webaudio")
-    target_sources(AudioTests PRIVATE webaudio/webaudio_tests.cpp)
+    target_sources(AudioTests PRIVATE
+        webaudio/webaudio_test_harness.cpp
+        webaudio/webaudio_tests.cpp
+        webaudio/webaudio_stream_tests.cpp)
 endif()
