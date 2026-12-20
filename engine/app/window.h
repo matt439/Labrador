@@ -97,7 +97,8 @@ namespace labrador
 
 		// THE KEYBOARD, THE MOUSE AND TOUCH, and they are here rather than
 		// behind a reader in engine/input/ because there is nowhere else they
-		// could be. A pad is polled: input/xinput/ asks XInput for a snapshot
+		// could be. A pad is polled: the configured reader backend asks the
+		// platform API (SDL3 on desktop, Gamepad API in a browser) for a snapshot
 		// and owes this file nothing. These three arrive as messages in this
 		// window's queue, or as events on its canvas, so the only way into the
 		// input module is out through here - which is the whole reason `input`
@@ -301,8 +302,10 @@ namespace labrador
 		Window& operator=(const Window&) = delete;
 
 		// The native window, as Renderer::create_device takes it: an HWND on
-		// Windows, and in a browser the canvas's event target as Emscripten's
-		// html5 functions name it, which is a C string.
+		// Windows with the default win32 window backend, an SDL_Window* when
+		// built with LABRADOR_WINDOW_BACKEND=sdl3 (default on Linux/macOS and
+		// opt-in on Windows), and in a browser the canvas's event target as
+		// Emscripten's html5 functions name it, which is a C string.
 		//
 		// Null once the window is gone, whether close() took it or the user
 		// did. Nothing that reaches a stale handle is a valid call, and a

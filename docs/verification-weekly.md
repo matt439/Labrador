@@ -52,18 +52,14 @@ therefore remains required before a release is tagged.
 
 ## Runtime and cost evidence
 
-Actual hosted time and cache cost for these additional profiles are
-unmeasured until the first published run. The workflow permits three native
+Hosted timings, runner images, cache states and exact CTest counts for all four
+active weekly jobs are recorded in
+[Hosted qualification, 2026-12-15](#hosted-qualification-2026-12-15)
+(scheduled run `49205954310`, 2026-12-14). The workflow permits three native
 jobs alongside one browser job, subject to GitHub's available concurrency.
 Each job has a ninety-minute timeout; builds and vcpkg use two workers.
 Native jobs do not cancel each other after a failure. These bounds are not
 a measured duration or a billing estimate.
-
-The first hosted qualification records each job's source SHA, runner image,
-toolchain/device evidence, exact result count, cache state and setup,
-configure, build and test durations from the job log and retained artifacts.
-Later tuning uses those observations; the existing ordinary-CI timing
-record is not a measurement of this lane or of Release IPO on a hosted runner.
 
 ## Verification and publication state, 2026-11-17
 

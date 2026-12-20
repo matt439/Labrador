@@ -131,6 +131,11 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-20 — Tolerate RPC_E_CHANGED_MODE in Windows COM initialization and refresh live docs (H14)
+
+**Silent behaviour change.**
+- On Windows, `Application::initialize()` now tolerates `RPC_E_CHANGED_MODE` from `CoInitializeEx(nullptr, COINITBASE_MULTITHREADED)` when the calling thread has already joined an apartment (for example STA initialized by SDL3 or shell dialogs), without throwing and without calling `CoUninitialize()` on destruction. Other `FAILED(hr)` results still throw `std::runtime_error`.
+
 ### 2026-12-20 — Reset BroadPhase::cell_size() on fewer than two candidates (H08)
 
 **Silent behaviour change.**

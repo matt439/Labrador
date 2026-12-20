@@ -434,8 +434,9 @@ namespace labrador
 		Touch* touch() const;
 
 		// The native window, as Renderer::create_device takes it
-		// (Window::handle): an HWND on Windows, the canvas in a browser. Null
-		// before initialize(), like the services.
+		// (Window::handle): an HWND under Win32, an SDL_Window* under
+		// LABRADOR_WINDOW_BACKEND=sdl3, or the canvas selector in a browser.
+		// Null before initialize(), like the services.
 		void* window() const;
 
 		// The current native window's nominal display metadata, queried on

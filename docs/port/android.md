@@ -327,7 +327,7 @@ Two more, both smaller than they look:
 > `window_size_changed` is the only door in — where all four backends answer
 > `false` and do nothing when the width and height match what they already have:
 > [`d3d11/renderer.cpp:699-704`](../../engine/render/d3d11/renderer.cpp#L699-L704),
-> [`d3d12/renderer.cpp:1063-1068`](../../engine/render/d3d12/renderer.cpp#L1063-L1068),
+> `d3d12/renderer.cpp:1063-1068` *(retired in `v0.5.0`)*,
 > [`gl/renderer.cpp:655-659`](../../engine/render/gl/renderer.cpp#L655-L659),
 > [`null/renderer.cpp:172-175`](../../engine/render/null/renderer.cpp#L172-L175).
 > A phone returning from the home screen at the size it left is exactly that
@@ -613,7 +613,7 @@ this exact term, the fifth backend is the one that asks whether the contract at
 on that: a GPU-less runner can rasterise Direct3D — through an adapter it
 offers rather than through the WARP fallback, which `.github/workflows/ci.yml`
 establishes and dates — and CI checks the pixel contract twice because of it
-([`d3d12/backend.h`](../../engine/render/d3d12/backend.h) states the claim). Vulkan
+(`d3d12/backend.h` *(retired in `v0.5.0`)* states the claim). Vulkan
 has no in-box equivalent on a Windows runner — it is lavapipe or SwiftShader,
 installed. That is a third CI install burden or a preset untested the way the GL
 one is, and it should be decided rather than discovered.

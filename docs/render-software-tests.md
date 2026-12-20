@@ -1,14 +1,14 @@
 # Explicit Direct3D software tests
 
-Ordinary Direct3D 11 and 12 Release startup refuses every adapter the shared
+Ordinary Direct3D 11 Release startup refuses every adapter the shared
 `dxgi_device_kind` classifier identifies as software: the DXGI flag, the
 Microsoft Basic Render Driver's vendor/device IDs, or its known name. An
 unflagged known CPU rasteriser is therefore excluded from hardware selection
 as well as reported as software. `hardware` still means only that those
 signals did not identify software; it does not prove a physical GPU.
 
-The feature floors remain Direct3D 11 feature level 10_0 and Direct3D 12
-feature level 11_0. Debug's ordinary path remains hardware-first, then WARP
+The feature floor remains Direct3D 11 feature level 10_0. Debug's ordinary
+path remains hardware-first, then WARP
 fallback. Failed shader/content/resource work is not a device-absence result.
 The startup-only `RenderDeviceUnavailable` category and its narrower HRESULT
 rules are owned by the separate
@@ -30,9 +30,8 @@ qualification. Ordinary starter presets and consumer defaults remain OFF.
 
 In software-test builds the renderer reports its actual selected name and
 kind through the diagnostic channel. With its ordinary sink, the installed
-game's stderr contains a `Direct3D 11 software-test device:` or
-`Direct3D 12 software-test device:` line. The name comes from the selected
-adapter, and the kind comes from the shared classifier.
+game's stderr contains a `Direct3D 11 software-test device:` line. The name
+comes from the selected adapter, and the kind comes from the shared classifier.
 
 ## Default refusal and opted-in drawing
 
@@ -53,7 +52,6 @@ cmake --build out/build/d3d11-default --target RenderPixelTests --parallel 2
 python tools/d3d_software_check.py --mode default-refusal --executable out/build/d3d11-default/tests/render/RenderPixelTests.exe --report out/d3d11-default.json
 ```
 
-Use `x64-release-d3d12` and another directory for the same Direct3D 12 check.
 The wrapper runs `D3D STARTUP:*` with `--no-skip=true`, retains its JUnit and
 refuses an empty, failed or misselected report. JUnit's `tests` attribute is
 not treated as a case count: the wrapper checks the actual case elements.
@@ -76,12 +74,9 @@ alone cannot qualify the requested device.
 ## CI and installed consumers
 
 The existing Direct3D jobs explicitly select software-test ON. The Release
-job and the existing Direct3D 12 job first build separate default-OFF Release
-startup fixtures; their ordinary opted-in builds retain the complete pixel,
-sample and test coverage. Required job names do not change.
-
-The additional weekly Release D3D12 job also forces WARP and checks its
-reported name and kind.
+job first builds a separate default-OFF Release startup fixture; its ordinary
+opted-in build retains the complete pixel, sample and test coverage. Required
+job names do not change.
 
 The existing native consumer job still builds the ordinary starter, checks its
 test registration, and installs a Release folder. Its Release configure now
@@ -99,8 +94,9 @@ by SHA-256. It does not change the installed folder. Normal release packaging
 and clean-machine validation still use the caller's chosen policy; a normal
 default-OFF build refuses a software-only machine.
 
-`ci_gap_report.py` now includes the three Direct3D configurations whose CI
-jobs run WARP. Its Direct3D hardware configurations explicitly select OFF,
+`ci_gap_report.py` now includes the two Direct3D 11 configurations whose CI
+jobs run WARP (`x64-debug` and `x64-release`). Its Direct3D hardware
+configurations explicitly select OFF,
 and a real-driver gap cannot pass from missing or software device evidence.
 No software result supplies physical-GPU, display-pacing or driver acceptance.
 

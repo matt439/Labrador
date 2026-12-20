@@ -341,7 +341,7 @@ preserve allocation/lifetime behavior and require the five-backend checks,
 Vulkan upload/pending-submission tests and the review's `validate_sync` run.
 The review itself makes no device-validation claim.
 
-**Closed 2026-10-28.** The [dated source review](review/vulkan/2026-10-28-device-ownership.md)
+**Closed 2026-10-28.** The dated source review `review/vulkan/2026-10-28-device-ownership.md` *(archived at tag `archive/reviews-2026`)*
 records the device/buffer ownership graph, destruction and recovery order,
 partial-allocation cleanup and caller-held waits. Keep the existing file
 placement: moving buffer helpers would not simplify the coordinated frame and
@@ -364,7 +364,7 @@ class's member bodies into arbitrary files or expand the public seam. A chosen
 implementation gets its own story and render-matrix, pixel, allocation,
 device-loss and synchronization checks. Preserve vendor-derived bodies.
 
-**Closed 2026-10-28.** The [construction review](review/2026-10-28-renderer-construction.md)
+**Closed 2026-10-28.** The construction review `review/2026-10-28-renderer-construction.md` *(archived at tag `archive/reviews-2026`)*
 selects a narrow D3D12 root-signature/PSO value owner (SM-58), with descriptors,
 index upload, waits, frames and loss callbacks retained by the renderer. Vulkan
 keeps its existing cohort. The separate confirmed vertex-shader cleanup gap is
@@ -387,7 +387,7 @@ Node AudioTests create no AudioContext and cannot prove the moved graph works.
 Native/null and Node state/handle checks still apply. Listening remains WEB#3;
 this review neither closes it nor adds a new playback feature.
 
-**Closed 2026-10-28.** The [transport review](review/2026-10-28-webaudio-transport.md)
+**Closed 2026-10-28.** The transport review `review/2026-10-28-webaudio-transport.md` *(archived at tag `archive/reviews-2026`)*
 records context, bank, node, gesture-listener, playhead and callback ownership;
 the C++ handle/state and JS index protocol; suspension, close and failure
 boundaries. Keep the current file: the named bridge already separates the
@@ -397,8 +397,8 @@ teardown and WEB#3 listening acceptance remain separate and unexecuted here.
 
 ## SM-56. Vulkan exceptional cleanup
 
-The source-confirmed gaps in the [device review](review/vulkan/2026-10-28-device-ownership.md)
-and [construction review](review/2026-10-28-renderer-construction.md) justify
+The source-confirmed gaps in the device review `review/vulkan/2026-10-28-device-ownership.md`
+and construction review `review/2026-10-28-renderer-construction.md` *(both archived at tag `archive/reviews-2026`)* justify
 three bounded fixes, separate from any file move:
 
 - Keep raw texture image/memory/view cleanup active through successful
@@ -475,7 +475,7 @@ no-suballocator cost. All standalone lint and fixture checks pass. Logs are
 
 ## SM-57. D3D12 replacement texture publication
 
-The [construction review](review/2026-10-28-renderer-construction.md#separate-confirmed-issue-d3d12-replacement-descriptor-publication)
+The construction review `review/2026-10-28-renderer-construction.md#separate-confirmed-issue-d3d12-replacement-descriptor-publication` *(archived at tag `archive/reviews-2026`)*
 shows that reloading a name overwrites its shader-visible slot before the
 replacement wrapper is allocated. Allocation failure retains the old registry
 object but leaves its descriptor naming the new resource that unwinds.
@@ -524,7 +524,7 @@ checks pass. Logs are `out/ctest-<preset>.log` in the working tree.
 
 ## SM-58. D3D12 sprite-pipeline value owner
 
-After SM-57, implement the [reviewed cut](review/2026-10-28-renderer-construction.md#bounded-implementation-story-to-file):
+After SM-57, implement the reviewed cut `review/2026-10-28-renderer-construction.md#bounded-implementation-story-to-file` *(archived at tag `archive/reviews-2026`)*:
 one backend-private `SpritePipeline` value owns the root signature and PSO,
 with borrowed device/target-format inputs. Move their description and shader
 array includes together. Preserve direct member `ComPtr` assignments, partial
@@ -626,14 +626,14 @@ and `your-version.mdx` quotes `application.h` lines that have since moved.
 
 ## Hygiene review, 2026-11-05
 
-[The review at `5cbc6b3`](review/2026-11-05-hygiene/README.md) read every
+The review at `5cbc6b3` (`review/2026-11-05-hygiene/README.md`, *archived at tag `archive/reviews-2026`*) read every
 tracked first-party file for dead code, duplication, lost errors, ownership,
 comment truth, conventions and weak tests, outside file length. Its 625
 findings, each checked by an independent skeptic, form 21 candidate themes,
 H1 to H21, recommended in that order: behaviour and test-strength fixes first,
 the unused-API trim next, mechanical deduplication and renames after, and the
 comment batches last. The rules above apply to each. Its
-[STATUS.md](review/2026-11-05-hygiene/STATUS.md) is the ledger; a theme the
+`review/2026-11-05-hygiene/STATUS.md` *(archived at tag `archive/reviews-2026`)* is the ledger; a theme the
 owner places in BACKLOG.md becomes an SM story owned here. The owner took
 every theme on 2026-11-05: H1 and H2 closed as SM-73 and SM-74, H18 by
 deleting the orphaned exploration, and the other eighteen as SM-75. Five

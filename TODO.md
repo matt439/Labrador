@@ -28,7 +28,7 @@ identifies what shipped.
 
 | id | status | pri | size | item |
 |---|---|---|---|---|
-| `OCA-108` | BLOCKED | should | L | Qualify a bought platform pad backend with a real non-Xbox pad once one is available. [Scope](docs/product/BACKLOG.md#oca-108). |
+| `OCA-108` | BLOCKED | should | L | Qualify the landed SDL3 pad backend (`engine/input/sdl3/`) with a real non-Xbox pad once one is available. [Scope](docs/product/BACKLOG.md#oca-108). |
 | `SM-92` | WAITING | should | M | Weekly (2026-12-14) and sanitizer (2026-12-16) workflows qualified on reviewed pins; retain a hosted run of the optional starter browser recipe. [Qualification](docs/action-runtime-updates.md#hosted-qualification-2026-11-20). |
 | `OCA-119` | BLOCKED | could | S | Record actual Escape behaviour from a trusted key in a headed browser. [Attempt](docs/port/2026-11-17-browser-escape-attempt.md). [Scope](docs/product/BACKLOG.md#oca-119). |
 | `SM-97` | BLOCKED | could | M | Run the integrated pilot on a Mac with Xcode, safaridriver and an available iPhone Simulator. [Pilot](docs/port/ios-simulator-pilot.md). |
@@ -129,11 +129,11 @@ implementation scopes are stories in the batches above.
 | `IDEA#12` | DEFERRED | could | M | Until a client supplies a nonuniform or exported animation needing a wider schema; keep the uniform-strip tool bounded. [Decision](docs/feature-candidates.md). |
 | `IDEA#14` | DEFERRED | could | S | Until an unfocused-but-visible cost measurement or client need justifies a render cap; vsync and minimised sleeping do not settle it. [Decision](docs/feature-candidates.md). |
 | `IDEA#18` | DEFERRED | could | XS | Until a selected game or guide needs left/right panes; retain today's top/bottom layout. [Decision](docs/feature-candidates.md#idea18-a-side-by-side-two-player-layout). |
-| `IDEA#19` | DEFERRED | could | XS | Rectangle intersection can ride clipping; shortest-arc helpers wait for actual aiming/turning code. No easing prerequisite. [Decision](docs/feature-candidates.md). |
+| `IDEA#19` | DEFERRED | could | XS | Clipping (`DrawList::set_clip_rect`) landed separately; rectangle intersection and shortest-arc helpers wait for a caller. No easing prerequisite. [Decision](docs/feature-candidates.md). |
 
 ## Review of 2026-11-10
 
-**Owner:** [the review of 2026-11-10](docs/review/2026-11-10/README.md): [FINDINGS.md](docs/review/2026-11-10/FINDINGS.md) holds each row's evidence under its id, and [STATUS.md](docs/review/2026-11-10/STATUS.md) records each resolution. A `DECISION` row is the owner's call, and a yes becomes a story in [BACKLOG.md](docs/product/BACKLOG.md) before the work starts. A `DEFERRED` row waits for a measurement or a caller that shows the need.
+**Owner:** `docs/review/2026-11-10/README.md` and `docs/review/2026-11-10/FINDINGS.md` (archived at tag `archive/reviews-2026`) hold each row's evidence under its id, and [STATUS.md](docs/review/2026-11-10/STATUS.md) records each resolution. A `DECISION` row is the owner's call, and a yes becomes a story in [BACKLOG.md](docs/product/BACKLOG.md) before the work starts. A `DEFERRED` row waits for a measurement or a caller that shows the need.
 
 | id | status | pri | size | item |
 |---|---|---|---|---|
@@ -155,7 +155,7 @@ implementation scopes are stories in the batches above.
 | `REV#84` | DEFERRED | could | S | No query for the player's preferred language on Win32 or in the browser shell under `engine/app/`; nothing in the tree ships two languages, so it waits for a localised sample or client. |
 | `REV#85` | DEFERRED | could | M | `AudioDevice` has no verb to close a wave bank or destroy a voice, so a game that replaces banks grows both lists until the device is destroyed; waits for a client that swaps banks. |
 | `REV#86` | DEFERRED | could | M | The audio backends set no voice ceiling, limiter or master gain, and ungrouped sounds in `AudioResources` play at full level; inferred, nobody has heard clipping. Follows `WEB#3`'s listening and a client. |
-| `REV#87` | DEFERRED | could | M | `AudioDevice` and `SoundBank` expose no playback position, wave duration or start offset; the XAudio2 cost is unmeasured. Waits for a client that times something to audio, and would ride `GAP#2`. |
+| `REV#87` | DEFERRED | could | M | `AudioDevice` and `SoundBank` expose no playback position, wave duration or start offset; SDL3 and Web Audio costs are unmeasured. Waits for a client that times something to audio (`GAP#2` streamed Ogg Vorbis music already landed in `v0.5.0`). |
 | `REV#95` | DEFERRED | could | S | bench/scene_bench.cpp has no touching-tile case, and layers_collide runs after BroadPhase has emitted the pair; a bench case or change waits for a client with a tile world and a profile. |
 | `REV#96` | DEFERRED | could | S | `engine/app/web/window.cpp`'s `measure` has no upper bound on device pixel ratio; a cap is a contingent answer to R6, deferred until `SM-13`'s phone measurement shows a frame over budget. |
 | `REV#98` | DEFERRED | could | XS | `.github/actions/emscripten/action.yml:80-85` saves a ccache per run and attempt; re-measured 2026-11-12 at 37 caches, 2.84 GB, 27 of them ccache. Deferred until an expensive cache is seen evicted, since restore-only changes documented reuse. |
@@ -166,13 +166,13 @@ implementation scopes are stories in the batches above.
 
 ## First-run review of 2026-11-10
 
-The [first-run findings](docs/review/2026-11-10-first-run/FINDINGS.md) identify the reader's problem for each row. The [status ledger](docs/review/2026-11-10-first-run/STATUS.md) records which Windows environment each reproduction needs.
+The first-run findings (`docs/review/2026-11-10-first-run/FINDINGS.md`, archived at tag `archive/reviews-2026`) identify the reader's problem for each row. The [status ledger](docs/review/2026-11-10-first-run/STATUS.md) records which Windows environment each reproduction needs.
 
 | id | status | pri | size | item |
 |---|---|---|---|---|
-| `REV#112` | BLOCKED | could | S | Capture a genuine Smart App Control or Defender refusal of a reader's own starter-built MyGame.exe before writing recovery guidance. [Finding](docs/review/2026-11-10-first-run/FINDINGS.md#rev112). |
-| `REV#113` | BLOCKED | could | S | Compare default cmd, vcpkg and compiler output with VSLANG=1033 on a non-English Windows installation with localized tools. [Finding](docs/review/2026-11-10-first-run/FINDINGS.md#rev113). |
-| `REV#114` | BLOCKED | could | S | Record the first rebuild of an existing starter across an update to the same Visual Studio instance, then document recovery and cleanup. [Finding](docs/review/2026-11-10-first-run/FINDINGS.md#rev114). |
+| `REV#112` | BLOCKED | could | S | Capture a genuine Smart App Control or Defender refusal of a reader's own starter-built MyGame.exe before writing recovery guidance. Finding `REV#112` (`archive/reviews-2026`). |
+| `REV#113` | BLOCKED | could | S | Compare default cmd, vcpkg and compiler output with VSLANG=1033 on a non-English Windows installation with localized tools. Finding `REV#113` (`archive/reviews-2026`). |
+| `REV#114` | BLOCKED | could | S | Record the first rebuild of an existing starter across an update to the same Visual Studio instance, then document recovery and cleanup. Finding `REV#114` (`archive/reviews-2026`). |
 
 ## Ports
 
@@ -197,9 +197,10 @@ A new row for one of these gets its section back.
 | CI (`CI#`) | [.github/workflows/ci.yml](.github/workflows/ci.yml), [docs/dependency-updates.md](docs/dependency-updates.md) | a new CI check or job; a new required job or matrix entry needs the owner to update branch protection |
 | Won't this time | [BACKLOG.md](docs/product/BACKLOG.md#wont-this-time) | a re-plan of the backlog with its reason recorded there |
 | web.md's milestones M1, M2, M5, M6 and its decisions | [docs/port/web.md](docs/port/web.md) sections 8 and 9, and [docs/port/web-as-built.md](docs/port/web-as-built.md) for what each measured | a regression, or a change the port meets that a decision must settle |
-| macOS and iOS | [docs/port/android.md](docs/port/android.md) sections 5 and 6 | a plan document; none is in the tree |
+| macOS | `CMakePresets.json` (`macos-*`), `.github/workflows/desktop-portable.yml` | a regression or a Vulkan/Metal backend story |
+| iOS | [docs/port/android.md](docs/port/android.md) section 6 | a plan document; none is in the tree |
 | The EC2 performance lane | [tools/cloud_performance/README.md](tools/cloud_performance/README.md) | a new declared reference run, or a regression question |
-| round-2 plan, the RTCD list, the first review, backend-equivalence | [docs/review/round-2/PLAN.md](docs/review/round-2/PLAN.md), [docs/review/rtcd/](docs/review/rtcd/), [docs/review/IMPLEMENTED.md](docs/review/IMPLEMENTED.md) | nothing: all landed or superseded; the game-side rows live in ColourWars |
+| round-2 plan, the RTCD list, the first review, backend-equivalence | `docs/review/round-2/PLAN.md`, `docs/review/rtcd/`, `docs/review/IMPLEMENTED.md` (archived at tag `archive/reviews-2026`; see [review index](docs/review/INDEX.md)) | nothing: all landed or superseded; the game-side rows live in ColourWars |
 | The 2026-09-26 review's numbered findings and hardening candidates | [docs/review/2026-09-26/STATUS.md](docs/review/2026-09-26/STATUS.md) and [the review index](docs/review/INDEX.md#hardening-verification) | nothing: all 23 implemented and four hardening candidates addressed; `REV#12` remains |
 | Beginner guides (`GUIDE#1` to `GUIDE#13`) | [Beginner guides](docs/beginner-guides.md) | a new procedure a beginner cannot follow, or a page that stops matching the starter |
 | The historical repository split, file-length tripwire and survey decisions | [docs/repo-split.md](docs/repo-split.md), [docs/file-length-audit.md](docs/file-length-audit.md), [docs/survey/2026-08-26-status.md](docs/survey/2026-08-26-status.md) | nothing: original work and StateContext's keep verdict stand |

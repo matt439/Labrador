@@ -1534,8 +1534,9 @@ it. **None is made in advance.**
 Selected 2026-11-16 by the owner as
 [OCA-84](product/BACKLOG.md#oca-84), which owns the completion box and
 acceptance. This amendment narrows P6 to one user-authored post pass on the
-existing scene target. P4's game render targets, P5's multi-pass chains and
-bloom, and P7's history remain separate work.
+existing scene target. P4's game render targets were later shipped in
+`v0.5.0` (see section 18 below); P5's multi-pass chains and bloom, and P7's
+history remain separate work.
 
 ### Authoring and build contract
 
@@ -1557,7 +1558,7 @@ labrador_add_material(MyGame warm_tint
 The command adds a generated `materials/warm_tint.h` include to the target,
 exposing `labrador::warm_tint` as a `MaterialSource`. It builds only the pixel
 function: the renderer supplies its existing full-screen vertex shader.
-Direct3D 11 uses fxc at `ps_4_0`, Direct3D 12 fxc at `ps_5_1`, and Vulkan dxc
+Direct3D 11 uses fxc at `ps_4_0` and Vulkan uses dxc
 at `ps_6_0` with SPIR-V and the fixed frame's descriptor shifts. GL and WebGL2
 translate that SPIR-V with spirv-cross into GLSL 330 or GLSL ES 300. Null
 emits a named source with no GPU program and records its material handle.
@@ -1677,6 +1678,14 @@ P6's completion in section 16 does not require P4 to be implemented, and this
 selection adds no multi-pass chain, bloom or history target.
 
 The original P4 API sketch and target lifetime/restore recommendations remain
-historical design material for that future selection. This amendment changes
-no implementation, completed acceptance or measured evidence, and records no
-new build, device run, release or deployment.
+historical design material for that future selection. This amendment changes no implementation, completed acceptance or measured
+evidence, and records no new build, device run, release or deployment.
+
+## 18. Game-target implementation amendment, 2026-12-13 (`v0.5.0`)
+
+Decision C2 (2026-12-13, [BACKLOG.md](product/BACKLOG.md#decisions-only-the-owner-can-make))
+reversed section 17's deferral and shipped P4 game-owned offscreen render
+targets in `v0.5.0`: `ResourceFactory::add_render_target`,
+`ResourceFactory::restore_render_targets`, `Renderer::set_view_target`, and
+`Renderer::view_target`. Multi-pass post chains, bloom, and history remain
+separate work.

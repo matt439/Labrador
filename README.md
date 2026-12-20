@@ -82,7 +82,7 @@ private:
 | **Non-goals** | No editor, no scripting, no 3D, no online | No editor | Not an engine | No editor | Batteries-included |
 
 Choose Labrador when you want ordinary C++20, explicit data ownership, a
-readable ~44k-line engine you can step into in a debugger, and deterministic
+readable ~50k-line engine you can step into in a debugger, and deterministic
 unit-testable game rules. Choose Godot if you want a visual editor or scripting;
 see [Why Labrador?](https://labradorengine.com/why/) and
 [What Labrador is not](https://labradorengine.com/#what-labrador-is-not).
@@ -95,7 +95,7 @@ paint-shooter that consumes this repository as a Git submodule (nothing in this
 repository depends on it — see [The wall](#the-wall)).
 
 Six samples ship in this repository:
-- `samples/minimal` — starter template (~960 lines of C++ including rules
+- `samples/minimal` — starter template (~860 lines of C++ including rules
   tests, smoke test, and WebGL2 entry point).
 - `samples/linesweeper` — complete falling-block game with a zero-dependency
   rules library tested byte-for-byte in `ctest` ([README](samples/linesweeper/README.md)).
@@ -106,9 +106,9 @@ Six samples ship in this repository:
   ([README](samples/components/README.md)).
 
 ```
-engine/    ~44k lines   ten modules with a fixed dependency direction
+engine/    ~50k lines   ten modules with a fixed dependency direction
 samples/                starter template, LineSweeper, focused examples, copyable components
-tests/     ~42k lines   doctest unit, pixel, and browser suites run by ctest
+tests/     ~59k lines   doctest unit, pixel, and browser suites run by ctest
 bench/                  complexity-class benchmarks run by ctest
 docs/                   design docs, backlog, port plans, and live review ledgers
 website/                public docs and API reference, built from this checkout
@@ -172,6 +172,11 @@ Why each backend exists is in [ARCHITECTURE](docs/design/ARCHITECTURE.md),
 - **vcpkg**, with `VCPKG_ROOT` set. `CMakePresets.json` reads it for the
   toolchain file, and configuring fails without it. Visual Studio ships a copy
   at `<VS install>\VC\vcpkg` if you have no other.
+- **Linux and macOS** use CMake, Ninja, a C++20 compiler, `VCPKG_ROOT`, and
+  SDL3's system build dependencies (see `.github/workflows/desktop-portable.yml`).
+  Those platforms provide SDL3 `-gl` and `-null` presets (`linux-debug-gl`,
+  `linux-release-gl`, `linux-debug-null`, `macos-debug-gl`, `macos-release-gl`,
+  `macos-debug-null`), not `-vulkan` presets.
 
 Games may also write custom **post-processing shaders** in HLSL. Built-in
 effects use the tools above; authoring a material for GL or WebGL2 additionally
@@ -203,8 +208,11 @@ cmake --build --preset x64-debug
 ctest --preset x64-debug
 ```
 
-Each backend has a Debug and a Release preset: the unqualified pair selects
-Direct3D 11, and `-gl`, `-vulkan` and `-null` select the other three.
+Each Windows backend has a Debug and a Release preset: the unqualified pair
+selects Direct3D 11, and `-gl`, `-vulkan` and `-null` select the other three.
+On Linux and macOS, replace `x64-` with `linux-` or `macos-` for the `-gl` and
+`-null` presets (`linux-debug-gl`, `linux-release-gl`, `linux-debug-null`,
+`macos-debug-gl`, `macos-release-gl`, `macos-debug-null`).
 The `-null` pair takes no graphics API and no audio API, so it runs end to end
 on a machine with neither. A backend is chosen at compile time, so asking for
 one that was not built is a missing symbol at link.
@@ -436,12 +444,11 @@ tags, and [Changes](#changes) says what one promises. Open work is indexed in
 [TODO.md](TODO.md), and [docs/product/BACKLOG.md](docs/product/BACKLOG.md) holds
 its order.
 
-`docs/review/` keeps every review of the engine as it was written: two full
-rounds from before the split, and targeted reviews since, of the render
-backends against one contract and of the whole project. Their findings are
-not updated as they are fixed. Beside them are `rtcd/`, a candidate list
-rather than a review, and `colourwars-reports/`, the engine's decisions on
-the client's reports. The [review index](docs/review/INDEX.md) maps every
+Frozen historical reviews, raw findings dumps and archived evidence moved to
+Git tag `archive/reviews-2026` on 2026-12-13. `docs/review/` keeps live
+`STATUS.md` ledgers, `colourwars-reports/` (the engine's decisions on the
+client's reports), and the active Vulkan validation recipe
+(`vulkan/README.md`). The [review index](docs/review/INDEX.md) maps every
 review to its current status owner and remaining verification.
 
 Out of scope on purpose: online play, 3D, an editor and a scripting layer, for
