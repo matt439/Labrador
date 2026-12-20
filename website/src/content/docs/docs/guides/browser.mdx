@@ -510,7 +510,7 @@ set "browser=C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 Then, in the prompt where you ran `emsdk_env.bat`, in `C:\dev\mygame`:
 
 ```bat
-"%EMSDK_NODE%" "external\labrador\tests\render\web\run_page.mjs" ^
+"%EMSDK_NODE%" "external\labrador\tests\web\run_page.mjs" ^
   --browser "%browser%" ^
   --page out\build\wasm-debug\game\MyGame.html ^
   --quit-keys Escape,Enter --timeout 60

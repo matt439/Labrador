@@ -482,7 +482,7 @@ cut once PHILOSOPHY's settle criterion has run.
    `x64-release` build of the tagged commit:
 
    ```text
-   python tools\package_windows_samples.py --build-dir out\build\x64-release --output out\release-assets\labrador-samples-windows-x64-vX.Y.Z.zip --release vX.Y.Z --verify
+   python tools\release\package_windows_samples.py --build-dir out\build\x64-release --output out\release-assets\labrador-samples-windows-x64-vX.Y.Z.zip --release vX.Y.Z --verify
    gh release upload vX.Y.Z out\release-assets\labrador-samples-windows-x64-vX.Y.Z.zip
    ```
 

@@ -92,16 +92,16 @@ jobs:
         run: |
           call "%VCVARS%"
           if errorlevel 1 exit /b %errorlevel%
-          python "%GITHUB_WORKSPACE%\tools\ci_build_retry.py" cmake --build --preset ${{ matrix.preset }} --parallel 2
+          python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset ${{ matrix.preset }} --parallel 2
 
       - name: Check that every expected test is registered
         run: |
           call "%VCVARS%"
           if errorlevel 1 exit /b %errorlevel%
-          python tools\check_ctest_inventory.py --configuration ${{ matrix.preset }} --build-dir out\build\${{ matrix.preset }}
+          python tools\checks\check_ctest_inventory.py --configuration ${{ matrix.preset }} --build-dir out\build\${{ matrix.preset }}
 
       - name: Check that each sample declares per-monitor DPI awareness
-        run: python tools\check_dpi_manifest.py out\build\${{ matrix.preset }}\samples
+        run: python tools\checks\check_dpi_manifest.py out\build\${{ matrix.preset }}\samples
 
       - name: Point the Vulkan loader at Chrome's SwiftShader
         if: matrix.software_device == 'SwiftShader'
