@@ -74,12 +74,12 @@ namespace labrador
 		this->clamp_colours();
 		return *this;
 	}
-	Colour& Colour::operator*=(float f)
+	Colour& Colour::operator*=(float scalar)
 	{
-		this->r *= f;
-		this->g *= f;
-		this->b *= f;
-		this->a *= f;
+		this->r *= scalar;
+		this->g *= scalar;
+		this->b *= scalar;
+		this->a *= scalar;
 		this->clamp_colours();
 		return *this;
 	}
@@ -92,12 +92,12 @@ namespace labrador
 		this->clamp_colours();
 		return *this;
 	}
-	Colour& Colour::operator/=(float f)
+	Colour& Colour::operator/=(float scalar)
 	{
-		this->r /= f;
-		this->g /= f;
-		this->b /= f;
-		this->a /= f;
+		this->r /= scalar;
+		this->g /= scalar;
+		this->b /= scalar;
+		this->a /= scalar;
 		this->clamp_colours();
 		return *this;
 	}
@@ -113,33 +113,33 @@ namespace labrador
 		this->a = detail::clamp01(this->a);
 	}
 
-	Colour operator+ (const Colour& V1, const Colour& V2)
+	Colour operator+ (const Colour& left, const Colour& right)
 	{
-		return Colour(V1.r + V2.r, V1.g + V2.g, V1.b + V2.b, V1.a + V2.a);
+		return Colour(left.r + right.r, left.g + right.g, left.b + right.b, left.a + right.a);
 	}
-	Colour operator- (const Colour& V1, const Colour& V2)
+	Colour operator- (const Colour& left, const Colour& right)
 	{
-		return Colour(V1.r - V2.r, V1.g - V2.g, V1.b - V2.b, V1.a - V2.a);
+		return Colour(left.r - right.r, left.g - right.g, left.b - right.b, left.a - right.a);
 	}
-	Colour operator* (const Colour& V1, const Colour& V2)
+	Colour operator* (const Colour& left, const Colour& right)
 	{
-		return Colour(V1.r * V2.r, V1.g * V2.g, V1.b * V2.b, V1.a * V2.a);
+		return Colour(left.r * right.r, left.g * right.g, left.b * right.b, left.a * right.a);
 	}
-	Colour operator* (const Colour& V, float S)
+	Colour operator* (const Colour& colour, float scalar)
 	{
-		return Colour(V.r * S, V.g * S, V.b * S, V.a * S);
+		return Colour(colour.r * scalar, colour.g * scalar, colour.b * scalar, colour.a * scalar);
 	}
-	Colour operator/ (const Colour& V1, const Colour& V2)
+	Colour operator/ (const Colour& left, const Colour& right)
 	{
-		return Colour(V1.r / V2.r, V1.g / V2.g, V1.b / V2.b, V1.a / V2.a);
+		return Colour(left.r / right.r, left.g / right.g, left.b / right.b, left.a / right.a);
 	}
-	Colour operator/ (const Colour& V, float S)
+	Colour operator/ (const Colour& colour, float scalar)
 	{
-		return Colour(V.r / S, V.g / S, V.b / S, V.a / S);
+		return Colour(colour.r / scalar, colour.g / scalar, colour.b / scalar, colour.a / scalar);
 	}
-	Colour operator* (float S, const Colour& V)
+	Colour operator* (float scalar, const Colour& colour)
 	{
-		return Colour(V.r * S, V.g * S, V.b * S, V.a * S);
+		return Colour(colour.r * scalar, colour.g * scalar, colour.b * scalar, colour.a * scalar);
 	}
 
 	// The palette. Constant-initialised, so these are 2368 bytes of .rdata and

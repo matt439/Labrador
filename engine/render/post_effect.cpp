@@ -87,27 +87,27 @@ namespace labrador
 		}
 
 		PostValues packed;
-		std::array<float, 32>& v = packed.values;
-		v[0] = settings.screen.x / back_buffer_size.x;
-		v[1] = settings.screen.y / back_buffer_size.y;
-		v[2] = settings.screen.width / back_buffer_size.x;
-		v[3] = settings.screen.height / back_buffer_size.y;
-		v[4] = settings.curvature;
-		v[5] = settings.scanline_count;
-		v[6] = settings.scanline_strength;
-		v[7] = settings.mask_strength;
-		v[8] = settings.vignette;
-		v[9] = settings.aberration;
-		v[10] = settings.brightness;
+		std::array<float, 32>& packed_values = packed.values;
+		packed_values[0] = settings.screen.x / back_buffer_size.x;
+		packed_values[1] = settings.screen.y / back_buffer_size.y;
+		packed_values[2] = settings.screen.width / back_buffer_size.x;
+		packed_values[3] = settings.screen.height / back_buffer_size.y;
+		packed_values[4] = settings.curvature;
+		packed_values[5] = settings.scanline_count;
+		packed_values[6] = settings.scanline_strength;
+		packed_values[7] = settings.mask_strength;
+		packed_values[8] = settings.vignette;
+		packed_values[9] = settings.aberration;
+		packed_values[10] = settings.brightness;
 		return packed;
 	}
 
 	bool crt_values_are_neutral(const PostValues& values)
 	{
-		const std::array<float, 32>& v = values.values;
-		const bool no_screen = !(v[2] > 0.0f) || !(v[3] > 0.0f);
-		const bool every_term_off = v[4] == 0.0f && v[6] == 0.0f &&
-			v[7] == 0.0f && v[8] == 0.0f && v[9] == 0.0f && v[10] == 1.0f;
+		const std::array<float, 32>& packed_values = values.values;
+		const bool no_screen = !(packed_values[2] > 0.0f) || !(packed_values[3] > 0.0f);
+		const bool every_term_off = packed_values[4] == 0.0f && packed_values[6] == 0.0f &&
+			packed_values[7] == 0.0f && packed_values[8] == 0.0f && packed_values[9] == 0.0f && packed_values[10] == 1.0f;
 		return no_screen || every_term_off;
 	}
 

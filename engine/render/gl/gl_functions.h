@@ -172,19 +172,6 @@ namespace labrador
 		return count;
 	}
 
-	// Fetches every entry point above from the current context. WGL only.
-	//
-	// A CONTEXT MUST BE CURRENT, and a 3.3 core one: wglGetProcAddress answers
-	// for whatever context is current when it is asked, so loading against the
-	// 1.1 context the bootstrap creates first would return a working pointer
-	// for some of these and null for the rest.
-	//
-	// Throws std::runtime_error naming the first entry point the driver does
-	// not have. That is a driver too old for 3.3 core, and the message says
-	// which call it stopped at rather than crashing on the first frame through
-	// a null pointer.
-	void load_gl_functions();
-
 #if defined(_WIN32) && !defined(LABRADOR_WINDOW_SDL3)
 	// Requires this device context's GL context to be current. Requests an
 	// interval in video frames and returns the driver's stored interval.

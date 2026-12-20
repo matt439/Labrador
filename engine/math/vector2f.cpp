@@ -127,7 +127,7 @@ namespace labrador
 	}
 	float Vector2F::distance(const Vector2F& a, const Vector2F& b)
 	{
-		return sqrtf((a.x - b.x) * (a.x - b.x) +
+		return std::sqrtf((a.x - b.x) * (a.x - b.x) +
 			(a.y - b.y) * (a.y - b.y));
 	}
 	float Vector2F::distance_squared(const Vector2F& a, const Vector2F& b)

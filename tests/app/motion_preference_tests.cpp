@@ -42,6 +42,7 @@ TEST_CASE("an unavailable animation setting does not ask for reduced motion")
 	CHECK_FALSE(labrador::query_reduced_motion(system_parameters));
 	animation_enabled = TRUE;
 	CHECK_FALSE(labrador::query_reduced_motion(system_parameters));
+	CHECK_FALSE(labrador::query_reduced_motion(nullptr));
 }
 #elif defined(_WIN32)
 #include <Windows.h>

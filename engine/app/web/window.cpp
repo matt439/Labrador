@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <exception>
 #include <memory>
@@ -19,8 +21,11 @@
 #include <string>
 #include <tuple>
 
-// THE PAGE'S HALF, which is the only JavaScript in the shell (the renderer's
-// context and the audio backend have their own). Each function
+// THE PAGE'S HALF. The browser shell's JavaScript is split across the web
+// window units (window.cpp, canvas_cursor.cpp, canvas_metrics.cpp,
+// fullscreen_controller.cpp, motion_preference.cpp, and
+// window_dependencies.js); the renderer's context and the audio backend keep
+// their own. Each function
 // is one question about the canvas or one call to the page, and everything
 // else goes through Emscripten's html5 API, except the owned full-screen
 // Promises scheduled through its gesture queue. The API names an element by

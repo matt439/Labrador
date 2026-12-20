@@ -178,22 +178,22 @@ namespace labrador
 			texture_2d.GetAddressOf()),
 			("Render target '" + name + "' texture could not be created").c_str());
 
-		ComPtr<ID3D11ShaderResourceView> srv;
+		ComPtr<ID3D11ShaderResourceView> shader_view;
 		ThrowIfFailed(device->CreateShaderResourceView(texture_2d.Get(),
-			nullptr, srv.GetAddressOf()),
+			nullptr, shader_view.GetAddressOf()),
 			("Render target '" + name + "' shader resource view could not be created").c_str());
 
-		ComPtr<ID3D11RenderTargetView> rtv;
+		ComPtr<ID3D11RenderTargetView> render_target;
 		ThrowIfFailed(device->CreateRenderTargetView(texture_2d.Get(),
-			nullptr, rtv.GetAddressOf()),
+			nullptr, render_target.GetAddressOf()),
 			("Render target '" + name + "' render target view could not be created").c_str());
 
 		const float transparent[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 		renderer.impl()->device_resources.GetD3DDeviceContext()->ClearRenderTargetView(
-			rtv.Get(), transparent);
+			render_target.Get(), transparent);
 
 		resources.impl()->add_texture(name, std::make_unique<D3D11Texture>(
-			std::move(srv), width, height, std::move(rtv)));
+			std::move(shader_view), width, height, std::move(render_target)));
 		const TextureHandle handle = resources.resolve_texture(name);
 		resources.record_render_target(name, handle, width, height);
 		return handle;

@@ -18,7 +18,7 @@ namespace labrador::detail
 			{
 				return;
 			}
-			if (engine.Update())
+			if (engine.update())
 			{
 				this->next_retry_ = Clock::time_point::min();
 				return;
@@ -29,7 +29,7 @@ namespace labrador::detail
 			}
 
 			this->next_retry_ = now + std::chrono::seconds(1);
-			if (engine.Reset())
+			if (engine.reset())
 			{
 				this->next_retry_ = Clock::time_point::min();
 			}

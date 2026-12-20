@@ -55,11 +55,11 @@ namespace labrador
 		origin_(origin),
 		flip_(flip)
 	{
-		const Vector2I tex_size = this->render_resources_->texture_size(texture);
-		this->source_ = RectangleI(0, 0, tex_size.x, tex_size.y);
+		const Vector2I texture_size = this->render_resources_->texture_size(texture);
+		this->source_ = RectangleI(0, 0, texture_size.x, texture_size.y);
 		this->size_ = Vector2F(
-			static_cast<float>(tex_size.x) * scale,
-			static_cast<float>(tex_size.y) * scale);
+			static_cast<float>(texture_size.x) * scale,
+			static_cast<float>(texture_size.y) * scale);
 		this->refresh_bounds();
 	}
 

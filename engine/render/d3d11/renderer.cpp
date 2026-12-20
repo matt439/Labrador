@@ -127,9 +127,9 @@ namespace labrador
 		transform_description.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 		transform_description.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 
-		for (std::unique_ptr<DrawList::View>& view_ptr : this->views)
+		for (std::unique_ptr<DrawList::View>& view_entry : this->views)
 		{
-			DrawList::View& view = *view_ptr;
+			DrawList::View& view = *view_entry;
 			view.owner = this;
 			ThrowIfFailed(device->CreateDeferredContext(0,
 				view.context.ReleaseAndGetAddressOf()),
@@ -493,7 +493,7 @@ namespace labrador
 			view.discard();
 			view.clip_rect.reset();
 			view.target_handle = TextureHandle();
-			view.target_srv = nullptr;
+			view.target_view = nullptr;
 			const D3D11_VIEWPORT screen_viewport =
 				impl.device_resources.GetScreenViewport();
 			view.bind(impl.view_target(index), screen_viewport);
@@ -514,7 +514,7 @@ namespace labrador
 		view.discard();
 		view.clip_rect.reset();
 		view.target_handle = target;
-		view.target_srv = resolved->view();
+		view.target_view = resolved->view();
 		const Vector2I size = resolved->texel_size();
 		const D3D11_VIEWPORT target_viewport = to_d3d_viewport(
 			Viewport(0.0f, 0.0f, static_cast<float>(size.x),

@@ -23,10 +23,10 @@ namespace labrador
 			return std::isfinite(v.x) && std::isfinite(v.y);
 		}
 
-		bool is_finite_rect(const RectangleF& r)
+		bool is_finite_rectangle(const RectangleF& rectangle)
 		{
-			return std::isfinite(r.x) && std::isfinite(r.y) &&
-				std::isfinite(r.width) && std::isfinite(r.height);
+			return std::isfinite(rectangle.x) && std::isfinite(rectangle.y) &&
+				std::isfinite(rectangle.width) && std::isfinite(rectangle.height);
 		}
 
 		bool is_valid_hit_point(const Point2F& point)
@@ -35,17 +35,17 @@ namespace labrador
 		}
 
 		std::optional<ShapeHit> cast_rectangle(const Point2F& start,
-			const Point2F& end, const RectangleF& rect)
+			const Point2F& end, const RectangleF& rectangle)
 		{
-			if (!is_finite_rect(rect) || rect.width < 0.0f || rect.height < 0.0f)
+			if (!is_finite_rectangle(rectangle) || rectangle.width < 0.0f || rectangle.height < 0.0f)
 			{
 				return std::nullopt;
 			}
 
-			const double min_x = static_cast<double>(rect.x);
-			const double max_x = min_x + static_cast<double>(rect.width);
-			const double min_y = static_cast<double>(rect.y);
-			const double max_y = min_y + static_cast<double>(rect.height);
+			const double min_x = static_cast<double>(rectangle.x);
+			const double max_x = min_x + static_cast<double>(rectangle.width);
+			const double min_y = static_cast<double>(rectangle.y);
+			const double max_y = min_y + static_cast<double>(rectangle.height);
 			const double start_x = static_cast<double>(start.x);
 			const double start_y = static_cast<double>(start.y);
 
@@ -62,8 +62,8 @@ namespace labrador
 			Vector2F hit_normal = Vector2F::zero;
 
 			const auto test_axis = [&](double p, double dp, double slab_min,
-				double slab_max, const Vector2F& neg_normal,
-				const Vector2F& pos_normal) -> bool
+				double slab_max, const Vector2F& negative_normal,
+				const Vector2F& positive_normal) -> bool
 			{
 				if (dp == 0.0)
 				{
@@ -71,16 +71,16 @@ namespace labrador
 				}
 				double t1 = (slab_min - p) / dp;
 				double t2 = (slab_max - p) / dp;
-				Vector2F n = neg_normal;
+				Vector2F normal = negative_normal;
 				if (t1 > t2)
 				{
 					std::swap(t1, t2);
-					n = pos_normal;
+					normal = positive_normal;
 				}
 				if (t1 > t_min)
 				{
 					t_min = t1;
-					hit_normal = n;
+					hit_normal = normal;
 				}
 				if (t2 < t_max)
 				{
@@ -157,13 +157,13 @@ namespace labrador
 				return std::nullopt;
 			}
 
-			const double discr = b * b - a * c;
-			if (!(discr >= 0.0) || !std::isfinite(discr))
+			const double discriminant = b * b - a * c;
+			if (!(discriminant >= 0.0) || !std::isfinite(discriminant))
 			{
 				return std::nullopt;
 			}
 
-			const double t = (-b - std::sqrt(discr)) / a;
+			const double t = (-b - std::sqrt(discriminant)) / a;
 			if (!(t >= 0.0 && t <= 1.0) || !std::isfinite(t))
 			{
 				return std::nullopt;
@@ -311,27 +311,27 @@ namespace labrador
 				static_cast<const Circle&>(shape));
 		case ShapeType::triangle:
 		{
-			const Triangle& tri = static_cast<const Triangle&>(shape);
-			const std::array<Point2F, 3> verts = {
-				tri.point_0(), tri.point_1(), tri.point_2() };
-			return cast_polygon(start, end, verts,
-				triangle_point_intersect(tri, start));
+			const Triangle& triangle = static_cast<const Triangle&>(shape);
+			const std::array<Point2F, 3> vertices = {
+				triangle.point_0(), triangle.point_1(), triangle.point_2() };
+			return cast_polygon(start, end, vertices,
+				triangle_point_intersect(triangle, start));
 		}
 		case ShapeType::quad:
 		{
-			const Quad& q = static_cast<const Quad&>(shape);
-			const std::array<Point2F, 4> verts = {
-				q.point_0(), q.point_1(), q.point_2(), q.point_3() };
-			return cast_polygon(start, end, verts,
-				quad_point_intersect(q, start));
+			const Quad& quad = static_cast<const Quad&>(shape);
+			const std::array<Point2F, 4> vertices = {
+				quad.point_0(), quad.point_1(), quad.point_2(), quad.point_3() };
+			return cast_polygon(start, end, vertices,
+				quad_point_intersect(quad, start));
 		}
 		case ShapeType::rectangle_rotated:
 		{
-			const RectangleRotated& rr =
+			const RectangleRotated& rotated =
 				static_cast<const RectangleRotated&>(shape);
-			const std::array<Point2F, 4> verts = rr.points();
-			return cast_polygon(start, end, verts,
-				point_rectangle_rotated_intersect(start, rr));
+			const std::array<Point2F, 4> vertices = rotated.points();
+			return cast_polygon(start, end, vertices,
+				point_rectangle_rotated_intersect(start, rotated));
 		}
 		case ShapeType::none:
 			return std::nullopt;
@@ -342,7 +342,7 @@ namespace labrador
 	bool shape_intersects_rectangle(const Shape& shape,
 		const RectangleF& region)
 	{
-		if (!is_finite_rect(region))
+		if (!is_finite_rectangle(region))
 		{
 			throw std::invalid_argument(
 				"shape_intersects_rectangle requires a finite region.");
@@ -390,7 +390,7 @@ namespace labrador
 		const float min_y = std::min(start.y, end.y);
 		const float max_x = std::max(start.x, end.x);
 		const float max_y = std::max(start.y, end.y);
-		const RectangleF seg_box(min_x, min_y, max_x - min_x, max_y - min_y);
+		const RectangleF segment_box(min_x, min_y, max_x - min_x, max_y - min_y);
 
 		std::optional<RayHit> best;
 		for (CollisionObject* const object : objects)
@@ -409,7 +409,7 @@ namespace labrador
 				throw std::invalid_argument(
 					"segment_cast: collision object has a null shape.");
 			}
-			if (!seg_box.intersects(shape->bounding_box()))
+			if (!segment_box.intersects(shape->bounding_box()))
 			{
 				continue;
 			}
@@ -468,7 +468,7 @@ namespace labrador
 		CollisionMask layer_mask)
 	{
 		results.clear();
-		if (!is_finite_rect(region))
+		if (!is_finite_rectangle(region))
 		{
 			throw std::invalid_argument(
 				"query_region requires a finite region.");

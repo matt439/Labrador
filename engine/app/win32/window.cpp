@@ -12,10 +12,12 @@
 #include <Windows.h>
 
 #include <chrono>
+#include <cstdint>
 #include <exception>
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <tuple>
 
 namespace labrador
@@ -103,13 +105,12 @@ namespace labrador
 
 		// WM_PAINT with nothing to draw: validating the update region is what
 		// stops Windows sending the message again.
-		LRESULT paint_nothing(HWND window, UINT message, WPARAM w_param,
-			LPARAM l_param)
+		LRESULT paint_nothing(HWND window)
 		{
 			PAINTSTRUCT paint;
 			std::ignore = BeginPaint(window, &paint);
 			EndPaint(window, &paint);
-			return DefWindowProc(window, message, w_param, l_param);
+			return 0;
 		}
 
 		// The X button messages are documented as returning TRUE; the other
@@ -121,7 +122,7 @@ namespace labrador
 			{
 				return TRUE;
 			}
-			return DefWindowProc(window, message, w_param, l_param);
+			return DefWindowProcW(window, message, w_param, l_param);
 		}
 
 		// The longest the loop sleeps in one wait, whatever its owner
@@ -482,7 +483,7 @@ namespace labrador
 			// own modal loop - and that loop treats a queued WM_QUIT as an
 			// instruction to return at once, before the player has read the
 			// error the box exists to show.
-			SetWindowLongPtr(this->handle, GWLP_USERDATA, 0);
+			SetWindowLongPtrW(this->handle, GWLP_USERDATA, 0);
 			DestroyWindow(this->handle);
 			this->handle = nullptr;
 		}
@@ -618,10 +619,10 @@ namespace labrador
 		MSG message = {};
 		while (message.message != WM_QUIT && !this->impl_->failure)
 		{
-			if (PeekMessage(&message, nullptr, 0, 0, PM_REMOVE))
+			if (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
 			{
 				TranslateMessage(&message);
-				DispatchMessage(&message);
+				DispatchMessageW(&message);
 			}
 			else
 			{
@@ -759,8 +760,8 @@ namespace labrador
 		const bool shown = IsWindowVisible(handle) != FALSE;
 		if (shown)
 		{
-			SetWindowLongPtr(handle, GWL_STYLE, WS_POPUP | WS_VISIBLE);
-			SetWindowLongPtr(handle, GWL_EXSTYLE, WS_EX_TOPMOST);
+			SetWindowLongPtrW(handle, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+			SetWindowLongPtrW(handle, GWL_EXSTYLE, WS_EX_TOPMOST);
 			SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0,
 				SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED);
 			if (this->impl_->handle == nullptr)
@@ -774,8 +775,8 @@ namespace labrador
 		// Read monitor bounds before mutating styles so a lookup failure leaves
 		// the hidden window's styles unchanged.
 		const RECT monitor = monitor_rect(handle);
-		SetWindowLongPtr(handle, GWL_STYLE, WS_POPUP);
-		SetWindowLongPtr(handle, GWL_EXSTYLE, WS_EX_TOPMOST);
+		SetWindowLongPtrW(handle, GWL_STYLE, WS_POPUP);
+		SetWindowLongPtrW(handle, GWL_EXSTYLE, WS_EX_TOPMOST);
 		SetWindowPos(handle, HWND_TOPMOST, monitor.left, monitor.top,
 			monitor.right - monitor.left, monitor.bottom - monitor.top,
 			SWP_NOACTIVATE | SWP_FRAMECHANGED);
@@ -793,9 +794,9 @@ namespace labrador
 		// The style is restored BEFORE the frame arithmetic below, so that
 		// arithmetic reads the ordinary window's frame and not WS_POPUP's
 		// nothing.
-		SetWindowLongPtr(handle, GWL_STYLE,
+		SetWindowLongPtrW(handle, GWL_STYLE,
 			WS_OVERLAPPEDWINDOW | (shown ? WS_VISIBLE : 0));
-		SetWindowLongPtr(handle, GWL_EXSTYLE, 0);
+		SetWindowLongPtrW(handle, GWL_EXSTYLE, 0);
 
 		const Vector2I outer = this->impl_->outer_size(client_size);
 
@@ -892,7 +893,7 @@ namespace labrador
 				this->notify->tick();
 				break;
 			}
-			return paint_nothing(window, message, w_param, l_param);
+			return paint_nothing(window);
 
 		case WM_MOVE:
 			// GATED ON !in_sizemove, THE SAME WAY WM_SIZE BELOW IS, and the
@@ -1005,7 +1006,7 @@ namespace labrador
 			break;
 		}
 
-		return DefWindowProc(window, message, w_param, l_param);
+		return DefWindowProcW(window, message, w_param, l_param);
 	}
 
 	LRESULT Window::Impl::on_activation_message(HWND window, UINT message,
@@ -1056,7 +1057,7 @@ namespace labrador
 			break;
 		}
 
-		return DefWindowProc(window, message, w_param, l_param);
+		return DefWindowProcW(window, message, w_param, l_param);
 	}
 
 	// THE SYS VARIANTS ARE HERE TOO, and then fall through to
@@ -1089,7 +1090,7 @@ namespace labrador
 				this->notify->on_key_up(key);
 			}
 		}
-		return DefWindowProc(window, message, w_param, l_param);
+		return DefWindowProcW(window, message, w_param, l_param);
 	}
 
 	// TYPED TEXT, which is the one channel polling cannot rebuild - the
@@ -1108,7 +1109,7 @@ namespace labrador
 		{
 			this->notify->on_text(*codepoint);
 		}
-		return DefWindowProc(window, WM_CHAR, w_param, l_param);
+		return DefWindowProcW(window, WM_CHAR, w_param, l_param);
 	}
 
 	// THE POINTER'S SHAPE OVER THE CLIENT AREA, asked for every time it moves.
@@ -1239,13 +1240,13 @@ namespace labrador
 		if (message == WM_POINTERCAPTURECHANGED)
 		{
 			this->notify->on_touch_cancel(pointer);
-			return DefWindowProc(window, message, w_param, l_param);
+			return DefWindowProcW(window, message, w_param, l_param);
 		}
 
 		POINTER_INPUT_TYPE type = PT_POINTER;
 		if (GetPointerType(pointer, &type) == 0 || type != PT_TOUCH)
 		{
-			return DefWindowProc(window, message, w_param, l_param);
+			return DefWindowProcW(window, message, w_param, l_param);
 		}
 
 		POINT position = { low_word_signed(l_param),
@@ -1292,14 +1293,14 @@ namespace labrador
 		// makes a second close() a no-op rather than a call on a stale HWND.
 		case WM_NCDESTROY:
 			this->handle = nullptr;
-			SetWindowLongPtr(window, GWLP_USERDATA, 0);
+			SetWindowLongPtrW(window, GWLP_USERDATA, 0);
 			break;
 
 		default:
 			break;
 		}
 
-		return DefWindowProc(window, message, w_param, l_param);
+		return DefWindowProcW(window, message, w_param, l_param);
 	}
 
 	// Every message either forwards through WindowNotify or is Windows
@@ -1309,7 +1310,7 @@ namespace labrador
 		WPARAM w_param, LPARAM l_param)
 	{
 		Impl* self = reinterpret_cast<Impl*>(
-			GetWindowLongPtr(window, GWLP_USERDATA));
+			GetWindowLongPtrW(window, GWLP_USERDATA));
 
 		// ONE TOUCH IS ONE INPUT. The touch itself arrives as WM_POINTER
 		// below, and is handled there without DefWindowProc, which is what
@@ -1320,7 +1321,7 @@ namespace labrador
 		if (is_mouse_input(message) &&
 			mouse_message_is_from_touch(GetMessageExtraInfo()))
 		{
-			return DefWindowProc(window, message, w_param, l_param);
+			return DefWindowProcW(window, message, w_param, l_param);
 		}
 
 		// Messages that need no Impl: they arrive before WM_CREATE has stored
@@ -1333,14 +1334,14 @@ namespace labrador
 			{
 				LPCREATESTRUCTW params = reinterpret_cast<LPCREATESTRUCTW>(l_param);
 				Impl* const created = static_cast<Impl*>(params->lpCreateParams);
-				SetWindowLongPtr(window, GWLP_USERDATA,
+				SetWindowLongPtrW(window, GWLP_USERDATA,
 					reinterpret_cast<LONG_PTR>(created));
 				if (created != nullptr)
 				{
 					created->handle = window;
 				}
 			}
-			return DefWindowProc(window, message, w_param, l_param);
+			return DefWindowProcW(window, message, w_param, l_param);
 
 		// A DPI CHANGE KEEPS THE CLIENT PIXELS. The resolution is the game's,
 		// in physical pixels (Application::set_resolution), so a window moved
@@ -1378,7 +1379,7 @@ namespace labrador
 			{
 				return 0;
 			}
-			return DefWindowProc(window, message, w_param, l_param);
+			return DefWindowProcW(window, message, w_param, l_param);
 
 		case WM_MENUCHAR:
 			// A menu is active and the key pressed matches no mnemonic. Swallow it
@@ -1394,12 +1395,12 @@ namespace labrador
 			switch (message)
 			{
 			case WM_PAINT:
-				return paint_nothing(window, message, w_param, l_param);
+				return paint_nothing(window);
 			case WM_XBUTTONDOWN:
 			case WM_XBUTTONUP:
 				return mouse_default(window, message, w_param, l_param);
 			default:
-				return DefWindowProc(window, message, w_param, l_param);
+				return DefWindowProcW(window, message, w_param, l_param);
 			}
 		}
 
@@ -1493,7 +1494,7 @@ namespace labrador
 			return this->on_destroy_message(window, message, w_param, l_param);
 
 		default:
-			return DefWindowProc(window, message, w_param, l_param);
+			return DefWindowProcW(window, message, w_param, l_param);
 		}
 	}
 }

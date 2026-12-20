@@ -147,11 +147,6 @@ namespace labrador
 		return configure_context_interval(device_context, interval, false);
 	}
 
-	void load_gl_functions()
-	{
-		load_desktop_gl_functions(&load_entry_point, false);
-	}
-
 	// --- Renderer::Impl's context half ---------------------------------------
 
 	// The window, its device context and the GL context made on it, released

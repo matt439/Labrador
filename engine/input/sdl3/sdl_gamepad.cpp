@@ -122,7 +122,7 @@ namespace labrador
 		return static_cast<Uint16>(std::lround(clamped * 65535.0f));
 	}
 
-	Uint32 sdl_rumble_duration_ms(float seconds)
+	Uint32 sdl_rumble_duration_milliseconds(float seconds)
 	{
 		if (!std::isfinite(seconds) || seconds <= 0.0f)
 		{

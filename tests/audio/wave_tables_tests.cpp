@@ -16,7 +16,7 @@ using namespace labrador;
 
 TEST_CASE("wave tables answer each bank's indices in the order it was given")
 {
-	WaveTables tables;
+	detail::WaveTables tables;
 	const AudioDevice::WaveBankHandle first =
 		tables.add_bank({ "ping", "chime" });
 	const AudioDevice::WaveBankHandle second = tables.add_bank({ "drone" });
@@ -32,7 +32,7 @@ TEST_CASE("wave tables answer each bank's indices in the order it was given")
 
 TEST_CASE("wave tables refuse unresolved handles and waves a bank lacks")
 {
-	WaveTables tables;
+	detail::WaveTables tables;
 	const AudioDevice::WaveBankHandle bank = tables.add_bank({ "ping" });
 
 	CHECK_THROWS_AS(tables.wave_index(AudioDevice::WaveBankHandle(), "ping"),
@@ -53,11 +53,11 @@ TEST_CASE("wave tables refuse unresolved handles and waves a bank lacks")
 
 TEST_CASE("wave tables keep each voice's state where its index says")
 {
-	WaveTables tables;
+	detail::WaveTables tables;
 	const AudioDevice::WaveBankHandle bank = tables.add_bank({ "ping", "drone" });
-	const int first = tables.add_voice(VoiceRecord{ bank, 0,
+	const int first = tables.add_voice(detail::VoiceRecord{ bank, 0,
 		SoundState::stopped, false });
-	const int second = tables.add_voice(VoiceRecord{ bank, 1,
+	const int second = tables.add_voice(detail::VoiceRecord{ bank, 1,
 		SoundState::stopped, false });
 	REQUIRE(first == 0);
 	REQUIRE(second == 1);

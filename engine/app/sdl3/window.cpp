@@ -32,7 +32,7 @@ namespace labrador
 	{
 		struct SdlVideoSubsystem
 		{
-			bool ok = false;
+			bool initialized = false;
 
 			SdlVideoSubsystem()
 			{
@@ -40,8 +40,8 @@ namespace labrador
 					SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0"));
 				static_cast<void>(SDL_SetHint(
 					SDL_HINT_TOUCH_MOUSE_EVENTS, "0"));
-				this->ok = SDL_InitSubSystem(SDL_INIT_VIDEO);
-				if (!this->ok)
+				this->initialized = SDL_InitSubSystem(SDL_INIT_VIDEO);
+				if (!this->initialized)
 				{
 					throw std::runtime_error(
 						std::string("SDL_InitSubSystem(SDL_INIT_VIDEO) failed: ") +
@@ -51,7 +51,7 @@ namespace labrador
 
 			~SdlVideoSubsystem()
 			{
-				if (this->ok)
+				if (this->initialized)
 				{
 					SDL_QuitSubSystem(SDL_INIT_VIDEO);
 					if (SDL_WasInit(0u) == 0u)
@@ -329,21 +329,21 @@ namespace labrador
 			{
 				return;
 			}
-			int pix_w = 0;
-			int pix_h = 0;
-			SDL_GetWindowSizeInPixels(this->window, &pix_w, &pix_h);
-			if (pix_w <= 0 || pix_h <= 0)
+			int pixel_width = 0;
+			int pixel_height = 0;
+			SDL_GetWindowSizeInPixels(this->window, &pixel_width, &pixel_height);
+			if (pixel_width <= 0 || pixel_height <= 0)
 			{
 				return;
 			}
-			if (!force && pix_w == this->last_pixel_width &&
-				pix_h == this->last_pixel_height)
+			if (!force && pixel_width == this->last_pixel_width &&
+				pixel_height == this->last_pixel_height)
 			{
 				return;
 			}
-			this->last_pixel_width = pix_w;
-			this->last_pixel_height = pix_h;
-			this->notify->on_window_size_changed(pix_w, pix_h);
+			this->last_pixel_width = pixel_width;
+			this->last_pixel_height = pixel_height;
+			this->notify->on_window_size_changed(pixel_width, pixel_height);
 		}
 
 		void resume_from_minimized()
@@ -413,12 +413,12 @@ namespace labrador
 			if (this->cursor_confined && this->focused && this->shown &&
 				!this->minimized)
 			{
-				int w = 0;
-				int h = 0;
-				SDL_GetWindowSize(this->window, &w, &h);
-				if (w > 0 && h > 0)
+				int width = 0;
+				int height = 0;
+				SDL_GetWindowSize(this->window, &width, &height);
+				if (width > 0 && height > 0)
 				{
-					const SDL_Rect rect = { 0, 0, w, h };
+					const SDL_Rect rect = { 0, 0, width, height };
 					static_cast<void>(SDL_SetWindowMouseRect(this->window, &rect));
 					return;
 				}
@@ -429,17 +429,17 @@ namespace labrador
 		void scale_mouse_to_pixels(float logical_x, float logical_y,
 			int& pixel_x, int& pixel_y) const
 		{
-			int win_w = 0;
-			int win_h = 0;
-			int pix_w = 0;
-			int pix_h = 0;
-			SDL_GetWindowSize(this->window, &win_w, &win_h);
-			SDL_GetWindowSizeInPixels(this->window, &pix_w, &pix_h);
-			const float scale_x = win_w > 0
-				? static_cast<float>(pix_w) / static_cast<float>(win_w)
+			int window_width = 0;
+			int window_height = 0;
+			int pixel_width = 0;
+			int pixel_height = 0;
+			SDL_GetWindowSize(this->window, &window_width, &window_height);
+			SDL_GetWindowSizeInPixels(this->window, &pixel_width, &pixel_height);
+			const float scale_x = window_width > 0
+				? static_cast<float>(pixel_width) / static_cast<float>(window_width)
 				: 1.0f;
-			const float scale_y = win_h > 0
-				? static_cast<float>(pix_h) / static_cast<float>(win_h)
+			const float scale_y = window_height > 0
+				? static_cast<float>(pixel_height) / static_cast<float>(window_height)
 				: 1.0f;
 			pixel_x = static_cast<int>(std::lround(logical_x * scale_x));
 			pixel_y = static_cast<int>(std::lround(logical_y * scale_y));
@@ -643,8 +643,8 @@ namespace labrador
 				std::size_t index = 0u;
 				while (index < text.size())
 				{
-					const char32_t cp = next_utf8_code_point(text, index);
-					this->notify->on_text(cp);
+					const char32_t code_point = next_utf8_code_point(text, index);
+					this->notify->on_text(code_point);
 				}
 				return;
 			}
@@ -656,11 +656,11 @@ namespace labrador
 				{
 					return;
 				}
-				int px = 0;
-				int py = 0;
+				int pixel_x = 0;
+				int pixel_y = 0;
 				this->scale_mouse_to_pixels(event.motion.x, event.motion.y,
-					px, py);
-				this->notify->on_mouse_move(px, py);
+					pixel_x, pixel_y);
+				this->notify->on_mouse_move(pixel_x, pixel_y);
 				return;
 			}
 
@@ -745,18 +745,18 @@ namespace labrador
 					}
 					return;
 				}
-				int pix_w = 0;
-				int pix_h = 0;
-				SDL_GetWindowSizeInPixels(this->window, &pix_w, &pix_h);
-				const int px = static_cast<int>(
-					std::lround(event.tfinger.x * static_cast<float>(pix_w)));
-				const int py = static_cast<int>(
-					std::lround(event.tfinger.y * static_cast<float>(pix_h)));
+				int pixel_width = 0;
+				int pixel_height = 0;
+				SDL_GetWindowSizeInPixels(this->window, &pixel_width, &pixel_height);
+				const int pixel_x = static_cast<int>(
+					std::lround(event.tfinger.x * static_cast<float>(pixel_width)));
+				const int pixel_y = static_cast<int>(
+					std::lround(event.tfinger.y * static_cast<float>(pixel_height)));
 				if (event.type == SDL_EVENT_FINGER_DOWN)
 				{
 					const std::uint32_t point = this->find_or_add_touch(
 						event.tfinger.touchID, event.tfinger.fingerID);
-					this->notify->on_touch_down(point, px, py);
+					this->notify->on_touch_down(point, pixel_x, pixel_y);
 				}
 				else if (event.type == SDL_EVENT_FINGER_MOTION)
 				{
@@ -765,7 +765,7 @@ namespace labrador
 							event.tfinger.fingerID);
 					if (point.has_value())
 					{
-						this->notify->on_touch_move(*point, px, py);
+						this->notify->on_touch_move(*point, pixel_x, pixel_y);
 					}
 				}
 				else
@@ -775,7 +775,7 @@ namespace labrador
 							event.tfinger.fingerID);
 					if (point.has_value())
 					{
-						this->notify->on_touch_up(*point, px, py);
+						this->notify->on_touch_up(*point, pixel_x, pixel_y);
 					}
 				}
 				return;

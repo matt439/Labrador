@@ -53,9 +53,9 @@ namespace labrador
 		Colour& operator+=(const Colour& other);
 		Colour& operator-=(const Colour& other);
 		Colour& operator*=(const Colour& other);
-		Colour& operator*=(float f);
+		Colour& operator*=(float scalar);
 		Colour& operator/=(const Colour& other);
-		Colour& operator/=(float f);
+		Colour& operator/=(float scalar);
 
 		// Assigns the whole colour from `hex`: RRGGBB or RRGGBBAA, hex digits of
 		// either case and no leading '#'. Any other string makes it opaque
@@ -231,13 +231,13 @@ namespace labrador
 		void clamp_colours();
 	};
 
-	Colour operator+ (const Colour& V1, const Colour& V2);
-	Colour operator- (const Colour& V1, const Colour& V2);
-	Colour operator* (const Colour& V1, const Colour& V2);
-	Colour operator* (const Colour& V, float S);
-	Colour operator/ (const Colour& V1, const Colour& V2);
-	Colour operator/ (const Colour& V, float S);
-	Colour operator* (float S, const Colour& V);
+	Colour operator+ (const Colour& left, const Colour& right);
+	Colour operator- (const Colour& left, const Colour& right);
+	Colour operator* (const Colour& left, const Colour& right);
+	Colour operator* (const Colour& colour, float scalar);
+	Colour operator/ (const Colour& left, const Colour& right);
+	Colour operator/ (const Colour& colour, float scalar);
+	Colour operator* (float scalar, const Colour& colour);
 
 	// Looks up one of the 148 names above, spelt as content files spell them
 	// (SCREAMING_SNAKE - "DARK_SLATE_GREY" for dark_slate_grey).

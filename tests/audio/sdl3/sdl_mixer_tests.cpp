@@ -27,13 +27,13 @@ namespace
 		int updates = 0;
 		int resets = 0;
 
-		bool Update()
+		bool update()
 		{
 			++this->updates;
 			return this->output;
 		}
 
-		bool Reset()
+		bool reset()
 		{
 			++this->resets;
 			if (this->reset_throws)

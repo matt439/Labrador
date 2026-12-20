@@ -948,7 +948,6 @@ namespace labrador
 			view.target_handle = TextureHandle();
 			view.target_texture = 0;
 			view.target_framebuffer = 0;
-			view.target_height = 0;
 			const Vector2I drawable = impl.drawable_size();
 			view.viewport = Viewport(0.0f, 0.0f,
 				static_cast<float>(drawable.x),
@@ -971,7 +970,6 @@ namespace labrador
 		view.target_handle = target;
 		view.target_texture = resolved->name();
 		view.target_framebuffer = resolved->framebuffer();
-		view.target_height = size.y;
 		view.viewport = Viewport(0.0f, 0.0f,
 			static_cast<float>(size.x), static_cast<float>(size.y));
 	}
@@ -1062,7 +1060,7 @@ namespace labrador
 					glClear(GL_COLOR_BUFFER_BIT);
 					impl.cleared_targets.push_back(view.target_framebuffer);
 				}
-				impl.replay(view, view.target_height, true);
+				impl.replay(view, 0, true);
 				glBindFramebuffer(GL_FRAMEBUFFER_,
 					(chain && !post_drawn) ? impl.scene_framebuffer : 0);
 			}

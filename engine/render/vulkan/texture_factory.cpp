@@ -257,11 +257,11 @@ namespace labrador
 			constexpr size_t stack_copy_capacity = 16;
 			VkBufferImageCopy stack_copies[stack_copy_capacity] = {};
 			std::vector<VkBufferImageCopy> heap_copies;
-			VkBufferImageCopy* copy_ptr = stack_copies;
+			VkBufferImageCopy* copies = stack_copies;
 			if (texture.levels.size() > stack_copy_capacity)
 			{
 				heap_copies.resize(texture.levels.size());
-				copy_ptr = heap_copies.data();
+				copies = heap_copies.data();
 			}
 			for (size_t i = 0; i < texture.levels.size(); i++)
 			{
@@ -285,7 +285,7 @@ namespace labrador
 				copy.imageExtent = { static_cast<uint32_t>(level.width),
 					static_cast<uint32_t>(level.height), 1 };
 
-				copy_ptr[i] = copy;
+				copies[i] = copy;
 			}
 
 			VkCommandBuffer commands = device_resources.begin_upload();
@@ -310,7 +310,7 @@ namespace labrador
 
 			vkCmdCopyBufferToImage(commands, staging->buffer().buffer, image,
 				VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-				static_cast<uint32_t>(texture.levels.size()), copy_ptr);
+				static_cast<uint32_t>(texture.levels.size()), copies);
 
 			VkImageMemoryBarrier to_shader = to_destination;
 			to_shader.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;

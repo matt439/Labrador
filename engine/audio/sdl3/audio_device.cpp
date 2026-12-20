@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <new>
@@ -133,7 +134,7 @@ namespace labrador
 		bool audio_initialized = false;
 		SDL_AudioStream* stream = nullptr;
 		mutable std::mutex mutex;
-		WaveTables tables;
+		detail::WaveTables tables;
 		detail::SoftwareMixer mixer;
 		std::vector<std::unique_ptr<StreamDecoder>> stream_decoders;
 		detail::DeviceRecovery recovery;
@@ -242,41 +243,41 @@ namespace labrador
 						break;
 					}
 
-					double pos = entry.resample_phase;
+					double position = entry.resample_phase;
 					// Stop one frame before the end while more source remains
 					// so interpolation always has a genuine lookahead sample.
 					const double limit = entry.source_eof
 						? static_cast<double>(available)
 						: static_cast<double>(available > 1u ? available - 1u : 0u);
-					while (produced < writable && pos < limit)
+					while (produced < writable && position < limit)
 					{
-						const std::size_t i0 = static_cast<std::size_t>(pos);
-						const std::size_t i1 = std::min(i0 + 1u, available - 1u);
-						const float frac =
-							static_cast<float>(pos - static_cast<double>(i0));
-						const std::size_t off0 = i0 * 2u;
-						const std::size_t off1 = i1 * 2u;
-						const float l = entry.source_carry[off0] +
-							(entry.source_carry[off1] - entry.source_carry[off0]) * frac;
-						const float r = entry.source_carry[off0 + 1u] +
-							(entry.source_carry[off1 + 1u] - entry.source_carry[off0 + 1u]) * frac;
-						entry.output_scratch.push_back(l);
-						entry.output_scratch.push_back(r);
+						const std::size_t frame0 = static_cast<std::size_t>(position);
+						const std::size_t frame1 = std::min(frame0 + 1u, available - 1u);
+						const float fraction =
+							static_cast<float>(position - static_cast<double>(frame0));
+						const std::size_t offset0 = frame0 * 2u;
+						const std::size_t offset1 = frame1 * 2u;
+						const float left = entry.source_carry[offset0] +
+							(entry.source_carry[offset1] - entry.source_carry[offset0]) * fraction;
+						const float right = entry.source_carry[offset0 + 1u] +
+							(entry.source_carry[offset1 + 1u] - entry.source_carry[offset0 + 1u]) * fraction;
+						entry.output_scratch.push_back(left);
+						entry.output_scratch.push_back(right);
 						produced++;
-						pos += ratio;
+						position += ratio;
 					}
 
 					const std::size_t consumed = std::min(
-						available, static_cast<std::size_t>(pos));
+						available, static_cast<std::size_t>(position));
 					if (consumed > 0)
 					{
 						entry.source_carry.erase(
 							entry.source_carry.begin(),
 							entry.source_carry.begin() +
 								static_cast<std::ptrdiff_t>(consumed) * 2);
-						pos -= static_cast<double>(consumed);
+						position -= static_cast<double>(consumed);
 					}
-					entry.resample_phase = pos;
+					entry.resample_phase = position;
 
 					if (entry.source_eof && entry.carry_frames() == 0)
 					{
@@ -385,13 +386,13 @@ namespace labrador
 		{
 			AudioDevice::Impl* impl = nullptr;
 
-			bool Update() const
+			bool update() const
 			{
 				return this->impl->stream != nullptr &&
 					SDL_GetAudioStreamDevice(this->impl->stream) != 0;
 			}
 
-			bool Reset() const
+			bool reset() const
 			{
 				if (this->impl->stream != nullptr)
 				{
@@ -479,7 +480,7 @@ namespace labrador
 		this->impl_->tables.reserve_voice();
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		this->impl_->mixer.reserve_voice();
-		const int table_index = this->impl_->tables.add_voice(VoiceRecord{
+		const int table_index = this->impl_->tables.add_voice(detail::VoiceRecord{
 			bank, wave_index, SoundState::stopped, false });
 		std::ignore = this->impl_->mixer.add_voice(bank.index(), wave_index);
 		return VoiceHandle(table_index);

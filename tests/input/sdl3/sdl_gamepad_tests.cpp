@@ -129,11 +129,11 @@ TEST_SUITE("SdlGamepadTests")
 		CHECK(sdl_rumble_level(std::numeric_limits<float>::quiet_NaN()) == 0u);
 		CHECK(sdl_rumble_level(std::numeric_limits<float>::infinity()) == 0u);
 		CHECK(sdl_rumble_level(-std::numeric_limits<float>::infinity()) == 0u);
-		CHECK(sdl_rumble_duration_ms(-1.0f) == 0u);
-		CHECK(sdl_rumble_duration_ms(0.25f) == 250u);
-		CHECK(sdl_rumble_duration_ms(std::numeric_limits<float>::quiet_NaN()) == 0u);
-		CHECK(sdl_rumble_duration_ms(std::numeric_limits<float>::infinity()) == 0u);
-		CHECK(sdl_rumble_duration_ms(1.0e9f) == static_cast<Uint32>(std::lround(max_vibration_seconds * 1000.0f)));
+		CHECK(sdl_rumble_duration_milliseconds(-1.0f) == 0u);
+		CHECK(sdl_rumble_duration_milliseconds(0.25f) == 250u);
+		CHECK(sdl_rumble_duration_milliseconds(std::numeric_limits<float>::quiet_NaN()) == 0u);
+		CHECK(sdl_rumble_duration_milliseconds(std::numeric_limits<float>::infinity()) == 0u);
+		CHECK(sdl_rumble_duration_milliseconds(1.0e9f) == static_cast<Uint32>(std::lround(max_vibration_seconds * 1000.0f)));
 	}
 
 	TEST_CASE("GamepadReader lifecycle works without a physical controller")

@@ -44,16 +44,15 @@ namespace labrador
 			SoundState state = SoundState::stopped;
 			bool looping = false;
 			bool closed = false;
-			float volume = 1.0f;
 		};
 
-		WaveTables tables;
+		detail::WaveTables tables;
 		std::vector<std::unique_ptr<WaveBankData>> memory_banks;
 		std::vector<StreamRecord> streams;
 		std::vector<RecordedSound> recording;
 		bool suspended = false;
 
-		VoiceRecord& voice(VoiceHandle handle)
+		detail::VoiceRecord& voice(VoiceHandle handle)
 		{
 			return this->tables.voice(handle);
 		}
@@ -131,7 +130,7 @@ namespace labrador
 		int wave_index)
 	{
 		this->impl_->tables.check_voice_wave(bank, wave_index);
-		return VoiceHandle(this->impl_->tables.add_voice(VoiceRecord{ bank,
+		return VoiceHandle(this->impl_->tables.add_voice(detail::VoiceRecord{ bank,
 			wave_index, SoundState::stopped, false }));
 	}
 
@@ -164,7 +163,7 @@ namespace labrador
 	void AudioDevice::play_voice(VoiceHandle voice, bool loop, float volume,
 		float pitch, float pan) const
 	{
-		VoiceRecord& state = this->impl_->voice(voice);
+		detail::VoiceRecord& state = this->impl_->voice(voice);
 
 		// DirectXTK's Play, which webaudio/ transcribes too: a paused voice
 		// resumes and keeps its loop, a playing one is left alone, and only a
@@ -194,7 +193,7 @@ namespace labrador
 
 	void AudioDevice::stop_voice(VoiceHandle voice, bool immediate) const
 	{
-		VoiceRecord& state = this->impl_->voice(voice);
+		detail::VoiceRecord& state = this->impl_->voice(voice);
 
 		// THE THREE BRANCHES ARE DirectXTK'S, IN ITS ORDER. An immediate stop
 		// is the only one that stops anything: asking a looping voice to stop
@@ -222,7 +221,7 @@ namespace labrador
 
 	void AudioDevice::pause_voice(VoiceHandle voice) const
 	{
-		VoiceRecord& state = this->impl_->voice(voice);
+		detail::VoiceRecord& state = this->impl_->voice(voice);
 		if (state.state == SoundState::playing)
 		{
 			state.state = SoundState::paused;
@@ -238,7 +237,7 @@ namespace labrador
 
 	void AudioDevice::resume_voice(VoiceHandle voice) const
 	{
-		VoiceRecord& state = this->impl_->voice(voice);
+		detail::VoiceRecord& state = this->impl_->voice(voice);
 		if (state.state == SoundState::paused)
 		{
 			state.state = SoundState::playing;
@@ -254,7 +253,7 @@ namespace labrador
 
 	void AudioDevice::set_voice_volume(VoiceHandle voice, float volume) const
 	{
-		const VoiceRecord& state = this->impl_->voice(voice);
+		const detail::VoiceRecord& state = this->impl_->voice(voice);
 
 		RecordedSound call;
 		call.call = SoundCall::set_voice_volume;
@@ -267,7 +266,7 @@ namespace labrador
 
 	void AudioDevice::set_voice_pitch(VoiceHandle voice, float pitch) const
 	{
-		const VoiceRecord& state = this->impl_->voice(voice);
+		const detail::VoiceRecord& state = this->impl_->voice(voice);
 
 		RecordedSound call;
 		call.call = SoundCall::set_voice_pitch;
@@ -280,7 +279,7 @@ namespace labrador
 
 	void AudioDevice::set_voice_pan(VoiceHandle voice, float pan) const
 	{
-		const VoiceRecord& state = this->impl_->voice(voice);
+		const detail::VoiceRecord& state = this->impl_->voice(voice);
 
 		RecordedSound call;
 		call.call = SoundCall::set_voice_pan;
@@ -331,7 +330,6 @@ namespace labrador
 		float volume) const
 	{
 		Impl::StreamRecord& state = this->impl_->stream(stream);
-		state.volume = volume;
 		if (state.state == SoundState::paused)
 		{
 			state.state = SoundState::playing;
@@ -392,8 +390,7 @@ namespace labrador
 
 	void AudioDevice::set_stream_volume(StreamHandle stream, float volume) const
 	{
-		Impl::StreamRecord& state = this->impl_->stream(stream);
-		state.volume = volume;
+		static_cast<void>(this->impl_->stream(stream));
 
 		RecordedSound call;
 		call.call = SoundCall::set_stream_volume;

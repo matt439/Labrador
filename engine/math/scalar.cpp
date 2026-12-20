@@ -24,7 +24,7 @@ namespace labrador
 	}
 	bool are_equal(float a, float b, float epsilon)
 	{
-		return fabs(a - b) < epsilon;
+		return std::fabs(a - b) < epsilon;
 	}
 	bool are_equal(const Vector2F& a, const Vector2F& b, float epsilon)
 	{

@@ -88,11 +88,6 @@ namespace labrador
 		}
 	}
 
-	void load_gl_functions()
-	{
-		load_desktop_gl_functions(&sdl_proc_address, false);
-	}
-
 	struct Renderer::Impl::Context
 	{
 		Context() = default;

@@ -171,7 +171,6 @@ namespace labrador
 		TextureHandle target_handle;
 		GLuint target_texture = 0;
 		GLuint target_framebuffer = 0;
-		int target_height = 0;
 
 		void draw(const GlTexture& texture, const SpriteVertex* corners);
 		void draw_triangle(const GlTexture& texture,
@@ -182,7 +181,6 @@ namespace labrador
 			this->target_handle = TextureHandle();
 			this->target_texture = 0;
 			this->target_framebuffer = 0;
-			this->target_height = 0;
 		}
 	};
 

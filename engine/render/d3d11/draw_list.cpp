@@ -43,7 +43,7 @@ namespace labrador
 			const Font& the_font = *resources.font(font);
 			const D3D11Texture* atlas =
 				resources.impl()->texture(the_font.atlas());
-			if (view.target_srv != nullptr && atlas->view() == view.target_srv)
+			if (view.target_view != nullptr && atlas->view() == view.target_view)
 			{
 				throw std::logic_error(
 					"DrawList::draw_text - a view cannot sample the render target it is drawing into.");
@@ -221,7 +221,7 @@ namespace labrador
 		this->filter = TextureFilter::point;
 		this->clip_rect.reset();
 		this->target_handle = TextureHandle();
-		this->target_srv = nullptr;
+		this->target_view = nullptr;
 		this->batch.clear();
 		this->batch_texture = nullptr;
 		this->batch_topology = RunTopology::quads;
@@ -330,8 +330,8 @@ namespace labrador
 
 		const D3D11Texture* resolved_texture =
 			this->view_->owner->resources->impl()->texture(texture);
-		if (this->view_->target_srv != nullptr &&
-			resolved_texture->view() == this->view_->target_srv)
+		if (this->view_->target_view != nullptr &&
+			resolved_texture->view() == this->view_->target_view)
 		{
 			throw std::logic_error(
 				"DrawList::draw_sprite - a view cannot sample the render target it is drawing into.");

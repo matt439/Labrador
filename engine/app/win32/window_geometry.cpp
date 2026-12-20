@@ -127,7 +127,7 @@ namespace labrador
 	{
 		if (!is_per_monitor_v2(window))
 		{
-			return DefWindowProc(window, message, w_param, l_param);
+			return DefWindowProcW(window, message, w_param, l_param);
 		}
 		if (l_param)
 		{

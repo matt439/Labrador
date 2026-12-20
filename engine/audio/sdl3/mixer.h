@@ -114,7 +114,7 @@ namespace labrador::detail
 			float volume = 1.0f;
 			std::uint64_t generation = 0;
 			int capacity_frames = 0;
-			int read_pos = 0;
+			int read_frame = 0;
 			int buffered_frames = 0;
 			std::vector<float> ring;
 		};
