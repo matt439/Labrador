@@ -13,14 +13,14 @@ The <RepoLink path="samples/audio">audio sample</RepoLink> is a playable sound b
 two short tones, a direct-WAV copy of the ping and a looping drone, with volume,
 pitch and stereo pan controls. Its original PCM sounds and built XWB bank are in the repository. The sample is in the
 engine's folder, not in your game, and your game's build does not make it. In the
-[x64 Native Tools Command Prompt](/docs/get-started/prerequisites/), these commands go to the
-engine's folder in a [starter project](/docs/get-started/starter/), configure and build there,
-and start the sample. From a clone, the first line is `cd /d C:\dev\Labrador` instead.
-[Run the samples](/docs/guides/samples/) says how long each step takes, what it prints, and what
-each failure means.
+[x64 Native Tools Command Prompt](/docs/get-started/prerequisites/), these commands go to a
+full clone of the repository (or a Git submodule checkout at `external\labrador`), configure and
+build there, and start the sample. The [starter ZIP](/docs/get-started/starter/) omits the
+sample games and test suite; see [Run the samples](/docs/guides/samples/) for how long each step
+takes, what it prints, and what each failure means.
 
 ```bat
-cd /d C:\dev\mygame\external\labrador
+cd /d C:\dev\Labrador
 cmake --preset x64-debug
 cmake --build --preset x64-debug --target AudioSample
 out\build\x64-debug\samples\audio\AudioSample.exe
@@ -30,8 +30,8 @@ Press **1** for a ping, **2** for an ascending chime and **3** to start the dron
 Press **A** for the ping loaded directly from a PCM WAV, without a bank-packing step.
 **Space** pauses or resumes the drone; **S** stops it. Hold **Up/Down** for volume,
 **Left/Right** for stereo pan and **Q/E** for pitch. **Escape** quits. The screen
-shows the current values and loop state. An active Windows audio output is
-required to hear the normal XAudio2 build; `-null` presets record calls without
+shows the current values and loop state. An active desktop audio output is
+required to hear the normal SDL3 build; `-null` presets record calls without
 sound and label that mode on screen.
 
 ## Browser audio and the first gesture
@@ -80,10 +80,15 @@ with owned [`WaveBankData`](/docs/reference/audio/wave-data/).
 The <RepoLink path="docs/audio-input.md">input contract and qualification record</RepoLink>
 state supported formats, loop frames, ownership and memory costs.
 
-A `sound_bank` asset has two files: a JSON definition and the XAudio2 backend's
-`.xwb` container. The sample also declares one `wave` asset, whose standalone
-PCM WAV becomes its own one-wave bank. The manifest names each asset without
-its file extension:
+A `sound_bank` asset has two files: a JSON definition and an `.xwb` container
+read by the engine's shared <RepoLink path="engine/audio/xwb_file.h">`xwb_file.h`</RepoLink>
+reader on both desktop (SDL3) and browser (Web Audio). The sample also declares
+one `wave` asset, whose standalone PCM WAV becomes its own one-wave bank. For
+streamed background music without decoding the whole track into memory, declare
+a `"kind": "music"` entry pointing to an `.ogg` file (decoded on demand with
+`stb_vorbis` and exposed through
+[`MusicStream`](/docs/reference/audio/music-stream/)). The manifest names each
+asset without its file extension:
 
 <SourceFile path="samples/audio/content/manifest.json" />
 
@@ -218,19 +223,19 @@ beside a `.json` definition of the same name whose `waves` are the WAV files' na
 
 The **`-f` is required**: it retains each file's stem as a friendly name in the
 bank, which is how Labrador checks and resolves waves. **So is `-nc`**: without
-it XWBTool writes compact entries whenever the waves fit them. Windows plays a
-compact bank, but the browser build reads banks with the engine's own reader,
-which refuses one by name (`uses compact entries, which this engine
-does not read`). Use an in-memory bank for this API: Windows refuses a
-streaming bank, made with xwbtool's `-s`, when it loads (`is a streaming
-bank`). The command was checked with XWBTool from the `may2026`
-DirectX Tool Kit release, packing the sample's three WAVs into a bank the
-engine's reader loads.
+it XWBTool writes compact entries whenever the waves fit them. Both the SDL3
+desktop backend and the browser build read banks with the engine's shared
+<RepoLink path="engine/audio/xwb_file.h">`xwb_file.h`</RepoLink> reader, which
+refuses compact entries by name (`uses compact entries, which this engine does
+not read`). Use an in-memory bank for this API: streaming banks made with
+xwbtool's `-s` are also refused (`is a streaming bank`). The command was checked
+with XWBTool from the `may2026` DirectX Tool Kit release, packing the sample's
+three WAVs into a bank the engine's reader loads.
 
 `AudioSample.exe --smoke-test` loads the packaged required bank, plays both
 one-shots, and verifies loop play, pause, resume and immediate stop before
 exiting. Run the normal `x64-debug` or `x64-release` executable for actual
-XAudio2 coverage. A missing bank or unavailable output fails that check.
+SDL3 audio coverage. A missing bank or unavailable output fails that check.
 Under a null preset the same check records the calls and reports no playback;
 it cannot validate the container or sound quality. `AudioSampleTests` also
 checks the real definition, and under null audio asserts exactly which waves
@@ -238,14 +243,14 @@ the sound board requests and the levels it sends.
 
 ### Exporting sounds both platforms play
 
-A wave bank holds WAVs as they were exported. Windows plays it through XAudio2,
-and a browser build reads it with
-<RepoLink path="engine/audio/xwb_file.h">the engine's reader</RepoLink>, so a
-sound has to suit both:
+A wave bank holds WAVs as they were exported. Both desktop (SDL3) and browser
+(Web Audio) read it with
+<RepoLink path="engine/audio/xwb_file.h">the engine's reader</RepoLink>, so the
+same rules apply on both:
 
 - **Accepted:** PCM at 8 or 16 bits, and MS-ADPCM.
-- **Refused by the engine's reader, each by name at load, so they fail in the
-  browser build:** xWMA, XMA, and compact entries (`-nc` above).
+- **Refused by the engine's reader, each by name at load, on both desktop and
+  browser:** xWMA, XMA, and compact entries (`-nc` above).
 - **Channels:** mono or stereo. The reader refuses MS-ADPCM with more than two
   channels, and pan is a stereo control.
 - **Sample rate:** one a browser's `AudioBuffer` accepts. The Web Audio
@@ -285,10 +290,7 @@ adpcmencode3 pcm\ping.wav ping.wav
 It prints `Encoding pcm\ping.wav (PCM mono 22050Hz 16bit, ...) to ping.wav (ADPCM 128
 samples/block).` and the number of bytes it produced.
 
-It writes 128 samples a block, and XAudio2 makes a voice only when that count
-is a multiple of 32. FFmpeg's `adpcm_ms` encoder cannot write such a block, so
-a bank of its output passes the engine's reader and fails on Windows when it
-plays. `adpcmencode3` fits a
+It writes 128 samples a block. `adpcmencode3` fits a
 wave to a whole number of blocks by changing its sample rate, so export each
 sound a multiple of 128 samples long, or XWBTool's `reading` line will show a
 rate a little off the one exported and the sound will play that much sharp or
@@ -331,14 +333,12 @@ What has been checked, and what has not:
   source node as its `loopStart` and `loopEnd`. `AudioTests` holds those values, and where a
   paused loop resumes from, against a stand-in for Web Audio under Node. No browser played that
   bank.
-- **On Windows.** DirectX Tool Kit's reader hands the same region to XAudio2 as the buffer's
-  `LoopBegin` and `LoopLength`, with an unending loop count when the effect loops. That is read
-  from the `may2026` source, in `WaveBank.cpp` and `SoundEffectInstance.cpp`.
-  The native audio sample's finite check separately opens an owned PCM bank
-  with a region at frame 32 for 128 frames, releases the caller's containers,
-  and checks playing, paused, resumed and stopped states through the real
-  XAudio2 backend. That endpoint check passed on 17 November 2026; it does not
-  qualify the unplayed XWB loop fixture or its audible region boundaries.
+- **On desktop (SDL3).** Desktop uses the same `xwb_file.h` reader as the
+  browser and feeds the decoded 16-bit PCM frames and loop region into the
+  engine's SDL3 software mixer. The native audio sample's finite check
+  separately opens an owned PCM bank with a region at frame 32 for 128 frames,
+  releases the caller's containers, and checks playing, paused, resumed and
+  stopped states through the SDL3 backend.
 - **By ear.** Nobody has listened to a region loop on either platform.
 
 The `-null` presets keep the XWB route's name-only recording. A memory-built
@@ -347,12 +347,11 @@ frame-based region; it still has no playback clock.
 
 ## Music, bank memory and the page download
 
-Labrador loads wave banks into memory on both platforms, including every music
-track in the bank. Looping a long track keeps its full wave available throughout
-playback. On Windows, XAudio2 plays the bank in its stored format. In a browser
-the reader decodes every wave to 16-bit samples at load, and Web Audio keeps
-each wave in 32-bit float channel buffers: twice the size of 16-bit PCM, four
-times 8-bit PCM, and about eight times MS-ADPCM.
+Labrador loads `sound_bank` and `wave` assets into memory on both desktop and
+browser, decoding every wave to 16-bit PCM via `xwb_file.h` (or `wav_file.h`).
+SDL3 retains 16-bit PCM in its software mixer; Web Audio keeps each wave in
+32-bit float channel buffers: twice the size of 16-bit PCM, four times 8-bit
+PCM, and about eight times MS-ADPCM.
 
 For scale, three minutes of stereo, 44,100 Hz, 16-bit PCM is about **30.3 MiB**
 of wave data. Its browser float buffers use about **60.6 MiB**, in addition to
@@ -398,8 +397,11 @@ whole banks from the same filesystem paths. It does not wait until the track's
 first play or reduce its decoded memory cost. Changing that loading policy
 requires game-specific work beyond replacing the linker option.
 
-This API uses in-memory banks; streaming banks and an asynchronous streaming
-loader are outside its scope. The current synchronous path keeps ownership
-and failure handling simple ([T3](/docs/design/philosophy/#t3-simplicity-over-accuracy)).
-A concrete game's content and memory needs must justify that extra lifecycle
-before the engine adds it.
+For background music, prefer a `"kind": "music"` manifest entry with an `.ogg`
+file rather than packing a long track into an in-memory wave bank. Since
+`v0.5.0`, [`MusicStream`](/docs/reference/audio/music-stream/) and
+`AudioDevice::open_music_stream` stream Ogg Vorbis audio incrementally via
+`stb_vorbis` across SDL3, Web Audio and null without holding the decoded track
+in memory. Wave banks and `wave` assets remain synchronous in-memory loads,
+keeping ownership and failure handling simple
+([T3](/docs/design/philosophy/#t3-simplicity-over-accuracy)).

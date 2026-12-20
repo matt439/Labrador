@@ -2,6 +2,7 @@
 import { Aside } from '@astrojs/starlight/components';
 import { RELEASE_SOURCE } from '../lib/repository';
 import { publishedReleases } from '../lib/versions';
+import { resolveGuideVersionNote } from '../lib/guide-version-note';
 import { sitePath } from '../lib/site-path';
 
 interface Props {
@@ -15,14 +16,12 @@ interface Props {
 
 const { feature, releaseGuide, firstRelease, kind = 'engine' } = Astro.props;
 const releases = publishedReleases();
-const latestRelease = releases[0]?.tag ?? 'latest';
-const previousRelease = releases[1]?.tag ?? latestRelease;
-if (!RELEASE_SOURCE && firstRelease && !releases.some((release) => release.tag === firstRelease)) {
-	throw new Error(`GuideVersionNote names an unpublished first release: ${firstRelease}`);
-}
-const shippedInLatest = Boolean(firstRelease && firstRelease === latestRelease);
-const fallbackTag = shippedInLatest ? previousRelease : latestRelease;
-const releasedGuide = `https://labradorengine.com/versions/${fallbackTag}/${releaseGuide}`;
+const { latestRelease, shippedInLatest, fallbackTag } = resolveGuideVersionNote(
+	releases.map((release) => release.tag),
+	firstRelease,
+	{ releaseSource: Boolean(RELEASE_SOURCE) },
+);
+const releasedGuide = fallbackTag ? `https://labradorengine.com/versions/${fallbackTag}/${releaseGuide}` : undefined;
 ---
 
 {!RELEASE_SOURCE && (
@@ -32,7 +31,9 @@ const releasedGuide = `https://labradorengine.com/versions/${fallbackTag}/${rele
 	>
 		<p>
 			{shippedInLatest
-				? <>The current <code>{latestRelease}</code> starter includes {feature}. Older <code>{previousRelease}</code> starters do not.</>
+				? fallbackTag
+					? <>The current <code>{latestRelease}</code> starter includes {feature}. Starters before <code>{firstRelease}</code> (such as <code>{fallbackTag}</code>) do not.</>
+					: <>The current <code>{latestRelease}</code> starter includes {feature}.</>
 				: <>
 					The <code>{latestRelease}</code> starter does not include {feature}.{' '}
 					{firstRelease
@@ -49,8 +50,13 @@ const releasedGuide = `https://labradorengine.com/versions/${fallbackTag}/${rele
 			carry over the documented template edits or keep following the released guide.
 		</p>}
 		<p>
-			{shippedInLatest ? <>Still on <code>{previousRelease}</code>?</> : <>Keeping that starter?</>}{' '}
-			<a href={releasedGuide}>Follow its {fallbackTag} guide</a>. For a released update, use{' '}
+			{releasedGuide && fallbackTag && (
+				<>
+					{shippedInLatest ? <>Still on <code>{fallbackTag}</code>?</> : <>Keeping that starter?</>}{' '}
+					<a href={releasedGuide}>Follow its {fallbackTag} guide</a>.{' '}
+				</>
+			)}
+			For a released update, use{' '}
 			<a href={sitePath('/docs/guides/starter-update/')}>Move a starter project to a newer Labrador</a>, or{' '}
 			<a href={sitePath('/docs/guides/move-pin/')}>Move your engine pin</a> for a submodule project.
 		</p>

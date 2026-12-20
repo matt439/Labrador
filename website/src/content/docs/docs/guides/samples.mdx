@@ -33,15 +33,14 @@ in the x64 Native Tools Command Prompt from [Install the tools](/docs/get-starte
 
 | You have | The engine's folder |
 | --- | --- |
-| The [starter project](/docs/get-started/starter/), extracted to `C:\dev\mygame` | `C:\dev\mygame\external\labrador` |
-| A clone from [Build Labrador](/docs/get-started/build-labrador/) | `C:\dev\Labrador` |
+| A full clone from [Build Labrador](/docs/get-started/build-labrador/) | `C:\dev\Labrador` |
+| A Git submodule checkout from [Start your own project](/docs/get-started/your-project/) | `C:\dev\mygame\external\labrador` |
 
-The boxes below use the starter project's folder. On the Git route, use `cd /d C:\dev\Labrador`
-in place of the first line. Build Labrador has already built every sample, so on that route you
-can go straight to [Start a sample](#start-a-sample).
-
-If your project is somewhere other than `C:\dev\mygame`, the engine's folder is your project's
-folder followed by `\external\labrador`.
+The boxes below use a full clone at `C:\dev\Labrador`. If your project uses Labrador as a Git
+submodule, use `cd /d C:\dev\mygame\external\labrador` in place of the first line. The
+[starter ZIP](/docs/get-started/starter/) omits the sample games and test suite, so clone the
+repository to build all six samples. Build Labrador has already built every sample, so if you
+followed it you can go straight to [Start a sample](#start-a-sample).
 
 ## Build them
 
@@ -50,18 +49,18 @@ folder followed by `\external\labrador`.
 1. **Go to the engine's folder:**
 
    ```bat
-   cd /d C:\dev\mygame\external\labrador
+   cd /d C:\dev\Labrador
    ```
 
-   The prompt ends `C:\dev\mygame\external\labrador>`. Check that you are in the right place:
+   The prompt ends `C:\dev\Labrador>`. Check that you are in the right place:
 
    ```bat
    dir /b samples
    ```
 
    It lists six folders: `audio`, `collision`, `components`, `linesweeper`, `local_multiplayer`
-   and `minimal`. If `cd` answers `The system cannot find the path specified.`, your project is
-   not in `C:\dev\mygame`: use your project's folder followed by `\external\labrador`.
+   and `minimal`. If `cd` answers `The system cannot find the path specified.`, check the folder
+   where you cloned the repository.
 
 2. **Configure the engine's build:**
 
@@ -108,8 +107,9 @@ folder followed by `\external\labrador`.
    ctest --preset x64-debug
    ```
 
-   It should end `100% tests passed, 0 tests failed out of 21`, after about 20 seconds. These
-   are the engine's tests, not your game's; your game's two are still run from `C:\dev\mygame`.
+   It should end `100% tests passed, 0 tests failed out of 22` (or `23` for `x64-debug-null`),
+   after about 20 seconds. These are the engine's tests, not your game's; your game's two are still
+   run from `C:\dev\mygame`.
 
 </Steps>
 
@@ -124,7 +124,7 @@ out\build\x64-debug\samples\collision\CollisionSample.exe
 The prompt is ready again as soon as the window opens, and the sample keeps running until you quit
 it. Each sample copies its content beside its `.exe`, so it starts from any folder: from
 another prompt, give the whole path, such as
-`C:\dev\mygame\external\labrador\out\build\x64-debug\samples\collision\CollisionSample.exe`.
+`C:\dev\Labrador\out\build\x64-debug\samples\collision\CollisionSample.exe`.
 
 | Sample | Start it with | To quit | More |
 | --- | --- | --- | --- |
@@ -221,7 +221,7 @@ build and the engine's source are untouched, and the build steps above make it a
 
 <Aside type="caution" title="ninja: error: unknown target 'CollisionSample'">
 The command ran in your project's folder, `C:\dev\mygame`, whose build makes only your game. Go
-to the engine's folder with `cd /d C:\dev\mygame\external\labrador`, then configure and build
+to the full clone (or Git submodule) with `cd /d C:\dev\Labrador`, then configure and build
 there as in [Build them](#build-them).
 </Aside>
 
@@ -256,7 +256,7 @@ Native Tools Command Prompt, set up Emscripten and go to the engine's folder:
 
 ```bat
 C:\dev\emsdk\emsdk_env.bat
-cd /d C:\dev\mygame\external\labrador
+cd /d C:\dev\Labrador
 ```
 
 and configure, build and test the browser build, a separate `out\build\wasm-debug` folder beside
@@ -268,15 +268,11 @@ cmake --build --preset wasm-debug
 ctest --preset wasm-debug
 ```
 
-Where this page was checked, in a fresh starter with vcpkg's packages cached, the configure took
-9 seconds, the build 296 steps, and the three about two minutes together; the folder took
-381 MB, and ctest ended `100% tests passed, 0 tests failed out of 32`. That count includes the six
-samples' page tests, which configure registers only when it finds Chrome; without it, configure
-says `No Chromium found` and ctest runs 19. A tree from after 4 November 2026 has one more page
-test, the components gallery's mouse and touch run, so it ends `out of 33`. The configure also prints the three shared-library
-warnings the browser page describes. The first configure of a browser build can take a quarter of
-an hour at vcpkg's `Fetching registry information` or `Detecting compiler hash` line; leave it
-running.
+For `wasm-debug`, `ctest` registers **41** entries with Chromium (or **42** on `wasm-release`),
+11 more when Firefox is found, and **20** without either browser. The configure also prints the
+three shared-library warnings the browser page describes. The first configure of a browser build
+can take a quarter of an hour at vcpkg's `Fetching registry information` or `Detecting compiler
+hash` line; leave it running.
 
 Each sample is then a page, beside its `.js` and `.wasm`, with its content packed into the
 module. Serve the folder that holds all six, from the same prompt. If the **MyGame server** from
@@ -303,9 +299,9 @@ each sample's address in Chrome, Edge or Firefox:
 The keys are the Windows ones. A page cannot close its tab, so quitting stops the game and
 leaves the page; reload to play again, and reload with
 **Ctrl+F5** after a rebuild. Close the **Samples server** window to stop the server. A page that
-says `404` means an older server is answering on the same port, or the prompt was not in
-`external\labrador` when you started the server: close every server window, `cd /d
-C:\dev\mygame\external\labrador`, and start it again. If the window closes at once, or another
+says `404` means an older server is answering on the same port, or the prompt was not in the
+engine clone (`C:\dev\Labrador`) when you started the server: close every server window, `cd /d
+C:\dev\Labrador`, and start it again. If the window closes at once, or another
 message appears, [Build for the browser](/docs/guides/browser/#if-something-fails) says why.
 
 ## What was checked

@@ -799,27 +799,32 @@ async function staticMarkup(context) {
 
 // While the index is on its way the list says so and reports itself busy.
 async function indexLoading(context) {
-	await context.go(`/${SHARED_PAGE}`, { base: context.heldIndex.url });
-	const before = await context.countOpenings();
-	await context.revealSidebar();
-	const summary = await context.session.findElement('[data-version-select] summary');
-	await context.activate(summary);
-	const loading = await waitUntil(async () => {
-		const state = await context.selector();
-		return state?.open && state.openings > before && state.checking ? state : null;
-	}, { message: 'the list to show that it is checking versions' }).catch(() => null);
-	if (context.expect(loading, 'the list never showed that it was checking versions.')) {
-		context.expect(loading.busy, 'the list showing "Checking versions" is not aria-busy="true".');
-		context.expect(loading.checking === 'Checking versions…', `the status reads "${loading.checking}".`);
-		context.expect(loading.open, 'the summary does not report the list as expanded.');
-		context.note(`while the index was held: "${loading.checking}", aria-busy ${loading.busy}`);
+	context.heldIndex.reset();
+	try {
+		await context.go(`/${SHARED_PAGE}`, { base: context.heldIndex.url });
+		const before = await context.countOpenings();
+		await context.revealSidebar();
+		const summary = await context.session.findElement('[data-version-select] summary');
+		await context.activate(summary);
+		const loading = await waitUntil(async () => {
+			const state = await context.selector();
+			return state?.open && state.openings > before && state.checking ? state : null;
+		}, { message: 'the list to show that it is checking versions' }).catch(() => null);
+		if (context.expect(loading, 'the list never showed that it was checking versions.')) {
+			context.expect(loading.busy, 'the list showing "Checking versions" is not aria-busy="true".');
+			context.expect(loading.checking === 'Checking versions…', `the status reads "${loading.checking}".`);
+			context.expect(loading.open, 'the summary does not report the list as expanded.');
+			context.note(`while the index was held: "${loading.checking}", aria-busy ${loading.busy}`);
+		}
+		context.expect(context.heldIndex.held() > 0, 'no request for the index reached the proxy.');
+		context.heldIndex.release();
+		const state = await context.waitForList({ after: before });
+		context.expect(!state.busy && !state.checking && state.links.length === RELEASES.length + 1,
+			`after the index arrived the list is ${JSON.stringify({ busy: state.busy, checking: state.checking, links: state.links.length })}.`);
+		context.note(`after release: ${state.items.map((item) => item.text).join(' | ')}`);
+	} finally {
+		context.heldIndex.release();
 	}
-	context.expect(context.heldIndex.held() > 0, 'no request for the index reached the proxy.');
-	context.heldIndex.release();
-	const state = await context.waitForList({ after: before });
-	context.expect(!state.busy && !state.checking && state.links.length === RELEASES.length + 1,
-		`after the index arrived the list is ${JSON.stringify({ busy: state.busy, checking: state.checking, links: state.links.length })}.`);
-	context.note(`after release: ${state.items.map((item) => item.text).join(' | ')}`);
 }
 
 // axe-core's WCAG 2.x A and AA rules, run in the page itself. The scan covers
@@ -886,9 +891,13 @@ async function accessibilityScan(context) {
 				await axeScan(context, `${at}, ${FIXTURE_ONLY_PATH} with the list open`);
 
 				// The arrival notice, reached through that link's address.
-				await load(missing.rawHref, missing.rawHref.split('?')[0]);
-				await waitUntil(async () => (await context.script(NOTICE))?.text, { message: 'the arrival notice' });
-				await axeScan(context, `${at}, ${OLDEST}'s overview with the arrival notice`, { frozen: true });
+				if (missing?.rawHref) {
+					await load(missing.rawHref, missing.rawHref.split('?')[0]);
+					await waitUntil(async () => (await context.script(NOTICE))?.text, { message: 'the arrival notice' });
+					await axeScan(context, `${at}, ${OLDEST}'s overview with the arrival notice`, { frozen: true });
+				} else {
+					context.expect(false, `${at}: the ${OLDEST} link has no href to scan.`);
+				}
 
 				// The release index with the list open.
 				await load('/versions/');
@@ -995,17 +1004,33 @@ export async function runSuite(options, { write = (line) => process.stdout.write
 		let base = options.base;
 		if (options['serve-dist']) {
 			const server = await startServer({ root: options['serve-dist'], port: 0 });
+			if (cleaned) {
+				await server.close().catch(() => {});
+				throw new Error('Stopped before the checks began.');
+			}
 			servers.push(server);
 			base = server.url;
 		}
 		base = new URL(base).href;
 		report.base = base;
 		const blocked = await startIndexProxy(base, 'block');
+		if (cleaned) {
+			await blocked.close().catch(() => {});
+			throw new Error('Stopped before the checks began.');
+		}
 		servers.push(blocked);
 		const heldIndex = await startIndexProxy(base, 'hold');
+		if (cleaned) {
+			await heldIndex.close().catch(() => {});
+			throw new Error('Stopped before the checks began.');
+		}
 		servers.push(heldIndex);
-		browser = await startBrowser(options.target, { driver: options.driver, binary: options.browser, udid: options.udid, log });
-		if (cleaned) throw new Error('Stopped before the checks began.');
+		const startedBrowser = await startBrowser(options.target, { driver: options.driver, binary: options.browser, udid: options.udid, log });
+		if (cleaned) {
+			await startedBrowser.stop().catch(() => {});
+			throw new Error('Stopped before the checks began.');
+		}
+		browser = startedBrowser;
 		const { session } = browser;
 		report.browser = { name: session.capabilities.browserName, version: session.capabilities.browserVersion, platform: session.capabilities.platformName };
 		report.consoleErrors = options.target === 'chrome'
@@ -1030,9 +1055,17 @@ export async function runSuite(options, { write = (line) => process.stdout.write
 					// taps, so the second runs in a new session of a restarted
 					// Safari.
 					if (browser.device) {
+						if (cleaned) break;
 						await browser.stop();
+						if (cleaned) break;
 						await restartSimulatorSafari(browser.device.udid, log);
-						browser = await startBrowser(options.target, { driver: options.driver, binary: options.browser, udid: browser.device.udid, log });
+						if (cleaned) break;
+						const restartedBrowser = await startBrowser(options.target, { driver: options.driver, binary: options.browser, udid: browser.device.udid, log });
+						if (cleaned) {
+							await restartedBrowser.stop().catch(() => {});
+							break;
+						}
+						browser = restartedBrowser;
 						context.session = browser.session;
 						context.frame = null;
 						context.note('the second run used a new session of a restarted Safari');

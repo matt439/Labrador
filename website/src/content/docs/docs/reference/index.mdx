@@ -88,8 +88,8 @@ calls, including the utilities a game can use for its own assets and devices:
 ## Renderer writers
 
 These headers describe the rendering factories, content readers and geometry behind the
-public drawing API. `resource_factory.h` also declares `white_texture_name`, which game code
-uses for solid-colour sprites.
+public drawing API. `resource_factory.h` also declares `white_texture_name`,
+`add_render_target`, `load_truetype_font_asset` and `add_font_asset` for game code.
 
 <ul>
 	{REFERENCE_HEADERS.filter((header) => header.audience === 'renderer writer').map((header) => (

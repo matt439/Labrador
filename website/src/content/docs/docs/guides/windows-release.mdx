@@ -46,7 +46,7 @@ cmake --install out\build\x64-release --prefix C:\dev\mygame-release
 ```
 
 On a fast desktop the first configure, build and tests took 17 seconds, and the install under a
-second, printing 21 `-- Installing:` lines: one for each of the 20 files and one for the `fonts`
+second, printing 18 `-- Installing:` lines: one for each of the 17 files and one for the `fonts`
 folder. `--prefix` is the folder to fill. Install into an empty folder: the install adds and
 replaces files, but it never deletes one, so a file left from an earlier release would stay. The
 `rmdir` line empties it first, without asking, so check its path. Then check that the folder
@@ -365,10 +365,7 @@ Windows refuses to start it, naming the missing function. The game is built for 
 tested on Windows 11 and on GitHub's Windows Server runner; Windows 10 and Windows on Arm have not
 been tried.
 
-**Processor.** Any x64 processor. At start-up the engine asks DirectXMath whether the processor has
-the instructions it was compiled for, and stops with
-`This CPU does not support the instruction set the renderer needs.` if not
-(<RepoLink path="engine/app/application.cpp">engine/app/application.cpp</RepoLink>).
+**Processor.** Any x64 processor.
 
 **Graphics.** The floor is the renderer's, and each is enforced where the device is made:
 

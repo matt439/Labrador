@@ -264,7 +264,7 @@ Pick the integration route that fits your workflow:
    FetchContent_Declare(
        labrador
        GIT_REPOSITORY https://github.com/matt439/Labrador.git
-       GIT_TAG        v0.4.0
+       GIT_TAG        v0.5.0
    )
    FetchContent_MakeAvailable(labrador)
 
@@ -289,9 +289,9 @@ Five things worth knowing:
   policy or link `labrador_strict_warnings` explicitly. Do not define your own
   `labrador_settings` target — CMake will fail on the duplicate name.
 - **Checked JSON reading and writing are built in.** `engine/assets/json.h`
-  provides `read_json_file` and `parse_json` into checked `JsonValue`s, and
-  `engine/assets/json_writer.h` provides `JsonWriter` and `write_json_file`
-  alongside `engine/app/user_save_directory.h` for save paths. rapidjson is
+  provides `read_json_file`, `parse_json`, `JsonWriter` and `write_json_file`,
+  and `engine/app/content_root.h` provides `user_save_directory` and
+  `sync_user_save_directory` for save paths. rapidjson is
   `PRIVATE` to `LabradorEngine` and no engine header names it.
 - **You need your own include root.** Includes are written from the repository
   root (CONVENTIONS), so your own `#include "yourgame/thing.h"` needs the

@@ -207,5 +207,6 @@ default code sets that capacity to one. The
 frame ordering.
 
 One custom material is one full-screen pass. It is for the scene's presentation; it does
-not change the shader of an individual sprite. Game render targets, a custom multi-pass
-chain and bloom are separate work from this authoring path.
+not change the shader of an individual sprite. Game-owned offscreen render targets shipped in
+`v0.5.0` (`add_render_target` and `set_view_target`); custom multi-pass chains and bloom remain
+separate work.

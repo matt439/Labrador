@@ -183,10 +183,10 @@ export const REFERENCE_MODULES: ReferenceModule[] = [
 			['png_file.h', 'PNG files', 'renderer writer'],
 			['block_decode.h', 'Block decoding', 'renderer writer'],
 			['sprite_font_file.h', 'SpriteFontFile', 'renderer writer'],
-			['truetype_font_file.h', 'TrueTypeFontFile', 'game code'],
+			['truetype_font_file.h', 'TrueType font files', 'game code'],
 			[
 				'resource_factory.h', 'Resource factory', 'renderer writer',
-				'Game code can use <code>white_texture_name</code>; the factories are renderer implementation helpers.',
+				'Game code can use <code>white_texture_name</code>, <code>add_render_target</code>, <code>load_truetype_font_asset</code> and <code>add_font_asset</code>; the factories are renderer implementation helpers.',
 			],
 			['throw_if_failed.h', 'throw_if_failed', 'renderer writer'],
 		],
@@ -212,7 +212,7 @@ export const REFERENCE_MODULES: ReferenceModule[] = [
 	},
 	{
 		name: 'audio',
-		summary: 'Sound banks and voices, behind the AudioDevice seam.',
+		summary: 'Sound banks, voices and streamed Ogg Vorbis music, behind the AudioDevice seam.',
 		headers: [
 			['sound_bank.h', 'SoundBank', 'game code'],
 			['music_stream.h', 'MusicStream', 'game code'],
@@ -262,15 +262,14 @@ export const REFERENCE_MODULES: ReferenceModule[] = [
 	},
 ];
 
-// Headers intentionally excluded from the public reference, each with its reason.
+// Headers directly in a module folder intentionally excluded from the public
+// reference, each with its reason. Backend and platform subfolders
+// (engine/{app,render,audio,input}/*/*.h) are excluded automatically by
+// BACKEND_FOLDERS in reference-indexes.ts.
 export const UNPUBLISHED_HEADERS: [source: string, reason: string][] = [
 	[
 		'engine/app/key_label_filter.h',
 		'The control-character predicate shared by the platform key-label builders; game code reads Keyboard::label from keyboard.h.',
-	],
-	[
-		'engine/app/win32/key_labels.h',
-		'The native SDK translation and injectable fixture boundary behind Keyboard::label; game code reads the platform-neutral keyboard.h contract.',
 	],
 	[
 		'engine/render/direct3d_startup.h',
@@ -279,10 +278,6 @@ export const UNPUBLISHED_HEADERS: [source: string, reason: string][] = [
 	[
 		'engine/render/material_table.h',
 		'Renderer-internal ownership, selection and validation shared by the backends; callers use MaterialSource and MaterialHandle through renderer.h.',
-	],
-	[
-		'engine/render/null/recording.h',
-		'Backend-internal inspector for null-only tests and benchmarks at an engine pin; the testing guide shows consumer use without publishing a portable render contract.',
 	],
 	[
 		'engine/render/renderer_checks.h',
@@ -294,7 +289,7 @@ export const UNPUBLISHED_HEADERS: [source: string, reason: string][] = [
 	],
 	[
 		'engine/assets/json_object_keys.h',
-		'Fixed-schema validation private to the manifest, sprite-sheet and sound-bank loaders; game code uses JsonValue::keys() for its own dictionaries.',
+		'Fixed-schema validation private to the manifest, sprite-sheet, sound-bank and TrueType-font loaders; game code uses JsonValue::keys() for its own dictionaries.',
 	],
 	[
 		'engine/core/utf8.h',
@@ -310,7 +305,7 @@ export const UNPUBLISHED_HEADERS: [source: string, reason: string][] = [
 	],
 	[
 		'engine/audio/wave_tables.h',
-		'The wave-name and voice tables the null and Web Audio backends share, private to them; the reference documents what a game calls, in audio_device.h and sound_bank.h.',
+		'The wave-name and voice tables the SDL3, Web Audio and null audio backends share, private to them; the reference documents what a game calls, in audio_device.h and sound_bank.h.',
 	],
 	[
 		'engine/audio/wave_data_checks.h',
@@ -326,7 +321,7 @@ export const UNPUBLISHED_HEADERS: [source: string, reason: string][] = [
 	],
 	[
 		'engine/app/modifier_sides.h',
-		'The physical modifier sides both platform windows track behind one public key, private to them; a game reads Key::shift, Key::control and Key::alt from keyboard.h.',
+		'The physical modifier sides the platform windows (win32, sdl3, web) track behind one public key, private to them; a game reads Key::shift, Key::control and Key::alt from keyboard.h.',
 	],
 	[
 		'engine/app/frame_timer.h',

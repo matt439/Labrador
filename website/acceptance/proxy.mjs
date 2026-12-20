@@ -57,6 +57,11 @@ export async function startIndexProxy(upstream, mode) {
 			released = true;
 			for (const send of waiting.splice(0)) send();
 		},
+		reset() {
+			for (const send of waiting.splice(0)) send();
+			released = false;
+			heldCount = 0;
+		},
 		async close() {
 			if (closed) return;
 			closed = true;

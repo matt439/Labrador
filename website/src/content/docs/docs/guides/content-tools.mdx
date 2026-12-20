@@ -8,13 +8,13 @@ sidebar:
 import { Steps, Aside } from '@astrojs/starlight/components';
 import GuideVersionNote from '~/components/GuideVersionNote.astro';
 
-Labrador loads font atlases made from font files. XWB sound banks are another
-converted format; development builds can also load supported PCM WAVs directly,
-as [Play a sound in your game](/docs/guides/your-sound/) shows. The
-picture guides likewise load a `.dds` texture made from a PNG. The engine reads a PNG as it is
-too, so for a picture the conversion is a choice:
-[Put a picture in your game](/docs/guides/your-picture/) says how to keep the PNG and what that
-costs.
+Labrador loads pre-rendered `.spritefont` atlases made with `MakeSpriteFont`, and since `v0.5.0`
+also bakes `.ttf`/`.otf` fonts at load time via `truetype_font`. XWB sound banks are an optional
+converted format: Labrador has loaded supported PCM WAVs directly (`wave`) since `v0.4.0`, as
+[Play a sound in your game](/docs/guides/your-sound/) shows, and streams Ogg Vorbis `.ogg` music
+(`music`) since `v0.5.0`. The picture guides likewise load a `.dds` texture made from a PNG, or a
+PNG directly: [Put a picture in your game](/docs/guides/your-picture/) says how to keep the PNG and
+what that costs.
 
 <GuideVersionNote feature="PNG texture loading" firstRelease="v0.4.0" releaseGuide="docs/guides/content-tools/" />
 

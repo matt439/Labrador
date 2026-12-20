@@ -210,9 +210,11 @@ cd /d C:\dev\mygame
      adds what to do about it. It never replaces a file it cannot read, because that file may be
      the only copy of what the player saved.
 
-   The engine reads JSON but does not write it, so `write_settings` writes the text itself.
-   That is fine for a few numbers. [Settings and saves](/docs/guides/settings-and-saves/) says
-   more about the choices here.
+   This walkthrough writes the small settings text directly and looks up `LocalAppData` explicitly
+   so it works unchanged on `v0.3.0`–`v0.5.0` starters. On `v0.5.0` and later, you can also use
+   `user_save_directory` / `sync_user_save_directory` from `engine/app/content_root.h` and
+   `JsonWriter` / `write_json_file` from `engine/assets/json.h`.
+   [Settings and saves](/docs/guides/settings-and-saves/) says more about the choices here.
 
    <Aside type="caution" title="Do not copy the save check's whole file">
    [Settings and saves](/docs/guides/settings-and-saves/) shows parts of

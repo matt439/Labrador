@@ -15,7 +15,7 @@ folder, `external\labrador`, at the release it came with. Nothing moves it for y
 newer release, you download that release's starter ZIP, put your `game` folder and everything
 else you added into it, and switch to it once it builds. Your old project stays as it is, under
 another name, until you delete it. Allow time to rebuild the project and try the parts of
-the game you changed. The v0.4.0 starter download is about 13 MB.
+the game you changed. The starter download is a single ZIP archive.
 
 This is safer than replacing `external\labrador` by itself, because the project's own files
 (`CMakeLists.txt`, `CMakePresets.json` and above all `vcpkg.json`, which pins the engine's
@@ -110,7 +110,7 @@ controls and content you need to check.
    dir /a /b C:\dev\new\mygame
    ```
 
-   `/a` includes hidden names such as `.git`. A v0.4.0 starter also has `build.cmd`,
+   `/a` includes hidden names such as `.git`. A `v0.5.0` starter also has `build.cmd`,
    `test.cmd`, `play.cmd`, `labrador.vsconfig` and a `tools` folder.
    Copy the project files you added. Leave behind `out` and `.vs`, which the tools regenerate.
    For the three examples above:
@@ -196,8 +196,9 @@ controls and content you need to check.
 7. **Update your code for the new release.** If CHANGES.md or the template's list in step 4
    asked for an edit, make it now, in `C:\dev\new\mygame`.
    [Update your code for a newer Labrador](/docs/guides/migrate/) gives the edits for each
-   release. For v0.4.0, for example, check positional application options and any direct
-   collision or sprite-sheet calls. Run that page's commands from the new project's folder:
+   release. For `v0.5.0`, for example, check `vcpkg.json` (`sdl3` and `stb`), `view_capacity`
+   defaults, non-const `on_contact` / `SoundBank` mutators, and `labrador_strict_warnings`. Run that
+   page's commands from the new project's folder:
 
    ```bat
    cd /d C:\dev\new\mygame
@@ -245,8 +246,9 @@ controls and content you need to check.
    its build and play that route in the browser too. This catches missing content or controls
    that a successful native build can leave unnoticed.
 
-   The build applies the engine's compiler settings to your code, warnings as errors among them,
-   so a name the new engine renamed, or a warning a newer engine causes in your code, stops it;
+   The build applies `labrador_settings` (required C++20, ABI, floating-point and platform flags)
+   to your code; since `v0.5.0`, strict warnings-as-errors (`/W4 /WX`) are opt-in via
+   `labrador_strict_warnings`. A name the new engine renamed or removed still stops the build;
    the message names the file and line. When it stops:
 
    - `Cannot find source file:` with a file name, from configure: the new `game\CMakeLists.txt`
@@ -266,10 +268,10 @@ controls and content you need to check.
     ```bat
     git status --short
     git add .
-    git commit -m "Move to Labrador v0.4.0"
+    git commit -m "Move to Labrador v0.5.0"
     ```
 
-    Put the new release in place of `v0.4.0`. `git status --short` lists the changed and new
+    Put the new release in place of `v0.5.0`. `git status --short` lists the changed and new
     files, and `git add .` may print line-end warnings, which are harmless. If `git status` says
     `not a git repository`, the project was not in Git, or step 5 did not copy `.git`. If you
     keep the project on GitHub, push as [Put your project on GitHub](/docs/guides/your-github/)

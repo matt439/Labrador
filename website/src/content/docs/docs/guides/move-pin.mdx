@@ -176,12 +176,13 @@ after `git`, or write long output to a file in your `%TEMP%` folder and open it 
    with that page. Step 6's configure checks the result: a missing comma stops it with an error
    naming `vcpkg.json` and the line.
 
-   In the development engine after `v0.3.0`, a missing selected package also names your
+   In `v0.5.0` and later, a missing selected package also names your
    manifest's obligation and the engine manifest to compare alongside CMake's recorded
-   failure reason, considered configurations and directory hints. `xaudio2redist` is a
-   CMake package supplied through the engine's
-   `directxtk` dependency and its `xaudio2redist` feature; copy that dependency object rather
-   than inventing a new package entry. If your manifest already declares the port, check
+   failure reason, considered configurations and directory hints. Copy the `sdl3` dependency object
+   (including its platform conditions and features) and `stb` from `external/labrador/vcpkg.json`
+   rather than inventing duplicate entries. Earlier pins (`v0.4.0` and older) used `directxtk` with
+   `xaudio2redist`; compare against your pinned tag's `vcpkg.json`. If your manifest already declares
+   the port, check
    the selected toolchain, triplet and installed-package paths before adding a duplicate.
    An error about the compiler, Windows SDK or Vulkan SDK is a toolchain problem and does
    not ask you to change the manifest. Optional [material tools](/docs/guides/your-shader/)
@@ -331,8 +332,10 @@ after `git`, or write long output to a file in your `%TEMP%` folder and open it 
    move. Add tests with the template list's *Tests, from the start* entry, or
    [Add a rule and a test](/docs/guides/your-rule/).
 
-   The build applies the engine's compiler settings to your code as well, `/W4 /WX` among them,
-   so a warning a newer engine header causes in your code stops it, as any other warning would.
+   `labrador_settings` applies the engine's required C++20, ABI, floating-point and platform
+   settings to your code. Since `v0.5.0`, strict warnings-as-errors (`/W4 /WX`) live in the
+   separate `labrador_strict_warnings` target so consumer games opt in explicitly (for example via
+   `target_link_libraries(MyGame PRIVATE labrador_strict_warnings)`).
    When the build fails:
 
    - Find the first error, as [Read a build error](/docs/get-started/build-errors/) shows. An

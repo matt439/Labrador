@@ -83,8 +83,7 @@ Quit the game first if it is running: a running game cannot be rebuilt.
    ```text title="Output"
    -- Install configuration: "Release"
    -- Installing: C:\dev\mygame-release/./MyGame.exe
-   -- Installing: C:\dev\mygame-release/./DirectXTK.dll
-   -- Installing: C:\dev\mygame-release/./xaudio2_9redist.dll
+   -- Installing: C:\dev\mygame-release/./SDL3.dll
    -- Installing: C:\dev\mygame-release/./msvcp140.dll
    -- Installing: C:\dev\mygame-release/./msvcp140_1.dll
    -- Installing: C:\dev\mygame-release/./msvcp140_2.dll
@@ -100,12 +99,10 @@ Quit the game first if it is running: a running game cannot be rebuilt.
    -- Installing: C:\dev\mygame-release/notices/Labrador.txt
    -- Installing: C:\dev\mygame-release/notices/Labrador-NOTICE.txt
    -- Installing: C:\dev\mygame-release/notices/rapidjson.txt
-   -- Installing: C:\dev\mygame-release/notices/DirectXTK.txt
-   -- Installing: C:\dev\mygame-release/notices/DirectXMath.txt
-   -- Installing: C:\dev\mygame-release/notices/XAudio2Redist.txt
+   -- Installing: C:\dev\mygame-release/notices/SDL3.txt
    ```
 
-   That is 21 lines: one for each of the 20 files, about 4 MB in all, and one for the `fonts`
+   That is 18 lines: one for each of the 17 files, and one for the `fonts`
    folder. The mix of `\` and `/` in the paths is CMake's and does no harm.
    A game with pictures or sounds has more lines: [Put a picture in your
    game](/docs/guides/your-picture/) and [Play a sound in your game](/docs/guides/your-sound/)
@@ -208,7 +205,7 @@ and a graphics card with Direct3D 11, which nearly every Windows PC since about 
    application may depend on other compressed files in this folder. For the application to run
    properly, it is recommended that you first extract all files.* Its **Run** button copies only
    `MyGame.exe` out of the ZIP, and the game stops before its window opens, with
-   *The code execution cannot proceed because DirectXTK.dll was not found. Reinstalling the
+   *The code execution cannot proceed because SDL3.dll was not found. Reinstalling the
    program may fix this problem.* Choose **Extract all** instead.
 
 3. **Start `MyGame.exe`** by double-clicking it in the extracted folder. The first time, Windows
@@ -465,7 +462,7 @@ writes a ZIP of 22 bytes with nothing in it; correct the name and run the line a
 the empty ZIP with `del` and its name.
 </Aside>
 
-<Aside type="caution" title="The code execution cannot proceed because DirectXTK.dll was not found.">
+<Aside type="caution" title="The code execution cannot proceed because SDL3.dll was not found.">
 In a box titled `MyGame.exe - System Error`: the program was started without the DLLs beside it,
 either from inside the ZIP or copied out of the release folder on its own. Start it from the
 extracted or installed folder, where every file of the release is beside it.

@@ -95,8 +95,8 @@ it.
 Two settings go with more than one view:
 
 - **`ApplicationOptions::view_capacity`** is the most views a frame will ever have. Every view
-  costs memory on the graphics device whether it is used or not, so it defaults to four (four-player
-  split-screen) and a game with one pane says 1, as the minimal sample and LineSweeper do.
+  costs memory on the graphics device whether it is used or not, so since `v0.5.0` it defaults to
+  `1`, and a split-screen game sets it to the view count it needs.
 - **The scene's constructor** takes a thread pool and a partitioner. Passing
   `app.thread_pool()` and `app.partitioner()` draws the views on worker threads; passing `nullptr`
   draws them one after another on the calling thread. Below a few hundred objects the
@@ -119,7 +119,9 @@ draws outside its bounds (a glow, a shadow, text snapped to whole pixels) says s
 ## What a draw looks like
 
 Objects draw into a `DrawList`: a recording target for one view, which already carries that
-view's viewport and camera. It has two drawing calls:
+view's viewport and camera. It has four drawing calls — `draw_sprite`, `draw_text`, and (since
+`v0.5.0`) untextured filled primitives `draw_triangles` and `draw_polygon` — plus scissor clipping
+via `set_clip_rect`:
 
 <SourceFile
 	path="engine/render/renderer.h"
