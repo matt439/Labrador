@@ -131,6 +131,12 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-20 — Organise `tools/` into category subfolders and `samples/components/` into `gallery/` and `tests/`
+
+**Script and sample-path reorganisation.**
+- Top-level scripts in `tools/` moved into `tools/lib/`, `tools/checks/`, `tools/ci/`, `tools/release/`, `tools/verify/`, and `tools/dev/` (including `tools/input_drive/hold_key.ps1` → `tools/verify/hold_key.ps1`, `tools/grid_sheet.py` → `tools/dev/grid_sheet.py`, and `tools/package_windows_samples.py` → `tools/release/package_windows_samples.py`). `tools/tests/` mirrors this layout in subpackages.
+- `samples/components/` moved gallery sources into `gallery/` and tests/fixtures into `tests/`, keeping the eleven copyable component pairs at `samples/components/`.
+
 ### 2026-12-20 — Move shared browser test runner from `tests/render/web/` to `tests/web/`
 
 **Consumer-visible test-runner path change.**

@@ -2249,7 +2249,7 @@ Every one-player sample and every snippet the input guide quotes hard-codes slot
 - samples/minimal/states/hello_state.cpp:125-136, 164
 - samples/linesweeper/states/play_state.cpp:259, 377, 401
 - samples/linesweeper/states/pause_state.cpp:273-288
-- samples/components/gallery_state.cpp:166, 199-222
+- samples/components/gallery/gallery_state.cpp:166, 199-222
 - website/src/content/docs/docs/guides/input.mdx:58-62
 - website/src/content/docs/docs/troubleshooting.mdx:93-94
 - engine/input/gamepads.h:19-24
@@ -2271,7 +2271,7 @@ The engine supplies the pieces for drop-in couch play: just_connected/just_disco
 - engine/input/gamepad.h:113-118
 - engine/ui/focus.h:56-64, 125-143
 - samples/linesweeper/states/pause_state.h:126-129
-- samples/components/gallery_state.cpp:129-133
+- samples/components/gallery/gallery_state.cpp:129-133
 - tests/ui/focus_tests.cpp:263-310
 - Grep for just_connected|just_disconnected under samples/ returns no matches
 
@@ -2339,7 +2339,7 @@ A component reads no input; the page drives it only through FocusGroup::move and
 
 - engine/ui/focus.h:80-140 (FocusGroup API: add, focused, set_focused, move, activate; no point query)
 - grep -iE 'mouse|touch|pointer|hit' engine/ui/*.h -> no matches
-- samples/components/gallery_state.cpp:69-71, 196-230 (keys and pad only)
+- samples/components/gallery/gallery_state.cpp:69-71, 196-230 (keys and pad only)
 - samples/linesweeper/states/pause_state.cpp:221-247 (tapped_row hand-rolled hit test)
 - website/src/content/docs/docs/guides/menus.mdx (no mention of touch, mouse or tapped_row)
 - website/src/content/docs/docs/guides/input.mdx:121-151
@@ -2356,8 +2356,8 @@ The gallery stops each callback at a status line (gallery_state.cpp:85-121; gall
 
 **Evidence.**
 
-- samples/components/gallery_state.cpp:80-121
-- samples/components/gallery_state.h:21-24
+- samples/components/gallery/gallery_state.cpp:80-121
+- samples/components/gallery/gallery_state.h:21-24
 - engine/app/application.h:182-197
 - engine/audio/sound_bank.h:125-136
 - samples/components/option_row.h:36-37, 71-72 (set_index fires no callback)

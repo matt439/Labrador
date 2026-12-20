@@ -14,7 +14,7 @@ uses `x64-debug-null-asan`, its own dependency triplet and a full configured
 suite with a deterministic detection probe. It is not an additional render
 track selected by `verify_changes.py` or a replacement for real-driver checks.
 
-`tools/verify_changes.py` prints the verification plan for the render, audio,
+`tools/verify/verify_changes.py` prints the verification plan for the render, audio,
 input, app, collision or scene area of the engine.
 Every configure/build/test phase remains `not-run` unless `--execute` is explicit.
 The executor stops at the first failed command or validation and names it.
@@ -26,13 +26,13 @@ required PR CI does not fully qualify is [below](#release-and-real-driver-qualif
 These examples run from the repository root:
 
 ```text
-python tools/verify_changes.py --area render
-python tools/verify_changes.py --path engine/render/gl/renderer.cpp --format json
-python tools/verify_changes.py --path engine\render\vulkan --preflight
-python tools/verify_changes.py --area render --preflight --browser "C:/Program Files/Chromium/chrome.exe"
-python tools/verify_changes.py --path engine/collision/contacts.cpp --path engine/scene/scene.h
-python tools/verify_changes.py --area audio --area input
-python tools/verify_changes.py --path engine/audio/sdl3 --path engine/app/win32/window.cpp
+python tools/verify/verify_changes.py --area render
+python tools/verify/verify_changes.py --path engine/render/gl/renderer.cpp --format json
+python tools/verify/verify_changes.py --path engine\render\vulkan --preflight
+python tools/verify/verify_changes.py --area render --preflight --browser "C:/Program Files/Chromium/chrome.exe"
+python tools/verify/verify_changes.py --path engine/collision/contacts.cpp --path engine/scene/scene.h
+python tools/verify/verify_changes.py --area audio --area input
+python tools/verify/verify_changes.py --path engine/audio/sdl3 --path engine/app/win32/window.cpp
 ```
 
 From another directory, provide the absolute or relative path to this checkout's
@@ -247,8 +247,8 @@ Run this only in an already prepared toolchain environment and when the complete
 mixed runtime sweep is authorized:
 
 ```text
-python tools/verify_changes.py --area render --execute
-python tools/verify_changes.py --path engine/render/gl/renderer.cpp --execute --format json --output-dir out/verification/render-change
+python tools/verify/verify_changes.py --area render --execute
+python tools/verify/verify_changes.py --path engine/render/gl/renderer.cpp --execute --format json --output-dir out/verification/render-change
 ```
 
 Execution uses the same planned configurations and argv selections as the plan.
@@ -353,7 +353,7 @@ the scene's culling, draw order and fan-out cases and the multiplayer sample's t
 draws. The complete plans for all 15 nonempty combinations of the four original areas
 matched the planner at `c9689538`.
 
-At clean source `593ab35f`, `python tools/verify_changes.py --area render --area collision --area scene --execute`
+At clean source `593ab35f`, `python tools/verify/verify_changes.py --area render --area collision --area scene --execute`
 passed all seven configurations. In sweep order the native D3D11, D3D12, GL, Vulkan and
 null builds passed 22, 23, 22, 22 and 23 entries. WebGL Debug passed 52 and wasm-null
 Release passed 34, for a total of 198 with zero skipped. The native rasterizers and
@@ -536,14 +536,14 @@ non-required software checks against their existing exact inventories. [Cutting 
 the local candidate and real-driver sweep. See
 [Before opening a pull request](../../CONTRIBUTING.md#before-opening-a-pull-request)
 for when to run this sweep for a PR.
-`tools/ci_gap_report.py` holds that list; its test derives the same list from
+`tools/ci/ci_gap_report.py` holds that list; its test derives the same list from
 `ci.yml` and `CMakePresets.json` and fails when they drift apart, and the
 inventory's test fails when its configurations are not CI's and these.
 
 ```text
-python tools/ci_gap_report.py
-python tools/ci_gap_report.py --execute
-python tools/ci_gap_report.py --execute --preset wasm-debug --output-dir out/ci-gap/mine
+python tools/ci/ci_gap_report.py
+python tools/ci/ci_gap_report.py --execute
+python tools/ci/ci_gap_report.py --execute --preset wasm-debug --output-dir out/ci-gap/mine
 ```
 
 The default prints the plan and runs nothing. `--execute` runs configure,

@@ -116,7 +116,7 @@ second callers. `samples/audio/sound_board.cpp:58-62` re-pushes its single
 (samples/audio/sound_board.cpp:27, :32, :37-38), so nothing there multiplies an
 authored level by a group gain. The components gallery's "Music volume" and
 "Effects volume" sliders only set status text
-(samples/components/gallery_state.cpp:103-121); they show that a game wants
+(samples/components/gallery/gallery_state.cpp:103-121); they show that a game wants
 the control, and nothing more. The count does not decide this anyway. The
 public face says the question is whether a client would have to write the
 mechanism itself (docs/design/PHILOSOPHY.md:792-798), and every game with a

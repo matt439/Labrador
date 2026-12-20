@@ -49,7 +49,7 @@ configuration. Its selected fixture prefix must exist and execute:
 ```text
 cmake --preset x64-release -B out/build/d3d11-default -DLABRADOR_D3D_SOFTWARE_TEST=OFF
 cmake --build out/build/d3d11-default --target RenderPixelTests --parallel 2
-python tools/d3d_software_check.py --mode default-refusal --executable out/build/d3d11-default/tests/render/RenderPixelTests.exe --report out/d3d11-default.json
+python tools/verify/d3d_software_check.py --mode default-refusal --executable out/build/d3d11-default/tests/render/RenderPixelTests.exe --report out/d3d11-default.json
 ```
 
 The wrapper runs `D3D STARTUP:*` with `--no-skip=true`, retains its JUnit and
@@ -63,7 +63,7 @@ and run its complete CTest suite, then record the selected rasteriser:
 cmake --preset x64-release -B out/build/d3d11-software -DLABRADOR_D3D_SOFTWARE_TEST=ON
 cmake --build out/build/d3d11-software --parallel 2
 ctest --test-dir out/build/d3d11-software --output-on-failure --no-tests=error
-python tools/d3d_software_check.py --mode pixels --executable out/build/d3d11-software/tests/render/RenderPixelTests.exe --report out/d3d11-software.json
+python tools/verify/d3d_software_check.py --mode pixels --executable out/build/d3d11-software/tests/render/RenderPixelTests.exe --report out/d3d11-software.json
 ```
 
 The full pixel suite still rasterises and compares the existing goldens. No
@@ -84,7 +84,7 @@ explicitly selects software-test ON. The installed game is started through
 the same evidence checker:
 
 ```text
-python <engine>/tools/d3d_software_check.py --mode installed --executable <installed>/MyGame.exe --report out/installed-software.json
+python <engine>/tools/verify/d3d_software_check.py --mode installed --executable <installed>/MyGame.exe --report out/installed-software.json
 ```
 
 Run that command from an unrelated working directory. It runs the installed

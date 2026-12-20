@@ -154,7 +154,7 @@ echo %errorlevel%
 
 `check_release.py` names each file that is missing or not in the list, and
 fails unless the installed game's embedded manifest declares PerMonitorV2
-first (`tools/check_dpi_manifest.py`, which reads the file and runs
+first (`tools/checks/check_dpi_manifest.py`, which reads the file and runs
 nothing), and
 the smoke test must exit 0; if it does not, `startup.txt` holds the reason
 the game wrote to standard error, which reaches the file only through
@@ -235,7 +235,7 @@ CI's existing Release install check deliberately configures
 WARP drawing path. This is a configured engine selection retained by the
 installed game, not the ordinary starter default. Its installed smoke must
 report the actual Basic Render Driver and software kind through
-`tools/d3d_software_check.py`; exit zero alone is insufficient. The
+`tools/verify/d3d_software_check.py`; exit zero alone is insufficient. The
 [software-test contract](../../docs/verification/render-software-tests.md) owns the
 default-refusal fixtures, separate build directories and qualification limits.
 

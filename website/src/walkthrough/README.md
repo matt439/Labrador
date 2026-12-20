@@ -63,7 +63,7 @@ remain in their own guide.
 The assembler and ordinary starter do not install it. It packages the browser
 runtime and notices, drives that package through the starter's quit route,
 and retains a download artifact; it has only `contents: read` and no deployment.
-`tools/tests/test_consumer_browser_ci.py` executes its actual bundle command
+`tools/tests/consumer_check/test_consumer_browser_ci.py` executes its actual bundle command
 on fixtures and holds its permissions, package and artifact paths to this
 contract. The ordinary native workflow remains `ci.yml`.
 

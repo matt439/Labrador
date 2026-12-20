@@ -44,7 +44,7 @@
 #
 # A push to master that merges a pull request builds nothing, because that
 # pull request's run has already checked the tree it lands, versions:verify
-# included; tools/ci_tested_tree.py proves it, as ci.yml's changes job does.
+# included; tools/ci/ci_tested_tree.py proves it, as ci.yml's changes job does.
 # A push it cannot prove that for, or one changing the lockfile npm's cache
 # is keyed on, or .github/, runs every step.
 
@@ -101,7 +101,7 @@ jobs:
           FORCED: ${{ github.event.forced }}
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
-          python3 tools/ci_tested_tree.py --workflow-path .github/workflows/website.yml
+          python3 tools/ci/ci_tested_tree.py --workflow-path .github/workflows/website.yml
           --before "$BEFORE" --head "$GITHUB_SHA" --forced "$FORCED"
           --refresh website/package-lock.json --refresh .github/ --output "$GITHUB_OUTPUT"
 

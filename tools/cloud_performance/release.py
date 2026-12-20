@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from .. import deterministic_zip, git_local
+from ..lib import deterministic_zip, git_local
 from .common import RELEASE_SCOPE, SCHEMA_VERSION, canonical, digest, safe_relative
 
 RELEVANT_ROOTS = {

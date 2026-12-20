@@ -306,7 +306,7 @@ rather than one row per action (:66-75), and reads only `held()`, folding every
 source into a byte so the rules derive edges from it and a replay carries its
 own edges (:218-231). Its pause menu ORs each source's `pressed()`
 (samples/linesweeper/states/pause_state.cpp:276-288), and so does the
-components gallery (samples/components/gallery_state.cpp:201, :221-222). Other
+components gallery (samples/components/gallery/gallery_state.cpp:201, :221-222). Other
 samples do the same inline: samples/minimal/states/hello_state.cpp:136 ORs
 edges, and samples/local_multiplayer/controls.cpp:13-26 binds four keys per
 player in a local array and reads `held()`. ColourWars ORs per-source edges for

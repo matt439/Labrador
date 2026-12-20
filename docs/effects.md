@@ -1258,7 +1258,7 @@ The two entries change, in P1's commit: `tests/ctest_inventory.json`, both
 in each configuration's entry list and, for the browser twins of
 `RenderPixelTestsThroughPost` and `RenderContextLossWithPostTests`, in its
 `chromium_registered` list (`tests/ctest_inventory.json:198`), which the
-planner reads; `tools/verify_changes.py`'s GL page acceptance;
+planner reads; `tools/verify/verify_changes.py`'s GL page acceptance;
 README.md's counts, in the same commit though `check_agent_brief.cmake`
 does not check them; and the
 AGENTS.md table that `cmake/check_agent_brief.cmake` checks: the D3D11, GL and
@@ -1514,7 +1514,7 @@ it. **None is made in advance.**
 | `engine/render/post_effect.h`, `resource_factory.h` | New public names | P1, P4 |
 | `cmake/compile_shaders.cmake` | Shifts as arguments; GLSL output; the generated root as a global property; `labrador_add_material` | P1, P2, P6 |
 | AGENTS.md | "one `sprite.hlsl` at three profiles; GL compiles GLSL at device creation"; tools per preset; backend TU list; preset counts; pixel-test exception list | each milestone |
-| `tests/ctest_inventory.json` (entry lists and `chromium_registered`), `tools/verify_changes.py`, README.md's counts | Two new entries and their browser twins (§10.4) | P1 |
+| `tests/ctest_inventory.json` (entry lists and `chromium_registered`), `tools/verify/verify_changes.py`, README.md's counts | Two new entries and their browser twins (§10.4) | P1 |
 | `website/src/lib/published.ts` | Each new header published or excluded | each header's commit |
 | CHANGES.md, `ReleaseNotices.astro`, `NOTICE` | New dependencies; the `begin_overlay` capacity note | P1, P2 |
 | `windows-release.mdx`, `prerequisites.mdx`, `troubleshooting.mdx`, `sprites-and-text.mdx` | Post profile; tools; blend scope | P2, P6 |
@@ -1522,7 +1522,7 @@ it. **None is made in advance.**
 | `TODO.md:130`, BACKLOG.md | GAP#3 re-pointed here; new rows per E15; stories before work (`TODO.md:124`) | the owner's yes |
 | PHILOSOPHY, UI section's components paragraph, and T1 | Whether a tuned look ships in the engine before clients copy it unchanged (E3) | P2, under E3 (a) or (d) |
 | `docs/port/web.md` | "`compile_shaders.cmake` is never reached on `gl`" (`docs/port/web.md:539`) and the WebGL2 shader-path decisions around it | P6 under E19 (a); P2 under (c) |
-| `docs/verification/README.md` | The planner contract `tools/verify_changes.py` implements: the new entries and GL page acceptance | P1 |
+| `docs/verification/README.md` | The planner contract `tools/verify/verify_changes.py` implements: the new entries and GL page acceptance | P1 |
 | `engine/app/application.cpp` restore comment; `engine/app/APPLICATION.md` | What `on_device_restored` re-adds, under E6 (a); APPLICATION.md states no restore order today, so it gains one only if the restore gains a step worth stating there | P4 |
 | The starter: `website/src/walkthrough/vcpkg.json`, `CMakePresets.json`, `root-CMakeLists.txt`; `tools/consumer_check/README.md`; `starter_zip.py` and `rename_check.py` expectations | Host ports and the generated-root property. A starter that writes no material needs no host tools under E19 (a); under P6 a wasm starter that writes one does | P6 (P2 under E19 (c)) |
 | **Not amended** | `docs/survey/2026-10-27.md`, `docs/survey/2026-11-10.md`, `docs/2026-11-04-decision-recommendations.md`, `docs/features/feature-candidates.md`: dated records, cited as the trigger having fired | - |
@@ -1610,7 +1610,7 @@ the NVIDIA GeForce RTX 5080, while null records without a graphics device.
 | `wasm-release-null` configure, build and browser-free ctest selection | Passed; 19/19 Node entries passed |
 | `wasm-release-null` full ctest | 28/30 passed; the same two Chrome fullscreen denials remained |
 | Test registration inventory | All seven configurations match their inventories; 44 wasm-debug and 30 wasm-null entries registered |
-| `python tools/lint_local.py --base origin/master` | All 12 steps passed; 389 Python tests, one skip |
+| `python tools/checks/lint_local.py --base origin/master` | All 12 steps passed; 389 Python tests, one skip |
 | `website/`: `npm run gate` | Type check clean, 200/200 tests passed, 177 pages built and internal links valid |
 | Assembled starter with a game-owned shader | Native Debug 2/2 tests including the 30-frame smoke; wasm Debug 1/1 Node test and a 60-frame Chrome page, quit exit 0 |
 

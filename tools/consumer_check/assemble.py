@@ -26,7 +26,8 @@ import shutil
 import sys
 from pathlib import Path, PurePosixPath
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+for _tools_dir in ("lib", "checks"):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / _tools_dir))
 import git_local  # noqa: E402
 
 ENGINE = Path("external/labrador")
@@ -45,8 +46,8 @@ ENGINE_ROOT_FILES = frozenset({
     "samples/audio/source/ping.wav",
     "samples/audio/content/sounds/tones.json",
     "samples/audio/content/sounds/tones.xwb",
-    "tools/grid_sheet.py",
-    "tools/input_drive/hold_key.ps1",
+    "tools/dev/grid_sheet.py",
+    "tools/verify/hold_key.ps1",
     "tools/web_bundle/Microsoft-LICENSE.txt",
     "tools/web_bundle/bundle.mjs",
     "tools/consumer_check/save_fixture.py",

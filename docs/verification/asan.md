@@ -11,8 +11,8 @@ Use the x64 Native Tools Command Prompt and the existing `VCPKG_ROOT` setup:
 ```text
 cmake --preset x64-debug-null-asan
 cmake --build --preset x64-debug-null-asan --parallel 2
-python tools/check_ctest_inventory.py --configuration x64-debug-null-asan --build-dir out/build/x64-debug-null-asan
-python tools/asan_receipt.py --build-dir out/build/x64-debug-null-asan
+python tools/checks/check_ctest_inventory.py --configuration x64-debug-null-asan --build-dir out/build/x64-debug-null-asan
+python tools/verify/asan_receipt.py --build-dir out/build/x64-debug-null-asan
 ctest --preset x64-debug-null-asan --parallel 1 --output-on-failure --no-tests=error --output-junit asan-results.xml
 ```
 
@@ -168,7 +168,7 @@ on 2026-12-07 and `49208572621` on 2026-12-14) built all targets and matched
 the 24-entry inventory, then stopped at `asan_receipt: inconsistent sanitizer
 flags: .../tests/app/win32/window_icon_fixture.rc` because Ninja exports Windows
 `rc.exe` resource compilations into `compile_commands.json`. After teaching
-`tools/asan_receipt.py` to skip verified `.rc` (`rc.exe` -> `.res`) entries
+`tools/verify/asan_receipt.py` to skip verified `.rc` (`rc.exe` -> `.res`) entries
 while still requiring instrumented C/C++ translation units, a local
 `x64-debug-null-asan` qualification on Visual Studio 2026 Community v18.9.2
 (`cl` 19.51.36256 / toolset `14.51.36231`) passed:

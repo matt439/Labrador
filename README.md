@@ -419,7 +419,7 @@ tests including one for every sample. Firefox independently adds eleven
 entries for the samples, window, bundle and three pixel variants.
 [`tests/ctest_inventory.json`](tests/ctest_inventory.json) lists the entries
 each configuration registers, with both browsers. CI fails when one of its own
-configurations differs, and `tools/ci_gap_report.py` when one it runs does.
+configurations differs, and `tools/ci/ci_gap_report.py` when one it runs does.
 
 The benchmark (`bench/`) asserts on **complexity class** rather than on
 wall-clock: a phase that is linear in the object count must stay linear when

@@ -22,7 +22,7 @@ on:
 #
 # A PUSH TO MASTER THAT MERGES A PULL REQUEST BUILDS NOTHING, because that
 # pull request's run has already built and tested the tree it lands. The
-# `changes` job proves that with tools/ci_tested_tree.py and every other job
+# `changes` job proves that with tools/ci/ci_tested_tree.py and every other job
 # then skips. A push it cannot prove that for - a direct push, one whose pull
 # request run did not pass, or one changing vcpkg.json or .github/, which the
 # caches pull requests restore from master are keyed on - runs everything.
@@ -109,7 +109,7 @@ jobs:
           FORCED: ${{ github.event.forced }}
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
-          python3 tools/ci_tested_tree.py --workflow-path .github/workflows/ci.yml
+          python3 tools/ci/ci_tested_tree.py --workflow-path .github/workflows/ci.yml
           --before "$BEFORE" --head "$GITHUB_SHA" --forced "$FORCED"
           --refresh vcpkg.json --refresh .github/ --output "$GITHUB_OUTPUT"
 
@@ -162,13 +162,13 @@ jobs:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           if ($env:EVENT_NAME -eq 'pull_request') {
-            python tools/check_golden_reviews.py --base "$env:PR_BASE" --head "$env:PR_HEAD"
+            python tools/checks/check_golden_reviews.py --base "$env:PR_BASE" --head "$env:PR_HEAD"
           } elseif ($env:EVENT_NAME -eq 'push' -and $env:EVENT_BEFORE -and $env:EVENT_BEFORE -notmatch '^0+$') {
-            python tools/check_golden_reviews.py --base "$env:EVENT_BEFORE" --head "$env:EVENT_HEAD"
+            python tools/checks/check_golden_reviews.py --base "$env:EVENT_BEFORE" --head "$env:EVENT_HEAD"
           } elseif ($env:EVENT_NAME -in @('schedule', 'workflow_dispatch') -or
                     ($env:EVENT_NAME -eq 'push' -and $env:EVENT_BEFORE -match '^0+$')) {
             Write-Output 'No PR/push comparison base: checking only the event head commit, not ancestor/new-branch history.'
-            python tools/check_golden_reviews.py --commit "$env:EVENT_HEAD"
+            python tools/checks/check_golden_reviews.py --commit "$env:EVENT_HEAD"
           } else {
             throw 'No supported golden-review scope; refusing to guess a comparison range.'
           }
@@ -188,13 +188,13 @@ jobs:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           if ($env:EVENT_NAME -eq 'pull_request') {
-            python tools/check_changes_rule.py --base "$env:PR_BASE" --head "$env:PR_HEAD"
+            python tools/checks/check_changes_rule.py --base "$env:PR_BASE" --head "$env:PR_HEAD"
           } elseif ($env:EVENT_NAME -eq 'push' -and $env:EVENT_BEFORE -and $env:EVENT_BEFORE -notmatch '^0+$') {
-            python tools/check_changes_rule.py --base "$env:EVENT_BEFORE" --head "$env:EVENT_HEAD"
+            python tools/checks/check_changes_rule.py --base "$env:EVENT_BEFORE" --head "$env:EVENT_HEAD"
           } elseif ($env:EVENT_NAME -in @('schedule', 'workflow_dispatch') -or
                     ($env:EVENT_NAME -eq 'push' -and $env:EVENT_BEFORE -match '^0+$')) {
             Write-Output 'No PR/push comparison base: checking only the event head commit, not ancestor/new-branch history.'
-            python tools/check_changes_rule.py --commit "$env:EVENT_HEAD"
+            python tools/checks/check_changes_rule.py --commit "$env:EVENT_HEAD"
           } else {
             throw 'No supported CHANGES.md rule scope; refusing to guess a comparison range.'
           }
@@ -222,7 +222,7 @@ jobs:
           cmake "-DREPO_DIR=${{ github.workspace }}" -P cmake/check_linesweeper_layer_fixtures.cmake
 
       - name: Check tracked C++ source enumeration
-        run: python tools/check_source_enumeration.py
+        run: python tools/checks/check_source_enumeration.py
 
       - name: Check source revision and archive metadata without a compiler
         run: cmake "-DREPO_DIR=${{ github.workspace }}" -P cmake/check_source_revision.cmake
@@ -266,7 +266,7 @@ jobs:
     # copy beside an executable is the one that loads: the step below puts it
     # beside RenderPixelTests, MinimalSample and CollisionSample, the tests
     # that make a device. llvmpipe is not a driver, so a real one is still run per release
-    # (tools/ci_gap_report.py).
+    # (tools/ci/ci_gap_report.py).
     #
     # DIRECT3D EXPLICITLY FORCES WARP FOR THIS SOFTWARE LANE;
     # ordinary Release consumers refuse every known software adapter. A

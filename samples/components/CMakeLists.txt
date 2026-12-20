@@ -6,7 +6,7 @@
 # ComponentsExample.
 add_library(ComponentsExample STATIC
     animation_preview.cpp nine_slice.cpp option_row.cpp pointer_capture.cpp
-    shape_outline.cpp slider.cpp text_field.cpp binding_row.cpp gallery_bindings.cpp
+    shape_outline.cpp slider.cpp text_field.cpp binding_row.cpp gallery/gallery_bindings.cpp
     binding_label.cpp touch_button.cpp touch_stick.cpp)
 target_link_libraries(ComponentsExample PUBLIC LabradorEngine labrador_settings)
 
@@ -18,8 +18,8 @@ set(components_texture_files
 )
 
 if(EMSCRIPTEN)
-    add_executable(ComponentsGallery main_web.cpp gallery_state.cpp gallery_text.cpp gallery_binding.cpp
-        touch_demo_state.cpp)
+    add_executable(ComponentsGallery gallery/main_web.cpp gallery/gallery_state.cpp
+        gallery/gallery_text.cpp gallery/gallery_binding.cpp gallery/touch_demo_state.cpp)
     target_link_libraries(ComponentsGallery PRIVATE ComponentsExample labrador_settings)
 
     # The gallery and tests use the same texture-folder paths in the module.
@@ -40,12 +40,12 @@ if(EMSCRIPTEN)
 else()
     if(WIN32)
         # The template's DPI awareness declaration (samples/minimal/dpi_aware.manifest).
-        add_executable(ComponentsGallery WIN32 main.cpp gallery_state.cpp gallery_text.cpp gallery_binding.cpp
-            touch_demo_state.cpp
+        add_executable(ComponentsGallery WIN32 gallery/main.cpp gallery/gallery_state.cpp
+            gallery/gallery_text.cpp gallery/gallery_binding.cpp gallery/touch_demo_state.cpp
             "${CMAKE_CURRENT_SOURCE_DIR}/../minimal/dpi_aware.manifest")
     else()
-        add_executable(ComponentsGallery main.cpp gallery_state.cpp gallery_text.cpp gallery_binding.cpp
-            touch_demo_state.cpp)
+        add_executable(ComponentsGallery gallery/main.cpp gallery/gallery_state.cpp
+            gallery/gallery_text.cpp gallery/gallery_binding.cpp gallery/touch_demo_state.cpp)
     endif()
     target_link_libraries(ComponentsGallery PRIVATE ComponentsExample labrador_settings)
 
@@ -72,41 +72,41 @@ endif()
 # use a hidden window, with neither an Application loop nor an API device.
 find_package(doctest CONFIG REQUIRED)
 add_executable(ComponentsTests
-    animation_preview_tests.cpp
-    animation_preview_content_tests.cpp
-    nine_slice_tests.cpp
-    option_row_tests.cpp
-    pointer_capture_tests.cpp
-    shape_outline_tests.cpp
-    slider_tests.cpp
-    text_field_tests.cpp
-    binding_row_tests.cpp
-    gallery_bindings_tests.cpp
-    binding_label_tests.cpp
-    touch_button_tests.cpp
-    touch_stick_tests.cpp
-    test_main.cpp
+    tests/animation_preview_tests.cpp
+    tests/animation_preview_content_tests.cpp
+    tests/nine_slice_tests.cpp
+    tests/option_row_tests.cpp
+    tests/pointer_capture_tests.cpp
+    tests/shape_outline_tests.cpp
+    tests/slider_tests.cpp
+    tests/text_field_tests.cpp
+    tests/binding_row_tests.cpp
+    tests/gallery_bindings_tests.cpp
+    tests/binding_label_tests.cpp
+    tests/touch_button_tests.cpp
+    tests/touch_stick_tests.cpp
+    tests/test_main.cpp
 )
 target_link_libraries(ComponentsTests PRIVATE
     ComponentsExample doctest::doctest labrador_settings)
 if(LABRADOR_RENDER_BACKEND STREQUAL "null")
-    target_sources(ComponentsTests PRIVATE shape_outline_null_tests.cpp)
+    target_sources(ComponentsTests PRIVATE tests/shape_outline_null_tests.cpp)
 endif()
 if(NOT EMSCRIPTEN AND LABRADOR_RENDER_BACKEND STREQUAL "null")
-    target_sources(ComponentsTests PRIVATE animation_preview_null_tests.cpp
-        text_field_null_tests.cpp widget_draw_null_tests.cpp)
+    target_sources(ComponentsTests PRIVATE tests/animation_preview_null_tests.cpp
+        tests/text_field_null_tests.cpp tests/widget_draw_null_tests.cpp)
 endif()
 if(NOT EMSCRIPTEN
     AND LABRADOR_RENDER_BACKEND STREQUAL "null"
     AND LABRADOR_AUDIO_BACKEND STREQUAL "null")
-    target_sources(ComponentsTests PRIVATE gallery_touch_tests.cpp touch_demo_state.cpp
-        gallery_state.cpp gallery_text.cpp gallery_binding.cpp)
+    target_sources(ComponentsTests PRIVATE tests/gallery_touch_tests.cpp gallery/touch_demo_state.cpp
+        gallery/gallery_state.cpp gallery/gallery_text.cpp gallery/gallery_binding.cpp)
 endif()
 if(LABRADOR_WINDOW_BACKEND STREQUAL "win32"
     AND LABRADOR_RENDER_BACKEND STREQUAL "null"
     AND LABRADOR_AUDIO_BACKEND STREQUAL "null")
-    target_sources(ComponentsTests PRIVATE gallery_animation_tests.cpp
-        gallery_pointer_tests.cpp gallery_text_tests.cpp gallery_binding_tests.cpp)
+    target_sources(ComponentsTests PRIVATE tests/gallery_animation_tests.cpp
+        tests/gallery_pointer_tests.cpp tests/gallery_text_tests.cpp tests/gallery_binding_tests.cpp)
 endif()
 if(TARGET components_content)
     add_dependencies(ComponentsTests components_content)

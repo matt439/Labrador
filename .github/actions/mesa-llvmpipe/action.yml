@@ -18,7 +18,7 @@ runs:
         $archive = Join-Path C:\ci-downloads $name
         $uri = "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA_VERSION/$name"
         if (-not (Test-Path $archive)) {
-          python tools/ci_download.py --url "$uri" --output "$archive"
+          python tools/ci/ci_download.py --url "$uri" --output "$archive"
           if ($LASTEXITCODE -ne 0) {
             throw "The Mesa download failed with exit code $LASTEXITCODE."
           }

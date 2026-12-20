@@ -2,7 +2,7 @@
 
 #include "engine/app/window_display_info.h"
 #include "engine/render/renderer.h"
-#include "tools/native_process_observation.h"
+#include "tools/lib/native_process_observation.h"
 
 #include <cstdint>
 #include <filesystem>

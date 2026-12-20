@@ -21,14 +21,14 @@ cmake --preset wasm-release -DVCPKG_MANIFEST_FEATURES=materials
 cmake --build --preset wasm-release --target LineSweeperSample MinimalSample
 ```
 
-[`tools/lan_serve.py`](../../tools/lan_serve.py) serves a folder on every
+[`tools/dev/lan_serve.py`](../../tools/dev/lan_serve.py) serves a folder on every
 interface, sends `.wasm` as `application/wasm` and every file with
 `Cache-Control: no-store`, so a reload after a rebuild fetches the new build,
 and prints the addresses a phone can use:
 
 ```text
-python tools/lan_serve.py out/build/wasm-release/samples/minimal
-python tools/lan_serve.py out/build/wasm-release/samples/minimal --cert lan.pem --key lan-key.pem
+python tools/dev/lan_serve.py out/build/wasm-release/samples/minimal
+python tools/dev/lan_serve.py out/build/wasm-release/samples/minimal --cert lan.pem --key lan-key.pem
 ```
 
 The first form is plain HTTP on port 8000; the second, with the certificate

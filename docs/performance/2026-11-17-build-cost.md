@@ -29,7 +29,7 @@ From the VS x64 developer environment in the measurement worktree:
 
 ```text
 cmake --preset x64-debug-null -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DVCPKG_MANIFEST_INSTALL=OFF -DVCPKG_INSTALLED_DIR=C:/Projects/Labrador/out/build/x64-debug/vcpkg_installed
-python tools/build_cost.py record --execute --build out/build/x64-debug-null --target LabradorMathTests --parallel 2 --clean-first --cache-context "clean outputs; installed vcpkg warm; compiler launcher none; OS file cache unmeasured; other agents active" --output out/build-cost/math-env-clean-1
+python tools/dev/build_cost.py record --execute --build out/build/x64-debug-null --target LabradorMathTests --parallel 2 --clean-first --cache-context "clean outputs; installed vcpkg warm; compiler launcher none; OS file cache unmeasured; other agents active" --output out/build-cost/math-env-clean-1
 ```
 
 The second invocation uses the same arguments and context, with

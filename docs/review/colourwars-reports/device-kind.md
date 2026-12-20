@@ -169,7 +169,7 @@ costs are immediate: CI's two release Direct3D runs on a GitHub runner
 (the `x64-release` matrix entry and the `consumer` job's installed game)
 start on an unflagged adapter today and would stop, so CI's release device
 tests would need a software path of their own or would stop running there.
-CI does not run `x64-release-d3d12`; `tools/ci_gap_report.py` lists it among
+CI does not run `x64-release-d3d12`; `tools/ci/ci_gap_report.py` lists it among
 the presets CI leaves out. And the
 reporting client says its own release start-up check depends on the present
 behaviour, while asking that it not be kept for its sake. Keeping selection

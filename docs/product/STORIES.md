@@ -1016,7 +1016,7 @@ M · code · E05 Input, menus, settings and couch play my players can use · gap
 
 **Acceptance**
 
-- Given samples/components/gallery_state.cpp, When I read the window row, Then it offers two modes, calls set_fullscreen, and re-syncs with set_index from fullscreen() each tick
+- Given samples/components/gallery/gallery_state.cpp, When I read the window row, Then it offers two modes, calls set_fullscreen, and re-syncs with set_index from fullscreen() each tick
 - Given the effects slider, When it moves, Then the gallery's sound plays at the scaled volume, or a guide shows the scaling in game code
 - Given ComponentsTests, When it runs, Then a case asserts the re-sync (the row follows a full-screen state it did not set, without firing its callback)
 - Given the site, When I search for 'set_fullscreen', Then a guide shows it

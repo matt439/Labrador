@@ -203,7 +203,7 @@ player cameras. Review the native/browser sample and keep `draw()` const.
 ## IDEA#5. A grid sprite-sheet authoring command
 
 **Result, 2026-11-17:** implemented through
-[OCA-104](../product/BACKLOG.md#oca-104) by `tools/grid_sheet.py`, with the
+[OCA-104](../product/BACKLOG.md#oca-104) by `tools/dev/grid_sheet.py`, with the
 [authoring contract](grid-sheets.md). Sixteen offline fixtures, native-null
 and wasm-null reader/resource/example checks and the website gate passed.
 The delivered animation JSON is reproduced without changing its pixels.
@@ -232,7 +232,7 @@ reproduce the animation example without manual rectangle arithmetic.
 proposal found it.
 
 **Present evidence:** OCA-50 already owns the pointer-menu guide and lists
-gallery click support as an optional follow-up. The [gallery](../../samples/components/gallery_state.cpp)
+gallery click support as an optional follow-up. The [gallery](../../samples/components/gallery/gallery_state.cpp)
 currently wires keyboard/pad navigation; [Slider](../../samples/components/slider.h)
 has no pointer interaction. This proposal makes that optional extension
 selectable; it does not duplicate OCA-50's required guide work.

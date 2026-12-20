@@ -150,7 +150,7 @@ right to the focused row. The gallery finds that row by comparing pointers,
 since the page already holds every row it built:
 
 <SourceFile
-	path="samples/components/gallery_state.cpp"
+	path="samples/components/gallery/gallery_state.cpp"
 	from="bool GalleryState::adjust_focused(Direction direction)"
 	to="}"
 />
@@ -174,7 +174,7 @@ once per tick, then draws them through the scene's overlay with its fitted
 camera and viewport:
 
 <SourceFile
-	path="samples/components/gallery_state.cpp"
+	path="samples/components/gallery/gallery_state.cpp"
 	from="void GalleryState::draw(Renderer& renderer) const"
 	to="}"
 />
@@ -190,7 +190,7 @@ review remains separate from those headless checks.
 If you want to try the six samples on Windows without installing Visual Studio or building from
 source, check [the latest GitHub release](https://github.com/matt439/Labrador/releases/latest)
 for the prebuilt `labrador-samples-windows-x64-*.zip` archive (packaged by
-<RepoLink path="tools/package_windows_samples.py">`tools/package_windows_samples.py`</RepoLink>
+<RepoLink path="tools/release/package_windows_samples.py">`tools/release/package_windows_samples.py`</RepoLink>
 from an `x64-release` build). Extract it and double-click any sample's `.exe`; each folder is
 self-contained with its content and runtime DLLs, and requires a Direct3D 11 hardware GPU on
 Windows x64.

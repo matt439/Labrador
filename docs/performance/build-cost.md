@@ -1,6 +1,6 @@
 # Reading compilation and build costs
 
-`tools/build_cost.py` reports named local captures offline. It records the
+`tools/dev/build_cost.py` reports named local captures offline. It records the
 slow translation units, folder sums and header fan-out from explicit
 compilation outputs, an isolated Ninja log window and a dependency export.
 It adds no compiler profiling flags, CI warning, timing threshold or schedule.
@@ -12,9 +12,9 @@ developer environment. Enable CMake's compilation database explicitly:
 
 ```text
 cmake --preset x64-debug-null -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-python tools/build_cost.py record --execute --build out/build/x64-debug-null --target LabradorMathTests --parallel 2 --cache-context "incremental outputs; installed dependencies warm; no compiler cache; OS cache and other load unmeasured" --output out/build-cost/math-incremental
-python tools/build_cost.py report out/build-cost/math-incremental
-python tools/build_cost.py report out/build-cost/math-incremental --json
+python tools/dev/build_cost.py record --execute --build out/build/x64-debug-null --target LabradorMathTests --parallel 2 --cache-context "incremental outputs; installed dependencies warm; no compiler cache; OS cache and other load unmeasured" --output out/build-cost/math-incremental
+python tools/dev/build_cost.py report out/build-cost/math-incremental
+python tools/dev/build_cost.py report out/build-cost/math-incremental --json
 ```
 
 `record` requires explicit `--execute`, runs exactly one `cmake --build`, and
@@ -90,7 +90,7 @@ define these boundaries.
 ## Compare named captures
 
 ```text
-python tools/build_cost.py compare out/build-cost/math-second out/build-cost/math-first
+python tools/dev/build_cost.py compare out/build-cost/math-second out/build-cost/math-first
 ```
 
 This compares the first positional capture with the named baseline in the

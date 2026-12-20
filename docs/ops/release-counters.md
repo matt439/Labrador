@@ -1,6 +1,6 @@
 # Manual aggregate release counters
 
-`tools/release_counters.py` records a small dated snapshot when the owner
+`tools/release/release_counters.py` records a small dated snapshot when the owner
 explicitly invokes collection. It adds no tracking, analytics service,
 scheduled task or CI hook. It does not publish anything. The
 [November 12 v0.3.0 record](../review/2026-11-10/2026-11-12-github-counters.md)
@@ -12,7 +12,7 @@ is published, or substitute the published tag being recorded. From the
 checkout root, inspect the plan first:
 
 ```text
-python tools/release_counters.py --repository matt439/Labrador --release v0.4.0 --window latest-14-days
+python tools/release/release_counters.py --repository matt439/Labrador --release v0.4.0 --window latest-14-days
 ```
 
 The default performs no account reads or file writes. GitHub CLI, already
@@ -27,7 +27,7 @@ release. It records only the two exact starter/documentation asset names.
 ## Collect public asset counters
 
 ```text
-python tools/release_counters.py --repository matt439/Labrador --release v0.4.0 --window latest-14-days --collect
+python tools/release/release_counters.py --repository matt439/Labrador --release v0.4.0 --window latest-14-days --collect
 ```
 
 The new snapshot directory is printed under ignored
@@ -54,7 +54,7 @@ repository is public. This step runs only when the owner explicitly chooses
 it; implementing the collector or cutting a release does not invoke it:
 
 ```text
-python tools/release_counters.py --repository matt439/Labrador --release v0.4.0 --window latest-14-days --collect --include-traffic
+python tools/release/release_counters.py --repository matt439/Labrador --release v0.4.0 --window latest-14-days --collect --include-traffic
 ```
 
 `traffic-private.json` and `traffic-private.md` hold the separate aggregate
@@ -89,7 +89,7 @@ same repository, tag and window and a new output directory. Replace
 `C:/path/to/capture-public.json` below with the retained file's actual path:
 
 ```text
-python tools/release_counters.py --repository matt439/Labrador --release v0.4.0 --window latest-14-days --replay "C:/path/to/capture-public.json" --output-dir out/release-counters/replay-public
+python tools/release/release_counters.py --repository matt439/Labrador --release v0.4.0 --window latest-14-days --replay "C:/path/to/capture-public.json" --output-dir out/release-counters/replay-public
 ```
 
 Add `--include-traffic` only when replaying the private companion intentionally.

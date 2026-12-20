@@ -1,6 +1,6 @@
 #include <doctest/doctest.h>
 
-#include "tools/native_process_observation.h"
+#include "tools/lib/native_process_observation.h"
 
 #include <chrono>
 #include <string>

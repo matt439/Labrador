@@ -28,7 +28,7 @@ checkout operation; it does not change Git's global or repository settings.
 The tool records actual `git ls-files --eol` results. Its `--convention`
 description records how the checkout was made and never converts any file.
 
-Use the current `tools/release_rebuild.py` from your maintenance checkout,
+Use the current `tools/release/release_rebuild.py` from your maintenance checkout,
 passing the release checkout separately. Do not substitute a development
 `starter_zip.py --engine <old-checkout>`: the development assembler can have
 changed since the release. The release must supply its own starter and
