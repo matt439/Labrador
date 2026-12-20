@@ -59,6 +59,7 @@ elseif(LABRADOR_WINDOW_BACKEND STREQUAL "sdl3")
     target_compile_definitions(AppTests PRIVATE LABRADOR_WINDOW_SDL3=1)
     target_sources(AppTests PRIVATE
         sdl3/sdl_window_tests.cpp
+        sdl3/touch_tracker_tests.cpp
         ../../engine/app/web/dom_events.cpp
     )
     target_link_libraries(AppTests PRIVATE SDL3::SDL3)
