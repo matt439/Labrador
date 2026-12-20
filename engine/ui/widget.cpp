@@ -158,7 +158,7 @@ namespace labrador
 		const std::string& frame_name,
 		const RectangleF& rectangle,
 		RenderResources* render_resources,
-		const Colour& color,
+		const Colour& colour,
 		bool hidden,
 		float rotation,
 		const Vector2F& origin,
@@ -166,7 +166,7 @@ namespace labrador
 		float layer_depth) :
 		UiWidget(name, hidden),
 		TextureObject(sheet_name, frame_name,
-			render_resources, color, rotation, origin, flip, layer_depth),
+			render_resources, colour, rotation, origin, flip, layer_depth),
 		rectangle_(rectangle)
 	{
 
@@ -234,7 +234,7 @@ namespace labrador
 		const std::string& font_name,
 		const Vector2F& position,
 		RenderResources* render_resources,
-		const Colour& color,
+		const Colour& colour,
 		bool hidden,
 		float scale,
 		float rotation,
@@ -242,7 +242,7 @@ namespace labrador
 		float layer_depth) :
 		UiWidget(name, hidden),
 		Text(text, font_name, position,
-			render_resources, color,
+			render_resources, colour,
 			scale, rotation, origin, layer_depth)
 	{
 

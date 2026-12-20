@@ -60,5 +60,5 @@ namespace labrador
 	Uint16 sdl_rumble_level(float normalized);
 
 	// Duration in seconds -> SDL_RumbleGamepad milliseconds (>= 0).
-	Uint32 sdl_rumble_duration_ms(float seconds);
+	Uint32 sdl_rumble_duration_milliseconds(float seconds);
 }

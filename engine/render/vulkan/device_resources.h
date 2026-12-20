@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/math/vector2i.h"
+
 #if defined(_WIN32) && !defined(LABRADOR_WINDOW_SDL3)
 // Before <vulkan/vulkan.h>, because that header pulls in vulkan_win32.h only
 // when this is defined and the Win32 surface entry points come with it.
@@ -8,8 +10,6 @@
 #endif
 #include <Windows.h>
 #endif
-
-#include "engine/math/vector2i.h"
 
 #include <vulkan/vulkan.h>
 

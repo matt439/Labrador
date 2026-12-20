@@ -126,6 +126,6 @@ namespace labrador
 			SetCursor(this->hidden_ ? nullptr : this->cursor_);
 			return TRUE;
 		}
-		return DefWindowProc(window, message, w_param, l_param);
+		return DefWindowProcW(window, message, w_param, l_param);
 	}
 }

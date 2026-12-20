@@ -13,8 +13,8 @@ namespace labrador
 
 	Viewport ViewportManager::fullscreen_viewport() const
 	{
-		Vector2F res = this->resolution_manager_->resolution_vec();
-		return { 0.0f, 0.0f, res.x, res.y };
+		const Vector2F resolution = this->resolution_manager_->resolution_vec();
+		return { 0.0f, 0.0f, resolution.x, resolution.y };
 	}
 
 	void ViewportManager::set_layout(ScreenLayout layout)
@@ -22,17 +22,17 @@ namespace labrador
 		this->layout_ = layout;
 	}
 
-	Viewport ViewportManager::player_viewport(int player_num) const
+	Viewport ViewportManager::player_viewport(int player_index) const
 	{
 		const int count = this->viewport_count_from_layout(this->layout_);
-		if (player_num < 0 || player_num >= count)
+		if (player_index < 0 || player_index >= count)
 		{
 			throw std::out_of_range("ViewportManager::player_viewport: index " +
-				std::to_string(player_num) + " is outside this layout's " +
+				std::to_string(player_index) + " is outside this layout's " +
 				std::to_string(count) + " viewports");
 		}
 		return this->calculate_viewport(
-			this->layout_, player_num, this->resolution_manager_->resolution_vec());
+			this->layout_, player_index, this->resolution_manager_->resolution_vec());
 	}
 
 	// Every viewport the layout covers the screen with, which is not the same
@@ -82,7 +82,7 @@ namespace labrador
 	std::vector<RectangleF> ViewportManager::viewport_dividers() const
 	{
 		std::vector<RectangleF> result;
-		const Vector2F res = this->resolution_manager_->resolution_vec();
+		const Vector2F resolution = this->resolution_manager_->resolution_vec();
 		ScreenLayout layout = this->layout_;
 
 		if (layout == ScreenLayout::one_player)
@@ -91,17 +91,17 @@ namespace labrador
 		}
 		else if (layout == ScreenLayout::two_player)
 		{
-			result.push_back(RectangleF(0.0f, res.y / 2.0f - divider_thickness / 2.0f,
-				res.x, divider_thickness));
+			result.push_back(RectangleF(0.0f, resolution.y / 2.0f - divider_thickness / 2.0f,
+				resolution.x, divider_thickness));
 			return result;
 		}
 		else if (layout == ScreenLayout::three_player ||
 			layout == ScreenLayout::four_player)
 		{
-			result.push_back(RectangleF(0.0f, res.y / 2.0f - divider_thickness / 2.0f,
-				res.x, divider_thickness));
-			result.push_back(RectangleF(res.x / 2.0f - divider_thickness / 2.0f, 0.0f,
-				divider_thickness, res.y));
+			result.push_back(RectangleF(0.0f, resolution.y / 2.0f - divider_thickness / 2.0f,
+				resolution.x, divider_thickness));
+			result.push_back(RectangleF(resolution.x / 2.0f - divider_thickness / 2.0f, 0.0f,
+				divider_thickness, resolution.y));
 			return result;
 		}
 		else
@@ -119,7 +119,7 @@ namespace labrador
 	// out-of-range index would not fail; it would silently answer from the
 	// *next* layout down.
 	Viewport ViewportManager::calculate_viewport(ScreenLayout layout,
-		int player_num, const Vector2F& screen_size) const
+		int player_index, const Vector2F& screen_size) const
 	{
 		const float half_width = screen_size.x / 2.0f;
 		const float half_height = screen_size.y / 2.0f;
@@ -138,7 +138,7 @@ namespace labrador
 			return fullscreen;
 
 		case ScreenLayout::two_player:
-			switch (player_num)
+			switch (player_index)
 			{
 			case 0:
 				return { 0.0f, 0.0f, screen_size.x, half_height };
@@ -149,7 +149,7 @@ namespace labrador
 			}
 
 		case ScreenLayout::three_player:
-			switch (player_num)
+			switch (player_index)
 			{
 			case 0:
 				return top_left;
@@ -167,7 +167,7 @@ namespace labrador
 			}
 
 		case ScreenLayout::four_player:
-			switch (player_num)
+			switch (player_index)
 			{
 			case 0:
 				return top_left;

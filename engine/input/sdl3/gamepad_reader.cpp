@@ -160,7 +160,7 @@ namespace labrador
 				return SDL_RumbleGamepad(pad,
 					sdl_rumble_level(vibration.low_frequency),
 					sdl_rumble_level(vibration.high_frequency),
-					sdl_rumble_duration_ms(vibration.seconds));
+					sdl_rumble_duration_milliseconds(vibration.seconds));
 			}
 
 			void stop(int slot)

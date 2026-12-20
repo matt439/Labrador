@@ -193,7 +193,7 @@ namespace labrador
 		Viewport viewport;
 		std::optional<RectangleI> clip_rect;
 		TextureHandle target_handle;
-		ID3D11ShaderResourceView* target_srv = nullptr;
+		ID3D11ShaderResourceView* target_view = nullptr;
 
 		// Whether anything has been recorded into this view this frame. It is
 		// what makes a dropped view detectable: a caller that declares four

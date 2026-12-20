@@ -296,13 +296,13 @@ namespace labrador
 				this->queue_.push_back(std::move(task));
 				++this->pending_;
 			}
-			this->work_cv_.notify_one();
+			this->work_ready_.notify_one();
 		}
 
 		void wait_for_tasks_to_complete()
 		{
 			std::unique_lock<std::mutex> lock(this->mutex_);
-			this->done_cv_.wait(lock, [this]()
+			this->all_done_.wait(lock, [this]()
 			{
 				return this->pending_ == 0u;
 			});
@@ -327,7 +327,7 @@ namespace labrador
 				const std::lock_guard<std::mutex> lock(this->mutex_);
 				this->stop_ = true;
 			}
-			this->work_cv_.notify_all();
+			this->work_ready_.notify_all();
 			for (std::thread& worker : this->workers_)
 			{
 				if (worker.joinable())
@@ -345,7 +345,7 @@ namespace labrador
 				std::function<void()> task;
 				{
 					std::unique_lock<std::mutex> lock(this->mutex_);
-					this->work_cv_.wait(lock, [this]()
+					this->work_ready_.wait(lock, [this]()
 					{
 						return this->stop_ || this->head_ < this->queue_.size();
 					});
@@ -376,15 +376,15 @@ namespace labrador
 					--this->pending_;
 					if (this->pending_ == 0u)
 					{
-						this->done_cv_.notify_all();
+						this->all_done_.notify_all();
 					}
 				}
 			}
 		}
 
 		std::mutex mutex_;
-		std::condition_variable work_cv_;
-		std::condition_variable done_cv_;
+		std::condition_variable work_ready_;
+		std::condition_variable all_done_;
 		std::vector<std::function<void()>> queue_;
 		std::size_t head_ = 0u;
 		std::size_t pending_ = 0u;

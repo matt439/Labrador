@@ -231,10 +231,10 @@ namespace labrador
 				throw std::invalid_argument(
 					"user_save_directory - app_name must not end with a space or dot.");
 			}
-			for (char ch : app_name)
+			for (char character : app_name)
 			{
-				const unsigned char byte = static_cast<unsigned char>(ch);
-				if (byte < 0x20u || byte == 0x7Fu || ch == '/' || ch == '\\' || ch == ':')
+				const unsigned char byte = static_cast<unsigned char>(character);
+				if (byte < 0x20u || byte == 0x7Fu || character == '/' || character == '\\' || character == ':')
 				{
 					throw std::invalid_argument(
 						"user_save_directory - app_name contains an invalid path character.");

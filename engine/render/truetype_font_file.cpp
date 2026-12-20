@@ -257,7 +257,7 @@ namespace labrador
 			int iy0 = 0;
 			int width = 0;
 			int height = 0;
-			float advance_px = 0.0f;
+			float advance_pixels = 0.0f;
 		};
 
 		std::vector<char32_t> collect_codepoints(
@@ -298,20 +298,20 @@ namespace labrador
 						"TrueTypeFontOptions::ranges must satisfy "
 						"first <= last <= U+FFFF.");
 				}
-				for (char32_t cp = range.first; cp <= range.last; ++cp)
+				for (char32_t codepoint = range.first; codepoint <= range.last; ++codepoint)
 				{
-					codepoints.push_back(cp);
+					codepoints.push_back(codepoint);
 				}
 			}
-			for (const char32_t cp : options.extra_codepoints)
+			for (const char32_t codepoint : options.extra_codepoints)
 			{
-				if (cp > 0xFFFFu)
+				if (codepoint > 0xFFFFu)
 				{
 					throw std::invalid_argument(
 						"TrueTypeFontOptions::extra_codepoints must be in the "
 						"Basic Multilingual Plane (<= U+FFFF).");
 				}
-				codepoints.push_back(cp);
+				codepoints.push_back(codepoint);
 			}
 			if (options.stand_in != 0u)
 			{
@@ -387,10 +387,10 @@ namespace labrador
 		std::vector<stbrp_rect> pack_rects;
 		std::vector<size_t> pack_to_glyph;
 
-		for (const char32_t cp : codepoints)
+		for (const char32_t codepoint : codepoints)
 		{
 			const int glyph_index = stbtt_FindGlyphIndex(&info,
-				static_cast<int>(cp));
+				static_cast<int>(codepoint));
 			if (glyph_index == 0)
 			{
 				continue;
@@ -409,13 +409,13 @@ namespace labrador
 				&ix0, &iy0, &ix1, &iy1);
 
 			RasterGlyph entry;
-			entry.character = cp;
+			entry.character = codepoint;
 			entry.glyph_index = glyph_index;
 			entry.ix0 = ix0;
 			entry.iy0 = iy0;
 			entry.width = std::max(0, ix1 - ix0);
 			entry.height = std::max(0, iy1 - iy0);
-			entry.advance_px = static_cast<float>(advance_width) * scale;
+			entry.advance_pixels = static_cast<float>(advance_width) * scale;
 
 			const size_t raster_index = raster_glyphs.size();
 			raster_glyphs.push_back(entry);
@@ -595,14 +595,14 @@ namespace labrador
 			{
 				glyph.x_offset = static_cast<float>(entry.ix0);
 				glyph.y_offset = baseline + static_cast<float>(entry.iy0);
-				glyph.x_advance = entry.advance_px - glyph.x_offset -
+				glyph.x_advance = entry.advance_pixels - glyph.x_offset -
 					static_cast<float>(subrect.width);
 			}
 			else
 			{
 				glyph.x_offset = 0.0f;
 				glyph.y_offset = 0.0f;
-				glyph.x_advance = entry.advance_px;
+				glyph.x_advance = entry.advance_pixels;
 			}
 			result.glyphs.push_back(glyph);
 		}

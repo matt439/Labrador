@@ -217,7 +217,7 @@ namespace labrador::detail
 		slot.looping = false;
 		slot.eof_reached = false;
 		slot.closed = true;
-		slot.read_pos = 0;
+		slot.read_frame = 0;
 		slot.buffered_frames = 0;
 		slot.capacity_frames = 0;
 		slot.generation++;
@@ -239,7 +239,7 @@ namespace labrador::detail
 			slot.state = SoundState::playing;
 			slot.looping = loop;
 			slot.eof_reached = false;
-			slot.read_pos = 0;
+			slot.read_frame = 0;
 			slot.buffered_frames = 0;
 			slot.generation++;
 		}
@@ -252,7 +252,7 @@ namespace labrador::detail
 		slot.state = SoundState::stopped;
 		slot.looping = false;
 		slot.eof_reached = false;
-		slot.read_pos = 0;
+		slot.read_frame = 0;
 		slot.buffered_frames = 0;
 		slot.generation++;
 	}
@@ -320,19 +320,19 @@ namespace labrador::detail
 		const int to_write = std::min(std::max(0, frame_count), writable);
 		if (to_write > 0 && interleaved_stereo != nullptr)
 		{
-			int write_pos =
-				(slot.read_pos + slot.buffered_frames) % slot.capacity_frames;
+			int write_frame =
+				(slot.read_frame + slot.buffered_frames) % slot.capacity_frames;
 			for (int i = 0; i < to_write; ++i)
 			{
 				const std::size_t dst =
-					static_cast<std::size_t>(write_pos) * 2u;
+					static_cast<std::size_t>(write_frame) * 2u;
 				const std::size_t src = static_cast<std::size_t>(i) * 2u;
 				slot.ring[dst] = interleaved_stereo[src];
 				slot.ring[dst + 1u] = interleaved_stereo[src + 1u];
-				write_pos++;
-				if (write_pos >= slot.capacity_frames)
+				write_frame++;
+				if (write_frame >= slot.capacity_frames)
 				{
-					write_pos = 0;
+					write_frame = 0;
 				}
 			}
 			slot.buffered_frames += to_write;
@@ -388,7 +388,7 @@ namespace labrador::detail
 			slot.state = SoundState::stopped;
 			slot.looping = false;
 			slot.eof_reached = false;
-			slot.read_pos = 0;
+			slot.read_frame = 0;
 			slot.buffered_frames = 0;
 			slot.generation++;
 		}
@@ -460,15 +460,15 @@ namespace labrador::detail
 			for (int i = 0; i < frames_to_mix; ++i)
 			{
 				const std::size_t src =
-					static_cast<std::size_t>(slot.read_pos) * 2u;
+					static_cast<std::size_t>(slot.read_frame) * 2u;
 				const std::size_t dst = static_cast<std::size_t>(i) * 2u;
 				interleaved_stereo[dst] += slot.ring[src] * slot.volume;
 				interleaved_stereo[dst + 1u] +=
 					slot.ring[src + 1u] * slot.volume;
-				slot.read_pos++;
-				if (slot.read_pos >= slot.capacity_frames)
+				slot.read_frame++;
+				if (slot.read_frame >= slot.capacity_frames)
 				{
-					slot.read_pos = 0;
+					slot.read_frame = 0;
 				}
 			}
 			slot.buffered_frames -= frames_to_mix;
@@ -519,20 +519,20 @@ namespace labrador::detail
 		const float left_gain = safe_volume * std::clamp(1.0f - safe_pan, 0.0f, 1.0f);
 		const float right_gain = safe_volume * std::clamp(1.0f + safe_pan, 0.0f, 1.0f);
 		const bool has_loop = looping && wave.loop_end > wave.loop_start;
-		const double loop_start_d = static_cast<double>(wave.loop_start);
+		const double loop_start_frame = static_cast<double>(wave.loop_start);
 		const double loop_length =
 			static_cast<double>(wave.loop_end - wave.loop_start);
 		const double frame_limit = static_cast<double>(wave.frame_count);
-		const double loop_end_d = static_cast<double>(wave.loop_end);
+		const double loop_end_frame = static_cast<double>(wave.loop_end);
 
 		for (int i = 0; i < output_frames; ++i)
 		{
 			if (has_loop)
 			{
-				if (cursor >= loop_end_d)
+				if (cursor >= loop_end_frame)
 				{
-					cursor = loop_start_d +
-						std::fmod(cursor - loop_start_d, loop_length);
+					cursor = loop_start_frame +
+						std::fmod(cursor - loop_start_frame, loop_length);
 				}
 			}
 			else if (cursor >= frame_limit)

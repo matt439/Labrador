@@ -167,7 +167,7 @@ namespace labrador
 		// JavaScript side holds each voice's nodes and position; these tables
 		// hold its three-valued state and loop flag (VoiceRecord), so that
 		// what a game is told does not depend on a promise settling.
-		WaveTables tables;
+		detail::WaveTables tables;
 
 		struct WebStream
 		{
@@ -300,16 +300,16 @@ namespace labrador
 			return this->tables.add_bank(std::move(names));
 		}
 
-		VoiceRecord& voice(VoiceHandle handle)
+		detail::VoiceRecord& voice(VoiceHandle handle)
 		{
 			return this->tables.voice(handle);
 		}
 
 		// DirectXTK's auto-stop: a playing voice whose wave has run out
 		// answers stopped from the next question anybody asks about it.
-		VoiceRecord& settled(VoiceHandle handle)
+		detail::VoiceRecord& settled(VoiceHandle handle)
 		{
-			VoiceRecord& state = this->voice(handle);
+			detail::VoiceRecord& state = this->voice(handle);
 			if (state.state == SoundState::playing &&
 				labrador_audio_voice_ended(this->device, handle.index()) != 0)
 			{
@@ -373,7 +373,7 @@ namespace labrador
 
 		const int voice = labrador_audio_create_voice(this->impl_->device,
 			bank.index(), wave_index);
-		this->impl_->tables.add_voice(VoiceRecord{ bank,
+		this->impl_->tables.add_voice(detail::VoiceRecord{ bank,
 			wave_index, SoundState::stopped, false });
 		return VoiceHandle(voice);
 	}
@@ -390,7 +390,7 @@ namespace labrador
 	void AudioDevice::play_voice(VoiceHandle voice, bool loop, float volume,
 		float pitch, float pan) const
 	{
-		VoiceRecord& state = this->impl_->settled(voice);
+		detail::VoiceRecord& state = this->impl_->settled(voice);
 		const int device = this->impl_->device;
 
 		// The levels first, as xaudio2/ sets them before Play.
@@ -416,7 +416,7 @@ namespace labrador
 
 	void AudioDevice::stop_voice(VoiceHandle voice, bool immediate) const
 	{
-		VoiceRecord& state = this->impl_->settled(voice);
+		detail::VoiceRecord& state = this->impl_->settled(voice);
 
 		// DirectXTK's three branches in its order; the top of this file says
 		// where the third one parts from what XAudio2 does.
@@ -434,7 +434,7 @@ namespace labrador
 
 	void AudioDevice::pause_voice(VoiceHandle voice) const
 	{
-		VoiceRecord& state = this->impl_->settled(voice);
+		detail::VoiceRecord& state = this->impl_->settled(voice);
 		if (state.state == SoundState::playing)
 		{
 			labrador_audio_voice_pause(this->impl_->device, voice.index());
@@ -444,7 +444,7 @@ namespace labrador
 
 	void AudioDevice::resume_voice(VoiceHandle voice) const
 	{
-		VoiceRecord& state = this->impl_->settled(voice);
+		detail::VoiceRecord& state = this->impl_->settled(voice);
 		if (state.state == SoundState::paused)
 		{
 			labrador_audio_voice_resume(this->impl_->device, voice.index());
