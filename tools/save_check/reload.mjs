@@ -1,6 +1,6 @@
 // run_page.mjs --input: prove that C++ reads an IDBFS save after a page reload.
 import assert from 'node:assert/strict';
-import { wait_for } from '../../tests/render/web/page_wait.mjs';
+import { wait_for } from '../../tests/web/page_wait.mjs';
 
 // This driver owns completion across a reload. The original page's exit
 // promise disappears with its execution context and must not end the run.

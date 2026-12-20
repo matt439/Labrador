@@ -2,8 +2,8 @@
 // keyboard go through Perform Actions. The script hooks supply the two
 // inputs desktop Safari's driver cannot deliver: a DPR override and touch
 // pointers (desktop WebKit aliases a touch source to a mouse source).
-import { drive_window, expected_complaint } from '../../app/web/window_input.mjs';
-import { Keys } from '../../../website/acceptance/webdriver.mjs';
+import { drive_window, expected_complaint } from '../app/web/window_input.mjs';
+import { Keys } from '../../website/acceptance/webdriver.mjs';
 import { WEBDRIVER_CONTROL, WEBDRIVER_OPTION, key_table, labrador_exit_hook } from './page_harness.mjs';
 
 const KEYS = Object.freeze({

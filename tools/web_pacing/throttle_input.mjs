@@ -13,7 +13,7 @@
 // retained duration after the first burst.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { wait_for } from '../../tests/render/web/page_wait.mjs';
+import { wait_for } from '../../tests/web/page_wait.mjs';
 import { check, prepare as prepare_fixture } from './page_input.mjs';
 import { summarize_capture } from './throttle.mjs';
 

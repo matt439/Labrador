@@ -48,7 +48,7 @@ bind it, but Alt+F4 and F10 are the system's and stay the system's"
 `WM_SYSCOMMAND` or `SC_KEYMENU`; `WM_MENUCHAR` only stops the beep
 (engine/app/win32/window.cpp:941-944). F10 and Alt are translated and reach the
 `Keyboard` (scan 0x44 to `Key::f10` at engine/app/win32/window.cpp:116, 0x38 to
-`Key::alt` at :104), and tests/app/window_tests.cpp:323-324 pins `Key::alt`
+`Key::alt` at :104), and tests/app/win32/window_tests.cpp:323-324 pins `Key::alt`
 through `WM_SYSKEYDOWN`. Neither `WindowOptions` (engine/app/window.h:120-143)
 nor `ApplicationOptions` (engine/app/application.h:41-104) has a system-menu
 option, and by its own comment the window never has a menu bar
@@ -172,7 +172,7 @@ untouched). The Win32 window compiles only under MSVC, so clang's `-Werror`
 does not see the new files; the window.h comment is compiled by the `wasm-*`
 presets too and cannot affect them.
 
-**Tests.** AppTests, `tests/app/window_tests.cpp` (listed at
+**Tests.** AppTests, `tests/app/win32/window_tests.cpp` (listed at
 tests/app/CMakeLists.txt:15), which every Win32 preset runs because the window
 does not depend on the render backend: `x64-debug` is the minimum and CI's
 Windows jobs cover the rest.
@@ -182,10 +182,10 @@ Windows jobs cover the rest.
   `SC_CLOSE` and `SC_MAXIMIZE` with `lParam` 0 are false. This is also what
   covers Alt+Space, which is deliberately not run live, since `DefWindowProc`
   would open a modal menu.
-- A live case on `hidden_options()` (tests/app/window_tests.cpp:96-104):
+- A live case on `hidden_options()` (tests/app/win32/window_tests.cpp:96-104):
   `SendMessageW(WM_SYSCOMMAND, SC_KEYMENU, 0)` returns 0 and no
   `WM_ENTERMENULOOP` is seen.
-- The existing keyboard case (tests/app/window_tests.cpp:291-327) gains
+- The existing keyboard case (tests/app/win32/window_tests.cpp:291-327) gains
   `WM_SYSKEYDOWN`/`WM_SYSKEYUP` for `VK_F10` (scan 0x44) and for `VK_MENU`, and
   asserts that `Key::f10` and `Key::alt` arrive down then up.
 
@@ -259,7 +259,7 @@ report did not name. `Window::Impl` (engine/app/win32/window.cpp:219-291) keeps
 no visibility, and `options.visible` is read once, at
 engine/app/win32/window.cpp:366-368. No test exercises a full-screen
 transition, because every window test is hidden and the only way to exercise
-one showed the window: `tests/app/window_tests.cpp` has no full-screen case,
+one showed the window: `tests/app/win32/window_tests.cpp` has no full-screen case,
 and tests/render/win32/test_window.cpp:10 says "there is no ShowWindow call
 anywhere in the tests". The web window is unaffected: `visible` is not read
 there (engine/app/window.h:137-138), its enter and leave are the Fullscreen API
@@ -351,7 +351,7 @@ a never-shown window delivers the first `WM_SIZE` at all is unknown, and if it
 does not, a monitor-rect `SetWindowPos` in the constructor would also be what
 supplies the size report engine/app/window.h:172-181 calls load-bearing.
 
-**Tests.** AppTests, `tests/app/window_tests.cpp`, on `hidden_options()` with
+**Tests.** AppTests, `tests/app/win32/window_tests.cpp`, on `hidden_options()` with
 `min_window_width`/`min_window_height` lowered so `WM_GETMINMAXINFO`
 (engine/app/win32/window.cpp:638-645) does not clamp the 64x64 client. All
 Win32 presets; `x64-debug` is the minimum.
@@ -539,7 +539,7 @@ because no process there can be per-monitor aware; or set the floor at Windows
 backend changes, and T8 is untouched: these messages arrive on a monitor
 change, not per frame.
 
-**Tests.** AppTests, `tests/app/window_tests.cpp`, Win32 presets. Each case
+**Tests.** AppTests, `tests/app/win32/window_tests.cpp`, Win32 presets. Each case
 calls `SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)`
 before creating its window and restores the previous context after, so the
 rest of the suite is untouched. (The test may import that function statically;

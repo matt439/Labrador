@@ -7,7 +7,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { FirefoxProtocol } from './firefox_protocol.mjs';
 import { FACTORY_WRAPPER, PRELUDE } from './bundle_page.mjs';
-import { PIXEL_FILES, save_pixel_files } from './pixel_artifacts.mjs';
+import { PIXEL_FILES, save_pixel_files } from '../render/web/pixel_artifacts.mjs';
 import {
 	SAMPLES, SAMPLE_HOOK, SOFTWARE_WEBGL_PREFERENCES, WINDOW_HOOK,
 	activate_document, assert_software_renderer, bidi_endpoint, bundle_input,

@@ -6,7 +6,7 @@
 #include "engine/math/vector2f.h"
 #include "engine/math/vector2i.h"
 #include "engine/render/renderer.h"
-#include "tests/app/startup_child_exit_codes.h"
+#include "tests/app/win32/startup_child_exit_codes.h"
 
 #include <Windows.h>
 #include <cstdint>

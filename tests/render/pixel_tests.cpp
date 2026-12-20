@@ -72,7 +72,7 @@ using namespace render_tests::pixel;
 // single assertion.
 //
 // AND IN A BROWSER, A CANVAS ON A PAGE NOBODY LOOKS AT. The browser build runs
-// RenderPixelTests in headless Chrome (tests/render/web/run_page.mjs),
+// RenderPixelTests in headless Chrome (tests/web/run_page.mjs),
 // against the same golden set, so the GLES dialect gl/ compiles there is held
 // to the same pixels as the desktop's. The window is behind test_window.h, and what a canvas
 // costs is said in tests/render/web/test_window.cpp. Two other terms differ

@@ -303,7 +303,7 @@ namespace
 	// Beside the executable, because ctest runs from the build directory and a
 	// failing run should leave its evidence where a CI job can collect it
 	// without knowing anything about the source tree. In a browser that is the
-	// page's memory, and tests/render/web/run_page.mjs copies the folder out
+	// page's memory, and tests/web/run_page.mjs copies the folder out
 	// beside the page when the run ends, so a rejected frame lands in the same
 	// place on both.
 	std::filesystem::path actual_path(const std::string& slug)
@@ -358,7 +358,7 @@ namespace
 	// classification. Separate default-OFF Release fixtures retain the normal
 	// known-software refusal; they do not change this pixel allowance.
 	// The wasm job's rasteriser is named,
-	// because tests/render/web/run_page.mjs prints it: Chrome's SwiftShader,
+	// because tests/web/run_page.mjs prints it: Chrome's SwiftShader,
 	// behind ANGLE's Vulkan path.
 	//
 	// MEASURED, NOT GUESSED, with this number set to zero, against every image

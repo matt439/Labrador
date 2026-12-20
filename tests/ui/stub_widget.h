@@ -15,7 +15,7 @@
 // Renderer and a RenderResources with no device at all (engine/render/null/),
 // so a UiText can be built and its drawing asserted rather than assumed - which
 // text_widget_tests.cpp beside this one does, added to UiTests under that
-// preset alone, the way tests/render/null_tests.cpp is. These tests stay on the
+// preset alone, the way tests/render/null/null_tests.cpp is. These tests stay on the
 // stub because what they cover - focus and navigation - is arithmetic that has
 // no business depending on which backend was selected.
 class StubWidget final : public labrador::UiWidget

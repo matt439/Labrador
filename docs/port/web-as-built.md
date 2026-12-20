@@ -238,7 +238,7 @@ and the vendor and renderer names. What it met and where it departed:
   tint, legible text, the pause menu, and exit 0.
 - **Safari.** CI's `safari` job drives the six sample pages and the bundle page
   in desktop Safari through safaridriver on GitHub's hosted macOS runner
-  ([run_safari.mjs](../../tests/render/web/run_safari.mjs)). Its first run,
+  ([run_safari.mjs](../../tests/web/run_safari.mjs)). Its first run,
   on 2026-11-05 in Safari 26.6.2, drew every page, heard a forced context loss
   and restoration and drew again, took each page's keys and quit, and played,
   quit and replayed the bundle; `RENDERER` read `WebKit WebGL` and the
@@ -290,7 +290,7 @@ their frames in `golden-actual/` beside the page, as on Windows. What it took:
 
 - **The page is the test.** `tests/render/web/shell.html` holds no canvas and
   settles `window.labradorExit` with `main`'s exit code (`EXIT_RUNTIME`).
-  `tests/render/web/run_page.mjs` is ctest's command: it serves the folder on
+  `tests/web/run_page.mjs` is ctest's command: it serves the folder on
   a loopback port, starts Chrome headless with a profile of its own, drives it
   over the DevTools protocol with Node's own `WebSocket` (no package to
   install or pin), relays the console, waits on the exit, copies

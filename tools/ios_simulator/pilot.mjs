@@ -6,8 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { startBrowser } from '../../website/acceptance/browsers.mjs';
-import { close_server, serve_files } from '../../tests/render/web/page_harness.mjs';
-import { COMPLAINT_HOOK, inject_head, sample_hook } from '../../tests/render/web/run_safari.mjs';
+import { close_server, serve_files } from '../../tests/web/page_harness.mjs';
+import { COMPLAINT_HOOK, inject_head, sample_hook } from '../../tests/web/run_safari.mjs';
 
 const exec = promisify(execFile);
 const pause = ms => new Promise(done => setTimeout(done, ms));

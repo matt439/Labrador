@@ -5,10 +5,10 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { basename } from 'node:path';
-import { CONTENT_TYPES } from '../../../website/acceptance/server.mjs';
+import { CONTENT_TYPES } from '../../website/acceptance/server.mjs';
 
 // Each development sample's page target and the keys that quit it. The root
-// CMakeLists.txt's labrador_sample_page_test entries press the same keys in
+// cmake/web_page_tests.cmake's labrador_sample_page_test entries press the same keys in
 // Chromium; page_harness.test.mjs holds the two to each other.
 export const SAMPLES = Object.freeze({
 	// The pause menu: RESUME, RESTART, COLOURS, QUIT.
@@ -155,7 +155,7 @@ export function labrador_exit_hook(target_field) {
 // samples/linesweeper/web/test_input.cpp so Node bridge tests never duplicate
 // the scraper or hardcode key_count.
 export function load_test_input_bridge() {
-	const source = readFileSync(new URL('../../../samples/linesweeper/web/test_input.cpp', import.meta.url), 'utf8');
+	const source = readFileSync(new URL('../../samples/linesweeper/web/test_input.cpp', import.meta.url), 'utf8');
 	const key_count = Number(source.match(/std::array<labrador::Key, (\d+)> sampled_keys/)?.[1]);
 	if (!Number.isInteger(key_count)) {
 		throw new Error('missing sampled_keys in test_input.cpp');

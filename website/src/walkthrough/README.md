@@ -123,7 +123,7 @@ their source tests are local, and fresh hosted execution remains unrun. The
 old hosted proofs do not qualify the new Action versions. CI's `wasm-consumer` job extracts a ZIP of the
 same project and builds its `wasm-release` preset with Emscripten, runs
 `MyGameTests` under Node, and loads `MyGame.html` in headless Chrome with
-`tests/render/web/run_page.mjs`, which presses Escape and Enter and passes when
+`tests/web/run_page.mjs`, which presses Escape and Enter and passes when
 the page reports that the game quit with nothing in the console.
 
 **What was checked by hand.** On 4 October 2026, in the run commit `68b392d`

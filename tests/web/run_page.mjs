@@ -154,11 +154,11 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { CONTENT_TYPES } from '../../../website/acceptance/server.mjs';
+import { CONTENT_TYPES } from '../../website/acceptance/server.mjs';
 import { DevTools, browser_version } from './devtools.mjs';
 import { close_server, exited, frames_expression, module_hook, wasm_memory_hook } from './page_harness.mjs';
 import { press_sample_key, SAMPLE_INPUT_HOOK } from './sample_key.mjs';
-import { hide_extension_script } from './webgl_extension.mjs';
+import { hide_extension_script } from '../render/web/webgl_extension.mjs';
 
 // The run's options, and the paths and deadline that follow from them: set
 // from the command line at the bottom of this file, before run() starts.

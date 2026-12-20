@@ -198,7 +198,7 @@ and amends one sentence of ARCHITECTURE. **Decision D3.**
 `Window::outer_size_for_client` takes `DWORD` styles and is public because it
 is the one testable part of the class
 ([`:183-193`](../../engine/app/window.h#L183-L193)). It belongs to the Win32
-implementation, and its tests in `tests/app/window_tests.cpp` stay
+implementation, and its tests in `tests/app/win32/window_tests.cpp` stay
 Windows-only.
 
 ### 3.3 The GL backend, against WebGL2

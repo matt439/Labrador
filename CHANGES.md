@@ -131,6 +131,16 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-20 — Move shared browser test runner from `tests/render/web/` to `tests/web/`
+
+**Consumer-visible test-runner path change.**
+- The 27 shared browser page runners, protocol helpers, and bundle drivers moved from `tests/render/web/` to `tests/web/` (keeping only the 6 render-specific WebGL2 files in `tests/render/web/`: `context_loss_tests.cpp`, `test_window.cpp`, `shell.html`, `pixel_artifacts.mjs`, `pixel_diagnostics.mjs`, and `webgl_extension.mjs`).
+- Consumers invoking the runner in CI should update:
+  - old: `external/labrador/tests/render/web/run_page.mjs`
+  - new: `external/labrador/tests/web/run_page.mjs`
+  (similarly for `run_firefox.mjs`, `run_safari.mjs`, `page_harness.mjs`, `page_wait.mjs`, and `sample_key.mjs`).
+- Extracted Emscripten browser discovery and page-test registration from root `CMakeLists.txt` into `cmake/web_page_tests.cmake`; no CTest names or counts change.
+
 ### 2026-12-20 — Tolerate RPC_E_CHANGED_MODE in Windows COM initialization and refresh live docs (H14)
 
 **Silent behaviour change.**

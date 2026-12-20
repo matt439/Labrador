@@ -43,7 +43,7 @@ driver (`chromedriver`, `geckodriver` or `safaridriver`) on `PATH`, in the
 folder `CHROMEWEBDRIVER` or `GECKOWEBDRIVER` names, or given with `--driver`;
 Chrome and Firefox run headless. `acceptance/suite.mjs` explains each check,
 and `acceptance/browsers.mjs` each target. The engine's browser page runners
-import from this folder too: `tests/render/web/run_safari.mjs` drives Safari
+import from this folder too: `tests/web/run_safari.mjs` drives Safari
 with `webdriver.mjs`'s client and `browsers.mjs`'s driver start, and all three
 runners serve with `server.mjs`'s `CONTENT_TYPES`, so a change to those
 exports is checked by `BrowserProtocolTests` as well.

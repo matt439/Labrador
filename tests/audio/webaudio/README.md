@@ -4,7 +4,7 @@ From the repository root, after building the actual Web Audio sample with
 OCA-105's `ping_wav` asset:
 
 ```text
-node tests/render/web/run_page.mjs --browser "C:/Program Files/Google/Chrome/Application/chrome.exe" --page out/build/wasm-debug/samples/audio/AudioSample.html --input tests/audio/webaudio/playback_input.mjs --browser-warnings fail --timeout 60
+node tests/web/run_page.mjs --browser "C:/Program Files/Google/Chrome/Application/chrome.exe" --page out/build/wasm-debug/samples/audio/AudioSample.html --input tests/audio/webaudio/playback_input.mjs --browser-warnings fail --timeout 60
 ```
 
 Use `--input` alone; do not add `--quit-keys`. This driver exports its own

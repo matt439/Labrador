@@ -43,7 +43,7 @@ touch emulation hides Play and fetches no wasm until a key is seen, that a
 truncated wasm response offers an exposed Try again button, and that the page's
 captured `onError` does the same after frames have drawn. These are automated
 browser checks, not real-phone or physical-controller acceptance. The driver
-is `tests/render/web/bundle_input.mjs`; its injected factory wrapper delegates
+is `tests/web/bundle_input.mjs`; its injected factory wrapper delegates
 to the packaged module, and only the truncated-response case changes its wasm.
 `LineSweeperIframePageTests` drives that same packaged page inside a cross-site
 iframe on two loopback origins: actual start/focus/pause/quit/replay, fullscreen
@@ -51,7 +51,7 @@ delegation and download-failure UI. Its
 [dated evidence](../../docs/port/2026-11-17-cross-origin-iframe.md) keeps
 headless Chromium separate from external-host, headed and physical acceptance.
 `LineSweeperHostPageTests` drives the host site's own page through the same
-steps (`tests/render/web/host_input.mjs`, sharing `bundle_page.mjs`); it is
+steps (`tests/web/host_input.mjs`, sharing `bundle_page.mjs`); it is
 registered only when configure is given a host checkout's `public/` folder as
 `LABRADOR_HOST_SITE` ([web.md section 7](../../docs/port/web.md#7-what-the-host-page-gets)).
 
@@ -1086,8 +1086,8 @@ ordinary gameplay timing or held-key repeat. The gate is compiled only into
 the development executable, stays inactive unless the runner requests it, and
 is absent from the packaged module and native game. Pacing checks use the
 development executable without enabling this protocol. Offline
-protocol regressions run with `node --test tests/render/web/sample_key.test.mjs
-tests/render/web/sample_input_bridge.test.mjs tests/render/web/safari_protocol.test.mjs`
+protocol regressions run with `node --test tests/web/sample_key.test.mjs
+tests/web/sample_input_bridge.test.mjs tests/web/safari_protocol.test.mjs`
 from the repository root; hosted wasm checks exercise the real state hooks.
 
 ## Development-page pacing instrument

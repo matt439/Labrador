@@ -1,7 +1,7 @@
 // Runtime acceptance driver for the wasm-release development page.
 // Node protocol tests and C++ headless counts do not substitute for this
 // actual page run.
-import { wait_for } from '../../tests/render/web/page_wait.mjs';
+import { wait_for } from '../../tests/web/page_wait.mjs';
 
 export const ready = "window.labradorPacingInitialized === true";
 export const strict_complaints = true;

@@ -72,7 +72,7 @@ difference.
 
 **No test pins the Direct3D answer.** `RenderPixelTests`' case *the renderer
 reports the rasterising device it selected* requires only that the kind is
-not `null_device` (`tests/render/pixel_tests.cpp:95`); `tests/render/null_tests.cpp:72`
+not `null_device` (`tests/render/pixel_tests.cpp:95`); `tests/render/null/null_tests.cpp:72`
 pins `null_device` for the null backend. Nothing asserts `hardware` or
 `software` for a named Direct3D adapter, and the classification is not a
 function a headless test could call: it is inline in each backend's

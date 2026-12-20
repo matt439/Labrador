@@ -13,7 +13,7 @@
 // LABRADOR_THROTTLE_TRIGGERS (default 3) sets the fresh loads.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { wait_for } from '../../tests/render/web/page_wait.mjs';
+import { wait_for } from '../../tests/web/page_wait.mjs';
 import { summarize_load } from './throttle.mjs';
 
 const PLAY_READY = `document.readyState === 'complete' && !document.getElementById('start').hidden &&

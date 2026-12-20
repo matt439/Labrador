@@ -1,10 +1,10 @@
 import { join } from 'node:path';
 import { BUNDLE_KEYS, PRELUDE, READY, bundle_state, bundle_substitute, steps } from './bundle_page.mjs';
-import { PIXEL_FILES, save_pixel_files } from './pixel_artifacts.mjs';
-import { pixel_diagnostics } from './pixel_diagnostics.mjs';
+import { PIXEL_FILES, save_pixel_files } from '../render/web/pixel_artifacts.mjs';
+import { pixel_diagnostics } from '../render/web/pixel_diagnostics.mjs';
 import { SAMPLES, WEBDRIVER_CONTROL, deadline_after, frames_expression, key_actions,
 	key_table, labrador_exit_hook, module_hook, webdriver_bundle_input, webgl2_draw_hook } from './page_harness.mjs';
-import { hide_extension_script } from './webgl_extension.mjs';
+import { hide_extension_script } from '../render/web/webgl_extension.mjs';
 
 export const S3TC = 'WEBGL_compressed_texture_s3tc';
 export const PIXEL_TESTS = {

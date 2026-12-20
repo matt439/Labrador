@@ -55,7 +55,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertNotIn("continue-on-error", checked)
         self.assertNotIn("if: always()", text)
         self.assertNotIn("--verify", text)
-        page = REPOSITORY / "tests/render/web/run_page.mjs"
+        page = REPOSITORY / "tests/web/run_page.mjs"
         self.assertTrue(page.is_file())
         pin = re.search(r"(?m)^  EMSDK_VERSION: (\S+)$", text).group(1)
         engine_ci = (REPOSITORY / ".github/workflows/ci.yml").read_text(encoding="utf-8")
@@ -69,7 +69,7 @@ class WorkflowContractTests(unittest.TestCase):
             for match in re.finditer(r"(?:external/labrador|%engine%)/([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)", text)
         }
         self.assertIn("tools/web_bundle/bundle.mjs", referenced)
-        self.assertIn("tests/render/web/run_page.mjs", referenced)
+        self.assertIn("tests/web/run_page.mjs", referenced)
         for rel in sorted(referenced):
             with self.subTest(referenced=rel):
                 self.assertIn(rel, packaged)

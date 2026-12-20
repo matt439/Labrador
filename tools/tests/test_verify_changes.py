@@ -414,7 +414,7 @@ class PlanTests(unittest.TestCase):
                 (self.root / "CMakePresets.json").write_bytes(original)
 
     def test_null_render_exclusions_follow_page_registrations(self):
-        path = self.root / "CMakeLists.txt"
+        path = self.root / "cmake/web_page_tests.cmake"
         original = path.read_bytes()
         source = original.decode("utf-8")
         self.assertIn("labrador_page_test(LineSweeperPacingPageTests", source)

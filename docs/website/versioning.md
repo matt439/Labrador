@@ -576,7 +576,7 @@ both: 1,319 files. This is emulation, not device or host acceptance.
   in both themes. The dark desktop note now measures 8.56:1. Keyboard
   switching of shared and absent pages passed again.
 - **Firefox 158, headless,** driven by the repository's WebDriver BiDi client
-  (`tests/render/web/firefox_protocol.mjs`): 67 of 67 checks passed, covering
+  (`tests/web/firefox_protocol.mjs`): 67 of 67 checks passed, covering
   the same switching, the arrival notice, keyboard use, 360 and 1440 pixels in
   both themes, JavaScript disabled, per-version search, and axe on the
   selector pages. axe reported one `scrollable-region-focusable` violation

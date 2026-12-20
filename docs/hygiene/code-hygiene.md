@@ -598,7 +598,7 @@ The other twenty readings were also keep and are not tabulated:
 `engine/app/web/window.cpp`, `engine/render/gl/renderer.cpp`,
 `engine/app/application.cpp`/`.h`, `engine/collision/narrow_phase.cpp`,
 D3D11's and D3D12's `device_resources.cpp`, `samples/components/gallery_state.cpp`,
-`tools/flash_check/flash_check.mjs`, `tests/render/web/run_page.mjs`,
+`tools/flash_check/flash_check.mjs`, `tests/web/run_page.mjs`,
 `tools/tests/test_cloud_performance_analysis.py`,
 `samples/linesweeper/README.md`, and the test files for LineSweeper's view,
 shape intersection, Ericson math, narrow phase, JSON, fonts, sprite pixels
@@ -675,7 +675,7 @@ this commit records the mechanical responsibility cuts that replaced them:
   and display files with shared RAII `CursorRestore` and
   `MessageExtraInfoRestore` guards in `win32_window_test_harness.h`; split
   POST/Phase 4 cases out of `tests/render/null_tests.cpp` into
-  `null_post_and_primitives_tests.cpp`; split `tests/render/web/run_firefox.mjs`
+  `null_post_and_primitives_tests.cpp`; split `tests/web/run_firefox.mjs`
   into `firefox_process.mjs` and `firefox_drivers.mjs` and split
   `firefox_protocol.test.mjs` with `firefox_process.test.mjs`, hoisting all
   ES imports to file tops (`C233`).

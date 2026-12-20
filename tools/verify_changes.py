@@ -45,7 +45,7 @@ ENVIRONMENT_KEYS = ("PATH", "PATHEXT", "VCPKG_ROOT", "VULKAN_SDK", "EMSDK", "EMS
 MSYSTEM_DETAIL = ("MSYSTEM={value!r} is inherited, so emsdk_env.bat leaves emcc off PATH; "
                   "run `set MSYSTEM=` before emsdk_env.bat")
 SOURCE_FILES = ("CMakePresets.json", "engine/CMakeLists.txt", "cmake/compile_shaders.cmake",
-                ".github/workflows/ci.yml", "CMakeLists.txt", "tests/ctest_inventory.json")
+                ".github/workflows/ci.yml", "cmake/web_page_tests.cmake", "tests/ctest_inventory.json")
 NULL_CONFIGURE = ["cmake", "--preset", "wasm-release", "-B", "out/build/wasm-release-null",
                   "-DLABRADOR_RENDER_BACKEND=null", "-DLABRADOR_AUDIO_BACKEND=null"]
 VCPKG_TOOLCHAIN = "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
@@ -226,8 +226,8 @@ def read_rules(root: Path) -> tuple[dict, dict[str, dict], list[str], list[str],
                        sources["cmake/compile_shaders.cmake"], re.S)
     if not shader or 'HINTS "$ENV{VULKAN_SDK}/Bin"' not in shader[1] or "NO_DEFAULT_PATH" not in shader[1]:
         raise PlanError("Vulkan SDK-only dxc lookup changed; review the preflight rule")
-    pages = list(dict.fromkeys(re.findall(r"\blabrador_sample_page_test\(\s*([A-Z]\w+)", sources["CMakeLists.txt"])))
-    if not pages or "ComponentsPageTests" not in pages or "LineSweeperBundlePageTests" not in sources["CMakeLists.txt"]:
+    pages = list(dict.fromkeys(re.findall(r"\blabrador_sample_page_test\(\s*([A-Z]\w+)", sources["cmake/web_page_tests.cmake"])))
+    if not pages or "ComponentsPageTests" not in pages or "LineSweeperBundlePageTests" not in sources["cmake/web_page_tests.cmake"]:
         raise PlanError("browser page source rules changed; review required registrations")
     chromium = inventory.get("chromium_registered") if isinstance(inventory, dict) else None
     release = inventory.get("some_configurations", {}) if isinstance(inventory, dict) else {}
@@ -246,7 +246,7 @@ def read_rules(root: Path) -> tuple[dict, dict[str, dict], list[str], list[str],
     guards = []
     guarded = set()
     for command in re.finditer(r"\b(if|elseif|else|endif|add_test|labrador_page_test)\s*\(([^)]*)\)",
-                               re.sub(r"(?m)#.*$", "", sources["CMakeLists.txt"])):
+                               re.sub(r"(?m)#.*$", "", sources["cmake/web_page_tests.cmake"])):
         kind, arguments = command[1], command[2].strip()
         if kind == "if":
             guards.append(arguments)

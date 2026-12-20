@@ -29,7 +29,7 @@ using labrador_tests::ScratchFile;
 // a device. Null-only loader cases also upload a real fixture and check that
 // rejected definitions do not publish a partial sheet. The composition
 // of an authored origin with a caller's is the one claim that needs a DrawList,
-// and it is pinned in tests/render/null_tests.cpp instead.
+// and it is pinned in tests/render/null/null_tests.cpp instead.
 //
 // WHY THE TWO KEYS BELOW GET DIFFERENT ANSWERS. Honouring an origin is an
 // addition on a path that already carries one, and honouring a rotation is

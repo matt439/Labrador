@@ -69,7 +69,7 @@ Do not turn one result into a recurring lane without a later owner decision.
 Offline qualification starts no browser or Simulator:
 
 ```text
-node --test tools/ios_simulator/pilot.test.mjs tests/render/web/safari_protocol.test.mjs
+node --test tools/ios_simulator/pilot.test.mjs tests/web/safari_protocol.test.mjs
 ```
 
 The website gate imports the pilot fixtures too. Protocol fixtures are labelled

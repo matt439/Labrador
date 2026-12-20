@@ -10,7 +10,7 @@ From an Emscripten environment at the repository root:
 ```bat
 mkdir out\save-check
 em++ tools/save_check/settings.cpp -std=c++20 -Wall -Wextra -Wpedantic -Werror -fwasm-exceptions -O1 -lidbfs.js --pre-js tools/save_check/persist.js --shell-file tests/render/web/shell.html -sEXIT_RUNTIME=0 -o out/save-check/Settings.html
-node tests/render/web/run_page.mjs --browser "C:\Program Files\Google\Chrome\Application\chrome.exe" --page out/save-check/Settings.html --input tools/save_check/reload.mjs --timeout 30
+node tests/web/run_page.mjs --browser "C:\Program Files\Google\Chrome\Application\chrome.exe" --page out/save-check/Settings.html --input tools/save_check/reload.mjs --timeout 30
 ```
 
 The existing test shell supplies the page runner's completion hooks. Its main

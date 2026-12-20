@@ -1,7 +1,7 @@
 // run_page.mjs --input: actual IDBFS acknowledgements/reloads and a controlled
 // abort of a real IndexedDB write transaction, in the runner's fresh profile.
 import assert from 'node:assert/strict';
-import { wait_for } from '../../tests/render/web/page_wait.mjs';
+import { wait_for } from '../../tests/web/page_wait.mjs';
 
 export const ready = 'typeof Module === "object" && Module.settingsReady === true';
 export const strict_complaints = true;

@@ -69,7 +69,7 @@ STEPS: tuple[Step, ...] = (
            "tools/web_pacing/page_input.test.mjs", "tools/web_pacing/throttle.test.mjs"),)),
     Step("Check web bundle verification against offline fixtures",
          (("node", "--test", "tools/web_bundle/bundle.test.mjs", "tools/web_bundle/check_live.test.mjs",
-           "tests/render/web/bundle_host.test.mjs"),)),
+           "tests/web/bundle_host.test.mjs"),)),
     Step("Run the offline tooling tests",
          (("python", "-m", "unittest", "discover", "tools/tests"),)),
 )

@@ -56,7 +56,7 @@ lenses. None puts a wrong pixel on a screen. Ranked as the README ranks them.
 
 - [x] **1. CI runs `RenderPixelTests` where the WARP fallback is compiled out**
       `.github/workflows/ci.yml:86-88` gives `x64-release` `skip_tests: ''`; `d3d11/device_resources.cpp:162-191` puts WARP in the `#else` of `#if defined(_DEBUG)`. Four statements in the tree about that job cannot all be true. **Settled by reading one job log** — do this first, it is the cheapest item in the folder and the only one that is not a question about the source.
-      **DONE — the log says the premise is false. Run 33144174541, job `windows (x64-release, false)`: 14 of 14 pass, `RenderPixelTests` in 0.36s, with the WARP fallback compiled out. So the runner offers a DXGI adapter that is not flagged software and `D3D11CreateDevice` succeeds on it; which rasteriser that is, a log cannot say, because the two lines that would name it are `OutputDebugString` calls in `_DEBUG` builds. All four statements amended to what is checkable: `.github/workflows/ci.yml` (the evidence), `tests/render/CMakeLists.txt`, `tests/render/null_tests.cpp`, `tests/render/golden_image.cpp` — and `CLAUDE.md`, `README.md`, `renderer.h`, `d3d12/backend.h`, `docs/port/android.md` with it**
+      **DONE — the log says the premise is false. Run 33144174541, job `windows (x64-release, false)`: 14 of 14 pass, `RenderPixelTests` in 0.36s, with the WARP fallback compiled out. So the runner offers a DXGI adapter that is not flagged software and `D3D11CreateDevice` succeeds on it; which rasteriser that is, a log cannot say, because the two lines that would name it are `OutputDebugString` calls in `_DEBUG` builds. All four statements amended to what is checkable: `.github/workflows/ci.yml` (the evidence), `tests/render/CMakeLists.txt`, `tests/render/null/null_tests.cpp`, `tests/render/golden_image.cpp` — and `CLAUDE.md`, `README.md`, `renderer.h`, `d3d12/backend.h`, `docs/port/android.md` with it**
 
 - [x] **2. D3D12 leaks a descriptor-heap slot per texture name on a non-device-loss release**
       `next_texture_slot` is a bump allocator with no free list, reset only at `d3d12/renderer.cpp:814` and `:994`. `RenderResources::release_device_resources()` empties the table without resetting it. Fixed heap of 256. Narrowed to an unstated precondition on public seam API — so the fix may be a sentence rather than code.
@@ -171,7 +171,7 @@ in §1 as well: the two `check_engine_includes.cmake` items (finding 5) and
 - [x] **`:196`** *(medium, stale-backend-arithmetic)* *(unchecked)* — Read positionally — which is how this file uses "above" everywhere else (:140 "the backend above", :166 "the two that compile HLSL above") — the three backends above the vulkan block are d3d11, d3d12 and gl, and gl compiles no HLSL at all: :162-166, twenty lin
 - [x] **`:3-5 (claim at :5)`** *(low, other)* *(unchecked)* — There is no game in this repository to migrate from. ARCHITECTURE.md:178 records that game/ is its own repository now and consumes this one as a submodule; CLAUDE.md opens "This repository is the engine half of a split". Nothing in docs/design/, CLAUDE.md or R
 
-### `tests/render/null_tests.cpp` — 5
+### `tests/render/null/null_tests.cpp` — 5
 
 - [x] **`:317-319`** *(high, behaviour)* — Both halves are false at HEAD. pixel_tests.cpp calls set_viewport at :1235, :1271, :1276, :1353, :1407, :1442 and :1539 - an entire section headed "--- the viewport ---" at :1210-1223 exists to drive it through a rasteriser (added by b1a837e, after 126eded wro
 - [x] **`:322-324`** *(medium, cross-reference)* — pixel_tests.cpp:690 and :703 both call DrawList::set_filter, so it is odr-used in the four configurations this file is NOT compiled in. A grep of the tree for set_filter outside engine/render/ returns only these two files. The sentence was amended by the Vulka
@@ -256,7 +256,7 @@ in §1 as well: the two `check_engine_includes.cmake` items (finding 5) and
 
 ### `engine/render/render_resources.h` — 2
 
-- [x] **`:131-133`** *(medium, count)* *(unchecked)* — Four test files hold both and keep the order, each citing this paragraph: tests/render/pixel_tests.cpp:502-509, tests/render/null_tests.cpp:117-123, tests/render/renderer_seam_tests.cpp:56-61 and tests/scene/fanout_tests.cpp:101-104 ("The table before the rend
+- [x] **`:131-133`** *(medium, count)* *(unchecked)* — Four test files hold both and keep the order, each citing this paragraph: tests/render/pixel_tests.cpp:502-509, tests/render/null/null_tests.cpp:117-123, tests/render/renderer_seam_tests.cpp:56-61 and tests/scene/fanout_tests.cpp:101-104 ("The table before the rend
 - [x] **`:212-214, repeated at :223 ("The throw is gone - a missing glyph draws a question mark now")`** *(low, behaviour)* *(unchecked)* — It installs one on every font that offers a candidate, and nothing on a font that offers none. engine/render/resource_factory.cpp:53-69 tries the file's own choice, then U'?', then U' ', and returns having set nothing if the font contains neither - its own hea
 
 ### `engine/render/sprite_geometry.h` — 2
@@ -425,7 +425,7 @@ reason rather than implemented — the ledger says which, and TEST-GAP's own
       One entry point of the seam, five implementations, one production caller, zero assertions — unchanged since 2026-08-19 while the backend count went from three to five. The lever TEST-GAP identified for this class also landed in the meantime and is unused for i
 - [x] **D-A** Drift found while adjudicating S1: renderer_seam_tests.cpp still says the two device-side test files never hold two backends to one statement
       The file a reader consults for "what does the seam answer identically everywhere" tells them no other file compares backends, in a tree where the mechanism that does is 550 lines away and was added specifically to end that state. The narrow half of the claim i
-      **DONE — `tests/render/null_tests.cpp`, "submit is once per frame, and a second one adds nothing" - the one configuration that can assert it, because "adds nothing" is a statement about a recording. B6 above carries the decision it pins**
+      **DONE — `tests/render/null/null_tests.cpp`, "submit is once per frame, and a second one adds nothing" - the one configuration that can assert it, because "adds nothing" is a statement about a recording. B6 above carries the decision it pins**
       **DONE — `null_tests.cpp`, "a handle resolved before release_device_resources draws after the reload" - release, resolve, reload through the real load path, then draw with the handle taken before any of it**
       **DONE — the same case. `release_device_resources()` had five implementations, one production caller and zero assertions anywhere in `tests/`; it has one now, and the precondition finding 2 wrote onto the seam is what it exercises**
       **DONE — amended in the drift pass. `renderer_seam_tests.cpp` now says what the golden set is and what the two mechanisms answer differently - configurations against processes**
@@ -476,7 +476,7 @@ reason rather than implemented — the ledger says which, and TEST-GAP's own
 **Defect B (docs/review/backend-equivalence/README.md §B) — begin_frame and the frame begun but never submitted, re-adjudicated at HEAD ca5b2e3 against **
 
 - [x] **B-residual-drift** THE ONE THING STILL OPEN: the seam paragraph that specifies defect B's rule counts four of the five backends, and so does the test comment that pins i
-      Two sentences and one test comment. Confirming costs the three greps above; the fix is a two-word edit in engine/render/renderer.h:370 plus a clause naming Vulkan's pool-and-layout reset, and a one-word edit at tests/render/null_tests.cpp:444. Cheap now, and c
+      Two sentences and one test comment. Confirming costs the three greps above; the fix is a two-word edit in engine/render/renderer.h:370 plus a clause naming Vulkan's pool-and-layout reset, and a one-word edit at tests/render/null/null_tests.cpp:444. Cheap now, and c
       **DONE — both sentences and the test comment amended in the drift pass, and `renderer.h` now names four kinds of thing to drop rather than three, Vulkan's pool-and-layout reset being the fourth**
 
 **DEFECT C — add_texture_asset before create_device (backend-equivalence audit, 2026-08-19, 57b65b3) and its TEST-GAP vehicle A3**

@@ -37,7 +37,7 @@ test('cross-origin host fixture makes fullscreen delegation explicit without an 
 	}
 });
 
-const html = readFileSync(new URL('../../../samples/linesweeper/web/index.html', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../../samples/linesweeper/web/index.html', import.meta.url), 'utf8');
 const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 const import_expression = 'import("./linesweeper.js")';
 assert.equal(script.split(import_expression).length, 2, 'one module import is the factory I/O boundary');

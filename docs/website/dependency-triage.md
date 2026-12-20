@@ -93,8 +93,8 @@ Undici. Repairing the npm lock does not replace that runtime component.
 From the repository root, after building the site, run each page:
 
 ```text
-node tests/render/web/run_page.mjs --browser <chrome.exe> --root website/dist --page website/dist/docs/design/architecture/index.html --input website/acceptance/diagram-input.mjs --timeout 90
-node tests/render/web/run_page.mjs --browser <chrome.exe> --root website/dist --page website/dist/docs/concepts/tick/index.html --input website/acceptance/diagram-input.mjs --timeout 90
+node tests/web/run_page.mjs --browser <chrome.exe> --root website/dist --page website/dist/docs/design/architecture/index.html --input website/acceptance/diagram-input.mjs --timeout 90
+node tests/web/run_page.mjs --browser <chrome.exe> --root website/dist --page website/dist/docs/concepts/tick/index.html --input website/acceptance/diagram-input.mjs --timeout 90
 ```
 
 The driver changes only the served response. It adds no production page,

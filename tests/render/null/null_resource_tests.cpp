@@ -16,7 +16,7 @@
 #include "engine/render/texture_data.h"
 #include "engine/render/texture_format.h"
 #include "engine/render/texture_object.h"
-#include "tests/render/null_test_harness.h"
+#include "tests/render/null/null_test_harness.h"
 #include "tests/scratch_file.h"
 
 #include <lodepng.h>

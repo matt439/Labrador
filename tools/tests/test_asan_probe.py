@@ -74,11 +74,11 @@ class InstrumentationTests(unittest.TestCase):
         directives = "/InferAsanLibs annotate_string=1 annotate_vector=1 annotate_optional=1"
         imports = "clang_rt.asan_dbg_dynamic-x86_64.dll"
         cmcldeps_rc = {
-            "file": "D:/a/Labrador/Labrador/tests/app/window_icon_fixture.rc",
+            "file": "D:/a/Labrador/Labrador/tests/app/win32/window_icon_fixture.rc",
             "output": "tests\\app\\CMakeFiles\\AppTests.dir\\window_icon_fixture.rc.res",
             "command": (
                 'C:/PROGRA~1/CMake/bin/cmcldeps.exe RC '
-                'D:/a/Labrador/Labrador/tests/app/window_icon_fixture.rc '
+                'D:/a/Labrador/Labrador/tests/app/win32/window_icon_fixture.rc '
                 'tests\\app\\CMakeFiles\\AppTests.dir\\window_icon_fixture.rc.res.d '
                 'tests\\app\\CMakeFiles\\AppTests.dir\\window_icon_fixture.rc.res '
                 '"Note: including file: " '

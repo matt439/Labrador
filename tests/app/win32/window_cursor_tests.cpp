@@ -1,4 +1,4 @@
-#include "tests/app/win32_window_test_harness.h"
+#include "tests/app/win32/win32_window_test_harness.h"
 
 #include <optional>
 #include <stdexcept>
