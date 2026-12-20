@@ -6,8 +6,9 @@ namespace labrador
 {
 	// A named group of sounds whose volume is set as one - music, effects, a
 	// game's voice lines. AudioResources holds the groups and their volumes,
-	// and a SoundBank multiplies a sound's group volume into every level it
-	// sends to the device (audio_resources.h, sound_bank.h).
+	// and SoundBank and MusicStream multiply a sound's group volume into every
+	// level they send to the device (audio_resources.h, sound_bank.h,
+	// music_stream.h).
 	//
 	// The tag is never defined, like SoundBank::Wave: it exists so a handle to
 	// a group cannot be passed where a handle to a bank or a wave belongs

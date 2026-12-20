@@ -260,8 +260,11 @@ namespace labrador
 		void draw_triangles(std::span<const PrimitiveVertex> vertices);
 
 		// Draws a filled convex polygon as a triangle fan anchored at
-		// `points[0]`, using the engine's built-in white texture. Fewer than
-		// three points draws nothing.
+		// `points[0]`, using the engine's built-in white texture and
+		// premultiplied `colour`. Vertex positions are in world space and
+		// mapped through the active camera. Fewer than three points draws
+		// nothing. Throws std::out_of_range if add_white_texture was never
+		// called on the attached RenderResources.
 		void draw_polygon(std::span<const Vector2F> points,
 			const Colour& colour = Colour::white);
 
@@ -473,20 +476,23 @@ namespace labrador
 
 		// Routes view `index` to draw into `target` (created with
 		// add_render_target) instead of the back buffer or post scene target.
-		// Passing an invalid handle restores the default target.
+		// Passing a default-constructed (invalid) handle restores the default
+		// target.
 		//
 		// Legal inside a frame before submit(), with 0 <= index < view_count(),
 		// and before anything has been drawn into view `index` (std::logic_error
-		// otherwise). Throws std::out_of_range for an invalid index or
-		// unresolved handle, and std::invalid_argument if `target` is not a
-		// render target. Sets the view's default viewport to the target's size
-		// and clears its clip rectangle. Each target clears once per frame to
-		// transparent black on its first bound use. Drawing into a view while
-		// sampling its own target throws std::logic_error.
+		// otherwise). Throws std::logic_error if a valid handle is passed with
+		// no attached RenderResources, std::out_of_range for an invalid index
+		// or an unknown or released handle, and std::invalid_argument if
+		// `target` is not a render target. Sets the view's default viewport to
+		// the target's size and clears its clip rectangle. Each target clears
+		// once per frame to transparent black on its first bound use. Drawing
+		// into a view while sampling its own target throws std::logic_error.
 		void set_view_target(int index, TextureHandle target);
 
 		// The game render target bound to view `index`, or an invalid handle
 		// when the view draws to the default back buffer / post scene target.
+		// Throws std::out_of_range for an out-of-range index.
 		TextureHandle view_target(int index) const;
 
 		// CONSTRAINT: whatever a view recorded into, closing it is the seam's job

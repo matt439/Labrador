@@ -69,7 +69,7 @@ TEST_SUITE("DirectionTests")
 
 	TEST_CASE("a stick points the way it is pushed, in screen convention")
 	{
-		// +y is DOWN, which gamepad.h converts to at the seam. A stick
+		// +y is DOWN, which gamepad.h exposes at the seam. A stick
 		// pushed away from the player is negative y and is `up`.
 		CHECK(stick_direction(Vector2F(0.0f, -1.0f), 0.5f) ==
 			Direction::up);

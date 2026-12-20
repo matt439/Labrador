@@ -29,17 +29,18 @@
 // cmake/check_engine_includes.cmake fails the build for any engine file outside
 // the folder that names any header in it.
 //
-// ONE BACKEND, TWO CONTEXTS (docs/port/web.md, D1). WebGL2 is GLES 3.0, and
-// this backend was authored to the intersection of that and 3.3 core, so the
-// browser is not a sixth backend but a second way of making a context.
-// wgl_context.cpp and web_context.cpp are the two, and engine/CMakeLists.txt
+// ONE BACKEND, THREE CONTEXTS (docs/port/web.md, D1). WebGL2 is GLES 3.0, and
+// this backend was authored to the intersection of that and 3.3 core, so
+// neither the browser nor SDL3 desktop GL is a separate backend.
+// wgl_context.cpp, sdl_context.cpp and web_context.cpp are the three, and
+// engine/CMakeLists.txt
 // compiles exactly one of them. Each defines Renderer::Impl::Context and the
 // members below that touch it. Apart from gl_functions.h, which includes a
 // different GL header for each, nothing else in the folder knows which context
 // it is in. So the folder holds the three translation units every backend has
 // and both context files, and a build compiles four: the rule that a backend
 // adds at most one translation unit to the three is amended for this folder
-// by D1 rather than satisfied by counting per build. What the two contexts
+// by D1 rather than satisfied by counting per build. What the contexts
 // disagree about is what they report - whether S3TC is there, which GLSL
 // dialect to compile, how a frame reaches the screen - and those are fields
 // the context fills in, not branches in the drawing code.
@@ -100,7 +101,7 @@ namespace labrador
 	// A texture, owned.
 	//
 	// A GL texture is a name rather than a pointer, so it needs a small owner
-	// for the registry to hold - which the two Direct3D backends get free from
+	// for the registry to hold - which Direct3D 11 gets free from
 	// ComPtr and which the Vulkan one writes by hand for a harder reason than
 	// this: a VkImage carries no reference to its device, so its owner holds
 	// one (vulkan/backend.h says what that costs). A hand-written owner is the
@@ -195,7 +196,7 @@ namespace labrador
 	//
 	// THE TWO CALLS ARRIVE TOGETHER, in one begin_frame, on_device_lost then
 	// on_device_restored, which is the shape every other backend that reports a
-	// loss already has: d3d11, d3d12 and vulkan each lose, rebuild and restore
+	// loss already has: d3d11 and vulkan each lose, rebuild and restore
 	// inside the one call that found the loss, so no caller of any of them has
 	// ever been asked to get through a frame between the two. A browser puts
 	// frames between them, sometimes many, and a shell that had released its
@@ -388,7 +389,7 @@ namespace labrador
 		// down the window under a black band for the duration. No other backend can
 		// have that bug, and for two different reasons. The two that draw into
 		// a swap chain they created at a size they were told need no height at
-		// all to place a pane - that is both Direct3D ones, and it is why this
+		// all to place a pane - that is Direct3D 11, and it is why this
 		// is the file the number has to come out of. Vulkan needs a height and
 		// cannot go stale on it anyway: its flip is pane-local, so the origin
 		// it measures from is the pane's own bottom edge rather than the

@@ -13,12 +13,14 @@
 
 // The null audio backend: everything the seam requires, and no audio API.
 //
-// THERE IS NO DEVICE, WHICH IS THE ENTIRE POINT. Nothing here opens hardware,
-// reads a file or calls anything that could fail for a reason outside this
-// repository, so it runs on a build machine, in a container, and on a runner
-// with no sound card - which is what makes it the configuration that can assert
-// what an object played rather than only that playing it did not throw.
-// recording.h is what a test reads back; this file is the mechanism.
+// THERE IS NO DEVICE, WHICH IS THE ENTIRE POINT. Nothing here opens hardware
+// or plays sound, so it runs on a build machine, in a container, and on a
+// runner with no sound card - which is what makes it the configuration that
+// can assert what an object played rather than only that playing it did not
+// throw. recording.h is what a test reads back; this file is the mechanism.
+// open_wave_bank reads no container, while open_music_stream validates the
+// `.ogg` file via detail::OggVorbisStream::open_file (matching how WAV assets
+// are validated above the seam).
 //
 // A FILE BANK IS THE LIST OF NAMES IT WAS HANDED. audio_device.h explains why the
 // list crosses at all: the definition JSON is content engine/assets/ parses,
@@ -33,10 +35,11 @@
 
 namespace labrador
 {
-	// Each voice's state follows DirectXTK's transitions (VoiceRecord),
-	// because a model that disagrees with the backend it stands in for is
-	// worse than no model at all. recording.h names the one transition that
-	// cannot be reproduced here and why.
+	// Each voice's state follows the audio seam's transition contract shared
+	// with sdl3/ and webaudio/ (detail::VoiceRecord), because a model that
+	// disagrees with the backends it stands in for is worse than no model at
+	// all. recording.h names the transitions that cannot be reproduced here
+	// and why.
 	struct AudioDevice::Impl
 	{
 		struct StreamRecord
@@ -138,9 +141,9 @@ namespace labrador
 		float volume, float pitch, float pan) const
 	{
 		// The seam's bounds check, which every backend makes with this throw
-		// rather than leaving it to its API: DirectXTK's Play drops an index
-		// past the end without a word. A wave index that came from nowhere, or
-		// from another bank, fails here rather than being recorded as fine.
+		// rather than leaving it to its API. A wave index that came from
+		// nowhere, or from another bank, fails here rather than being recorded
+		// as fine.
 		this->impl_->tables.check_played_wave(bank, wave_index);
 
 		// A one-shot asked for while suspended is dropped on every backend
@@ -165,10 +168,11 @@ namespace labrador
 	{
 		detail::VoiceRecord& state = this->impl_->voice(voice);
 
-		// DirectXTK's Play, which webaudio/ transcribes too: a paused voice
-		// resumes and keeps its loop, a playing one is left alone, and only a
-		// stopped one starts with the loop it was asked for. The call is
-		// recorded whichever branch it took, with the loop it asked for.
+		// Shared voice play contract across sdl3/, webaudio/ and null/: a
+		// paused voice resumes and keeps its loop, a playing one is left
+		// alone, and only a stopped one starts with the loop it was asked for.
+		// The call is recorded whichever branch it took, with the loop it
+		// asked for.
 		if (state.state == SoundState::paused)
 		{
 			state.state = SoundState::playing;
@@ -195,12 +199,13 @@ namespace labrador
 	{
 		detail::VoiceRecord& state = this->impl_->voice(voice);
 
-		// THE THREE BRANCHES ARE DirectXTK'S, IN ITS ORDER. An immediate stop
-		// is the only one that stops anything: asking a looping voice to stop
-		// without it leaves the loop's current pass playing and clears the loop
-		// flag, and asking a voice that is not looping leaves the tail playing
-		// until a buffer drains - which is the transition this backend has no
-		// clock for, and recording.h says so rather than pretending otherwise.
+		// The three stop branches follow the audio seam contract in order. An
+		// immediate stop is the only one that stops immediately: asking a
+		// looping voice to stop without it leaves the loop's current pass
+		// playing and clears the loop flag, and asking a voice that is not
+		// looping leaves the tail playing until its buffer drains - which is
+		// the transition this backend has no clock for, and recording.h says
+		// so rather than pretending otherwise.
 		if (immediate)
 		{
 			state.state = SoundState::stopped;

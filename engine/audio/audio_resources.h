@@ -12,8 +12,9 @@
 
 namespace labrador
 {
-	// The sound banks, cached by name, and the sound groups whose volumes
-	// they mix in. The audio counterpart to RenderResources, and separate from
+	// The sound banks and music streams, cached by name, and the sound groups
+	// whose volumes they mix in. The audio counterpart to RenderResources, and
+	// separate from
 	// it because the module table (ARCHITECTURE.md) has render and audio
 	// depending on core and math alone - neither knows the other exists, so
 	// nothing that only draws has to compile the audio stack to do it.
@@ -71,7 +72,7 @@ namespace labrador
 		// Replacing or emptying a name therefore neither stops nor frees the
 		// previous bank's voices, and a looping effect it was playing keeps
 		// sounding with no handle left to stop it until the device is
-		// destroyed or, on XAudio2, reset after a device loss. Stop a bank's
+		// destroyed or, on SDL3, reset after output recovery. Stop a bank's
 		// effects before replacing it.
 		void add_sound_bank(const std::string& sound_bank_name,
 			std::unique_ptr<SoundBank> sound_bank);
@@ -131,23 +132,24 @@ namespace labrador
 		// unresolved handle.
 		//
 		// A one-shot already playing keeps the level it was launched with, and
-		// one launched after this call takes the new level. A retained effect
-		// in the group, across every bank this holds, takes it now if it is
-		// playing or paused - a paused one plays at it when resumed - and a
-		// stopped one takes it at its next play_effect. Each of those pushes is
-		// one call to the device, made here and never per frame.
+		// one launched after this call takes the new level. Retained effects
+		// and music streams in the group, across every bank and track this
+		// holds, take it now if playing or paused - a paused one plays at it
+		// when resumed - and a stopped one takes it at its next play call.
+		// Each of those pushes is one call to the device, made here and never
+		// per frame.
 		void set_group_volume(SoundGroupHandle group, float volume);
 
 		// Throws std::out_of_range through an unresolved handle.
 		float group_volume(SoundGroupHandle group) const;
 
 	private:
-		// One volume per group, by handle index. Lent to every bank added here
-		// (SoundBank reads it, never writes it), and on the heap so that the
-		// address the banks hold does not move when this object does. Declared
-		// before sound_banks_, and the order is load-bearing: members are
-		// destroyed in reverse, so every bank is destroyed before the volumes
-		// it was lent.
+		// One volume per group, by handle index. Lent to every bank and music
+		// stream added here (they read it, never write it), and on the heap
+		// so that the address they hold does not move when this object does.
+		// Declared before sound_banks_ and music_streams_, and the order is
+		// load-bearing: members are destroyed in reverse, so every bank and
+		// music stream is destroyed before the volumes it was lent.
 		std::unique_ptr<std::vector<float>> group_volumes_ =
 			std::make_unique<std::vector<float>>();
 

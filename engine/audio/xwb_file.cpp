@@ -326,7 +326,7 @@ namespace labrador
 			{
 				throw std::runtime_error(label + " is MS-ADPCM in " +
 					std::to_string(channels) + " channels; this engine "
-					"decodes mono and stereo, which is what XAudio2 plays.");
+					"decodes mono and stereo only.");
 			}
 
 			const uint64_t full_align_64 =
@@ -346,8 +346,7 @@ namespace labrador
 				throw std::runtime_error(label + " holds " +
 					std::to_string(data_length) + " bytes of MS-ADPCM, which "
 					"is not a whole number of " + std::to_string(full_align) +
-					"-byte blocks. XAudio2 cannot play a part block either; "
-					"re-encode it.");
+					"-byte blocks. Re-encode it.");
 			}
 
 			wave.encoding = WaveEncoding::adpcm;

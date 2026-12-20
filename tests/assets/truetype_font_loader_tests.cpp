@@ -53,6 +53,9 @@ TEST_CASE("read_truetype_font_definition parses defaults, custom options, and re
 {
 	TempDirectory temp("labrador_ttf_def_tests");
 
+	CHECK_THROWS_AS(read_truetype_font_definition(temp.dir_string(), "missing"),
+		std::runtime_error);
+
 	temp.write_file("ui_20.json", R"({
 		"pixel_height": 20
 	})");

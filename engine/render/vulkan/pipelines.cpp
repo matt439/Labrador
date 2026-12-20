@@ -3,12 +3,11 @@
 #include "engine/render/sprite_geometry.h"
 #include "engine/render/sprite_vertex.h"
 
-// The shaders, as bytes this build compiled (cmake/compile_shaders.cmake) from
-// engine/render/sprite.hlsl - the same source the two Direct3D backends
-// compile, through a different compiler into a different intermediate. That
-// file says why it is one file and not three, and compile_shaders.cmake says
-// what reaching SPIR-V from HLSL cost and which of the two dxc.exe on a Windows
-// developer's machine can do it.
+	// The shaders, as bytes this build compiled (cmake/compile_shaders.cmake)
+	// from engine/render/sprite.hlsl - the same source D3D11 compiles, through
+	// a different compiler into a different intermediate. That file says why it
+	// is one file and not duplicated, and compile_shaders.cmake says what
+	// reaching SPIR-V from HLSL cost and which dxc.exe on Windows can do it.
 #include "engine/render/vulkan/post_crt_pixel_shader.h"
 #include "engine/render/vulkan/post_identity_pixel_shader.h"
 #include "engine/render/vulkan/post_vertex_shader.h"
@@ -189,14 +188,12 @@ namespace labrador
 		// cmake/compile_shaders.cmake, which is where that argument lives; what
 		// is here is the other end of it.
 		//
-		// AND THE TRANSFORM IS A UNIFORM BUFFER WHERE D3D12 HAS ROOT CONSTANTS.
-		// Push constants are this API's root constants and are what four floats
-		// want - but reaching them from HLSL needs a [[vk::push_constant]]
-		// annotation on the cbuffer, which is an edit to a file two other
-		// backends compile. sprite.hlsl says a backend owns "the profile and
-		// how it binds b0" and that neither difference reaches the shader; a
-		// push constant would be the first one that did. So the binding pays a
-		// uniform buffer and the shared source stays shared.
+		// AND THE TRANSFORM IS A UNIFORM BUFFER, keeping sprite.hlsl shared.
+		// Push constants would want a [[vk::push_constant]] annotation on the
+		// cbuffer, which is a Vulkan-specific edit to a file D3D11 compiles
+		// too. sprite.hlsl says a backend owns "the profile and how it binds
+		// b0" and that neither difference reaches the shader; paying a uniform
+		// buffer keeps the shared source untouched.
 		VkDescriptorSetLayoutBinding bindings[3] = {};
 		bindings[0].binding = 0;
 		bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;

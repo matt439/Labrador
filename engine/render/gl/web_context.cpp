@@ -1,5 +1,6 @@
 // The browser's context: WebGL2 on the page's canvas. wgl_context.cpp is the
-// other context, and engine/CMakeLists.txt compiles exactly one of the two.
+// other desktop contexts (wgl_context.cpp and sdl_context.cpp), and
+// engine/CMakeLists.txt compiles exactly one of the three.
 //
 // WebGL2 is GLES 3.0, and everything the rest of this folder calls is in it:
 // Emscripten links each entry point directly, so there is no loader here, and

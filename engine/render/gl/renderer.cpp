@@ -507,7 +507,7 @@ namespace labrador
 		// PREMULTIPLIED ALPHA: the source factor is ONE and not SRC_ALPHA.
 		// RenderPixelTests calls this the term most likely to be got wrong, and
 		// it is the same two words in every rasteriser's descriptor: one and
-		// INV_SRC_ALPHA on both Direct3D backends, one and
+		// INV_SRC_ALPHA on Direct3D 11, one and
 		// ONE_MINUS_SRC_ALPHA on Vulkan, and the call below here.
 		glEnable(GL_BLEND);
 		glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA_, GL_ONE,
@@ -621,7 +621,7 @@ namespace labrador
 		{
 			return;
 		}
-		// Then the shell, both calls, in the order d3d11, d3d12 and vulkan
+		// Then the shell, both calls, in the order d3d11 and vulkan
 		// make them - release what the device held, then load it again - so
 		// a client written against any of them hears the same two here.
 		if (this->notify != nullptr)
@@ -809,7 +809,7 @@ namespace labrador
 		// says the answer is false (renderer.h). Reached by a shell that gets a
 		// WM_SIZE between creating its window and creating its device, which is
 		// an ordering Win32 allows and nothing here forbids -
-		// tests/render/renderer_seam_tests.cpp holds all five backends to it.
+		// tests/render/renderer_seam_tests.cpp holds all backends to it.
 		if (this->impl_->context == nullptr)
 		{
 			return false;
@@ -833,7 +833,8 @@ namespace labrador
 		// shell suppresses every WM_SIZE for the duration of a drag and then
 		// forwards GetClientRect on WM_EXITSIZEMOVE, so a backend that answered
 		// this against the live client rect would answer "nothing changed" to
-		// the one message that ends a resize, where the other three answer true
+		// the one message that ends a resize, where the other backends answer
+		// true
 		// (the null backend has no client rect to disagree with). Two backends
 		// disagreeing about the shell's signal is the same class of bug as two
 		// disagreeing about a pixel.
@@ -845,8 +846,8 @@ namespace labrador
 		//
 		// renderer.h makes it a term of the seam that a resize arriving
 		// mid-frame drops what every view has recorded and reopens them on the
-		// buffer that now exists. On the two Direct3D backends that is a
-		// correctness fix: their recordings name a render target the resize
+		// buffer that now exists. On Direct3D 11 that is a
+		// correctness fix: its recordings name a render target the resize
 		// destroys, and executing one afterwards is a crash or a refusal. Here
 		// nothing is destroyed - a default framebuffer follows its window or
 		// its canvas - so this backend could keep every vertex it has recorded
@@ -854,17 +855,17 @@ namespace labrador
 		//
 		// It does not, because the difference would be observable. A caller
 		// that draws, is resized under it, and submits would see its drawing
-		// survive on this backend and vanish on the other four, from one call,
-		// with nothing in the seam to say which to expect - and all four say so
-		// in their own files, d3d12 and vulkan in the same capitals. The
+		// survive on this backend and vanish on the other backends, from one
+		// call, with nothing in the seam to say which to expect - and all say
+		// so in their own files, vulkan in the same capitals. The
 		// paragraph above says
 		// what that class of disagreement is worth: two backends disagreeing
 		// about the shell's signal is the same class of bug as two disagreeing
 		// about a pixel. So the cheaper answer is thrown away deliberately, and
 		// what a client can rely on is the same sentence everywhere.
 		//
-		// The clear is here for the same reason: the other four hand back a
-		// cleared buffer, and the region a widened window just exposed would
+		// The clear is here for the same reason: the other backends hand back
+		// a cleared buffer, and the region a widened window just exposed would
 		// otherwise hold whatever was in it.
 		this->impl_->clear_and_reset_views();
 
@@ -1124,8 +1125,8 @@ namespace labrador
 		// FLIPPED, BECAUSE GL READS FROM THE BOTTOM. The seam promises the top
 		// row first, and glReadPixels starts at the window's origin - which in
 		// GL is the bottom left. No swizzle, though: the seam promises RGBA and
-		// that is what was asked for, where the other three rasterisers' buffers
-		// are all B8G8R8A8 and all three swap on the way out. This backend is the
+		// that is what was asked for, where the other rasterisers' buffers
+		// are B8G8R8A8 and swap on the way out. This backend is the
 		// only one that turns its rows over and the only one that does not swap.
 		for (std::size_t y = 0; y < height; y++)
 		{
@@ -1141,8 +1142,8 @@ namespace labrador
 	// an extension, it is a debugging convenience rather than anything a frame
 	// depends on, and a marker that does nothing is honest where a marker that
 	// silently needs an extension is not. The seam's three calls exist because
-	// ONE backend has PIX to talk to (T1) - d3d11, and it is the only one of the
-	// five that forwards them. d3d12, vulkan and null discard them exactly as
+	// ONE backend has PIX to talk to (T1) - d3d11, and it is the only one
+	// that forwards them. vulkan and null discard them exactly as
 	// this does, so the no-op is the ordinary case and not this backend's
 	// exception. renderer.h says what a marker is entitled to assume.
 	void Renderer::begin_marker(const wchar_t* name)

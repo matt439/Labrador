@@ -11,8 +11,8 @@ namespace labrador
 	{
 		// A position-and-scale draw is a destination-rectangle draw whose size
 		// came from the source. The seam takes one destination rectangle, so the
-		// arithmetic surfaces here rather than being done five times over inside
-		// five backends - DrawList::draw_sprite is implemented once per folder
+		// arithmetic surfaces here rather than being done separately inside
+		// each backend - DrawList::draw_sprite is implemented once per folder
 		// and this is the call it feeds.
 		//
 		// AND IT IS THE RECTANGLE FORM, SO A SPRITE PLACED THIS WAY SNAPS TO

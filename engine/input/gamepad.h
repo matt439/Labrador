@@ -70,9 +70,10 @@ namespace labrador
 
 	// One request for a pad's two rumble motors, held for a bounded time.
 	//
-	// low_frequency is the heavy motor, XInput's left and the browser's
-	// strongMagnitude; high_frequency is the light motor, XInput's right and
-	// weakMagnitude. Each strength is in [0, 1]. `seconds` is in
+	// low_frequency is the heavy motor, SDL3's low_frequency_rumble and the
+	// browser's strongMagnitude; high_frequency is the light motor, SDL3's
+	// high_frequency_rumble and weakMagnitude. Each strength is in [0, 1].
+	// `seconds` is in
 	// (0, max_vibration_seconds]; the engine stops an expired request during
 	// polling. A new request on a slot replaces the previous one; renew before
 	// expiry for a longer effect. Envelopes, mixing and player preferences are

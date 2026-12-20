@@ -264,15 +264,6 @@ namespace labrador
 			});
 	}
 
-	// One view's recording for a backend that draws the frame from memory at
-	// submit: the corners of every sprite, and the runs that say what to draw
-	// them with. A draw touches no driver, which is what lets several workers
-	// record at once into an API that is single-threaded, or whose command
-	// pools are. The GL and Vulkan backends' DrawList::View is one of these;
-	// the Direct3D backends record into a deferred context and a command
-	// list instead. `TextureKey` is what a run compares to decide whether the
-	// next sprite joins it: a GL texture name, or a pointer to a Vulkan
-	// texture.
 	// DrawList::draw_triangles once the backend has resolved the white texture.
 	template <typename View, typename Texture>
 	void record_triangles(View& view,
@@ -388,6 +379,14 @@ namespace labrador
 			width, height);
 	}
 
+	// One view's recording for a backend that draws the frame from memory at
+	// submit: the corners of every sprite, and the runs that say what to draw
+	// them with. A draw touches no driver, which is what lets several workers
+	// record at once into an API that is single-threaded, or whose command
+	// pools are. The GL and Vulkan backends' DrawList::View is one of these;
+	// the D3D11 backend records into a deferred context instead.
+	// `TextureKey` is what a run compares to decide whether the next sprite
+	// joins it: a GL texture name, or a pointer to a Vulkan texture.
 	template <typename TextureKey>
 	struct RunRecorder
 	{

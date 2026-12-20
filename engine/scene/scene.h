@@ -331,12 +331,16 @@ namespace labrador
 		void end_tick();
 
 		// Appends this scene after earlier draws in the frame. Its first view
-		// reuses the final declared renderer view, preserving its earlier draws;
-		// additional views occupy new slots. A fullscreen overlay therefore
-		// needs no extra capacity. Multiple multiview scenes need capacity for
-		// 1 + sum(scene.view_count() - 1). Submission follows scene order,
-		// then each scene's view order; overlay callback indices stay local.
-		// An empty scene leaves the existing frame alone.
+		// reuses the final declared renderer view when that view targets the
+		// default buffer, preserving its earlier draws; if that view targets
+		// a game-owned offscreen render target, Scene::draw allocates a new
+		// slot instead (adding one slot to required capacity). Additional
+		// views occupy new slots. A fullscreen overlay therefore needs no
+		// extra capacity after a default-target view. Multiple multiview
+		// scenes need capacity for 1 + sum(scene.view_count() - 1) (plus one
+		// for each scene that follows an offscreen-target view). Submission
+		// follows scene order, then each scene's view order; overlay callback
+		// indices stay local. An empty scene leaves the existing frame alone.
 		//
 		// Fills each one: the world through that view's camera, culled to what
 		// that view can see, then the game's overlay over it.

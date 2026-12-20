@@ -35,8 +35,8 @@ namespace labrador
 	// Moves `slots` on by one sample. `present` is the index of every
 	// connected standard pad, ascending.
 	//
-	// A PAD KEEPS ITS SLOT WHILE IT STAYS CONNECTED, which is the rule
-	// XInput's user index keeps. A pad that has gone frees its slot, and a pad
+	// A PAD KEEPS ITS SLOT WHILE IT STAYS CONNECTED, matching the shared slot
+	// rule in gamepad_reader.h. A pad that has gone frees its slot, and a pad
 	// seen for the first time takes the lowest free one, so a browser that
 	// numbers a reconnected pad 5 still puts it in a slot a game reads. A
 	// fifth pad waits, unseen, until one of the four leaves.

@@ -13,12 +13,10 @@ namespace labrador
 	// A wave bank and the effect instances built over it, both reached by
 	// handle.
 	//
-	// Names resolve once and are never seen again (PHILOSOPHY T7, T8). That is
-	// worth more here than it looks: an audio API searches a bank's name table
-	// on every play-by-name, and DirectXTK's WaveBank writes a debug trace and
-	// plays nothing on a miss - so a misspelt wave played by name is silence
-	// with no error at all. Resolved up front, the same typo throws at load,
-	// naming the wave (T6).
+	// Names resolve once and are never seen again (PHILOSOPHY T7, T8).
+	// Looking up names on every play would search a bank's name table on the
+	// hot path and risk silent misses; resolving up front ensures a typo
+	// throws at load, naming the wave (T6).
 	//
 	// WHAT IS ON THIS SIDE OF THE SEAM. Everything in this class is engine
 	// arithmetic and engine policy: which name means which wave, which handles
@@ -26,10 +24,9 @@ namespace labrador
 	// pan into [-1,1] and refuses a NaN, which has no place in either range. It
 	// calls audio_device.h for what an audio API actually does.
 	//
-	// Nothing here may name one. A bank holding a DirectX::WaveBank and a
-	// Registry<DirectX::SoundEffectInstance>, with its effect handle and its
-	// effect_state spelt in a library's namespace, makes a game name XAudio2 to
-	// ask what its music is doing.
+	// Nothing here may name an audio backend type. Exposing a backend library's
+	// bank, voice handle or state type above this seam would couple game code
+	// to that backend's API.
 	//
 	// AND THE ORDER INSIDE EACH METHOD IS THE OTHER HALF OF IT. The clamp and
 	// the unresolved-handle check happen ABOVE the test for whether this bank

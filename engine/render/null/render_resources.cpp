@@ -39,10 +39,10 @@ namespace labrador
 	// --- RenderResources -----------------------------------------------------
 	//
 	// The same short list as every backend; render_resources.h states the
-	// rule. The texture table's resource type is the struct declared in
+	// rule. The texture table's resource type is NullTexture declared in
 	// backend.h, and that is real - a null texture is still a texture, and
 	// which table a TextureHandle indexes is this folder's business exactly as
-	// it is in the four that have a device.
+	// it is in the backends that have a device.
 
 	RenderResources::RenderResources() : impl_(std::make_unique<Impl>())
 	{

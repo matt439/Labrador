@@ -33,8 +33,8 @@ namespace labrador
 	// WHAT IT REFUSES, EACH BY NAME (T6), and what to do about it: xWMA and XMA
 	// entries, which are codecs this engine does not decode; compact entries,
 	// which `xwbtool -nc` does not write; a big-endian (Xbox 360) bank; and an
-	// ADPCM entry that does not end on a whole block, which no XAudio2 voice
-	// can play either. Seek tables exist only for xWMA and are not read.
+	// ADPCM entry that does not end on a whole block, which this engine's
+	// decoder does not play. Seek tables exist only for xWMA and are not read.
 	//
 	// Throws std::out_of_range naming the path if there is no file there, and
 	// std::runtime_error naming the path AND what is wrong with it otherwise,

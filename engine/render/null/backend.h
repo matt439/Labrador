@@ -29,7 +29,8 @@
 
 namespace labrador
 {
-	// A texture that is a size and nothing else.
+	// A texture that stores dimensions and whether it is a game-owned render
+	// target.
 	//
 	// The size is not decoration: engine/render/sprite_geometry.h needs it
 	// every draw, to turn a source rectangle in texels into texture
@@ -114,12 +115,12 @@ namespace labrador
 		// Whether create_device has run.
 		//
 		// THE ONE THING THIS BACKEND HAS TO REMEMBER ABOUT A DEVICE IT DOES NOT
-		// HAVE. Every ordering rule the seam states is enforced by the other four
-		// backends as a side effect of a pointer being null, and a backend that
-		// cannot fail is a backend that lets a client through a rule the
-		// configuration it ships on will stop it at - which is the opposite of
-		// what this one is for. It is what CI runs completely, so it has to be
-		// the strictest of the five and not the most permissive.
+		// HAVE. Every ordering rule the seam states is enforced by the
+		// rasterising backends as a side effect of a pointer being null, and a
+		// backend that cannot fail is a backend that lets a client through a
+		// rule the configuration it ships on will stop it at - which is the
+		// opposite of what this one is for. It is what CI runs completely, so
+		// it has to be the strictest backend and not the most permissive.
 		bool device_created = false;
 		RenderDeviceInfo device_info;
 
@@ -131,7 +132,7 @@ namespace labrador
 		// second submit a no-op. This backend's submit re-gathers rather than
 		// appends, so it would hold without the flag; the flag is kept because
 		// the one configuration that can assert the rule should be running the
-		// same mechanism as the four that cannot.
+		// same mechanism as the rasterising backends.
 		bool frame_submitted = false;
 
 		int width = 0;
@@ -154,8 +155,10 @@ namespace labrador
 		int overlay_start = -1;
 		std::vector<RecordedPass> passes;
 
-		// Between begin_frame and end_frame, as Direct3D 11 tracks it, so that
-		// set_post_effects and begin_overlay refuse what they refuse there.
+		// Between begin_frame and end_frame, matching the rasterising
+		// backends, so frame-boundary refusals (set_post_effects,
+		// add_material, set_post_material, begin_overlay, add_render_target,
+		// set_view_target) behave consistently.
 		bool frame_begun = false;
 
 		const RenderResources* resources = nullptr;

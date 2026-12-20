@@ -85,11 +85,11 @@ namespace labrador
 		// Triangle, Quad and RectangleRotated all take their bounding_box()
 		// from this. Empty in, zero out - a box around nothing.
 		//
-		// A non-finite coordinate is NOT rejected. std::min(a, NaN) returns a,
-		// so a poisoned vertex is silently dropped rather than poisoning the
-		// box, and checking per coordinate would put an isnan on a path every
-		// broad-phase candidate walks. The predicates downstream are the ones
-		// written to survive a NaN (see test_AABB_AABB); this stays cheap.
+		// Non-finite coordinates are NOT rejected: checking per coordinate
+		// would put an isnan on a path every broad-phase candidate walks. A
+		// NaN in points[0] propagates into the returned box; a NaN in later
+		// vertices is ignored by std::min/std::max. Downstream predicates are
+		// written to survive a NaN (see test_AABB_AABB).
 		static RectangleF bounding_box_of(std::span<const Point2F> points);
 
 		static const RectangleF zero;

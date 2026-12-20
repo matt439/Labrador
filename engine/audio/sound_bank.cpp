@@ -125,8 +125,8 @@ namespace labrador
 		float pan)
 	{
 		// THE CLAMP IS FIRST AND THAT IS THE POINT. Folding a level back into
-		// range is arithmetic this module owns - it is not XAudio2's and it is
-		// not any backend's, and it is the same kind of engine-side decision as
+		// range is arithmetic this module owns - it is not any backend's, and
+		// it is the same kind of engine-side decision as
 		// the glyph walk in render/font.h. It runs for silent banks as well as
 		// content-backed banks, before the check for content can return.
 		clamp_levels("SoundBank::play_wave", volume, pitch, pan);
@@ -341,8 +341,8 @@ namespace labrador
 		const char* call, const char* level)
 	{
 		// clamp() answers NaN with NaN, because both of its comparisons are
-		// false, and no backend can take one: Web Audio's AudioParam throws a
-		// TypeError on it and XAudio2 would be handed it as a level.
+		// false, and no backend should receive one: Web Audio's AudioParam
+		// throws a TypeError on it and SDL3's mixer expects finite gains.
 		return detail::clamp_audio_level(value, minimum, maximum, call, level);
 	}
 

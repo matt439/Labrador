@@ -16,8 +16,9 @@ namespace labrador
 	// Turns a manifest into loaded resources, and does it again when the GPU
 	// throws the first set away.
 	//
-	// Its built-in kinds load textures, fonts, sprite sheets, XWB sound banks
-	// and single-WAV banks. The manifest chooses which ones a game has (T7).
+	// Its built-in kinds load textures, fonts, TrueType fonts, sprite sheets,
+	// XWB sound banks, single-WAV banks and Ogg Vorbis music streams. The
+	// manifest chooses which ones a game has (T7).
 	// A game registers another kind rather than teaching the engine that
 	// game's vocabulary (T1).
 	class ResourceLoader
@@ -64,7 +65,7 @@ namespace labrador
 		// own them.
 		//
 		// The renderer rather than a device, and this file names no graphics type
-		// as a result: the two kinds that need one go through
+		// as a result: the GPU-backed kinds go through
 		// engine/render/resource_factory.h, which reads the device off the
 		// renderer at the moment it builds. A device restore hands back a
 		// different device, and a loader that held one would have to be
@@ -100,12 +101,15 @@ namespace labrador
 		// if an entry names a kind nobody registered - which is a content bug, and
 		// this is the line that should report it (T6). Whatever loaded before the
 		// bad entry stays loaded; the manifest is not kept.
-		// An unavailable optional sound bank or WAV reports through diagnostic.h
-		// and substitutes SoundBank::silent(); required audio errors still throw.
+		// An unavailable optional sound bank, WAV or music stream reports
+		// through diagnostic.h and substitutes SoundBank::silent() (or
+		// MusicStream::silent() for music); required audio errors still throw.
 		// A "wave" asset reads directory/name.wav into a one-wave bank; the
-		// bank, wave and persistent effect all use the manifest's name. Its
-		// missing, malformed, unsupported or unplayable optional container may
-		// use that substitute; allocation failures and logic errors propagate.
+		// bank, wave and persistent effect all use the manifest's name. A
+		// "music" asset opens directory/name.ogg as a streamed music track.
+		// Their missing, malformed, unsupported or unplayable optional
+		// containers may use the silent substitute; allocation failures and
+		// logic errors propagate.
 		void load_manifest(AssetManifest manifest);
 
 		// Rebuilds what lives on the GPU after a device loss, by walking the same

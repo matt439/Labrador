@@ -1,7 +1,7 @@
 #pragma once
 
-// The only shader this backend has, and a transliteration of the only shader
-// this engine has.
+// The sprite shader for this backend, transliterated from
+// engine/render/sprite.hlsl (alongside the post shaders in post_stage.cpp).
 //
 // SIDE BY SIDE WITH engine/render/sprite.hlsl, deliberately - and that path is
 // the point of this line. The HLSL is not under engine/render/d3d11/, because
@@ -15,15 +15,15 @@
 // compare the two SOURCES by eye, the golden set catching behavioural
 // divergence and not structural.
 //
-// COMPILED AT RUN TIME, WHERE THE HLSL IS COMPILED AT BUILD TIME - twice, at a
-// profile per Direct3D backend - and that is not a preference. GL 3.3 has no
+// COMPILED AT RUN TIME, WHERE THE HLSL IS COMPILED AT BUILD TIME - for D3D11
+// and Vulkan - and that is not a preference. GL 3.3 has no
 // offline shader format: glShaderBinary needs a format the driver defines and
 // will not accept from another driver, and SPIR-V arrives in 4.6 - which is a
 // decade of hardware above the tier this port exists for. WebGL2 has none at
 // all. So the source ships, and a syntax error is a throw at device creation
 // naming the compiler's own message rather than a build failure.
 //
-// NO #version LINE, BECAUSE IT IS THE ONE LINE THE TWO CONTEXTS DISAGREE
+// NO #version LINE, BECAUSE THE DESKTOP AND BROWSER CONTEXTS DISAGREE
 // ABOUT. Each context supplies the start of the source -
 // "#version 330 core" on Windows, "#version 300 es" and two precision
 // qualifiers in a browser (web_context.cpp says why highp) - and what is
@@ -43,9 +43,9 @@ namespace labrador
 // the seam's y runs down the screen and clip space's runs up. GL's window
 // origin is at the bottom left where Direct3D's is at the top, and the two
 // cancel - clip y of +1 is the top of the viewport in both - so this is the
-// same constant the Direct3D backends put at b0 - as a constant buffer on one
-// and as four root constants on the other - which is why RenderPixelTests can
-// hold all three to the same answers.
+// same constant D3D11 puts at b0 as a constant buffer and Vulkan puts in a
+// uniform buffer - which is why RenderPixelTests can hold all rasterisers to
+// the same answers.
 uniform vec4 pixels_to_clip;
 
 in vec2 position;

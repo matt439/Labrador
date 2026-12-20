@@ -49,7 +49,7 @@ namespace labrador
 			sprite.corners[i] = corners[i];
 		}
 
-		// NO BATCHING, AND NOTHING TO BATCH FOR. The other four backends group
+		// NO BATCHING, AND NOTHING TO BATCH FOR. The rasterising backends group
 		// a run of sprites sharing a texture into one draw call because a draw
 		// call costs something - one texture per call and a change is a flush.
 		// Nothing here costs anything, and a test asking "what was drawn" wants
@@ -256,7 +256,8 @@ namespace labrador
 		int view_capacity)
 	{
 		// The window is ignored rather than rejected when it is null. A test
-		// hands nullptr and a shell hands a real HWND, and neither is wrong:
+		// hands nullptr and a shell hands a native window handle, and neither
+		// is wrong:
 		// this backend has nothing to present to either way, and refusing the
 		// second would mean a client could not run against it at all.
 		std::ignore = native_window;
@@ -314,7 +315,7 @@ namespace labrador
 		// says the answer is false (renderer.h). Reached by a shell that gets a
 		// WM_SIZE between creating its window and creating its device, which is
 		// an ordering Win32 allows and nothing here forbids -
-		// tests/render/renderer_seam_tests.cpp holds all five backends to it.
+		// tests/render/renderer_seam_tests.cpp holds all backends to it.
 		if (!this->impl_->device_created)
 		{
 			return false;
@@ -332,8 +333,8 @@ namespace labrador
 		//
 		// renderer.h makes it a term of the seam that a resize arriving
 		// mid-frame drops what every view has recorded and reopens them at the
-		// new size. On the two Direct3D backends that is a correctness fix:
-		// their recordings name a render target the resize destroys. Here
+		// new size. On Direct3D 11 that is a correctness fix:
+		// its recordings name a render target the resize destroys. Here
 		// there is no target and no buffer - a recording is a vector of
 		// structs - so this backend could keep every sprite it has been given
 		// and hand them all back.
@@ -341,7 +342,8 @@ namespace labrador
 		// It does not, for the reason gl/renderer.cpp already argues at
 		// length: the difference would be observable. A caller that draws, is
 		// resized under it and submits would see its drawing survive here and
-		// vanish on the other four, from one call, with nothing in the seam
+		// vanish on the rasterising backends, from one call, with nothing in
+		// the seam
 		// to say which to expect - and this is the configuration a client is
 		// most likely to be tested in, because it is the one that needs no
 		// driver. The most permissive backend teaching a rule that does not
@@ -350,7 +352,7 @@ namespace labrador
 		// view->reset() is also what clears `touched`, so a shell doing
 		// exactly what the return value tells it to - re-running its layout
 		// mid-frame, from two views to one - may lower the view count here as
-		// it may under the other four.
+		// it may under the rasterising backends.
 		//
 		// WHAT IS NOT TOUCHED: view_count, because renderer.h says the layout
 		// is the shell's to decide and this call is what tells it to decide
@@ -392,7 +394,7 @@ namespace labrador
 	{
 		// Nothing to present. The recording stays until the next begin_frame,
 		// so a caller that reads it after this rather than before gets the same
-		// answer - which the other four backends cannot offer, because
+		// answer - which the rasterising backends cannot offer, because
 		// presenting discards what they drew.
 		this->impl_->frame_begun = false;
 	}
@@ -583,9 +585,9 @@ namespace labrador
 		std::ignore = pixels;
 
 		// THE ONE THING THIS BACKEND CANNOT DO, and it says so rather than
-		// answering with a black rectangle. Rasterising would mean a FIFTH
+		// answering with a black rectangle. Rasterising would mean an extra
 		// implementation of the pixel contract plus a BC decoder plus a fill
-		// rule that agreed with four hardware ones exactly - and those four
+		// rule that agreed with every rasterising backend exactly - and those
 		// already agree with each other byte for byte across the golden set
 		// of images, which is the standard a software one would have to meet. A
 		// large thing to build and a larger one to be quietly wrong about.

@@ -185,8 +185,8 @@ namespace labrador
 
 	// Writes UTF-8 JSON text to `path`, creating missing parent directories.
 	//
-	// Throws std::invalid_argument for a null or empty path, or a path
-	// containing an embedded NUL. Throws std::runtime_error naming the path
-	// if parent directories cannot be created or the file cannot be written.
+	// Throws std::invalid_argument for a null or empty path. Throws
+	// std::runtime_error naming the path if parent directories cannot be
+	// created or the file cannot be written.
 	void write_json_file(const char* path, std::string_view json);
 }

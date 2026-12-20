@@ -15,15 +15,15 @@ namespace labrador
 	// Builds the resources that only exist on a device, and puts them in the
 	// table.
 	//
-	// THE LOADERS ARE THE ENGINE'S AND add_texture_asset IS THE BACKEND'S, and
-	// the line between them is the point of the file: load_texture_asset,
-	// load_font_asset and add_white_texture are the engine's. Loading a
-	// texture is: work out the path, read the file, put the result in the
-	// table. Only the third step names a graphics type. So the first two are
-	// written once, in resource_factory.cpp, and a backend supplies
-	// add_texture_asset and nothing else - which is the whole of what a port
-	// owes for content, and costs what the API charges.
-	// engine/render/SEAM.md#4 orders the backends by it.
+	// THE LOADERS ARE THE ENGINE'S AND THE BACKEND SUPPLIES RESOURCE CREATION,
+	// and the line between them is the point of the file: load_texture_asset,
+	// load_font_asset, add_font_asset, load_truetype_font_asset,
+	// add_white_texture and restore_render_targets live once in
+	// resource_factory.cpp. Loading a texture is: work out the path, read the
+	// file, put the result in the table. Only the third step names a graphics
+	// type, so each backend supplies add_texture_asset and add_render_target
+	// alone - the whole of what a port owes for content, at the cost the API
+	// charges. engine/render/SEAM.md#4 orders the backends by it.
 	//
 	// Nothing declared here names a graphics type, so a caller compiles against
 	// it with no backend header in scope. Asking for a backend that was not built
@@ -83,10 +83,9 @@ namespace labrador
 		const TrueTypeFontOptions& options);
 
 	// The name the engine's own white texture is in the table under: one
-	// opaque white texel, which is what a solid rectangle is drawn from -
-	// draw_sprite over source RectangleI(0, 0, 1, 1), tinted. The seam has no
-	// rectangle call because a rectangle is a sprite; this is the sprite, so
-	// a game draws a bar with no content file of its own.
+	// opaque white texel, which DrawList::draw_rect, draw_triangles and
+	// draw_polygon sample so a game can draw solid geometry with no content
+	// file of its own.
 	//
 	// The colon is the font atlas's argument again: no manifest can name it,
 	// so it never collides with a game's texture.
@@ -101,7 +100,7 @@ namespace labrador
 	// itself, after create_device.
 	void add_white_texture(const Renderer& renderer, RenderResources& resources);
 
-	// THE ONE LINE OF ALL THIS THAT A BACKEND WRITES. Makes a texture on the
+	// BACKEND-SUPPLIED TEXTURE CREATION. Makes a texture on the
 	// renderer's device from bytes the engine has already decoded
 	// (engine/render/texture_data.h), and puts it in the table under `name`.
 	//

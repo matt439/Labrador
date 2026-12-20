@@ -121,7 +121,7 @@ namespace labrador
 				// Drawing one is not refused on cost alone. A turned frame
 				// swaps its source width and height against the destination and
 				// stops sampling its four corners in corner order, which is
-				// engine/render/sprite_geometry.h - the pixel contract all four
+				// engine/render/sprite_geometry.h - the pixel contract all
 				// rasterising backends are held to, and the golden set with it.
 				// That is a real feature that deserves its own argument, and
 				// SpriteFrame has no member to carry it

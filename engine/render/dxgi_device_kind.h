@@ -5,18 +5,17 @@
 #include <cstdint>
 #include <string_view>
 
-// The Direct3D backends' answer to RenderDeviceInfo::kind, made once for
-// both and from plain values, so that every configuration can test it.
+// The Direct3D 11 backend's answer to RenderDeviceInfo::kind, computed from
+// plain values so that every configuration can test it.
 //
-// It lives beside throw_if_failed.h for the reason that file gives: its only
-// engine callers are the two Direct3D backends, and one shared file cannot
-// disagree with itself. It includes no Windows header, so it also compiles in
-// the browser and null configurations, where RenderTests runs it.
+// It lives beside throw_if_failed.h for the same reason: its only engine
+// caller is d3d11/, and it includes no Windows header so it compiles and is
+// tested by RenderTests in the browser and null configurations too.
 
 namespace labrador
 {
-	// DXGI_ADAPTER_FLAG_SOFTWARE's value. Each Direct3D backend checks it
-	// against the SDK's own constant at compile time.
+	// DXGI_ADAPTER_FLAG_SOFTWARE's value. Direct3D 11 checks it against the
+	// SDK's own constant at compile time.
 	inline constexpr std::uint32_t dxgi_adapter_flag_software = 2;
 
 	// The Microsoft Basic Render Driver's PCI vendor and device numbers, the
