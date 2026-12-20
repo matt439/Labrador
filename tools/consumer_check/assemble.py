@@ -55,6 +55,8 @@ ENGINE_ROOT_FILES = frozenset({
     "website/acceptance/server.mjs",
     "website/scripts/snapshot-source.mjs",
     "tests/web/run_page.mjs",
+    "tests/web/chromium_driver.mjs",
+    "tests/web/chromium_process.mjs",
     "tests/web/devtools.mjs",
     "tests/web/page_harness.mjs",
     "tests/web/page_wait.mjs",

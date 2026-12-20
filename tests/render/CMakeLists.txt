@@ -124,6 +124,8 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
         pixel_test_harness.cpp
         pixel_test_harness.h
         pixel_tests.cpp
+        primitive_pixel_tests.cpp
+        render_target_pixel_tests.cpp
         material_pixel_tests.cpp
         post_pixel_tests.cpp
         sprite_pixel_tests.cpp
