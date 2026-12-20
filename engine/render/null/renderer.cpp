@@ -193,6 +193,26 @@ namespace labrador
 		record_polygon(*this->view_, white, points, colour);
 	}
 
+	namespace
+	{
+		template <typename View, typename TextView>
+		void draw_text_impl(View& view, FontHandle font,
+			const TextView& text, const Vector2F& position, const Colour& tint,
+			float scale, float rotation, const Vector2F& origin)
+		{
+			// The font is the seam's table and its atlas this folder's
+			// (engine/render/render_resources.h).
+			const RenderResources& resources = *view.owner->resources;
+			const Font& the_font = *resources.font(font);
+			const TextureHandle atlas = the_font.atlas();
+			const Vector2F atlas_size =
+				resources.impl()->texture(atlas)->size();
+			const ResolvedTexture<TextureHandle> resolved{ atlas, atlas_size };
+			record_text(view, the_font, resolved, text, position, tint, scale,
+				rotation, origin);
+		}
+	}
+
 	void DrawList::draw_text(FontHandle font,
 		const std::wstring& text,
 		const Vector2F& position,
@@ -203,17 +223,8 @@ namespace labrador
 		float layer_depth)
 	{
 		std::ignore = layer_depth;
-
-		// The font is the seam's table and its atlas this folder's
-		// (engine/render/render_resources.h).
-		const RenderResources& resources = *this->view_->owner->resources;
-		const Font& the_font = *resources.font(font);
-		const TextureHandle atlas = the_font.atlas();
-		const Vector2F atlas_size = resources.impl()->texture(atlas)->size();
-
-		const ResolvedTexture<TextureHandle> resolved{ atlas, atlas_size };
-		record_text(*this->view_, the_font, resolved, text, position, tint,
-			scale, rotation, origin);
+		draw_text_impl(*this->view_, font, text, position, tint, scale,
+			rotation, origin);
 	}
 
 	void DrawList::draw_text(FontHandle font,
@@ -226,15 +237,8 @@ namespace labrador
 		float layer_depth)
 	{
 		std::ignore = layer_depth;
-
-		const RenderResources& resources = *this->view_->owner->resources;
-		const Font& the_font = *resources.font(font);
-		const TextureHandle atlas = the_font.atlas();
-		const Vector2F atlas_size = resources.impl()->texture(atlas)->size();
-
-		const ResolvedTexture<TextureHandle> resolved{ atlas, atlas_size };
-		record_text(*this->view_, the_font, resolved, text, position, tint,
-			scale, rotation, origin);
+		draw_text_impl(*this->view_, font, text, position, tint, scale,
+			rotation, origin);
 	}
 
 	// --- Renderer ------------------------------------------------------------

@@ -6,10 +6,10 @@
 
 #include "engine/math/vector2i.h"
 #include "engine/render/device_unavailable.h"
+#include "engine/render/gl/desktop_gl.h"
 #include "engine/render/gl/gl_functions.h"
 
 #include <cstdint>
-#include <cstring>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -18,11 +18,6 @@
 
 namespace labrador
 {
-#define LABRADOR_GL_DEFINE(result, name, parameters)                          \
-	result (LABRADOR_GL_APIENTRY* name) parameters = nullptr;
-	LABRADOR_GL_FUNCTIONS(LABRADOR_GL_DEFINE)
-#undef LABRADOR_GL_DEFINE
-
 	namespace
 	{
 		// wglGetProcAddress and nothing else.
@@ -117,15 +112,6 @@ namespace labrador
 
 	namespace
 	{
-		[[noreturn]] void throw_context_requirement(const std::string& message, bool startup)
-		{
-			if (startup)
-			{
-				throw RenderDeviceUnavailable(message);
-			}
-			throw std::runtime_error(message);
-		}
-
 		int configure_context_interval(HDC device_context, int interval, bool startup)
 		{
 			using SwapInterval = BOOL(WINAPI*)(int);
@@ -154,24 +140,6 @@ namespace labrador
 			}
 			return current_swap_interval();
 		}
-
-		void load_context_functions(bool startup)
-		{
-#define LABRADOR_GL_LOAD(result, name, parameters)                            \
-			name = reinterpret_cast<result (LABRADOR_GL_APIENTRY*) parameters>(    \
-				load_entry_point(#name));                                          \
-			if (name == nullptr)                                                   \
-			{                                                                      \
-				throw_context_requirement(std::string("This driver has no ") +      \
-					#name + ". The renderer needs an OpenGL 3.3 core context, "    \
-					"and the context it was given does not provide one of the " +  \
-					std::to_string(gl_function_count()) +                          \
-					" entry points in gl_functions.h.", startup);                  \
-			}
-			LABRADOR_GL_FUNCTIONS(LABRADOR_GL_LOAD)
-#undef LABRADOR_GL_LOAD
-		}
-
 	}
 
 	int configure_swap_interval(HDC device_context, int interval)
@@ -181,26 +149,7 @@ namespace labrador
 
 	void load_gl_functions()
 	{
-		load_context_functions(false);
-	}
-
-	bool has_gl_extension(const char* extension)
-	{
-		GLint count = 0;
-		glGetIntegerv(GL_NUM_EXTENSIONS_, &count);
-
-		for (GLint i = 0; i < count; i++)
-		{
-			const GLubyte* name =
-				glGetStringi(GL_EXTENSIONS, static_cast<GLuint>(i));
-			if (name != nullptr &&
-				std::strcmp(reinterpret_cast<const char*>(name),
-					extension) == 0)
-			{
-				return true;
-			}
-		}
-		return false;
+		load_desktop_gl_functions(&load_entry_point, false);
 	}
 
 	// --- Renderer::Impl's context half ---------------------------------------
@@ -265,10 +214,6 @@ namespace labrador
 		// bootstrap every WGL program does: a 1.1 context to ask the question,
 		// a 3.3 core context to answer it, and the first one deleted.
 		using CreateContextAttribs = HGLRC(WINAPI*)(HDC, HGLRC, const int*);
-
-		// The desktop dialect. The body in sprite_shader.h is written to the
-		// intersection of this and GLES 3.00, so this line is all it needs.
-		const char* const desktop_shader_prelude = "#version 330 core\n";
 	}
 
 	Renderer::Impl::Impl() = default;
@@ -310,41 +255,6 @@ namespace labrador
 				*this->device_info.requested_swap_interval);
 		}
 		SwapBuffers(this->context->device_context);
-	}
-
-	// A WGL context is not taken away the way a WebGL2 one is, so neither
-	// question ever has a second answer here. Both are asked from the drawing
-	// path all the same, because that path is the browser's too.
-	bool Renderer::Impl::context_lost() const
-	{
-		return false;
-	}
-
-	bool Renderer::Impl::context_ready() const
-	{
-		return this->context != nullptr;
-	}
-
-	bool Renderer::Impl::take_restored_context()
-	{
-		return false;
-	}
-
-	// There is no host page to tell.
-	void Renderer::Impl::tell_host_lost()
-	{
-	}
-
-	void Renderer::Impl::tell_host_restored()
-	{
-	}
-
-	std::string Renderer::Impl::device_string(GLenum name) const
-	{
-		const GLubyte* value = glGetString(name);
-		return value == nullptr
-			? std::string()
-			: std::string(reinterpret_cast<const char*>(value));
 	}
 
 	void Renderer::Impl::create_context(void* native_window)
@@ -518,7 +428,7 @@ namespace labrador
 		// Loaded against the core context and not the bootstrap one:
 		// wglGetProcAddress answers for whatever is current, and the 1.1
 		// context has none of these.
-		load_context_functions(true);
+		load_desktop_gl_functions(&load_entry_point, true);
 		made->token = std::make_shared<WglContextToken>(made->gl_context);
 
 		// What this context answers. The swap interval is asked for here

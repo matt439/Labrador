@@ -140,13 +140,8 @@ namespace labrador
 
 		void check_stream_index(StreamHandle handle) const
 		{
-			if (!handle.valid() ||
-				static_cast<std::size_t>(handle.index()) >=
-					this->stream_decoders.size())
-			{
-				throw std::out_of_range(
-					"AudioDevice stream handle is out of range.");
-			}
+			static_cast<void>(detail::check_stream_handle(handle,
+				this->stream_decoders.size()));
 		}
 
 		void check_stream(StreamHandle handle) const
@@ -166,20 +161,13 @@ namespace labrador
 			{
 				const int want = stream_chunk_frames -
 					static_cast<int>(entry.carry_frames());
-				int got = entry.decoder.read_interleaved_stereo_float(
-					entry.decoded_scratch.data(), want);
+				bool rewound = false;
+				const int got = entry.decoder.read_looping_stereo_float(
+					entry.decoded_scratch.data(), want, looping, rewound);
 				if (got == 0)
 				{
-					if (looping && entry.decoder.rewind())
-					{
-						got = entry.decoder.read_interleaved_stereo_float(
-							entry.decoded_scratch.data(), want);
-					}
-					if (got == 0)
-					{
-						entry.source_eof = true;
-						break;
-					}
+					entry.source_eof = true;
+					break;
 				}
 				entry.source_carry.insert(entry.source_carry.end(),
 					entry.decoded_scratch.begin(),
@@ -226,20 +214,14 @@ namespace labrador
 				{
 					const int want_out =
 						std::min(writable - produced, stream_chunk_frames);
-					int got = entry.decoder.read_interleaved_stereo_float(
-						entry.decoded_scratch.data(), want_out);
+					bool rewound = false;
+					const int got = entry.decoder.read_looping_stereo_float(
+						entry.decoded_scratch.data(), want_out, looping,
+						rewound);
 					if (got == 0)
 					{
-						if (looping && entry.decoder.rewind())
-						{
-							got = entry.decoder.read_interleaved_stereo_float(
-								entry.decoded_scratch.data(), want_out);
-						}
-						if (got == 0)
-						{
-							entry.eof_reached = true;
-							break;
-						}
+						entry.eof_reached = true;
+						break;
 					}
 					entry.output_scratch.insert(entry.output_scratch.end(),
 						entry.decoded_scratch.begin(),
@@ -454,40 +436,7 @@ namespace labrador
 		const std::vector<std::string>& wave_names)
 	{
 		const std::string path = container_path(directory, name);
-		WaveBankData decoded;
-		try
-		{
-			decoded = read_xwb_file(path);
-		}
-		catch (const std::bad_alloc&)
-		{
-			throw;
-		}
-		catch (const std::out_of_range& missing)
-		{
-			throw std::runtime_error("Failed to open wave bank: " + path +
-				" (" + missing.what() + ")");
-		}
-		catch (const std::runtime_error& error)
-		{
-			throw std::runtime_error("Failed to open wave bank: " + path +
-				" (" + error.what() + ")");
-		}
-
-		for (const std::string& wave_name : wave_names)
-		{
-			const std::vector<WaveData>::const_iterator found =
-				std::find_if(decoded.waves.begin(), decoded.waves.end(),
-					[&wave_name](const WaveData& wave)
-					{
-						return wave.name == wave_name;
-					});
-			if (found == decoded.waves.end())
-			{
-				throw std::out_of_range("Wave bank '" + path +
-					"' has no wave named '" + wave_name + "'.");
-			}
-		}
+		WaveBankData decoded = detail::open_validated_xwb(path, wave_names);
 
 		std::vector<std::string> names;
 		detail::MixerBank bank = build_mixer_bank(decoded, names);

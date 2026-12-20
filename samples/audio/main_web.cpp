@@ -14,54 +14,32 @@
 // touched it, and that is the Web Audio backend's to handle rather than this
 // file's: engine/audio/audio_device.h states what a caller is told meanwhile.
 
-#include "engine/app/application.h"
+#include "engine/app/run_app.h"
 #include "samples/audio/audio_state.h"
+#include "samples/sample_web.h"
 
-#include <emscripten/emscripten.h>
-
-#include <cstdio>
-#include <exception>
 #include <memory>
+#include <string_view>
 #include <utility>
 
 using namespace labrador;
 
-EM_JS_DEPS(audio_sample_main, "$UTF8ToString");
-
-EM_JS(void, audio_sample_tell_page_error, (const char* message), {
-	if (typeof Module.onError === "function") {
-		Module.onError(UTF8ToString(message));
-	}
-});
-
 int main()
 {
-	try
-	{
-		// main.cpp's options, less the window class and title, which a
-		// browser does not read: the page owns its title.
-		ApplicationOptions options;
-		options.view_capacity = 1;
-		options.max_threads = 1;
+	// main.cpp's options, less the window class and title, which a
+	// browser does not read: the page owns its title.
+	ApplicationOptions options;
+	options.view_capacity = 1;
+	options.max_threads = 1;
 
-		// NOT A LOCAL. run() hands the loop to the browser and unwinds this
-		// stack before the first frame, destructors included, so the
-		// Application has to outlive main. A static does, and is never
-		// destroyed: closing the page takes the whole module with it.
-		static Application app(std::move(options));
-		app.initialize();
-
-		// The content is packed into the root of the module's file system,
-		// which is what a relative path resolves against in a browser
-		// (engine/app/content_root.h).
-		app.load_manifest("./manifest.json");
-
-		return app.run(std::make_unique<audio::AudioState>(&app));
-	}
-	catch (const std::exception& e)
-	{
-		std::fprintf(stderr, "AudioSample: %s\n", e.what());
-		audio_sample_tell_page_error(e.what());
-		return 1;
-	}
+	return run_app(std::move(options),
+		[](Application& app) -> std::unique_ptr<State>
+		{
+			return std::make_unique<audio::AudioState>(&app);
+		},
+		"./manifest.json",
+		[](std::string_view message)
+		{
+			samples::report_web_error("AudioSample", message);
+		});
 }

@@ -145,7 +145,128 @@ namespace labrador
 			barrier.subresourceRange.layerCount = VK_REMAINING_ARRAY_LAYERS;
 			return barrier;
 		}
+	}
 
+	void transition_image(VkCommandBuffer commands, VkImage image,
+		VkImageLayout old_layout, VkImageLayout new_layout)
+	{
+		const VkImageMemoryBarrier barrier =
+			image_barrier(image, old_layout, new_layout);
+		vkCmdPipelineBarrier(commands, stage_of(old_layout),
+			stage_of(new_layout), 0, 0, nullptr, 0, nullptr, 1, &barrier);
+	}
+
+	void destroy_vulkan_image_target(VkDevice device, VulkanImageTarget& target)
+	{
+		if (device == VK_NULL_HANDLE)
+		{
+			target = {};
+			return;
+		}
+		if (target.framebuffer != VK_NULL_HANDLE)
+		{
+			vkDestroyFramebuffer(device, target.framebuffer, nullptr);
+		}
+		if (target.view != VK_NULL_HANDLE)
+		{
+			vkDestroyImageView(device, target.view, nullptr);
+		}
+		if (target.image != VK_NULL_HANDLE)
+		{
+			vkDestroyImage(device, target.image, nullptr);
+		}
+		if (target.memory != VK_NULL_HANDLE)
+		{
+			vkFreeMemory(device, target.memory, nullptr);
+		}
+		target = {};
+	}
+
+	VulkanImageTarget create_vulkan_image_target(const VulkanDevice& owner,
+		VkRenderPass render_pass, VkFormat format, VkExtent2D extent,
+		VkImageUsageFlags usage, const char* what)
+	{
+		VkDevice device = owner.device;
+		const std::string name(what);
+		VulkanImageTarget target;
+
+		try
+		{
+			VkImageCreateInfo description = {};
+			description.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+			description.imageType = VK_IMAGE_TYPE_2D;
+			description.format = format;
+			description.extent = { extent.width, extent.height, 1 };
+			description.mipLevels = 1;
+			description.arrayLayers = 1;
+			description.samples = VK_SAMPLE_COUNT_1_BIT;
+			description.tiling = VK_IMAGE_TILING_OPTIMAL;
+			description.usage = usage;
+			description.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+			description.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+			VkImage image = VK_NULL_HANDLE;
+			check_vk(vkCreateImage(device, &description, nullptr, &image),
+				(name + " could not be created").c_str());
+			target.image = image;
+
+			VkMemoryRequirements requirements = {};
+			vkGetImageMemoryRequirements(device, target.image, &requirements);
+
+			VkMemoryAllocateInfo allocation = {};
+			allocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+			allocation.allocationSize = requirements.size;
+			allocation.memoryTypeIndex = owner.memory_type(
+				requirements.memoryTypeBits,
+				VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, what);
+
+			VkDeviceMemory memory = VK_NULL_HANDLE;
+			check_vk(vkAllocateMemory(device, &allocation, nullptr, &memory),
+				(name + "'s memory could not be allocated").c_str());
+			target.memory = memory;
+			check_vk(vkBindImageMemory(device, target.image, target.memory, 0),
+				(name + "'s memory could not be bound").c_str());
+
+			VkImageViewCreateInfo view = {};
+			view.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+			view.image = target.image;
+			view.viewType = VK_IMAGE_VIEW_TYPE_2D;
+			view.format = format;
+			view.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+			view.subresourceRange.levelCount = 1;
+			view.subresourceRange.layerCount = 1;
+
+			VkImageView image_view = VK_NULL_HANDLE;
+			check_vk(vkCreateImageView(device, &view, nullptr, &image_view),
+				(name + "'s view could not be created").c_str());
+			target.view = image_view;
+
+			VkFramebufferCreateInfo framebuffer = {};
+			framebuffer.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+			framebuffer.renderPass = render_pass;
+			framebuffer.attachmentCount = 1;
+			framebuffer.pAttachments = &target.view;
+			framebuffer.width = extent.width;
+			framebuffer.height = extent.height;
+			framebuffer.layers = 1;
+
+			VkFramebuffer made_framebuffer = VK_NULL_HANDLE;
+			check_vk(vkCreateFramebuffer(device, &framebuffer, nullptr,
+				&made_framebuffer),
+				(name + "'s framebuffer could not be created").c_str());
+			target.framebuffer = made_framebuffer;
+		}
+		catch (...)
+		{
+			destroy_vulkan_image_target(device, target);
+			throw;
+		}
+
+		return target;
+	}
+
+	namespace
+	{
 #if !defined(NDEBUG)
 		// The validation layers' own words, forwarded without allocation.
 		//
@@ -1209,76 +1330,16 @@ namespace labrador
 	void DeviceResources::create_tracked_image(TrackedImage& target,
 		VkImageUsageFlags usage, const char* what)
 	{
-		VkDevice device = this->owner_->device;
-		const std::string name(what);
-
-		VkImageCreateInfo description = {};
-		description.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-		description.imageType = VK_IMAGE_TYPE_2D;
-		description.format = this->colour_format_;
-		description.extent = { this->colour_extent_.width,
-			this->colour_extent_.height, 1 };
-		description.mipLevels = 1;
-		description.arrayLayers = 1;
-		description.samples = VK_SAMPLE_COUNT_1_BIT;
-		description.tiling = VK_IMAGE_TILING_OPTIMAL;
-		description.usage = usage;
-		description.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-		description.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-
-		VkImage image = VK_NULL_HANDLE;
-		check_vk(vkCreateImage(device, &description, nullptr, &image),
-			(name + " could not be created").c_str());
-		target.image = image;
-
-		VkMemoryRequirements requirements = {};
-		vkGetImageMemoryRequirements(device, target.image, &requirements);
-
-		VkMemoryAllocateInfo allocation = {};
-		allocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-		allocation.allocationSize = requirements.size;
-		allocation.memoryTypeIndex = this->owner_->memory_type(
-			requirements.memoryTypeBits,
-			VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, what);
-
-		VkDeviceMemory memory = VK_NULL_HANDLE;
-		check_vk(vkAllocateMemory(device, &allocation, nullptr, &memory),
-			(name + "'s memory could not be allocated").c_str());
-		target.memory = memory;
-		check_vk(vkBindImageMemory(device, target.image, target.memory, 0),
-			(name + "'s memory could not be bound").c_str());
-
-		VkImageViewCreateInfo view = {};
-		view.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-		view.image = target.image;
-		view.viewType = VK_IMAGE_VIEW_TYPE_2D;
-		view.format = this->colour_format_;
-		view.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-		view.subresourceRange.levelCount = 1;
-		view.subresourceRange.layerCount = 1;
-
-		VkImageView image_view = VK_NULL_HANDLE;
-		check_vk(vkCreateImageView(device, &view, nullptr, &image_view),
-			(name + "'s view could not be created").c_str());
-		target.view = image_view;
-
 		// Against the loading pass. The post pass on the colour target differs
 		// from it only in its load operation, so the two are compatible and
 		// this one framebuffer serves both.
-		VkFramebufferCreateInfo framebuffer = {};
-		framebuffer.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-		framebuffer.renderPass = this->render_pass_;
-		framebuffer.attachmentCount = 1;
-		framebuffer.pAttachments = &target.view;
-		framebuffer.width = this->colour_extent_.width;
-		framebuffer.height = this->colour_extent_.height;
-		framebuffer.layers = 1;
-
-		VkFramebuffer made_framebuffer = VK_NULL_HANDLE;
-		check_vk(vkCreateFramebuffer(device, &framebuffer, nullptr,
-			&made_framebuffer),
-			(name + "'s framebuffer could not be created").c_str());
-		target.framebuffer = made_framebuffer;
+		const VulkanImageTarget created = create_vulkan_image_target(
+			*this->owner_, this->render_pass_, this->colour_format_,
+			this->colour_extent_, usage, what);
+		target.image = created.image;
+		target.memory = created.memory;
+		target.view = created.view;
+		target.framebuffer = created.framebuffer;
 
 		// A fresh image is in no layout at all, which is what UNDEFINED means -
 		// and the first barrier out of it is free, because the contents it

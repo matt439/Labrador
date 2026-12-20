@@ -265,6 +265,10 @@ export const REFERENCE_MODULES: ReferenceModule[] = [
 // Headers intentionally excluded from the public reference, each with its reason.
 export const UNPUBLISHED_HEADERS: [source: string, reason: string][] = [
 	[
+		'engine/app/key_label_filter.h',
+		'The control-character predicate shared by the platform key-label builders; game code reads Keyboard::label from keyboard.h.',
+	],
+	[
 		'engine/app/win32/key_labels.h',
 		'The native SDK translation and injectable fixture boundary behind Keyboard::label; game code reads the platform-neutral keyboard.h contract.',
 	],

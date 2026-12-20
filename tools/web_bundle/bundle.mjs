@@ -101,10 +101,22 @@ function fail(why) {
 }
 
 function git(...args) {
-	return execFileSync('git', ['--no-optional-locks', '-C', options.repository, ...args], {
-		encoding: 'utf8',
-		stdio: ['ignore', 'pipe', 'pipe'],
-	}).trim();
+	const env = { ...process.env };
+	for (const key of Object.keys(env)) {
+		if (key.startsWith('GIT_')) {
+			delete env[key];
+		}
+	}
+	// Preserve system/global config (e.g. Windows core.autocrlf) so dirty
+	// detection agrees with cmake/source_revision.cmake and the checkout.
+	env.GIT_TERMINAL_PROMPT = '0';
+	return execFileSync('git',
+		['--no-pager', '--no-optional-locks', '--no-lazy-fetch', '--no-replace-objects',
+			'-C', options.repository, ...args], {
+			encoding: 'utf8',
+			env,
+			stdio: ['ignore', 'pipe', 'pipe'],
+		}).trim();
 }
 
 function brotli_size(bytes) {

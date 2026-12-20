@@ -1,20 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { load_test_input_bridge } from './page_harness.mjs';
 import { SAMPLE_INPUT_HOOK } from './sample_key.mjs';
 
 // Exercise the handwritten bridge's actual JavaScript with fake module data.
 // No generated game module, browser, DOM, WebGL or Emscripten runtime is loaded.
-const source = readFileSync(new URL('../../../samples/linesweeper/web/test_input.cpp', import.meta.url), 'utf8');
-function body(name) {
-	const match = source.match(new RegExp(`EM_JS\\([^,]+, ${name},[\\s\\S]*?\\), \\{([\\s\\S]*?)\\n\\}\\);`));
-	assert.ok(match, `missing handwritten EM_JS body: ${name}`);
-	return match[1];
-}
-// What the C++ passes as begin's key_count: the length of its sampled_keys.
-const KEY_COUNT = Number(source.match(/std::array<labrador::Key, (\d+)> sampled_keys/)?.[1]);
-assert.ok(Number.isInteger(KEY_COUNT), 'missing sampled_keys in test_input.cpp');
+const { key_count: KEY_COUNT, body } = load_test_input_bridge();
 
 function fixture(input = runInNewContext(SAMPLE_INPUT_HOOK)) {
 	const context = { Module: { labradorTestInput: input }, UTF8ToString: (text) => text };

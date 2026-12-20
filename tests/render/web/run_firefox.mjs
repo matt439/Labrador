@@ -55,7 +55,7 @@ import { PIXEL_FILES, save_pixel_files } from './pixel_artifacts.mjs';
 import { pixel_diagnostics } from './pixel_diagnostics.mjs';
 import { FirefoxProtocol } from './firefox_protocol.mjs';
 import { SAMPLES, WEBDRIVER_CONTROL, close_server, deadline_after, exited, frames_expression, key_actions,
-	key_table, module_hook, serve_files } from './page_harness.mjs';
+	key_table, labrador_exit_hook, module_hook, serve_files, webdriver_bundle_input, webgl2_draw_hook } from './page_harness.mjs';
 import { hide_extension_script } from './webgl_extension.mjs';
 
 export { SAMPLES, bundle_substitute, key_actions };
@@ -152,25 +152,7 @@ export const SAMPLE_HOOK = `() => {
 		clears: 0, draw_calls: 0, elements: 0, raw_api: null, raw_renderer: null };
 	window.labradorFirefox = heard;
 	${module_hook('labradorFirefoxHooked')}
-	const clear = WebGL2RenderingContext.prototype.clear;
-	WebGL2RenderingContext.prototype.clear = function (...args) {
-		const result = clear.apply(this, args);
-		if (this.canvas === module?.canvas) ++heard.clears;
-		return result;
-	};
-	const draw = WebGL2RenderingContext.prototype.drawElements;
-	WebGL2RenderingContext.prototype.drawElements = function (...args) {
-		const result = draw.apply(this, args);
-		if (this.canvas === module?.canvas) {
-			++heard.draw_calls;
-			heard.elements += args[1];
-			if (heard.raw_api === null) {
-				heard.raw_api = this.getParameter(this.VERSION);
-				heard.raw_renderer = this.getParameter(this.RENDERER);
-			}
-		}
-		return result;
-	};
+	${webgl2_draw_hook()}
 }`;
 
 // Fail closed rather than treating preferences as proof of the selected device.
@@ -360,16 +342,7 @@ export function window_input(protocol, context) {
 export const WINDOW_HOOK = `() => {
 	const heard = { exit: null };
 	window.labradorFirefoxWindow = heard;
-	let exit;
-	Object.defineProperty(window, 'labradorExit', {
-		configurable: true, enumerable: true,
-		get() { return exit; },
-		set(value) {
-			exit = value;
-			Promise.resolve(value).then((settled) => { heard.exit = JSON.stringify(settled ?? null); },
-				(error) => { heard.exit = JSON.stringify({ abort: String(error) }); });
-		},
-	});
+	${labrador_exit_hook('heard.exit')}
 }`;
 
 // Exported for offline control fixtures; `drive` is window_input.mjs's
@@ -420,31 +393,19 @@ export async function drive_window_page(protocol, context, url, drive,
 // commands, and an evaluation that returns any JSON value rather than only a
 // primitive. Any other DevTools method refuses rather than being skipped.
 export function bundle_input(protocol, context, evaluate_primitive, pause = wait) {
-	const perform = (actions) => protocol.send('input.performActions', { context, actions });
-	const mouse = (button_action, { x, y }) => perform([{ type: 'pointer', id: 'mouse',
-		parameters: { pointerType: 'mouse' }, actions: [
-			{ type: 'pointerMove', x: Math.round(x), y: Math.round(y) }, { type: button_action, button: 0 }] }]);
-	const key = (key_action, code) => {
-		if (!Object.hasOwn(BUNDLE_KEYS, code)) throw new Error(`Unsupported bundle key ${code}.`);
-		return perform([{ type: 'key', id: 'keyboard', actions: [{ type: key_action, value: BUNDLE_KEYS[code] }] }]);
-	};
-	const send = async (method, params) => {
-		if (method === 'Input.dispatchMouseEvent' && params.type === 'mousePressed') return mouse('pointerDown', params);
-		if (method === 'Input.dispatchMouseEvent' && params.type === 'mouseReleased') return mouse('pointerUp', params);
-		if (method === 'Input.dispatchKeyEvent' && (params.type === 'rawKeyDown' || params.type === 'keyDown')) {
-			return key('keyDown', params.code);
-		}
-		if (method === 'Input.dispatchKeyEvent' && params.type === 'keyUp') return key('keyUp', params.code);
-		if (method === 'Page.navigate') {
-			await protocol.send('browsingContext.navigate', { context, url: params.url, wait: 'complete' });
-			await activate_document(protocol, context);
-			return;
-		}
-		throw new Error(`${method} has no BiDi translation in the Firefox bundle run.`);
-	};
 	const evaluate = async (expression) => JSON.parse(await evaluate_primitive(
 		`(async () => JSON.stringify({ value: await (${expression}) }))()`)).value;
-	return { evaluate, send, wait: pause };
+	return webdriver_bundle_input({
+		perform: (actions) => protocol.send('input.performActions', { context, actions }),
+		navigate: async (url) => {
+			await protocol.send('browsingContext.navigate', { context, url, wait: 'complete' });
+			await activate_document(protocol, context);
+		},
+		evaluate,
+		keys: BUNDLE_KEYS,
+		pause,
+		unsupported_suffix: 'has no BiDi translation in the Firefox bundle run.',
+	});
 }
 
 // Exported for offline control fixtures. The page is served by main with

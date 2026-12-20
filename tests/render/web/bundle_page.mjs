@@ -16,7 +16,7 @@
 // setting `state.phase`; `expected_complaint` recognizes the diagnostics those
 // two injected failures and the injected onError log.
 
-import { key_table } from './page_harness.mjs';
+import { frames_expression, key_table, wasm_memory_hook } from './page_harness.mjs';
 import { wait_for } from './page_wait.mjs';
 
 export const READY = "document.readyState === 'complete' && typeof window.labradorBundle === 'object'";
@@ -40,18 +40,7 @@ export const PRELUDE = `(() => {
 		}
 		return context;
 	};
-	for (const name of ['instantiate', 'instantiateStreaming']) {
-		const original = WebAssembly[name];
-		WebAssembly[name] = async function (...args) {
-			const result = await original.apply(this, args);
-			for (const value of Object.values((result.instance ?? result).exports)) {
-				if (value instanceof WebAssembly.Memory) {
-					window.labradorBundle.memories.push(new WeakRef(value));
-				}
-			}
-			return result;
-		};
-	}
+	${wasm_memory_hook('window.labradorBundle.memories')}
 	if (location.search.includes('no-exceptions')) {
 		WebAssembly.validate = () => false;
 	}
@@ -254,11 +243,7 @@ export function steps(page, state) {
 			check: () => assert(state.interception_errors.length === 0, state.interception_errors.join('\n')),
 			message: `${state.phase}: ${message}` });
 	};
-	const frames = (count) => evaluate(`new Promise((done) => {
-		let left = ${count};
-		const next = () => (--left > 0 ? requestAnimationFrame(next) : done(true));
-		requestAnimationFrame(next);
-	})`);
+	const frames = (count) => evaluate(frames_expression(count));
 	const button_visible = `!document.getElementById('start').hidden &&
 		!document.getElementById('play').hidden && !document.getElementById('play').disabled`;
 	const button_exposed = `(() => {

@@ -18,9 +18,10 @@
 // fixture, enabled by its pre-js query flag. The packaged module compiles this
 // entry without that code; default development play also starts PlayState.
 
-#include "engine/app/application.h"
 #include "engine/app/motion_preference.h"
+#include "engine/app/run_app.h"
 #include "samples/linesweeper/states/play_state.h"
+#include "samples/sample_web.h"
 #if defined(LABRADOR_DEVELOPMENT_TEST_INPUT)
 #include "samples/linesweeper/presentation/arrangement.h"
 #endif
@@ -29,26 +30,16 @@
 #include "samples/linesweeper/web/pacing_state.h"
 #endif
 
-#include <emscripten/emscripten.h>
-
 #include <cstdio>
-#include <exception>
 #include <memory>
+#include <string_view>
 #include <utility>
 using namespace labrador;
-
-EM_JS_DEPS(linesweeper_main, "$UTF8ToString");
 
 // One console line per palette the match is drawn in, which is what a page
 // test reads to know the pause menu's COLOURS row reached the match.
 EM_JS(void, linesweeper_log_palette, (const char* label), {
 	console.info("LineSweeper: palette " + UTF8ToString(label));
-});
-
-EM_JS(void, linesweeper_tell_page_error, (const char* message), {
-	if (typeof Module.onError === "function") {
-		Module.onError(UTF8ToString(message));
-	}
 });
 
 namespace
@@ -101,60 +92,47 @@ extern "C" EMSCRIPTEN_KEEPALIVE int linesweeper_test_stack_depth()
 
 int main()
 {
-	try
-	{
-		// main.cpp's options, less the window class and title, which a
-		// browser does not read: the page owns its title.
-		ApplicationOptions options;
-		options.resolution = ScreenResolution::s_1280_720;
-		options.view_capacity = 1;
+	// main.cpp's options, less the window class and title, which a
+	// browser does not read: the page owns its title.
+	ApplicationOptions options;
+	options.resolution = ScreenResolution::s_1280_720;
+	options.view_capacity = 1;
 
-		// PINNED, AND THE RULES DEPEND ON IT, as main.cpp says at length:
-		// every duration in the rules is a count of ticks at this rate.
-		options.target_fps = 60;
+	// PINNED, AND THE RULES DEPEND ON IT, as main.cpp says at length:
+	// every duration in the rules is a count of ticks at this rate.
+	options.target_fps = 60;
 
-		// NOT A LOCAL. run() hands the loop to the browser and unwinds this
-		// stack before the first frame, destructors included, so the
-		// Application has to outlive main. A static does, and is never
-		// destroyed: after a quit it releases its states and services
-		// itself (engine/app/APPLICATION.md#7), and the page drops
-		// the instance.
-		static Application app(std::move(options));
-		app.initialize();
-
-		// The content is packed into the root of the module's file system,
-		// which is what a relative path resolves against in a browser
-		// (engine/app/content_root.h).
-		app.load_manifest("./manifest.json");
-
+	return run_app(std::move(options),
+		[](Application& app) -> std::unique_ptr<State>
+		{
 #if defined(LABRADOR_DEVELOPMENT_PACING)
-		const linesweeper::PacingMode pacing = linesweeper::pacing_mode();
-		static linesweeper::PacingSnapshot pacing_snapshot;
-		if (pacing != linesweeper::PacingMode::disabled)
-		{
-			linesweeper::observe_pacing(app, pacing_snapshot);
-		}
-		if (pacing == linesweeper::PacingMode::top_out ||
-			pacing == linesweeper::PacingMode::top_out_frozen)
-		{
-			return app.run(std::make_unique<linesweeper::PacingState>(&app,
-				&pacing_snapshot, pacing == linesweeper::PacingMode::top_out_frozen));
-		}
+			const linesweeper::PacingMode pacing = linesweeper::pacing_mode();
+			static linesweeper::PacingSnapshot pacing_snapshot;
+			if (pacing != linesweeper::PacingMode::disabled)
+			{
+				linesweeper::observe_pacing(app, pacing_snapshot);
+			}
+			if (pacing == linesweeper::PacingMode::top_out ||
+				pacing == linesweeper::PacingMode::top_out_frozen)
+			{
+				return std::make_unique<linesweeper::PacingState>(&app,
+					&pacing_snapshot,
+					pacing == linesweeper::PacingMode::top_out_frozen);
+			}
 #endif
-		const linesweeper::Motion motion =
-			linesweeper::motion_for_preference(prefers_reduced_motion());
-		std::printf("LineSweeper: motion %s (platform preference)\n",
-			motion == linesweeper::Motion::reduced ? "reduced" : "full");
-		running = &app;
-		return app.run(std::make_unique<linesweeper::PlayState>(&app, motion,
-			report_palette));
-	}
-	catch (const std::exception& error)
-	{
-		running = nullptr;
-		// T6 on a web page: the reason, where the player can see it.
-		std::fprintf(stderr, "startup failure: %s\n", error.what());
-		linesweeper_tell_page_error(error.what());
-		return 1;
-	}
+			const linesweeper::Motion motion =
+				linesweeper::motion_for_preference(prefers_reduced_motion());
+			std::printf("LineSweeper: motion %s (platform preference)\n",
+				motion == linesweeper::Motion::reduced ? "reduced" : "full");
+			running = &app;
+			return std::make_unique<linesweeper::PlayState>(&app, motion,
+				report_palette);
+		},
+		"./manifest.json",
+		[](std::string_view message)
+		{
+			running = nullptr;
+			// T6 on a web page: the reason, where the player can see it.
+			samples::report_web_error("startup failure", message);
+		});
 }

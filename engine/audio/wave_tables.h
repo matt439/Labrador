@@ -1,10 +1,14 @@
 #pragma once
 
 #include "engine/audio/audio_device.h"
+#include "engine/audio/wave_data.h"
+#include "engine/audio/xwb_file.h"
 
 #include <algorithm>
 #include <cstddef>
+#include <exception>
 #include <limits>
+#include <new>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -140,4 +144,60 @@ namespace labrador
 				static_cast<size_t>(wave_index) < names.size();
 		}
 	};
+
+	namespace detail
+	{
+		// Checks that `handle` indexes into a table of `count` streams.
+		// Throws the seam's std::out_of_range wording across every backend.
+		inline size_t check_stream_handle(AudioDevice::StreamHandle handle,
+			size_t count)
+		{
+			const size_t index = static_cast<size_t>(handle.index());
+			if (!handle.valid() || index >= count)
+			{
+				throw std::out_of_range(
+					"AudioDevice stream handle is out of range.");
+			}
+			return index;
+		}
+
+		// Opens `<directory><name>.xwb`, translates reader failures uniformly
+		// (preserving bad_alloc so out-of-memory never becomes a missing
+		// optional bank), and checks that every requested wave name is present.
+		inline WaveBankData open_validated_xwb(const std::string& path,
+			const std::vector<std::string>& wave_names)
+		{
+			WaveBankData data;
+			try
+			{
+				data = read_xwb_file(path);
+			}
+			catch (const std::bad_alloc&)
+			{
+				throw;
+			}
+			catch (const std::exception& unread)
+			{
+				throw std::runtime_error("Failed to open wave bank: " + path +
+					" (" + unread.what() + ")");
+			}
+
+			for (const std::string& wave_name : wave_names)
+			{
+				const std::vector<WaveData>::const_iterator found =
+					std::find_if(data.waves.begin(), data.waves.end(),
+						[&wave_name](const WaveData& wave)
+						{
+							return wave.name == wave_name;
+						});
+				if (found == data.waves.end())
+				{
+					throw std::out_of_range("Wave bank '" + path +
+						"' has no wave named '" + wave_name + "'.");
+				}
+			}
+
+			return data;
+		}
+	}
 }

@@ -1,6 +1,7 @@
 #include "engine/audio/sound_bank.h"
 
 #include "engine/audio/audio_device.h"
+#include "engine/audio/wave_data_checks.h"
 #include "engine/math/scalar.h"
 
 #include <algorithm>
@@ -342,13 +343,7 @@ namespace labrador
 		// clamp() answers NaN with NaN, because both of its comparisons are
 		// false, and no backend can take one: Web Audio's AudioParam throws a
 		// TypeError on it and XAudio2 would be handed it as a level.
-		if (std::isnan(value))
-		{
-			throw std::invalid_argument(std::string(call) + ": the " + level +
-				" is NaN.");
-		}
-
-		return clamp(value, minimum, maximum);
+		return detail::clamp_audio_level(value, minimum, maximum, call, level);
 	}
 
 	void SoundBank::clamp_levels(const char* call, float& volume, float& pitch,

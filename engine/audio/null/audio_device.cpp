@@ -60,14 +60,9 @@ namespace labrador
 
 		StreamRecord& stream(StreamHandle handle)
 		{
-			if (!handle.valid() ||
-				static_cast<size_t>(handle.index()) >= this->streams.size())
-			{
-				throw std::out_of_range(
-					"AudioDevice stream handle is out of range.");
-			}
-			StreamRecord& record =
-				this->streams[static_cast<size_t>(handle.index())];
+			const size_t index = detail::check_stream_handle(handle,
+				this->streams.size());
+			StreamRecord& record = this->streams[index];
 			if (record.closed)
 			{
 				throw std::out_of_range(

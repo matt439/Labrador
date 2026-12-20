@@ -41,6 +41,12 @@ namespace labrador::detail
 		// (see last_error()). Throws std::bad_alloc on VORBIS_outofmem.
 		int read_interleaved_stereo_float(float* out_stereo, int max_frames);
 
+		// Like read_interleaved_stereo_float(), but when `looping` is true and
+		// the stream reaches EOF, rewinds once and retries. Sets `rewound` to
+		// true if a rewind occurred.
+		int read_looping_stereo_float(float* out_stereo, int max_frames,
+			bool looping, bool& rewound);
+
 		// Last stb_vorbis error code observed when decoding returned 0 frames
 		// (0 means clean EOF or no error).
 		int last_error() const noexcept { return this->last_error_; }

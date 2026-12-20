@@ -1,7 +1,8 @@
 #include "engine/app/win32/key_labels.h"
 
+#include "engine/app/key_label_filter.h"
 #include "engine/app/win32/keyboard_input.h"
-#include "engine/render/text_encoding.h"
+#include "engine/core/utf8.h"
 
 #include <Windows.h>
 
@@ -89,16 +90,10 @@ namespace labrador
 			return unit >= 0xdc00 && unit <= 0xdfff;
 		}
 
-		bool control(char32_t point)
-		{
-			return point < 0x20 || (point >= 0x7f && point <= 0x9f) ||
-				point == 0x2028 || point == 0x2029;
-		}
-
 		std::string label_text(std::u16string_view text, bool single_scalar)
 		{
-			std::wstring wide;
-			wide.reserve(text.size());
+			std::string utf8;
+			utf8.reserve(text.size());
 			std::size_t scalar_count = 0;
 			bool visible = false;
 			for (std::size_t index = 0; index < text.size(); ++index)
@@ -113,23 +108,19 @@ namespace labrador
 					}
 					point = 0x10000 + ((unit - 0xd800) << 10) +
 						(text[index + 1] - 0xdc00);
-					wide += static_cast<wchar_t>(unit);
-					wide += static_cast<wchar_t>(text[++index]);
+					++index;
 				}
 				else if (low_surrogate(unit))
 				{
 					return {};
 				}
-				else
-				{
-					wide += static_cast<wchar_t>(unit);
-				}
-				if (control(point)) return {};
+				if (detail::is_key_label_control(point)) return {};
 				visible = visible || point != U' ';
+				append_utf8(utf8, point);
 				++scalar_count;
 			}
 			if (!visible || (single_scalar && scalar_count != 1)) return {};
-			return narrow(wide);
+			return utf8;
 		}
 
 		unsigned int sdk_map_virtual_key(void* /*context*/, unsigned int scan,

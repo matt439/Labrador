@@ -27,6 +27,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdlib>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -50,10 +51,71 @@ namespace labrador_tests
 		size_t refused_attempt = 0;
 		size_t refused = 0;
 		size_t refused_bytes = 0;
+
+		// Optional. Ignore requests smaller than `minimum_bytes` when counting
+		// or refusing attempts.
+		size_t minimum_bytes = 0;
+
+		// Optional. Disarm after refusing once so reporting/unwinding never
+		// encounters a second refusal inside the same scope.
+		bool single_shot = false;
+
+		// Optional. Suppress the Debug CRT warning dialog for the scope.
+		bool suppress_warning_dialog = false;
 	};
 
 	inline thread_local AllocationSample* active_sample = nullptr;
 	inline std::atomic_flag hook_owned = ATOMIC_FLAG_INIT;
+
+	// Saves/restores `_CRT_WARN` dialog suppression when requested.
+	class WarningModeGuard
+	{
+	public:
+		explicit WarningModeGuard(AllocationSample& sample) : sample_(sample)
+		{
+			if (!sample.suppress_warning_dialog)
+			{
+				return;
+			}
+			const int expected = _CrtSetReportMode(_CRT_WARN, _CRTDBG_REPORT_MODE);
+			if (expected < 0)
+			{
+				throw std::logic_error("Could not read the CRT warning mode");
+			}
+			this->warning_mode_ = expected & ~_CRTDBG_MODE_WNDW;
+			this->previous_mode_ = _CrtSetReportMode(_CRT_WARN, this->warning_mode_);
+			this->installed_ = true;
+			if (this->previous_mode_ != expected)
+			{
+				throw std::logic_error("CRT warning mode changed concurrently");
+			}
+		}
+
+		~WarningModeGuard() noexcept
+		{
+			if (!this->installed_)
+			{
+				return;
+			}
+			if (_CrtSetReportMode(_CRT_WARN, _CRTDBG_REPORT_MODE) == this->warning_mode_)
+			{
+				_CrtSetReportMode(_CRT_WARN, this->previous_mode_);
+			}
+			else
+			{
+				this->sample_.hook_conflict = true;
+			}
+		}
+
+		WarningModeGuard(const WarningModeGuard&) = delete;
+		WarningModeGuard& operator=(const WarningModeGuard&) = delete;
+
+	private:
+		AllocationSample& sample_;
+		int previous_mode_ = 0;
+		int warning_mode_ = 0;
+		bool installed_ = false;
+	};
 
 #if !defined(LABRADOR_ASAN)
 	inline std::atomic<_CRT_ALLOC_HOOK> previous_hook = nullptr;
@@ -63,7 +125,8 @@ namespace labrador_tests
 		int block_type, long request, const unsigned char* file, int line)
 	{
 		if (active_sample != nullptr && _BLOCK_TYPE(block_type) == _NORMAL_BLOCK &&
-			(operation == _HOOK_ALLOC || operation == _HOOK_REALLOC))
+			(operation == _HOOK_ALLOC || operation == _HOOK_REALLOC) &&
+			bytes >= active_sample->minimum_bytes)
 		{
 			AllocationSample& sample = *active_sample;
 			++sample.attempts;
@@ -77,6 +140,10 @@ namespace labrador_tests
 			{
 				++sample.refused;
 				sample.refused_bytes = bytes;
+				if (sample.single_shot)
+				{
+					active_sample = nullptr;
+				}
 				return 0;
 			}
 		}
@@ -101,6 +168,7 @@ namespace labrador_tests
 			}
 			try
 			{
+				this->warning_guard_.emplace(sample);
 				this->previous_ = _CrtGetAllocHook();
 				if (this->previous_ == observe_allocation)
 				{
@@ -108,11 +176,13 @@ namespace labrador_tests
 				}
 				previous_hook.store(this->previous_, std::memory_order_relaxed);
 				const _CRT_ALLOC_HOOK replaced = _CrtSetAllocHook(observe_allocation);
+				this->hook_installed_ = true;
 				if (replaced != this->previous_)
 				{
 					if (_CrtGetAllocHook() == observe_allocation)
 					{
 						_CrtSetAllocHook(replaced);
+						this->hook_installed_ = false;
 					}
 					throw std::logic_error("Allocation hook changed concurrently");
 				}
@@ -120,6 +190,18 @@ namespace labrador_tests
 			}
 			catch (...)
 			{
+				if (this->hook_installed_)
+				{
+					if (_CrtGetAllocHook() == observe_allocation)
+					{
+						_CrtSetAllocHook(this->previous_);
+					}
+					else
+					{
+						this->sample_.hook_conflict = true;
+					}
+				}
+				this->warning_guard_.reset();
 				hook_owned.clear(std::memory_order_release);
 				throw;
 			}
@@ -136,6 +218,7 @@ namespace labrador_tests
 			{
 				this->sample_.hook_conflict = true;
 			}
+			this->warning_guard_.reset();
 			hook_owned.clear(std::memory_order_release);
 		}
 
@@ -145,11 +228,16 @@ namespace labrador_tests
 	private:
 		AllocationSample& sample_;
 		_CRT_ALLOC_HOOK previous_ = nullptr;
+		std::optional<WarningModeGuard> warning_guard_;
+		bool hook_installed_ = false;
 	};
 #else
 	inline bool observe_asan_new(size_t bytes) noexcept
 	{
-		if (active_sample == nullptr) return true;
+		if (active_sample == nullptr || bytes < active_sample->minimum_bytes)
+		{
+			return true;
+		}
 		AllocationSample& sample = *active_sample;
 		++sample.attempts;
 		sample.bytes += bytes;
@@ -161,11 +249,19 @@ namespace labrador_tests
 		if (sample.attempts != sample.refused_attempt) return true;
 		++sample.refused;
 		sample.refused_bytes = bytes;
+		if (sample.single_shot)
+		{
+			active_sample = nullptr;
+		}
 		return false;
 	}
 
 	inline void observe_asan_malloc(size_t bytes) noexcept
 	{
+		if (active_sample == nullptr || active_sample->single_shot)
+		{
+			return;
+		}
 		if (!observe_asan_new(bytes))
 		{
 			// Allocation already succeeded. Refusing a raw C allocation is
@@ -185,16 +281,30 @@ namespace labrador_tests
 			}
 			try
 			{
+				this->warning_guard_.emplace(sample);
 				this->previous_ = asan_allocation_hooks();
 				if (this->previous_ != AsanAllocationHooks{})
 				{
 					throw std::logic_error("Unexpected ASan allocation probe hook");
 				}
 				set_asan_allocation_hooks({ observe_asan_new, observe_asan_malloc });
+				this->hook_installed_ = true;
 				active_sample = &sample;
 			}
 			catch (...)
 			{
+				if (this->hook_installed_)
+				{
+					if (asan_allocation_hooks() == AsanAllocationHooks{ observe_asan_new, observe_asan_malloc })
+					{
+						set_asan_allocation_hooks(this->previous_);
+					}
+					else
+					{
+						this->sample_.hook_conflict = true;
+					}
+				}
+				this->warning_guard_.reset();
 				hook_owned.clear(std::memory_order_release);
 				throw;
 			}
@@ -211,6 +321,7 @@ namespace labrador_tests
 			{
 				this->sample_.hook_conflict = true;
 			}
+			this->warning_guard_.reset();
 			hook_owned.clear(std::memory_order_release);
 		}
 
@@ -220,6 +331,8 @@ namespace labrador_tests
 	private:
 		AllocationSample& sample_;
 		AsanAllocationHooks previous_;
+		std::optional<WarningModeGuard> warning_guard_;
+		bool hook_installed_ = false;
 	};
 #endif
 

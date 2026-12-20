@@ -5,12 +5,12 @@
 
 #include "engine/math/vector2i.h"
 #include "engine/render/device_unavailable.h"
+#include "engine/render/gl/desktop_gl.h"
 #include "engine/render/gl/gl_functions.h"
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_video.h>
 
-#include <cstring>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -19,40 +19,11 @@
 
 namespace labrador
 {
-#define LABRADOR_GL_DEFINE(result, name, parameters)                          \
-	result (LABRADOR_GL_APIENTRY* name) parameters = nullptr;
-	LABRADOR_GL_FUNCTIONS(LABRADOR_GL_DEFINE)
-#undef LABRADOR_GL_DEFINE
-
 	namespace
 	{
-		const char* const desktop_shader_prelude = "#version 330 core\n";
-
-		[[noreturn]] void throw_context_requirement(const std::string& message,
-			bool startup)
+		void* sdl_proc_address(const char* name)
 		{
-			if (startup)
-			{
-				throw RenderDeviceUnavailable(message);
-			}
-			throw std::runtime_error(message);
-		}
-
-		void load_context_functions(bool startup)
-		{
-#define LABRADOR_GL_LOAD(result, name, parameters)                            \
-			name = reinterpret_cast<result (LABRADOR_GL_APIENTRY*) parameters>( \
-				SDL_GL_GetProcAddress(#name));                                 \
-			if (name == nullptr)                                               \
-			{                                                                  \
-				throw_context_requirement(std::string("This driver has no ") + \
-					#name + ". The renderer needs an OpenGL 3.3 core context, " \
-					"and the context it was given does not provide one of the " + \
-					std::to_string(gl_function_count()) +                      \
-					" entry points in gl_functions.h.", startup);              \
-			}
-			LABRADOR_GL_FUNCTIONS(LABRADOR_GL_LOAD)
-#undef LABRADOR_GL_LOAD
+			return reinterpret_cast<void*>(SDL_GL_GetProcAddress(name));
 		}
 
 		std::optional<int> configure_sdl_swap_interval(int interval)
@@ -119,26 +90,7 @@ namespace labrador
 
 	void load_gl_functions()
 	{
-		load_context_functions(false);
-	}
-
-	bool has_gl_extension(const char* extension)
-	{
-		GLint count = 0;
-		glGetIntegerv(GL_NUM_EXTENSIONS_, &count);
-
-		for (GLint i = 0; i < count; ++i)
-		{
-			const GLubyte* name =
-				glGetStringi(GL_EXTENSIONS, static_cast<GLuint>(i));
-			if (name != nullptr &&
-				std::strcmp(reinterpret_cast<const char*>(name),
-					extension) == 0)
-			{
-				return true;
-			}
-		}
-		return false;
+		load_desktop_gl_functions(&sdl_proc_address, false);
 	}
 
 	struct Renderer::Impl::Context
@@ -209,37 +161,6 @@ namespace labrador
 		static_cast<void>(SDL_GL_SwapWindow(this->context->window));
 	}
 
-	bool Renderer::Impl::context_lost() const
-	{
-		return false;
-	}
-
-	bool Renderer::Impl::context_ready() const
-	{
-		return this->context != nullptr;
-	}
-
-	bool Renderer::Impl::take_restored_context()
-	{
-		return false;
-	}
-
-	void Renderer::Impl::tell_host_lost()
-	{
-	}
-
-	void Renderer::Impl::tell_host_restored()
-	{
-	}
-
-	std::string Renderer::Impl::device_string(GLenum name) const
-	{
-		const GLubyte* value = glGetString(name);
-		return value == nullptr
-			? std::string()
-			: std::string(reinterpret_cast<const char*>(value));
-	}
-
 	void Renderer::Impl::create_context(void* native_window)
 	{
 		std::unique_ptr<Context> made = std::make_unique<Context>();
@@ -271,7 +192,7 @@ namespace labrador
 		}
 
 		verify_sdl_gl_attributes();
-		load_context_functions(true);
+		load_desktop_gl_functions(&sdl_proc_address, true);
 		made->token = std::make_shared<SdlContextToken>(made->gl_context);
 
 		this->software_context = false;

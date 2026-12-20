@@ -119,6 +119,120 @@ export function module_hook(marker, extra = '') {
 	});`;
 }
 
+// Statements that wrap WebAssembly.{instantiate,instantiateStreaming} to keep
+// weak references to every exported WebAssembly.Memory in `target_array`.
+export function wasm_memory_hook(target_array) {
+	return `for (const name of ['instantiate', 'instantiateStreaming']) {
+		const original = WebAssembly[name];
+		WebAssembly[name] = async function (...args) {
+			const result = await original.apply(this, args);
+			for (const value of Object.values((result.instance ?? result).exports)) {
+				if (value instanceof WebAssembly.Memory) {
+					${target_array}.push(new WeakRef(value));
+				}
+			}
+			return result;
+		};
+	}`;
+}
+
+// Statements that observe assignments to window.labradorExit and store the
+// JSON-encoded settlement string into `target_field`.
+export function labrador_exit_hook(target_field) {
+	return `let exit;
+	Object.defineProperty(window, 'labradorExit', {
+		configurable: true, enumerable: true,
+		get: () => exit,
+		set(value) {
+			exit = value;
+			Promise.resolve(value).then((settled) => { ${target_field} = JSON.stringify(settled ?? null); },
+				(error) => { ${target_field} = JSON.stringify({ abort: String(error) }); });
+		},
+	});`;
+}
+
+// Extracts the handwritten EM_JS bodies and sampled_keys length from
+// samples/linesweeper/web/test_input.cpp so Node bridge tests never duplicate
+// the scraper or hardcode key_count.
+export function load_test_input_bridge() {
+	const source = readFileSync(new URL('../../../samples/linesweeper/web/test_input.cpp', import.meta.url), 'utf8');
+	const key_count = Number(source.match(/std::array<labrador::Key, (\d+)> sampled_keys/)?.[1]);
+	if (!Number.isInteger(key_count)) {
+		throw new Error('missing sampled_keys in test_input.cpp');
+	}
+	const body = (name) => {
+		const match = source.match(new RegExp(`EM_JS\\([^,]+, ${name},[\\s\\S]*?\\), \\{([\\s\\S]*?)\\n\\}\\);`));
+		if (!match) {
+			throw new Error(`missing handwritten EM_JS body: ${name}`);
+		}
+		return match[1];
+	};
+	return { key_count, body };
+}
+
+// Statements that hook WebGL2RenderingContext.{clear,drawElements} to count
+// live clears, draw calls, and elements submitted to `module?.canvas`.
+export function webgl2_draw_hook({ guard_lost = false, watch_canvas = false, unmasked_renderer = false } = {}) {
+	const guard = guard_lost ? ' && !this.isContextLost()' : '';
+	const watch = watch_canvas ? 'watch(this.canvas); ' : '';
+	const unmasked = unmasked_renderer ? `
+				const info = this.getExtension('WEBGL_debug_renderer_info');
+				heard.unmasked_renderer = info ? this.getParameter(info.UNMASKED_RENDERER_WEBGL) : null;` : '';
+	return `const clear = WebGL2RenderingContext.prototype.clear;
+	WebGL2RenderingContext.prototype.clear = function (...args) {
+		const result = clear.apply(this, args);
+		if (this.canvas === module?.canvas${guard}) { ${watch}++heard.clears; }
+		return result;
+	};
+	const draw = WebGL2RenderingContext.prototype.drawElements;
+	WebGL2RenderingContext.prototype.drawElements = function (...args) {
+		const result = draw.apply(this, args);
+		if (this.canvas === module?.canvas${guard}) {
+			${watch}++heard.draw_calls;
+			heard.elements += args[1];
+			if (heard.raw_api === null) {
+				heard.raw_api = this.getParameter(this.VERSION);
+				heard.raw_renderer = this.getParameter(this.RENDERER);${unmasked}
+			}
+		}
+		return result;
+	};`;
+}
+
+// Translates bundle_page.mjs's small DevTools input/navigation surface into
+// W3C WebDriver actions (used by both BiDi Firefox and classic Safari runners).
+export function webdriver_bundle_input({ perform, navigate, evaluate, keys,
+	pointer_origin = undefined, option_tab = false, pause, unsupported_suffix }) {
+	const mouse = (button_action, { x, y }) => {
+		const move = pointer_origin === undefined
+			? { type: 'pointerMove', x: Math.round(x), y: Math.round(y) }
+			: { type: 'pointerMove', x: Math.round(x), y: Math.round(y), origin: pointer_origin };
+		return perform([{ type: 'pointer', id: 'mouse',
+			parameters: { pointerType: 'mouse' }, actions: [
+				move, { type: button_action, button: 0 }] }]);
+	};
+	const key = (key_action, code) => {
+		if (!Object.hasOwn(keys, code)) throw new Error(`Unsupported bundle key ${code}.`);
+		const value = keys[code];
+		const actions = code === 'Tab' && option_tab ?
+			(key_action === 'keyDown' ? [{ type: 'keyDown', value: WEBDRIVER_OPTION }, { type: 'keyDown', value }] :
+				[{ type: 'keyUp', value }, { type: 'keyUp', value: WEBDRIVER_OPTION }]) :
+			[{ type: key_action, value }];
+		return perform([{ type: 'key', id: 'keyboard', actions }]);
+	};
+	const send = async (method, params) => {
+		if (method === 'Input.dispatchMouseEvent' && params.type === 'mousePressed') return mouse('pointerDown', params);
+		if (method === 'Input.dispatchMouseEvent' && params.type === 'mouseReleased') return mouse('pointerUp', params);
+		if (method === 'Input.dispatchKeyEvent' && (params.type === 'rawKeyDown' || params.type === 'keyDown')) {
+			return key('keyDown', params.code);
+		}
+		if (method === 'Input.dispatchKeyEvent' && params.type === 'keyUp') return key('keyUp', params.code);
+		if (method === 'Page.navigate') return navigate(params.url);
+		throw new Error(`${method} ${unsupported_suffix}`);
+	};
+	return { evaluate, send, wait: pause };
+}
+
 // A run's deadline: each call answers the time left, at most `cap_ms`, for one
 // command's own timeout, and throws once none is left.
 export function deadline_after(timeout_ms, what, cap_ms) {
