@@ -1,0 +1,69 @@
+import http from 'node:http';
+import https from 'node:https';
+
+export const INDEX_PATH = '/versions/index.json';
+
+// A proxy for the fixture at `upstream` that changes only INDEX_PATH: 'block'
+// answers 404, as when the development site's index cannot be fetched;
+// 'hold' keeps each request waiting until release(), after which requests
+// pass. held() counts the requests held so far.
+export async function startIndexProxy(upstream, mode) {
+	const target = new URL(upstream);
+	const client = target.protocol === 'https:' ? https : http;
+	const waiting = [];
+	let heldCount = 0;
+	let released = false;
+	const forward = (request, response) => {
+		const outgoing = client.request({
+			protocol: target.protocol, hostname: target.hostname, port: target.port, method: request.method, path: request.url,
+			headers: { ...request.headers, host: target.host },
+		}, (answer) => {
+			response.writeHead(answer.statusCode, answer.headers);
+			answer.pipe(response);
+		});
+		outgoing.on('error', () => response.destroy());
+		if (request.method === 'GET' || request.method === 'HEAD') outgoing.end();
+		else request.pipe(outgoing);
+	};
+	const server = http.createServer((request, response) => {
+		if (request.url.split(/[?#]/)[0] === INDEX_PATH) {
+			if (mode === 'block') {
+				response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+				response.end('Withheld by the acceptance suite\n');
+				return;
+			}
+			if (!released) {
+				heldCount += 1;
+				waiting.push(() => forward(request, response));
+				return;
+			}
+		}
+		forward(request, response);
+	});
+	const sockets = new Set();
+	server.on('connection', (socket) => {
+		sockets.add(socket);
+		socket.on('close', () => sockets.delete(socket));
+	});
+	await new Promise((resolve, reject) => {
+		server.once('error', reject);
+		server.listen(0, '127.0.0.1', resolve);
+	});
+	let closed = false;
+	return {
+		url: `http://127.0.0.1:${server.address().port}/`,
+		held: () => heldCount,
+		release() {
+			released = true;
+			for (const send of waiting.splice(0)) send();
+		},
+		async close() {
+			if (closed) return;
+			closed = true;
+			await new Promise((resolve) => {
+				server.close(() => resolve());
+				for (const socket of sockets) socket.destroy();
+			});
+		},
+	};
+}

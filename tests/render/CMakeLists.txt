@@ -73,7 +73,10 @@ add_dependencies(RenderTests render_test_content)
 # Windows-only HRESULT test below, RenderTests is identical in every
 # configuration.
 if(LABRADOR_RENDER_BACKEND STREQUAL "null")
-    target_sources(RenderTests PRIVATE null_tests.cpp null_resource_tests.cpp
+    target_sources(RenderTests PRIVATE
+        null_post_and_primitives_tests.cpp
+        null_resource_tests.cpp
+        null_tests.cpp
         material_null_tests.cpp)
 endif()
 

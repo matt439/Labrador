@@ -163,8 +163,9 @@ namespace components
 	GalleryState::GalleryState(Application* app, StatusChanged on_status,
 		StatusChanged on_binding_label) :
 		app_(app),
-		on_status_(std::move(on_status)),
-		on_binding_label_(std::move(on_binding_label))
+		name_editor_(on_status),
+		binding_controller_(on_status, std::move(on_binding_label)),
+		on_status_(std::move(on_status))
 	{
 
 	}
@@ -274,13 +275,16 @@ namespace components
 		this->scene_->add(std::make_unique<UiText>("binding_help",
 			L"Row: Left/Right action; Enter capture; Backspace reset", font_name,
 			Vector2F(label_x, 570.0f), resources, help_colour, false, detail_scale));
-		this->binding_status_ = this->scene_->add(std::make_unique<UiText>("binding_status",
+		labrador::UiText* const binding_status = this->scene_->add(std::make_unique<UiText>("binding_status",
 			L"Capture: letters/numbers; Esc/B or another row cancels", font_name,
 			Vector2F(label_x, 610.0f), resources, help_colour, false, detail_scale));
-		this->binding_label_info_ = this->scene_->add(std::make_unique<UiText>("binding_label_info",
+		labrador::UiText* const binding_label_info = this->scene_->add(std::make_unique<UiText>("binding_label_info",
 			L"", font_name, Vector2F(label_x, 590.0f), resources,
 			help_colour, false, detail_scale));
-		this->refresh_binding_value();
+		this->binding_controller_.attach(this->binding_, binding_status,
+			binding_label_info, this->animation_help_,
+			resources->resolve_sprite_font(font_name));
+		this->binding_controller_.refresh(*this->app_->keyboard(), *resources);
 		this->name_ = this->scene_->add(std::make_unique<TextField>("name",
 			L"Name", "Player", TextFieldLimits{ 12, 180.0f },
 			Vector2F(900.0f, 500.0f), 960.0f, font_name, resources));
@@ -293,9 +297,10 @@ namespace components
 		this->scene_->add(std::make_unique<UiText>("name_focus_help",
 			L"Focus loss cancels", font_name,
 			Vector2F(900.0f, 575.0f), resources, help_colour, false, detail_scale));
-		this->name_status_ = this->scene_->add(std::make_unique<UiText>(
+		labrador::UiText* const name_status = this->scene_->add(std::make_unique<UiText>(
 			"name_status", L"Enter/click Name to edit", font_name,
 			Vector2F(900.0f, 610.0f), resources, help_colour, false, detail_scale));
+		this->name_editor_.attach(this->name_, name_status);
 
 		// Left/right change settings rows or select an action to rebind. Quit
 		// closes the page; Binding and Name start their page-owned input modes.
@@ -303,7 +308,11 @@ namespace components
 		this->focus_.add(this->window_mode_);
 		this->focus_.add(this->music_);
 		this->focus_.add(this->effects_);
-		this->focus_.add(this->quit_, [this]() { this->app_->quit(); });
+		this->focus_.add(this->quit_, [this]()
+			{
+				this->quit_requested_ = true;
+				this->app_->quit();
+			});
 		this->focus_.add(this->binding_, [this]() { this->begin_binding_capture(); });
 		this->focus_.add(this->name_, [this]() { this->begin_name_edit(); });
 
@@ -387,7 +396,8 @@ namespace components
 		}
 		if (focused == this->binding_)
 		{
-			return this->adjust_binding_selection(direction);
+			return this->binding_controller_.adjust_selection(direction,
+				*this->app_->keyboard(), *this->app_->render_resources());
 		}
 
 		return false;
@@ -411,9 +421,47 @@ namespace components
 		return false;
 	}
 
+	void GalleryState::begin_name_edit()
+	{
+		this->cancel_binding_capture(L"Binding capture cancelled: another row.");
+		this->name_editor_.begin();
+	}
+
+	void GalleryState::cancel_name_edit()
+	{
+		if (this->name_editor_.cancel())
+		{
+			this->repeat_.start_held(this->held_direction());
+		}
+	}
+
+	void GalleryState::begin_binding_capture()
+	{
+		if (this->binding_controller_.capturing())
+		{
+			return;
+		}
+		this->cancel_name_edit();
+		if (this->binding_controller_.begin_capture())
+		{
+			this->pointer_.cancel();
+			this->pressed_row_ = nullptr;
+			this->dragging_ = nullptr;
+			this->repeat_.start_held(Direction::none);
+		}
+	}
+
+	void GalleryState::cancel_binding_capture(const std::wstring& reason)
+	{
+		if (this->binding_controller_.cancel_capture(
+			*this->app_->keyboard(), *this->app_->render_resources(), reason))
+		{
+			this->repeat_.start_held(this->held_direction());
+		}
+	}
+
 	void GalleryState::update(float dt)
 	{
-		this->update_cursor();
 		this->touch_requested_ = false;
 		// A browser can refuse a request or leave full screen externally.
 		// set_index follows that report without calling the request callback.
@@ -422,17 +470,20 @@ namespace components
 
 		const Keyboard& keyboard = *this->app_->keyboard();
 		const Gamepads& pads = *this->app_->gamepads();
-		if (this->binding_label_revision_ != keyboard.label_revision())
-		{
-			this->refresh_binding_value();
-		}
-		const bool was_editing = this->name_->editing();
-		const bool was_capturing = this->binding_->capturing();
+		const RenderResources& resources = *this->app_->render_resources();
+		this->binding_controller_.refresh_if_needed(keyboard, resources);
+		const bool was_editing = this->name_editor_.editing();
+		const bool was_capturing = this->binding_controller_.capturing();
 		bool binding_owned = false;
 		if (was_editing)
 		{
-			this->update_name_edit();
-			if (!this->name_->editing())
+			const bool ended = this->name_editor_.update(keyboard, pads,
+				this->focus_.focused(0) == this->name_);
+			if (ended)
+			{
+				this->repeat_.start_held(this->held_direction());
+			}
+			if (!this->name_editor_.editing())
 			{
 				// A queued release on Name cannot reopen an edit just ended
 				// by Enter, Escape or keyboard-focus loss in the same poll.
@@ -445,74 +496,99 @@ namespace components
 				this->update_pointer();
 			}
 		}
-		else if ((binding_owned = this->update_binding_input()))
-		{
-			// Capture owns keys before navigation and game actions. Drop any
-			// pointer gesture when a key acts, including a queued release that
-			// could otherwise reopen capture just ended by commit or cancel.
-			if (!this->binding_->capturing() || any_key_pressed(keyboard) ||
-				any_pad_pressed(pads, GamepadButton::a) || any_pad_pressed(pads, GamepadButton::b))
-			{
-				this->pointer_.cancel();
-				this->pressed_row_ = nullptr;
-				this->dragging_ = nullptr;
-			}
-			else
-			{
-				this->update_pointer();
-			}
-		}
 		else
 		{
-			if (keyboard.pressed(Key::escape) || any_pad_pressed(pads, GamepadButton::b))
+			const BindingUpdateResult binding_update =
+				this->binding_controller_.update_input(keyboard, pads,
+					resources, this->focus_.focused(0) == this->binding_);
+			binding_owned = binding_update.handled;
+			if (binding_update.lost_focus)
 			{
-				this->app_->quit();
-				return;
+				this->repeat_.start_held(Direction::none);
 			}
-
-			const Direction direction =
-				this->repeat_.update(this->held_direction(), dt);
-
-			// Both returns say whether anything moved, which is what a cursor
-			// sound would hang on. This sample has no audio, so they go unused.
-			if (direction == Direction::up || direction == Direction::down)
+			else if (binding_update.ended_capture)
 			{
-				this->move_row(direction);
+				this->repeat_.start_held(this->held_direction());
 			}
-			else if (direction == Direction::left || direction == Direction::right)
+			if (binding_owned)
 			{
-				this->adjust_focused(direction);
-			}
-
-			const bool confirmed = keyboard.pressed(Key::enter) ||
-				keyboard.pressed(Key::space) || any_pad_pressed(pads, GamepadButton::a);
-			if (confirmed)
-			{
-				this->focus_.activate(0);
-			}
-
-			// THE KEYS AND THE PAD COME FIRST. A tick in which either moved the
-			// cursor, changed a row or chose one drops any click or drag in
-			// progress, so the two can never both act on a row in one tick.
-			if (direction != Direction::none || confirmed)
-			{
-				this->pointer_.cancel();
-				this->pressed_row_ = nullptr;
-				this->dragging_ = nullptr;
+				// Capture owns keys before navigation and game actions. Drop any
+				// pointer gesture when a key acts, including a queued release that
+				// could otherwise reopen capture just ended by commit or cancel.
+				if (!this->binding_controller_.capturing() ||
+					any_key_pressed(keyboard) ||
+					any_pad_pressed(pads, GamepadButton::a) ||
+					any_pad_pressed(pads, GamepadButton::b))
+				{
+					this->pointer_.cancel();
+					this->pressed_row_ = nullptr;
+					this->dragging_ = nullptr;
+				}
+				else
+				{
+					this->update_pointer();
+				}
 			}
 			else
 			{
-				this->update_pointer();
+				if (keyboard.pressed(Key::escape) || any_pad_pressed(pads, GamepadButton::b))
+				{
+					this->app_->quit();
+					return;
+				}
+
+				const Direction direction =
+					this->repeat_.update(this->held_direction(), dt);
+
+				// Both returns say whether anything moved, which is what a cursor
+				// sound would hang on. This sample has no audio, so they go unused.
+				if (direction == Direction::up || direction == Direction::down)
+				{
+					this->move_row(direction);
+				}
+				else if (direction == Direction::left || direction == Direction::right)
+				{
+					this->adjust_focused(direction);
+				}
+
+				const bool confirmed = keyboard.pressed(Key::enter) ||
+					keyboard.pressed(Key::space) || any_pad_pressed(pads, GamepadButton::a);
+				if (confirmed)
+				{
+					this->focus_.activate(0);
+					if (this->quit_requested_)
+					{
+						return;
+					}
+				}
+
+				// THE KEYS AND THE PAD COME FIRST. A tick in which either moved the
+				// cursor, changed a row or chose one drops any click or drag in
+				// progress, so the two can never both act on a row in one tick.
+				if (direction != Direction::none || confirmed)
+				{
+					this->pointer_.cancel();
+					this->pressed_row_ = nullptr;
+					this->dragging_ = nullptr;
+				}
+				else
+				{
+					this->update_pointer();
+				}
 			}
+		}
+		if (this->quit_requested_)
+		{
+			return;
 		}
 
 		this->update_cursor();
 		this->loop_preview_->update(dt);
 		this->once_preview_->update(dt);
-		const bool actions_enabled = !was_editing && !this->name_->editing() &&
-			!was_capturing && !this->binding_->capturing() && !binding_owned;
+		const bool actions_enabled = !was_editing && !this->name_editor_.editing() &&
+			!was_capturing && !this->binding_controller_.capturing() && !binding_owned;
 		if (actions_enabled &&
-			(keyboard.pressed(this->bindings_.key(GalleryAction::restart_previews)) ||
+			(keyboard.pressed(this->binding_controller_.key(GalleryAction::restart_previews)) ||
 				any_pad_pressed(pads, GamepadButton::x)))
 		{
 			// Reset after the tick's step so the next draw shows frame zero.
@@ -521,7 +597,7 @@ namespace components
 			this->set_status(L"Both animation previews restarted.");
 		}
 		if (actions_enabled &&
-			keyboard.pressed(this->bindings_.key(GalleryAction::reset_difficulty)))
+			keyboard.pressed(this->binding_controller_.key(GalleryAction::reset_difficulty)))
 		{
 			this->difficulty_->set_index(1);
 			this->set_status(L"Difficulty reset to Normal.");
@@ -616,7 +692,8 @@ namespace components
 			const Vector2F point = this->world_point(sample.position);
 			if (hits_touch_entry(point))
 			{
-				const bool modal = this->name_->editing() || this->binding_->capturing();
+				const bool modal = this->name_editor_.editing() ||
+					this->binding_controller_.capturing();
 				this->cancel_name_edit();
 				this->cancel_binding_capture(L"Binding capture cancelled: another page.");
 				if (modal)
@@ -629,7 +706,7 @@ namespace components
 			}
 			const std::optional<size_t> hit =
 				hit_pointer_target(this->pointer_targets_, point);
-			if (this->name_->editing() &&
+			if (this->name_editor_.editing() &&
 				(!hit.has_value() || this->pointer_widgets_[*hit] != this->name_))
 			{
 				this->cancel_name_edit();

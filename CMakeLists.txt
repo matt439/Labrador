@@ -119,6 +119,7 @@ if(PROJECT_IS_TOP_LEVEL)
         add_test(NAME BrowserProtocolTests
             COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} --test
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/render/web/devtools.test.mjs"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/render/web/firefox_process.test.mjs"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/render/web/firefox_protocol.test.mjs"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/render/web/sample_key.test.mjs"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/render/web/sample_input_bridge.test.mjs"

@@ -1,5 +1,8 @@
 #include "engine/app/window.h"
+#include "engine/app/web/canvas_cursor.h"
+#include "engine/app/web/canvas_metrics.h"
 #include "engine/app/web/dom_events.h"
+#include "engine/app/web/fullscreen_controller.h"
 #include "engine/core/diagnostic.h"
 
 #include <emscripten/emscripten.h>
@@ -42,200 +45,6 @@ EM_JS(int, labrador_canvas_has_focus, (), {
 	return document.activeElement === specialHTMLTargets["!canvas"] ? 1 : 0;
 });
 
-// A temporary lease of only the canvas's cursor property. Unselected visible
-// windows leave page CSS alone; teardown restores only a still-owned value.
-EM_JS(void, labrador_release_canvas_cursor, (void* owner), {
-	const state = Module.labradorWindowCursor;
-	if (!state || (owner && state.owner !== owner)) return;
-	const style = state.canvas.style;
-	if (state.applied && style.getPropertyValue('cursor') === state.applied.value &&
-		style.getPropertyPriority('cursor') === state.applied.priority) {
-		if (state.previous) style.setProperty('cursor', state.previous, state.priority);
-		else style.removeProperty('cursor');
-	}
-	Module.labradorWindowCursor = null;
-});
-
-EM_JS(void, labrador_track_canvas_cursor, (void* owner), {
-	const canvas = specialHTMLTargets["!canvas"];
-	Module.labradorWindowCursor = { owner, canvas,
-		previous: canvas.style.getPropertyValue('cursor'),
-		priority: canvas.style.getPropertyPriority('cursor'), applied: null };
-});
-
-EM_JS(void, labrador_apply_canvas_cursor, (void* owner, const char* shape, int visible), {
-	const state = Module.labradorWindowCursor;
-	if (!state || state.owner !== owner) return;
-	const style = state.canvas.style;
-	const changed = state.applied && (style.getPropertyValue('cursor') !== state.applied.value ||
-		style.getPropertyPriority('cursor') !== state.applied.priority);
-	if (!state.applied || changed) {
-		state.previous = style.getPropertyValue('cursor');
-		state.priority = style.getPropertyPriority('cursor');
-	}
-	if (visible && !shape) {
-		if (state.applied && !changed) {
-			if (state.previous) style.setProperty('cursor', state.previous, state.priority);
-			else style.removeProperty('cursor');
-		}
-		state.applied = null;
-		return;
-	}
-	style.setProperty('cursor', visible ? UTF8ToString(shape) : 'none', 'important');
-	state.applied = { value: style.getPropertyValue('cursor'),
-		priority: style.getPropertyPriority('cursor') };
-});
-
-// The canvas's corner in the page's CSS pixels, from one
-// getBoundingClientRect: it builds a DOMRect and may force a layout, and it
-// runs for every mouse and touch event, mousemove on the whole page among
-// them. The first call measures and answers the left edge; the second
-// answers the top edge that measurement kept.
-EM_JS(double, labrador_measure_canvas_left, (), {
-	const rect = specialHTMLTargets["!canvas"].getBoundingClientRect();
-	Module.labradorCanvasTop = rect.top;
-	return rect.left;
-});
-
-EM_JS(double, labrador_measured_canvas_top, (), {
-	return Module.labradorCanvasTop;
-});
-
-// The canvas's box in whole device pixels, as the browser snaps it to the
-// screen: a ResizeObserver's device-pixel-content-box. That box can be one
-// pixel wider or taller than the CSS size times devicePixelRatio, rounded,
-// when the canvas sits at a fractional device-pixel position, and a buffer of
-// the rounded size is then resampled to the box and blurs. A browser that
-// does not report the box - the option is refused, or the entry has no such
-// size - leaves no answer, and an answer of zero means none. The observer
-// reports after layout, so an answer can be a frame older than the CSS size
-// the frame measures; measure() decides whether it still belongs to it.
-EM_JS(void, labrador_observe_device_box, (int on), {
-	if (Module.labradorDeviceBoxObserver) {
-		Module.labradorDeviceBoxObserver.disconnect();
-		Module.labradorDeviceBoxObserver = null;
-	}
-	Module.labradorDeviceBox = null;
-	if (!on || typeof ResizeObserver === "undefined") {
-		return;
-	}
-	const observer = new ResizeObserver((entries) => {
-		const sizes = entries[entries.length - 1].devicePixelContentBoxSize;
-		Module.labradorDeviceBox = sizes && sizes[0] ?
-			{ width: sizes[0].inlineSize, height: sizes[0].blockSize } : null;
-	});
-	try {
-		observer.observe(specialHTMLTargets["!canvas"],
-			{ box: "device-pixel-content-box" });
-	} catch (error) {
-		return;
-	}
-	Module.labradorDeviceBoxObserver = observer;
-});
-
-EM_JS(int, labrador_device_box_width, (), {
-	return Module.labradorDeviceBox ? Module.labradorDeviceBox.width : 0;
-});
-
-EM_JS(int, labrador_device_box_height, (), {
-	return Module.labradorDeviceBox ? Module.labradorDeviceBox.height : 0;
-});
-
-// The native request's Promise belongs to this window. Its rejection and the
-// document's fullscreenerror both leave a note for the frame, without handling
-// any Promise a page made itself. The callback identity and generation also
-// prevent a deferred request or late rejection from surviving its owner.
-EM_JS(void, labrador_watch_fullscreen_errors, (int on), {
-	const previous = Module.labradorFullscreen;
-	if (previous) {
-		previous.active = false;
-		JSEvents.removeDeferredCalls?.(previous.request);
-		document.removeEventListener("fullscreenerror", previous.error);
-		document.removeEventListener("webkitfullscreenerror", previous.error);
-		Module.labradorFullscreen = null;
-	}
-	if (!on) {
-		return;
-	}
-	const state = { active: true, generation: 0, refused: false };
-	const canvas = specialHTMLTargets["!canvas"];
-	state.failed = (generation) => {
-		if (state.active && state.generation === generation) {
-			state.refused = true;
-		}
-	};
-	state.invoke = (operation, generation) => {
-		try {
-			const result = operation();
-			if (result && typeof result.then === "function") {
-				result.then(undefined, () => state.failed(generation));
-			}
-		} catch (error) {
-			state.failed(generation);
-		}
-	};
-	state.request = (generation) => {
-		if (!state.active || state.generation !== generation) {
-			return;
-		}
-		state.invoke(() => canvas.requestFullscreen ?
-			canvas.requestFullscreen() :
-			canvas.webkitRequestFullscreen(Element.ALLOW_KEYBOARD_INPUT), generation);
-	};
-	state.error = () => { state.refused = true; };
-	document.addEventListener("fullscreenerror", state.error);
-	document.addEventListener("webkitfullscreenerror", state.error);
-	Module.labradorFullscreen = state;
-});
-
-EM_JS(int, labrador_request_fullscreen, (), {
-	const state = Module.labradorFullscreen;
-	const canvas = specialHTMLTargets["!canvas"];
-	if (!state || !state.active || !JSEvents.fullscreenEnabled() ||
-		!canvas || (!canvas.requestFullscreen && !canvas.webkitRequestFullscreen)) {
-		return 0;
-	}
-	JSEvents.removeDeferredCalls?.(state.request);
-	const generation = ++state.generation;
-	if (JSEvents.canPerformEventHandlerRequests &&
-		!JSEvents.canPerformEventHandlerRequests()) {
-		JSEvents.deferCall(state.request, 1, [generation]);
-	} else {
-		state.request(generation);
-	}
-	return 1;
-});
-
-EM_JS(void, labrador_exit_fullscreen, (), {
-	const state = Module.labradorFullscreen;
-	if (!state || !state.active) {
-		return;
-	}
-	const generation = ++state.generation;
-	JSEvents.removeDeferredCalls?.(state.request);
-	if (!JSEvents.fullscreenEnabled()) {
-		return;
-	}
-	state.invoke(() => {
-		if (document.exitFullscreen) {
-			if (document.fullscreenElement) {
-				return document.exitFullscreen();
-			}
-		} else if (document.webkitExitFullscreen && document.webkitFullscreenElement) {
-			return document.webkitExitFullscreen();
-		}
-	}, generation);
-});
-
-EM_JS(int, labrador_take_fullscreen_refusal, (), {
-	const state = Module.labradorFullscreen;
-	const refused = state?.refused ? 1 : 0;
-	if (state) {
-		state.refused = false;
-	}
-	return refused;
-});
-
 // Observation needs the DOM's composition/CapsLock facts, which the html5
 // keyboard struct does not carry. This listener asks for no layout-map or
 // keyboard-lock permission and changes neither event defaults nor key state.
@@ -246,15 +55,23 @@ using LabelInvalidatedCallback = void (*)(void* user_data);
 EM_JS(void, labrador_listen_key_labels, (void* user_data,
 	KeyLabelCallback deliver, LabelInvalidatedCallback invalidate), {
 	const previous = Module.labradorKeyLabels;
+	if (!deliver) {
+		if (!previous || (user_data && previous.owner !== user_data)) {
+			return;
+		}
+		previous.canvas.removeEventListener("keydown", previous.key);
+		if (previous.keyboard) {
+			previous.keyboard.removeEventListener("layoutchange", previous.layout);
+		}
+		Module.labradorKeyLabels = null;
+		return;
+	}
 	if (previous) {
 		previous.canvas.removeEventListener("keydown", previous.key);
 		if (previous.keyboard) {
 			previous.keyboard.removeEventListener("layoutchange", previous.layout);
 		}
 		Module.labradorKeyLabels = null;
-	}
-	if (!deliver) {
-		return;
 	}
 	const canvas = specialHTMLTargets["!canvas"];
 	const call = getWasmTableEntry(deliver);
@@ -281,7 +98,7 @@ EM_JS(void, labrador_listen_key_labels, (void* user_data,
 		}
 	};
 	const layout = () => getWasmTableEntry(invalidate)(user_data);
-	const listening = { canvas, key, layout, keyboard: null };
+	const listening = { owner: user_data, canvas, key, layout, keyboard: null };
 	canvas.addEventListener("keydown", key);
 	// Current Chromium exposes no layoutchange EventTarget. A browser that
 	// supplies it can invalidate these partial facts without a map request.
@@ -322,14 +139,21 @@ EM_JS(void, labrador_listen_pointers, (void* user_data, TouchCallback deliver), 
 	const types = ["pointerdown", "pointermove", "pointerup", "pointercancel",
 		"lostpointercapture"];
 	const listening = Module.labradorPointers;
+	if (!deliver) {
+		if (!listening || (user_data && listening.owner !== user_data)) {
+			return;
+		}
+		for (const type of types) {
+			listening.canvas.removeEventListener(type, listening.listener);
+		}
+		Module.labradorPointers = null;
+		return;
+	}
 	if (listening) {
 		for (const type of types) {
 			listening.canvas.removeEventListener(type, listening.listener);
 		}
 		Module.labradorPointers = null;
-	}
-	if (!deliver) {
-		return;
 	}
 	const canvas = specialHTMLTargets["!canvas"];
 	const call = getWasmTableEntry(deliver);
@@ -354,7 +178,7 @@ EM_JS(void, labrador_listen_pointers, (void* user_data, TouchCallback deliver), 
 	for (const type of types) {
 		canvas.addEventListener(type, listener);
 	}
-	Module.labradorPointers = { canvas, listener };
+	Module.labradorPointers = { owner: user_data, canvas, listener };
 });
 
 EM_JS(void, labrador_tell_page_quit, (), {
@@ -374,36 +198,6 @@ namespace labrador
 	namespace
 	{
 		constexpr char canvas_target[] = "!canvas";
-
-		const char* canvas_cursor(std::optional<CursorShape> shape)
-		{
-			if (!shape.has_value()) { return nullptr; }
-			switch (*shape)
-			{
-			case CursorShape::arrow: return "default";
-			case CursorShape::hand: return "pointer";
-			case CursorShape::text: return "text";
-			case CursorShape::crosshair: return "crosshair";
-			case CursorShape::move: return "move";
-			case CursorShape::not_allowed: return "not-allowed";
-			}
-			throw std::invalid_argument("Window cursor shape is invalid.");
-		}
-
-		// One side of the drawing buffer: the observed device-pixel box's
-		// side while it is within a pixel of the exact product, which is as
-		// far as snapping moves it, and the product rounded otherwise. A side
-		// further away is the box before a change the observer has not
-		// reported yet, which the next frame has, or a box at another scale
-		// than devicePixelRatio, which an emulated ratio gives.
-		int device_extent(double exact, int observed)
-		{
-			if (observed > 0 && std::fabs(observed - exact) < 1.0)
-			{
-				return observed;
-			}
-			return static_cast<int>(std::lround(exact));
-		}
 	}
 
 	// The page's canvas. Every html5 callback carries this object as its
@@ -526,22 +320,14 @@ namespace labrador
 			double client_y);
 
 		WindowNotify* notify = nullptr;
-		int min_width = 0;
-		int min_height = 0;
-
-		// The drawing buffer and the box it fills, kept so that a mouse
-		// position in CSS pixels can be scaled into the buffer's.
-		int buffer_width = 0;
-		int buffer_height = 0;
-		double css_width = 0.0;
-		double css_height = 0.0;
+		WebCanvasMetrics metrics;
+		WebCanvasCursor cursor;
+		WebFullscreenController fullscreen;
 
 		// What the last focus and visibility events said, so a repeat says
 		// nothing.
 		bool focused = false;
 		bool hidden = false;
-		bool cursor_visible = true;
-		std::optional<CursorShape> cursor_shape;
 		DomModifiers modifiers;
 		std::array<std::string, static_cast<size_t>(Key::count)> observed_labels;
 
@@ -566,11 +352,7 @@ namespace labrador
 
 	Window::Impl::Impl(const WindowOptions& options,
 		WindowNotify* window_notify) :
-		notify(window_notify),
-		min_width(options.min_window_width),
-		min_height(options.min_window_height),
-		cursor_visible(options.cursor_visible),
-		cursor_shape(options.cursor_shape)
+		notify(window_notify)
 	{
 		Window::validate_cursor_shape(options.cursor_shape);
 		if (labrador_adopt_canvas() == 0)
@@ -581,10 +363,8 @@ namespace labrador
 
 		// The size asked for, until the page's layout says otherwise. It
 		// stands only while the canvas has no box of its own.
-		this->buffer_width = std::max(options.client_size.x, this->min_width);
-		this->buffer_height = std::max(options.client_size.y, this->min_height);
-		emscripten_set_canvas_element_size(canvas_target, this->buffer_width,
-			this->buffer_height);
+		this->metrics.init(canvas_target, options.client_size,
+			options.min_window_width, options.min_window_height);
 
 		EmscriptenVisibilityChangeEvent visibility;
 		if (emscripten_get_visibility_status(&visibility) ==
@@ -622,14 +402,12 @@ namespace labrador
 			{
 				this->request_fullscreen();
 			}
-			labrador_release_canvas_cursor(nullptr);
-			labrador_track_canvas_cursor(this);
-			labrador_apply_canvas_cursor(this, canvas_cursor(this->cursor_shape),
-				this->cursor_visible ? 1 : 0);
+			this->cursor.track(this, options.cursor_visible,
+				options.cursor_shape);
 		}
 		catch (...)
 		{
-			labrador_release_canvas_cursor(this);
+			this->cursor.release(this);
 			this->listen(false);
 			throw;
 		}
@@ -695,11 +473,19 @@ namespace labrador
 		std::ignore = emscripten_set_fullscreenchange_callback(
 			EMSCRIPTEN_EVENT_TARGET_DOCUMENT, user_data, false,
 			on ? on_fullscreen_change : nullptr);
-		labrador_watch_fullscreen_errors(on ? 1 : 0);
-		labrador_listen_pointers(user_data, on ? on_pointer : nullptr);
-		labrador_listen_key_labels(user_data, on ? on_key_label : nullptr,
+		if (on)
+		{
+			this->fullscreen.watch(this);
+			this->metrics.observe(this);
+		}
+		else
+		{
+			this->fullscreen.unwatch(this);
+			this->metrics.unobserve(this);
+		}
+		labrador_listen_pointers(this, on ? on_pointer : nullptr);
+		labrador_listen_key_labels(this, on ? on_key_label : nullptr,
 			on ? on_labels_invalidated : nullptr);
-		labrador_observe_device_box(on ? 1 : 0);
 
 		if (!on)
 		{
@@ -718,67 +504,30 @@ namespace labrador
 
 	bool Window::Impl::measure()
 	{
-		double width = 0.0;
-		double height = 0.0;
-		if (emscripten_get_element_css_size(canvas_target, &width, &height) !=
-			EMSCRIPTEN_RESULT_SUCCESS || width <= 0.0 || height <= 0.0)
-		{
-			return false;
-		}
-		this->css_width = width;
-		this->css_height = height;
-
-		const double ratio = emscripten_get_device_pixel_ratio();
-		const int device_width = std::max(this->min_width,
-			device_extent(width * ratio, labrador_device_box_width()));
-		const int device_height = std::max(this->min_height,
-			device_extent(height * ratio, labrador_device_box_height()));
-
-		if (device_width == this->buffer_width &&
-			device_height == this->buffer_height)
-		{
-			return false;
-		}
-
-		this->buffer_width = device_width;
-		this->buffer_height = device_height;
-		emscripten_set_canvas_element_size(canvas_target, device_width,
-			device_height);
-		return true;
+		return this->metrics.measure(canvas_target);
 	}
 
 	void Window::Impl::report_size()
 	{
 		this->measure();
-		this->notify->on_window_size_changed(this->buffer_width,
-			this->buffer_height);
+		this->notify->on_window_size_changed(this->metrics.buffer_width(),
+			this->metrics.buffer_height());
 	}
 
 	Vector2I Window::Impl::client_position(double client_x,
 		double client_y) const
 	{
-		// Measured from the canvas's corner whichever element the listener
-		// is on - two of them are on the page's window, which reports from
-		// the page's corner - and scaled from CSS pixels into the buffer's.
-		const double scale_x = this->css_width > 0.0 ?
-			this->buffer_width / this->css_width : 1.0;
-		const double scale_y = this->css_height > 0.0 ?
-			this->buffer_height / this->css_height : 1.0;
-		const double left = labrador_measure_canvas_left();
-		const double top = labrador_measured_canvas_top();
-		return client_pixels(client_x - left, client_y - top,
-			scale_x, scale_y);
+		return this->metrics.client_position(client_x, client_y);
 	}
 
 	bool Window::Impl::inside(const Vector2I& position) const
 	{
-		return position.x >= 0 && position.y >= 0 &&
-			position.x < this->buffer_width && position.y < this->buffer_height;
+		return this->metrics.inside(position);
 	}
 
 	void Window::Impl::request_fullscreen()
 	{
-		if (labrador_request_fullscreen() == 0)
+		if (!this->fullscreen.request(this))
 		{
 			this->report_fullscreen();
 		}
@@ -806,7 +555,7 @@ namespace labrador
 			this->looping = false;
 		}
 		this->listen(false);
-		labrador_release_canvas_cursor(this);
+		this->cursor.release(this);
 	}
 
 	void Window::Impl::schedule_closed()
@@ -852,7 +601,7 @@ namespace labrador
 		Impl* const self = static_cast<Impl*>(user_data);
 		self->guarded([self]()
 			{
-				if (labrador_take_fullscreen_refusal() != 0)
+				if (self->fullscreen.take_refusal(self))
 				{
 					self->report_fullscreen();
 					if (self->closed)
@@ -862,8 +611,9 @@ namespace labrador
 				}
 				if (self->measure())
 				{
-					self->notify->on_window_size_changed(self->buffer_width,
-						self->buffer_height);
+					self->notify->on_window_size_changed(
+						self->metrics.buffer_width(),
+						self->metrics.buffer_height());
 					if (self->closed)
 					{
 						return;
@@ -1316,9 +1066,7 @@ namespace labrador
 		{
 			return;
 		}
-		this->impl_->cursor_visible = visible;
-		labrador_apply_canvas_cursor(this->impl_.get(),
-			canvas_cursor(this->impl_->cursor_shape), visible ? 1 : 0);
+		this->impl_->cursor.set_visible(this->impl_.get(), visible);
 	}
 
 	void Window::set_cursor_shape(std::optional<CursorShape> shape) const
@@ -1328,14 +1076,12 @@ namespace labrador
 			return;
 		}
 		Window::validate_cursor_shape(shape);
-		this->impl_->cursor_shape = shape;
-		labrador_apply_canvas_cursor(this->impl_.get(), canvas_cursor(shape),
-			this->impl_->cursor_visible ? 1 : 0);
+		this->impl_->cursor.set_shape(this->impl_.get(), shape);
 	}
 
 	std::optional<CursorShape> Window::cursor_shape() const
 	{
-		return this->impl_->cursor_shape;
+		return this->impl_->cursor.shape();
 	}
 
 	// window.h: a page can lock the pointer but not confine it.
@@ -1360,7 +1106,7 @@ namespace labrador
 		// after this returns, and the next frame's measure() reports it then.
 		// The report here is of the size the canvas has now, which keeps the
 		// caller from holding the size it asked for in the meantime.
-		labrador_exit_fullscreen();
+		this->impl_->fullscreen.exit(this->impl_.get());
 		if (this->impl_->closed)
 		{
 			return;

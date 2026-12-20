@@ -5,6 +5,8 @@
 #include "engine/math/vector2i.h"
 #include "engine/render/camera.h"
 #include "engine/render/d3d11/device_resources.h"
+#include "engine/render/d3d11/post_stage.h"
+#include "engine/render/d3d11/sprite_pipeline.h"
 #include "engine/render/material_table.h"
 #include "engine/render/renderer.h"
 #include "engine/render/render_resources.h"
@@ -48,6 +50,8 @@ namespace labrador
 	// The swap chain's format. read_back_buffer swaps B and R to answer RGBA,
 	// so it static_asserts this rather than trusting it.
 	constexpr DXGI_FORMAT back_buffer_format = DXGI_FORMAT_B8G8R8A8_UNORM;
+
+	D3D11_VIEWPORT to_d3d_viewport(const Viewport& viewport);
 
 	// A texture's shader-resource view and its size in texels. The size is
 	// read once, from the description the texture was made with, so a draw
@@ -303,23 +307,7 @@ namespace labrador
 		// second submit a no-op; this is the whole of what that costs.
 		bool frame_submitted = false;
 
-		// SHARED BY EVERY VIEW, because nothing writes to any of them. The
-		// index buffer is the one that would surprise somebody: it is the same
-		// two triangles per sprite for every sprite there will ever be, so it
-		// is filled once at device creation and never touched again.
-		Microsoft::WRL::ComPtr<ID3D11Buffer> indices;
-		Microsoft::WRL::ComPtr<ID3D11VertexShader> vertex_shader;
-		Microsoft::WRL::ComPtr<ID3D11PixelShader> pixel_shader;
-		Microsoft::WRL::ComPtr<ID3D11InputLayout> input_layout;
-
-		// The five state objects a sprite pass needs, and there are only five
-		// because it needs no more: premultiplied alpha, no depth at all, no
-		// culling, and one sampler for each filter the seam names.
-		Microsoft::WRL::ComPtr<ID3D11BlendState> blend;
-		Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depth;
-		Microsoft::WRL::ComPtr<ID3D11RasterizerState> rasterizer;
-		Microsoft::WRL::ComPtr<ID3D11SamplerState> point_sampler;
-		Microsoft::WRL::ComPtr<ID3D11SamplerState> linear_sampler;
+		D3D11SpritePipeline sprite_pipeline;
 
 		const RenderResources* resources = nullptr;
 		labrador::DeviceNotify* notify = nullptr;
@@ -331,7 +319,6 @@ namespace labrador
 		// view binds the back buffer as it always has.
 		std::vector<PostEffect> post_effects;
 		MaterialTable materials;
-		std::vector<Microsoft::WRL::ComPtr<ID3D11PixelShader>> material_shaders;
 
 		// Each effect's values, by PostEffect, as set_post_values last gave.
 		std::array<PostValues, post_effect_count> post_values{};
@@ -340,14 +327,7 @@ namespace labrador
 		// begin_overlay. Views from it on bind the back buffer.
 		int overlay_start = -1;
 
-		Microsoft::WRL::ComPtr<ID3D11Texture2D> scene_texture;
-		Microsoft::WRL::ComPtr<ID3D11RenderTargetView> scene_target;
-		Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> scene_view;
-
-		Microsoft::WRL::ComPtr<ID3D11VertexShader> post_vertex_shader;
-		Microsoft::WRL::ComPtr<ID3D11PixelShader> post_identity_shader;
-		Microsoft::WRL::ComPtr<ID3D11PixelShader> post_crt_shader;
-		Microsoft::WRL::ComPtr<ID3D11Buffer> post_constants;
+		D3D11PostStage post_stage;
 
 		// Made, remade or released to match the chain and the back buffer's
 		// size. Re-entrant: a resize, a restore and set_post_effects all call
@@ -362,8 +342,6 @@ namespace labrador
 
 		// The chain, into the back buffer, on the immediate context.
 		void draw_post(ID3D11DeviceContext1* immediate);
-
-		ID3D11SamplerState* sampler(TextureFilter filter) const;
 
 		// Whether create_device has made a device and no device loss has
 		// left this without one. Every "is there a device" question in this

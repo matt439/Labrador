@@ -16,6 +16,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import git_local  # noqa: E402
+import strict_json  # noqa: E402
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 HOST_BUILD = "public/demo/linesweeper/BUILD.json"
@@ -53,13 +54,7 @@ def resolve_commit(repository: Path, revision: str) -> str:
     return value
 
 
-def unique_object(pairs: list[tuple[str, object]]) -> dict:
-    result = {}
-    for name, value in pairs:
-        if name in result:
-            raise CheckError(f"BUILD.json contains a duplicate key: {name}")
-        result[name] = value
-    return result
+unique_object = strict_json.make_unique_object_hook(CheckError, "BUILD.json contains a duplicate key")
 
 
 def invalid_constant(value: str) -> object:

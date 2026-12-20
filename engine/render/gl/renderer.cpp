@@ -4,7 +4,7 @@
 #include "engine/math/rectanglei.h"
 #include "engine/math/vector2f.h"
 #include "engine/math/vector2i.h"
-#include "engine/render/gl/post_shader.h"
+#include "engine/render/gl/post_stage.h"
 #include "engine/render/gl/sprite_shader.h"
 #include "engine/render/renderer_checks.h"
 #include "engine/render/sprite_geometry.h"
@@ -32,8 +32,6 @@ namespace labrador
 		const GLuint position_attribute = 0;
 		const GLuint colour_attribute = 1;
 		const GLuint texcoord_attribute = 2;
-
-		const GLsizei post_frame_vectors = 11;
 
 		std::string driver_string(const Renderer::Impl& impl, GLenum name,
 			const char* what)
@@ -137,137 +135,8 @@ namespace labrador
 
 		// A shader's or a program's info log: glGetShaderiv with
 		// glGetShaderInfoLog, or glGetProgramiv with glGetProgramInfoLog. A
-		// template because those are loaded pointers on Windows and plain
-		// functions in a browser.
-		template <typename GetParameter, typename GetLog>
-		std::string info_log(GLuint object, GetParameter get_parameter,
-			GetLog get_log)
-		{
-			GLint length = 0;
-			get_parameter(object, GL_INFO_LOG_LENGTH_, &length);
-			if (length <= 0)
-			{
-				return "(the driver offered no message)";
-			}
-
-			std::string log(static_cast<std::size_t>(length), '\0');
-			get_log(object, length, nullptr, log.data());
-			return log;
-		}
-
-		// THE COMPILER'S OWN MESSAGE, NAMED (T6). A shader that will not compile
-		// is a build failure on the three backends that compile sprite.hlsl
-		// ahead of time - d3d11 and d3d12 through fxc, vulkan through the SDK's
-		// dxc (engine/CMakeLists.txt) - and cannot be one here, because neither
-		// GL 3.3 nor WebGL2 has an offline shader format. So the least this can
-		// do is say which stage failed and repeat what the driver said about
-		// it, rather than drawing nothing and leaving somebody to guess.
-		//
-		// Several strings, which GL joins before compiling: the context's
-		// prelude first, because the #version has to be the first line and is
-		// the one line the two contexts disagree about, then the body - one
-		// string for a sprite stage, the frame and its material for a post
-		// one.
-		GLuint compile_shader(GLenum stage,
-			std::initializer_list<const char*> sources, const char* what)
-		{
-			const GLuint shader = glCreateShader(stage);
-			glShaderSource(shader, static_cast<GLsizei>(sources.size()),
-				sources.begin(), nullptr);
-			glCompileShader(shader);
-
-			GLint compiled = GL_FALSE;
-			glGetShaderiv(shader, GL_COMPILE_STATUS_, &compiled);
-			if (compiled == GL_FALSE)
-			{
-				const std::string log =
-					info_log(shader, glGetShaderiv, glGetShaderInfoLog);
-				glDeleteShader(shader);
-				throw std::runtime_error(std::string("The ") + what +
-					" shader did not compile on this driver:\n" + log);
-			}
-			return shader;
-		}
-
-		// One shader name, deleted on every way out of create_gl_resources.
-		// A linked program keeps what it needs, and a failed compile or link
-		// leaves no shader behind on a context that stays in use.
-		struct ShaderOwner
-		{
-			explicit ShaderOwner(GLuint shader) : name(shader) {}
-			~ShaderOwner() { glDeleteShader(this->name); }
-
-			ShaderOwner(const ShaderOwner&) = delete;
-			ShaderOwner& operator=(const ShaderOwner&) = delete;
-
-			GLuint name = 0;
-		};
-
-		// Links `program`, whose shaders are attached, or deletes it, zeroes
-		// it and throws with the driver's message, naming the pair by `what`.
-		void link_program(GLuint& program, const char* what)
-		{
-			glLinkProgram(program);
-
-			GLint linked = GL_FALSE;
-			glGetProgramiv(program, GL_LINK_STATUS_, &linked);
-			if (linked == GL_FALSE)
-			{
-				const std::string log = info_log(program, glGetProgramiv,
-					glGetProgramInfoLog);
-				glDeleteProgram(program);
-				program = 0;
-				throw std::runtime_error(std::string("The ") + what +
-					" shaders did not link on this driver:\n" + log);
-			}
-		}
-
-		// Links a post program from the shared vertex shader and one
-		// material's fragment shader, and points its two samplers at their
-		// units: unit 0 holds the scene under the point sampler and unit 1
-		// the same scene under the linear one (post_shader.h says why two
-		// units). Leaves the new program current.
-		GLuint link_post_program(GLuint vertex, GLuint pixel, const char* what)
-		{
-			GLuint program = glCreateProgram();
-			glAttachShader(program, vertex);
-			glAttachShader(program, pixel);
-			link_program(program, what);
-
-			glUseProgram(program);
-			glUniform1i(glGetUniformLocation(program, "input_0_point"), 0);
-			glUniform1i(glGetUniformLocation(program, "input_0_linear"), 1);
-			return program;
-		}
-
-		Renderer::Impl::MaterialProgram create_material_program(
-			const char* prelude, const MaterialSource& source)
-		{
-			const std::string name(source.name);
-			const ShaderOwner vertex(compile_shader(GL_VERTEX_SHADER_,
-				{ prelude, post_vertex_shader }, "post vertex"));
-			const ShaderOwner pixel(compile_shader(GL_FRAGMENT_SHADER_,
-				{ prelude, reinterpret_cast<const char*>(source.bytes.data()) },
-				name.c_str()));
-			Renderer::Impl::MaterialProgram result;
-			result.program = link_post_program(vertex.name, pixel.name,
-				name.c_str());
-			// A driver may shorten an active array or remove it entirely. Each
-			// element is queried separately so uploading a small material's
-			// frame never overruns the linked uniform's active size.
-			const char* const uniforms[] = {
-				"post_frame[0]", "post_frame[1]", "post_frame[2]",
-				"post_frame[3]", "post_frame[4]", "post_frame[5]",
-				"post_frame[6]", "post_frame[7]", "post_frame[8]",
-				"post_frame[9]", "post_frame[10]",
-			};
-			for (std::size_t i = 0; i < result.frame_uniforms.size(); ++i)
-			{
-				result.frame_uniforms[i] = glGetUniformLocation(result.program,
-					uniforms[i]);
-			}
-			return result;
-		}
+		// Shader compilation, linking, and post-stage ownership live in
+		// post_stage.cpp.
 	}
 
 	// --- DrawList::View ------------------------------------------------------
@@ -550,9 +419,9 @@ namespace labrador
 
 	void Renderer::Impl::create_gl_resources()
 	{
-		const ShaderOwner vertex_shader(compile_shader(GL_VERTEX_SHADER_,
+		const GlShaderOwner vertex_shader(compile_gl_shader(GL_VERTEX_SHADER_,
 			{ this->shader_prelude, sprite_vertex_shader }, "sprite vertex"));
-		const ShaderOwner pixel_shader(compile_shader(GL_FRAGMENT_SHADER_,
+		const GlShaderOwner pixel_shader(compile_gl_shader(GL_FRAGMENT_SHADER_,
 			{ this->shader_prelude, sprite_pixel_shader }, "sprite fragment"));
 
 		this->program = glCreateProgram();
@@ -568,7 +437,7 @@ namespace labrador
 		glBindAttribLocation(this->program, colour_attribute, "colour");
 		glBindAttribLocation(this->program, texcoord_attribute, "texcoord");
 
-		link_program(this->program, "sprite");
+		link_gl_program(this->program, "sprite");
 
 		this->transform_uniform =
 			glGetUniformLocation(this->program, "pixels_to_clip");
@@ -659,166 +528,18 @@ namespace labrador
 		// itself for it.
 		glActiveTexture(GL_TEXTURE0_);
 
-		// The post stage's programs, one a material, made whether or not a
-		// chain is set, so set_post_effects is never the first thing to
-		// compile a shader. Each fragment stage is the frame with its
-		// material after it, as the HLSL material includes the frame.
-		const ShaderOwner post_vertex(compile_shader(GL_VERTEX_SHADER_,
-			{ this->shader_prelude, post_vertex_shader }, "post vertex"));
-		const ShaderOwner post_identity_pixel(compile_shader(
-			GL_FRAGMENT_SHADER_, { this->shader_prelude,
-				post_frame_pixel_shader, post_identity_material },
-			"identity post fragment"));
-		const ShaderOwner post_crt_pixel(compile_shader(GL_FRAGMENT_SHADER_,
-			{ this->shader_prelude, post_frame_pixel_shader,
-				post_crt_material }, "CRT post fragment"));
-
-		this->post_program = link_post_program(post_vertex.name,
-			post_identity_pixel.name, "identity post");
-		this->post_frame_uniform =
-			glGetUniformLocation(this->post_program, "post_frame");
-		this->post_crt_program = link_post_program(post_vertex.name,
-			post_crt_pixel.name, "CRT post");
-		this->post_crt_frame_uniform =
-			glGetUniformLocation(this->post_crt_program, "post_frame");
-		std::vector<MaterialProgram> made_materials;
-		made_materials.reserve(this->materials.size());
-		try
-		{
-			for (std::size_t i = 0; i < this->materials.size(); ++i)
-			{
-				made_materials.push_back(create_material_program(
-					this->shader_prelude, this->materials.source(i)));
-			}
-		}
-		catch (...)
-		{
-			for (const MaterialProgram& material : made_materials)
-			{
-				glDeleteProgram(material.program);
-			}
-			throw;
-		}
-		this->material_programs = std::move(made_materials);
-		glUseProgram(this->program);
-
-		// NO ATTRIBUTES, AND STILL A VERTEX ARRAY: the triangle comes from
-		// gl_VertexID alone, and a core profile draws nothing with none
-		// bound. A second one, because the sprite one's element buffer and
-		// attribute pointers are its own.
-		glGenVertexArrays(1, &this->post_vertex_array);
-		glBindVertexArray(this->vertex_array);
-
-		this->update_scene_target();
-	}
-
-	void Renderer::Impl::update_scene_target()
-	{
-		if (!this->context_ready())
-		{
-			return;
-		}
-		this->update_scene_target(this->drawable_size());
-	}
-
-	void Renderer::Impl::update_scene_target(Vector2I size)
-	{
-		if (!this->context_ready())
-		{
-			return;
-		}
-
-		if (this->post_effects.empty())
-		{
-			this->release_scene_target();
-			return;
-		}
-
-		if (this->scene_framebuffer != 0 && size == this->scene_size)
-		{
-			return;
-		}
-		this->release_scene_target();
-
-		if (size.x <= 0 || size.y <= 0)
-		{
-			return;
-		}
-
-		const float opaque_black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-		try
-		{
-			const GlOffscreenTarget target = create_gl_offscreen_target(
-				size.x, size.y, opaque_black,
-				"The post stage's scene target");
-			this->scene_texture = target.texture;
-			this->scene_framebuffer = target.framebuffer;
-			this->scene_size = size;
-		}
-		catch (const std::exception&)
-		{
-			this->release_scene_target();
-			if (!this->context_ready())
-			{
-				return;
-			}
-			throw;
-		}
-	}
-
-	void Renderer::Impl::release_scene_target()
-	{
-		if (this->context_ready())
-		{
-			if (this->scene_framebuffer != 0)
-			{
-				glDeleteFramebuffers(1, &this->scene_framebuffer);
-			}
-			if (this->scene_texture != 0)
-			{
-				glDeleteTextures(1, &this->scene_texture);
-			}
-		}
-		this->scene_framebuffer = 0;
-		this->scene_texture = 0;
-		this->scene_size = Vector2I();
+		this->create_post_programs();
 	}
 
 	void Renderer::Impl::release_gl_resources()
 	{
 		const bool ready = this->context_ready();
+		this->release_post_resources(ready);
 		if (ready)
 		{
-			if (this->scene_framebuffer != 0)
-			{
-				glDeleteFramebuffers(1, &this->scene_framebuffer);
-			}
-			if (this->scene_texture != 0)
-			{
-				glDeleteTextures(1, &this->scene_texture);
-			}
-			for (const MaterialProgram& material : this->material_programs)
-			{
-				if (material.program != 0)
-				{
-					glDeleteProgram(material.program);
-				}
-			}
-			if (this->post_crt_program != 0)
-			{
-				glDeleteProgram(this->post_crt_program);
-			}
-			if (this->post_program != 0)
-			{
-				glDeleteProgram(this->post_program);
-			}
 			if (this->program != 0)
 			{
 				glDeleteProgram(this->program);
-			}
-			if (this->post_vertex_array != 0)
-			{
-				glDeleteVertexArrays(1, &this->post_vertex_array);
 			}
 			if (this->vertex_array != 0)
 			{
@@ -841,111 +562,13 @@ namespace labrador
 				glDeleteSamplers(1, &this->point_sampler);
 			}
 		}
-		this->scene_framebuffer = 0;
-		this->scene_texture = 0;
-		this->scene_size = Vector2I();
-		this->material_programs.clear();
-		this->post_crt_program = 0;
-		this->post_crt_frame_uniform = -1;
-		this->post_program = 0;
-		this->post_frame_uniform = -1;
 		this->program = 0;
 		this->transform_uniform = -1;
-		this->post_vertex_array = 0;
 		this->vertex_array = 0;
 		this->index_buffer = 0;
 		this->vertex_buffer = 0;
 		this->linear_sampler = 0;
 		this->point_sampler = 0;
-	}
-
-	void Renderer::Impl::draw_post(Vector2I output)
-	{
-		const float output_width = static_cast<float>(output.x);
-		const float output_height = static_cast<float>(output.y);
-		const float scene_width = static_cast<float>(this->scene_size.x);
-		const float scene_height = static_cast<float>(this->scene_size.y);
-
-		// One material a chain until multi-pass chains exist
-		// (docs/effects.md#13), so the chain's one effect is the pass.
-		const PostEffect effect = this->post_effects.front();
-		const PostValues& values =
-			this->materials.has_selection() ? this->materials.values() :
-			this->post_values[static_cast<std::size_t>(effect)];
-		// THE SCENE IS BOTTOM ROW FIRST, being drawn as framebuffer 0 is, so
-		// the frame's input_uv turns v over.
-		const PostFrameConstants constants = pack_post_frame_constants(
-			output_width, output_height, scene_width, scene_height,
-			true, values);
-
-		glDisable(GL_SCISSOR_TEST);
-		glBindFramebuffer(GL_FRAMEBUFFER_, 0);
-		glViewport(0, 0, static_cast<GLsizei>(output.x),
-			static_cast<GLsizei>(output.y));
-
-		// A CRT WITH EVERY TERM OFF DRAWS IDENTITY IN ITS PLACE. The views
-		// have already drawn into the scene, so the pass cannot be skipped,
-		// and resampling through the CRT's arithmetic is not exact on every
-		// device (docs/effects.md#7).
-		GLuint material_program = this->post_program;
-		GLint frame_uniform = this->post_frame_uniform;
-		if (this->materials.has_selection())
-		{
-			material_program = this->material_programs[static_cast<std::size_t>(
-				this->materials.selected().index())].program;
-		}
-		else if (effective_post_effect(effect, values) == PostEffect::crt)
-		{
-			material_program = this->post_crt_program;
-			frame_uniform = this->post_crt_frame_uniform;
-		}
-
-		glUseProgram(material_program);
-		if (this->materials.has_selection())
-		{
-			const MaterialProgram& material = this->material_programs[
-				static_cast<std::size_t>(this->materials.selected().index())];
-			const GLfloat* frame = reinterpret_cast<const GLfloat*>(&constants);
-			for (std::size_t i = 0; i < material.frame_uniforms.size(); ++i)
-			{
-				if (material.frame_uniforms[i] >= 0)
-				{
-					glUniform4fv(material.frame_uniforms[i], 1, frame + i * 4);
-				}
-			}
-		}
-		else
-		{
-			glUniform4fv(frame_uniform, post_frame_vectors,
-				reinterpret_cast<const GLfloat*>(&constants));
-		}
-
-		glActiveTexture(GL_TEXTURE0_ + 1);
-		glBindTexture(GL_TEXTURE_2D, this->scene_texture);
-		glBindSampler(1, this->linear_sampler);
-		glActiveTexture(GL_TEXTURE0_);
-		glBindTexture(GL_TEXTURE_2D, this->scene_texture);
-		glBindSampler(0, this->point_sampler);
-
-		// A FULL-SCREEN PASS REPLACES; only draw lists blend
-		// (docs/effects.md#5).
-		glDisable(GL_BLEND);
-		glBindVertexArray(this->post_vertex_array);
-		glDrawArrays(GL_TRIANGLES, 0, 3);
-		glEnable(GL_BLEND);
-
-		// UNBOUND BEFORE THE SCENE'S FRAMEBUFFER IS BOUND AGAIN: a texture
-		// sampled while it is the bound attachment is a feedback loop, which
-		// WebGL2 refuses at the draw.
-		glActiveTexture(GL_TEXTURE0_ + 1);
-		glBindTexture(GL_TEXTURE_2D, 0);
-		glBindSampler(1, 0);
-		glActiveTexture(GL_TEXTURE0_);
-		glBindTexture(GL_TEXTURE_2D, 0);
-
-		glUseProgram(this->program);
-		glBindVertexArray(this->vertex_array);
-		glBindBuffer(GL_ARRAY_BUFFER_, this->vertex_buffer);
 	}
 
 	void Renderer::Impl::restore_device()
@@ -964,15 +587,7 @@ namespace labrador
 		this->index_buffer = 0;
 		this->point_sampler = 0;
 		this->linear_sampler = 0;
-		this->post_program = 0;
-		this->post_frame_uniform = -1;
-		this->post_crt_program = 0;
-		this->post_crt_frame_uniform = -1;
-		this->material_programs.clear();
-		this->post_vertex_array = 0;
-		this->scene_texture = 0;
-		this->scene_framebuffer = 0;
-		this->scene_size = Vector2I();
+		this->release_post_resources(false);
 		for (std::unique_ptr<DrawList::View>& view : this->views)
 		{
 			view->reset();
@@ -1422,7 +1037,7 @@ namespace labrador
 		// In view order, which is the only ordering guarantee the seam makes -
 		// and here it is the only ordering there is, because a view's recording
 		// is a vector rather than a command list.
-		std::vector<GLuint> cleared_fbos;
+		impl.cleared_targets.clear();
 		for (int i = 0; i < impl.view_count; i++)
 		{
 			if (chain && !post_drawn && i == post_at)
@@ -1438,13 +1053,14 @@ namespace labrador
 			{
 				glBindTexture(GL_TEXTURE_2D, 0);
 				glBindFramebuffer(GL_FRAMEBUFFER_, view.target_framebuffer);
-				if (std::find(cleared_fbos.begin(), cleared_fbos.end(),
-					view.target_framebuffer) == cleared_fbos.end())
+				if (std::find(impl.cleared_targets.begin(),
+					impl.cleared_targets.end(),
+					view.target_framebuffer) == impl.cleared_targets.end())
 				{
 					glDisable(GL_SCISSOR_TEST);
 					glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
 					glClear(GL_COLOR_BUFFER_BIT);
-					cleared_fbos.push_back(view.target_framebuffer);
+					impl.cleared_targets.push_back(view.target_framebuffer);
 				}
 				impl.replay(view, view.target_height, true);
 				glBindFramebuffer(GL_FRAMEBUFFER_,
@@ -1546,71 +1162,7 @@ namespace labrador
 		std::ignore = name;
 	}
 
-	// --- the post stage (docs/effects.md#5) ------------------------------------
-
-	void Renderer::set_post_effects(std::span<const PostEffect> effects)
-	{
-		check_post_chain(effects, this->impl_->frame_begun);
-
-		this->impl_->post_effects.assign(effects.begin(), effects.end());
-		this->impl_->materials.clear_selection();
-		this->impl_->update_scene_target();
-	}
-
-	void Renderer::set_post_values(PostEffect effect, const PostValues& values)
-	{
-		check_post_values_for_builtin(this->impl_->materials.has_selection());
-		check_post_values(this->impl_->post_effects, effect, values);
-		this->impl_->post_values[static_cast<std::size_t>(effect)] = values;
-	}
-
-	MaterialHandle Renderer::add_material(const MaterialSource& source)
-	{
-		Impl& impl = *this->impl_;
-		const MaterialHandle handle = impl.materials.add(source,
-			MaterialKind::glsl, impl.context != nullptr, impl.frame_begun);
-		Impl::MaterialProgram made;
-		try
-		{
-			if (!impl.context_ready())
-			{
-				throw std::runtime_error("Renderer::add_material cannot compile "
-					"a material while the OpenGL context is lost.");
-			}
-			made = create_material_program(impl.shader_prelude,
-				impl.materials.source(static_cast<std::size_t>(handle.index())));
-			impl.material_programs.push_back(made);
-		}
-		catch (...)
-		{
-			if (made.program != 0 && impl.context_ready())
-			{
-				glDeleteProgram(made.program);
-			}
-			impl.materials.remove_last();
-			if (impl.context_ready())
-			{
-				glUseProgram(impl.program);
-			}
-			throw;
-		}
-		glUseProgram(impl.program);
-		return handle;
-	}
-
-	void Renderer::set_post_material(MaterialHandle material)
-	{
-		std::vector<PostEffect> chain{ PostEffect::identity };
-		this->impl_->materials.select(material, this->impl_->frame_begun);
-		this->impl_->post_effects = std::move(chain);
-		this->impl_->update_scene_target();
-	}
-
-	void Renderer::set_post_values(MaterialHandle material,
-		const PostValues& values)
-	{
-		this->impl_->materials.set_values(material, values);
-	}
+	// Post-stage methods live in post_stage.cpp.
 
 	void Renderer::begin_overlay()
 	{

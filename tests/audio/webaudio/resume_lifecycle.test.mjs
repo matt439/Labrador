@@ -1,15 +1,22 @@
-// Execute the production EM_JS body with a deferred browser context. This
+// Execute the production JS library body with a deferred browser context. This
 // isolates promise ordering, not browser playback or an audio endpoint.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
 
-const source = readFileSync(new URL('../../../engine/audio/webaudio/audio_device.cpp', import.meta.url), 'utf8');
-const marker = 'EM_JS(void, labrador_audio_install, (), {';
-const start = source.indexOf(marker) + marker.length;
-assert.ok(start >= marker.length);
-const body = source.slice(start, source.indexOf('\n});', start));
+const librarySource = readFileSync(new URL('../../../engine/audio/webaudio/audio_library.js', import.meta.url), 'utf8');
+
+function installAudioLibrary(globals) {
+	let captured = null;
+	vm.runInNewContext(librarySource, {
+		...globals,
+		addToLibrary(entries) { captured = entries; },
+	});
+	assert.ok(captured && typeof captured.labrador_audio_install === 'function');
+	captured.labrador_audio_install();
+	return captured;
+}
 
 function fixture() {
 	const listeners = new Map();
@@ -27,7 +34,7 @@ function fixture() {
 		close() { this.state = 'closed'; return Promise.resolve(); }
 	}
 	const Module = {};
-	vm.runInNewContext('(function() {' + body + '})()', {
+	installAudioLibrary({
 		Module, AudioContext: Context, AudioBuffer: class {},
 		navigator: { userActivation: { isActive: true, hasBeenActive: false } },
 		window: {
@@ -197,7 +204,7 @@ function bank_fixture({ heap = new Int16Array(16), refuse_buffer = false, refuse
 		constructor(context, options) { super(); this.pan = { value: options.pan }; panners.push(this); }
 	}
 	const Module = {};
-	vm.runInNewContext('(function() {' + body + '})()', {
+	installAudioLibrary({
 		Module, HEAP16: heap, AudioContext: Context, AudioBuffer: Buffer,
 		AudioBufferSourceNode: Source, GainNode: Gain, StereoPannerNode: Panner,
 		window: {
@@ -342,7 +349,7 @@ test('stream_push uses unsigned wasm32 pointers and pause/resume preserves chunk
 			return target[prop];
 		},
 	});
-	vm.runInNewContext('(function() {' + body + '})()', {
+	installAudioLibrary({
 		Module, HEAPF32: proxyHeap, AudioContext: Context, AudioBuffer: Buffer,
 		AudioBufferSourceNode: Source, GainNode: Gain, StereoPannerNode: Node,
 		window: {

@@ -640,3 +640,47 @@ deleting the orphaned exploration, and the other eighteen as SM-75. Five
 findings were not taken, each with its reason in the ledger: three would break
 ColourWars' source for a naming fix, one would add public API, and one was a
 disclosure the Vulkan review requires.
+
+## Mechanical splits, 2026-12-19 (`H07`)
+
+Subsequent growth reopened several prior keep verdicts from 2026-10-28 and
+2026-11-05. The dated tables above remain unchanged as historical snapshots;
+this commit records the mechanical responsibility cuts that replaced them:
+
+- `engine/render/vulkan/renderer.cpp`: extracted `VulkanPipelines`
+  (`engine/render/vulkan/pipelines.{h,cpp}`) and moved `submit()`'s nested
+  lambdas into `Renderer::Impl` helpers (`C067`).
+- `engine/render/d3d11/renderer.cpp`: extracted `D3D11SpritePipeline`
+  (`sprite_pipeline.{h,cpp}`), `D3D11PostStage` (`post_stage.{h,cpp}`), and
+  `draw_list.cpp` (`C174`).
+- `engine/render/gl/renderer.cpp`: extracted shader/program/post-stage ownership
+  into `post_stage.{h,cpp}` and reused `Renderer::Impl::cleared_targets` in
+  `submit()` (`C183`).
+- `engine/app/win32/window.cpp`: extracted `window_geometry.{h,cpp}` and
+  `Win32WindowCursor` (`window_cursor.{h,cpp}`) (`C127`).
+- `engine/app/web/window.cpp`: extracted `WebCanvasCursor`,
+  `WebFullscreenController`, and `WebCanvasMetrics` with uniform `owner` guards
+  across every `Module.*` listener/observer bridge (`C123`).
+- `engine/audio/webaudio/audio_device.cpp`: moved the JS runtime into
+  `engine/audio/webaudio/audio_library.js` linked via `--js-library` and loaded
+  directly by `tests/audio/webaudio/resume_lifecycle.test.mjs` (`C151`).
+- `engine/assets/json.cpp`: split streaming writer output into
+  `engine/assets/json_writer.cpp` (`C309`).
+- `samples/components/gallery_state.{h,cpp}`: extracted `GalleryNameEditor`
+  (`gallery_text.{h,cpp}`) and `GalleryBindingController`
+  (`gallery_binding.{h,cpp}`), caching the font handle once in `init()`,
+  dropping the redundant `update_cursor()` call, and returning early on quit
+  (`C223`).
+- `tests/`: split `tests/app/window_tests.cpp` into lifecycle, input, cursor,
+  and display files with shared RAII `CursorRestore` and
+  `MessageExtraInfoRestore` guards in `win32_window_test_harness.h`; split
+  POST/Phase 4 cases out of `tests/render/null_tests.cpp` into
+  `null_post_and_primitives_tests.cpp`; split `tests/render/web/run_firefox.mjs`
+  into `firefox_process.mjs` and `firefox_drivers.mjs` and split
+  `firefox_protocol.test.mjs` with `firefox_process.test.mjs`, hoisting all
+  ES imports to file tops (`C233`).
+- `website/acceptance/suite.mjs`: extracted `proxy.mjs` and `context.mjs`
+  (`C278`).
+- `tools/`: split `tools/cloud_performance/analysis.py` into `statistics.py`,
+  `evidence.py`, and `local.py`, and shared `tools/deterministic_zip.py` and
+  `tools/strict_json.py` across callers (`C378`).
