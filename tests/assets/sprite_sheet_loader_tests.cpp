@@ -636,6 +636,20 @@ TEST_CASE("the maximum accepted strip count is checked against a tiny atlas")
 	CHECK(message.find("outside its atlas of 4 by 32 texels") != std::string::npos);
 }
 
+TEST_CASE("duplicate sprite frame and animation strip names are refused")
+{
+	const std::string dup_frame =
+		refusal_message(sheet_of(frame_of("hero", "") + ", " + frame_of("hero", "")));
+	CHECK(dup_frame.find("duplicate sprite frame") != std::string::npos);
+	CHECK(dup_frame.find("hero") != std::string::npos);
+
+	const std::string dup_strip = refusal_message(
+		R"({"sprite_frames":[],"animation_strips":[)" +
+		strip_of("", "") + "," + strip_of("", "") + "]}");
+	CHECK(dup_strip.find("duplicate animation strip") != std::string::npos);
+	CHECK(dup_strip.find("walk") != std::string::npos);
+}
+
 #if defined(_MSC_VER) && defined(_DEBUG) && defined(_DLL)
 TEST_CASE("an out-of-atlas strip is refused before allocating its rectangle cache")
 {

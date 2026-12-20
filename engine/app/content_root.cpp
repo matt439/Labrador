@@ -171,6 +171,53 @@ namespace labrador
 
 	namespace
 	{
+		bool equals_ascii_icase(std::string_view a, std::string_view b)
+		{
+			if (a.size() != b.size())
+			{
+				return false;
+			}
+			for (size_t i = 0; i < a.size(); ++i)
+			{
+				unsigned char ca = static_cast<unsigned char>(a[i]);
+				unsigned char cb = static_cast<unsigned char>(b[i]);
+				if (ca >= 'a' && ca <= 'z')
+				{
+					ca = static_cast<unsigned char>(ca - ('a' - 'A'));
+				}
+				if (cb >= 'a' && cb <= 'z')
+				{
+					cb = static_cast<unsigned char>(cb - ('a' - 'A'));
+				}
+				if (ca != cb)
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		bool is_windows_reserved_name(std::string_view app_name)
+		{
+			const size_t dot = app_name.find('.');
+			const std::string_view stem =
+				dot == std::string_view::npos ? app_name : app_name.substr(0, dot);
+
+			if (equals_ascii_icase(stem, "CON") || equals_ascii_icase(stem, "PRN") ||
+				equals_ascii_icase(stem, "AUX") || equals_ascii_icase(stem, "NUL"))
+			{
+				return true;
+			}
+			if (stem.size() == 4 &&
+				stem[3] >= '1' && stem[3] <= '9' &&
+				(equals_ascii_icase(stem.substr(0, 3), "COM") ||
+					equals_ascii_icase(stem.substr(0, 3), "LPT")))
+			{
+				return true;
+			}
+			return false;
+		}
+
 		void validate_app_name(std::string_view app_name)
 		{
 			if (app_name.empty() || app_name == "." || app_name == "..")
@@ -178,14 +225,25 @@ namespace labrador
 				throw std::invalid_argument(
 					"user_save_directory - app_name must be a valid single folder name.");
 			}
+			const char last = app_name.back();
+			if (last == ' ' || last == '.')
+			{
+				throw std::invalid_argument(
+					"user_save_directory - app_name must not end with a space or dot.");
+			}
 			for (char ch : app_name)
 			{
 				const unsigned char byte = static_cast<unsigned char>(ch);
-				if (byte < 0x20u || ch == '/' || ch == '\\' || ch == ':')
+				if (byte < 0x20u || byte == 0x7Fu || ch == '/' || ch == '\\' || ch == ':')
 				{
 					throw std::invalid_argument(
 						"user_save_directory - app_name contains an invalid path character.");
 				}
+			}
+			if (is_windows_reserved_name(app_name))
+			{
+				throw std::invalid_argument(
+					"user_save_directory - app_name must not be a reserved Windows device name.");
 			}
 		}
 

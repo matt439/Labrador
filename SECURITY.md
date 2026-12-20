@@ -41,26 +41,28 @@ advisory once the fix has landed.
 ## What input the engine trusts
 
 **Content files are trusted input.** The engine reads `.dds` and `.png`
-textures, `.spritefont` fonts, `.xwb` wave banks, PCM `.wav` files, an asset manifest
-(`manifest.json`) and the sprite-sheet and sound-bank JSON a manifest names. It
-reads them to turn a mistake in content a developer made into a clear error,
-not to defend a process against a file written to attack it. If your game
-loads content from somewhere you do not control - mods, user levels, files
-fetched at run time - you are relying on parsers that have not been tested
-against hostile input, and you should treat that content as you would
-untrusted code.
+textures, `.spritefont` and `.ttf`/`.otf`/`.ttc` fonts, `.xwb` wave banks,
+PCM `.wav` files, Ogg Vorbis `.ogg` streams, an asset manifest
+(`manifest.json`) and the sprite-sheet, sound-bank, and TrueType font JSON a
+manifest names. It reads them to turn a mistake in content a developer made
+into a clear error, not to defend a process against a file written to attack
+it. If your game loads content from somewhere you do not control - mods, user
+levels, files fetched at run time - you are relying on parsers that have not
+been tested against hostile input, and you should treat that content as you
+would untrusted code.
 
 What the readers do, and what the tree has tests for:
 
-- **A malformed file is a throw at load that names the file.** The five
-  binary readers (`.dds`, `.png`, `.spritefont`, `.xwb` and `.wav`) throw
-  `std::out_of_range` naming the path when there is no file there, and every
-  reader throws `std::runtime_error` naming the path and what is wrong with it
-  otherwise, including the JSON reader for a file it cannot open
-  (PHILOSOPHY T6). The tests in `tests/core/byte_reader_tests.cpp`,
+- **A malformed file is a throw at load that names the file.** The binary
+  readers (`.dds`, `.png`, `.spritefont`, `.ttf`/`.otf`/`.ttc`, `.xwb` and
+  `.wav`) throw `std::out_of_range` naming the path when there is no file
+  there, and every reader throws `std::runtime_error` naming the path and what
+  is wrong with it otherwise, including the JSON reader for a file it cannot
+  open (PHILOSOPHY T6). The tests in `tests/core/byte_reader_tests.cpp`,
   `tests/render/dds_file_tests.cpp`, `tests/render/png_file_tests.cpp`,
-  `tests/render/sprite_font_file_tests.cpp`, `tests/audio/xwb_file_tests.cpp`,
-  `tests/audio/wav_file_tests.cpp`,
+  `tests/render/sprite_font_file_tests.cpp`,
+  `tests/render/truetype_font_file_tests.cpp`, `tests/audio/xwb_file_tests.cpp`,
+  `tests/audio/wav_file_tests.cpp`, `tests/audio/ogg_vorbis_stream_tests.cpp`,
   `tests/assets/json_tests.cpp` and `tests/assets/asset_manifest_loader_tests.cpp`
   feed the readers missing, truncated, mislabelled and inconsistent files and
   check that each is refused, and some of them that the message names the file
@@ -79,11 +81,21 @@ What the readers do, and what the tree has tests for:
   the library's, a dependency named in `vcpkg.json`. What
   `engine/render/png_file.cpp` adds is checked on both sides of the decode: a
   header giving either side as zero or above 16384 pixels is refused before
-  any pixel is decoded, and the decoded picture must be the size its header
-  gave.
+  any pixel is decoded, text and unknown ancillary chunks are disabled,
+  `max_icc_size` is capped at 256 KiB, `zlibsettings.max_output_size` is
+  bounded to the inspected scanline byte budget, and the decoded picture must
+  be the size its header gave.
+- **TrueType/OpenType fonts and Ogg Vorbis streams use `stb_truetype` and
+  `stb_vorbis`**, vendored via `vcpkg.json` (`stb`).
+  `engine/render/truetype_font_file.cpp` validates SFNT/TTC headers, table
+  extents, `hmtx`/`loca`/`glyf`/`cmap` bounds, `padding` (1..64),
+  `max_atlas_side` (64..16384), and BMP `stand_in` before invoking
+  `stb_truetype` and packing the atlas.
 - **`.xwb` banks are bounds-checked per entry** - each entry's play region must
-  lie inside the bank's wave data and its loop inside the wave - and the
-  MS-ADPCM decoder's step is clamped so a corrupt block cannot overflow it.
+  lie inside the bank's wave data, its channel count must be 1 or 2, its loop
+  inside the wave, MS-ADPCM arithmetic checks for overflow, and cumulative
+  decoded PCM per bank is capped at 256 MiB. The MS-ADPCM decoder's step is
+  clamped so a corrupt block cannot overflow it.
 - **PCM `.wav` chunks are checked before decoding.** RIFF and chunk sizes,
   padding, format arithmetic, nonempty whole frames and the optional `smpl`
   loop are checked against the file and portable audio limits. Unsupported
@@ -96,15 +108,16 @@ What the readers do, and what the tree has tests for:
   test parses 100000 nested brackets, and the same number left unclosed is a
   parse error naming the file.
 
-An opt-in native-null MSVC AddressSanitizer configuration instruments the
-engine, tests, lodepng and the source-built DirectXTK dependency. It retains
-the parser tests and allocation-failure regressions; a separate probe requires
-actual heap and container-overflow reports. Its scope, local qualification,
-allocator limitations and scheduled lane are in
+An opt-in native-null MSVC AddressSanitizer configuration (`x64-debug-null-asan`)
+instruments the engine, tests, lodepng, and the source-built SDL3 dependency
+(with header-only doctest, stb, and vendored rapidjson compiled inside
+instrumented translation units). It retains the parser tests and
+allocation-failure regressions; a separate probe requires actual heap and
+container-overflow reports. Its scope, local qualification, hosted scheduled
+run, and allocator limitations are in
 [the sanitizer record](docs/verification-asan.md). A passing run checks only
 the paths those tests execute; it does not establish that a reader is safe on
-every input. Hosted execution of the new lane remains unverified until it is
-published and run.
+every input.
 
 What the readers do not do:
 
@@ -138,11 +151,12 @@ What the readers do not do:
 - **A glyph rectangle is not checked against its atlas**, nor a sprite-sheet
   frame against its texture. Either draws whatever the texture sampler returns
   for coordinates outside the image.
-- **On Windows with the XAudio2 audio backend, `.xwb` banks are read by
-  DirectXTK's `WaveBank`, not by the engine's reader**, so the checks above for
-  `.xwb` apply only to the Web Audio backend. Textures are read by the engine's
-  readers on every backend, a `.png` through lodepng, and then handed to the
-  graphics driver, whose own handling of them is outside this repository.
+- **Both native (SDL3) and browser (Web Audio) backends decode `.xwb` banks
+  through the engine's reader (`engine/audio/xwb_file.cpp`)**, so the checks
+  above apply to every audio backend that plays `.xwb` banks. Textures are read
+  by the engine's readers on every backend, a `.png` through lodepng, and then
+  handed to the graphics driver, whose own handling of them is outside this
+  repository.
 
 ## Scope
 

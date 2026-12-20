@@ -267,6 +267,10 @@ TEST_CASE("a pointer's x maps to the value that far along the track")
 	CHECK(slider.value_at(299.0f) == 0);
 	CHECK(slider.value_at(501.0f) == 100);
 	CHECK(slider.value_at(1.0e9f) == 100);
+
+	// Non-finite pointer positions leave the current value unchanged.
+	CHECK(slider.value_at(std::numeric_limits<float>::quiet_NaN()) == 50);
+	CHECK(slider.value_at(std::numeric_limits<float>::infinity()) == 50);
 }
 
 TEST_CASE("a range that is not a whole number of steps still reaches its top")

@@ -859,5 +859,31 @@ TEST_SUITE("ParseJsonTests")
 
 		CHECK_THROWS_AS(write_json_file(nullptr, "{}"), std::invalid_argument);
 		CHECK_THROWS_AS(write_json_file("", "{}"), std::invalid_argument);
+		const std::string dir_path = labrador::path_to_utf8(scratch.path()) + "/";
+		CHECK_THROWS_AS(write_json_file(dir_path.c_str(), "{}"), std::invalid_argument);
+
+		// Overwriting replaces cleanly without leaving a sibling temp file.
+		write_json_file(utf8_path.c_str(), R"({"player":"Grace","best":100})");
+		const JsonDocument overwritten = read_json_file(utf8_path.c_str());
+		CHECK(overwritten.root().string("player") == "Grace");
+		CHECK(overwritten.root().integer("best") == 100);
+		size_t file_count = 0;
+		for (const std::filesystem::directory_entry& entry :
+			std::filesystem::directory_iterator(target.parent_path()))
+		{
+			(void)entry;
+			++file_count;
+		}
+		CHECK(file_count == 1u);
+	}
+
+	TEST_CASE("JsonWriter accepts default-constructed empty string_view")
+	{
+		JsonWriter writer(false);
+		writer.begin_object();
+		writer.key(std::string_view{});
+		writer.string(std::string_view{});
+		writer.end_object();
+		CHECK(writer.finish() == R"({"":""})");
 	}
 }

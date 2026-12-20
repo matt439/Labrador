@@ -45,10 +45,13 @@ namespace components
 		RectangleF checked_track(const std::string& name,
 			const RectangleF& track)
 		{
-			if (!(track.width > 0.0f) || !(track.height >= 0.0f))
+			if (!std::isfinite(track.x) || !std::isfinite(track.y) ||
+				!std::isfinite(track.width) || !std::isfinite(track.height) ||
+				!std::isfinite(track.right()) || !std::isfinite(track.bottom()) ||
+				!(track.width > 0.0f) || !(track.height >= 0.0f))
 			{
 				throw std::invalid_argument("Slider '" + name +
-					"' needs a track wider than zero, with a height of zero or more");
+					"' needs a finite track wider than zero, with a height of zero or more");
 			}
 
 			return track;
@@ -159,6 +162,10 @@ namespace components
 
 	int Slider::value_at(float x) const
 	{
+		if (!std::isfinite(x))
+		{
+			return this->value_;
+		}
 		// The constructor refused a track with no width, so this divides by
 		// something. In double for the reason fill_rectangle gives.
 		const RectangleF& track = this->track_rectangle_;

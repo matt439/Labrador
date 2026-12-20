@@ -274,8 +274,10 @@ namespace labrador
         m_d3dContext->Flush();
 
         // Determine the render target size in pixels.
-        const UINT backBufferWidth = std::max<UINT>(static_cast<UINT>(m_outputSize.right - m_outputSize.left), 1u);
-        const UINT backBufferHeight = std::max<UINT>(static_cast<UINT>(m_outputSize.bottom - m_outputSize.top), 1u);
+        const LONG rawWidth = m_outputSize.right - m_outputSize.left;
+        const LONG rawHeight = m_outputSize.bottom - m_outputSize.top;
+        const UINT backBufferWidth = static_cast<UINT>(std::max<LONG>(rawWidth, 1L));
+        const UINT backBufferHeight = static_cast<UINT>(std::max<LONG>(rawHeight, 1L));
         const DXGI_FORMAT backBufferFormat = m_flipPresent ? NoSRGB(m_backBufferFormat) : m_backBufferFormat;
 
         if (m_swapChain)

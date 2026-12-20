@@ -200,6 +200,19 @@ test('a PNG whose image data is short is refused, not read as black rows', () =>
 	assert.throws(() => readPngBytes(data), /holds 28 bytes of image data where a 2x5 image holds 35/);
 });
 
+test('zero-dimension analysis field and truncated PNG chunks are refused', () => {
+	assert.throws(() => new FlashAnalyser(SIZE, SIZE, { width: 0, height: 10 }), /does not fit/);
+	assert.throws(() => new FlashAnalyser(SIZE, SIZE, { width: 10, height: 0 }), /does not fit/);
+	const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+	assert.throws(() => readPngBytes(sig.subarray(0, 4)), /not a PNG/);
+	assert.throws(() => readPngBytes(Buffer.concat([sig, Buffer.alloc(6)])), /truncated PNG chunk header/);
+	const badLen = Buffer.alloc(12);
+	badLen.writeUInt32BE(100, 0);
+	badLen.write('IHDR', 4, 'latin1');
+	assert.throws(() => readPngBytes(Buffer.concat([sig, badLen])), /truncated PNG chunk body/);
+	assert.throws(() => readPngBytes(png([chunk('IHDR', Buffer.alloc(5))])), /invalid IHDR chunk length/);
+});
+
 // A PNG chunk; the reader does not check its CRC, so it is left zero.
 function chunk(type, body) {
 	const header = Buffer.alloc(8);

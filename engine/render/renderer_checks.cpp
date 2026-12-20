@@ -49,6 +49,64 @@ namespace labrador
 		}
 	}
 
+	void check_texture_data(std::string_view name, const TextureData& texture)
+	{
+		const std::string context = "Texture '" + std::string(name) + "'";
+		if (texture.width <= 0 || texture.height <= 0)
+		{
+			throw std::runtime_error(context +
+				" must have positive width and height.");
+		}
+		if (texture.levels.empty())
+		{
+			throw std::runtime_error(context +
+				" must contain at least one mip level.");
+		}
+
+		int expected_width = texture.width;
+		int expected_height = texture.height;
+		for (std::size_t i = 0; i < texture.levels.size(); ++i)
+		{
+			const TextureLevel& level = texture.levels[i];
+			const std::string level_context =
+				context + " level " + std::to_string(i);
+			if (level.width != expected_width || level.height != expected_height)
+			{
+				throw std::runtime_error(level_context + " has dimensions " +
+					std::to_string(level.width) + "x" +
+					std::to_string(level.height) + ", expected " +
+					std::to_string(expected_width) + "x" +
+					std::to_string(expected_height) + ".");
+			}
+
+			const TextureLevel expected = texture_level(
+				texture.format, expected_width, expected_height, level.offset,
+				level_context);
+			if (level.stride != expected.stride ||
+				level.rows != expected.rows ||
+				level.size != expected.size)
+			{
+				throw std::runtime_error(level_context +
+					" layout does not match its format and dimensions.");
+			}
+			if (level.offset > texture.pixels.size() ||
+				level.size > texture.pixels.size() - level.offset)
+			{
+				throw std::runtime_error(level_context +
+					" exceeds the pixel buffer bounds.");
+			}
+
+			if (expected_width == 1 && expected_height == 1 &&
+				i + 1 < texture.levels.size())
+			{
+				throw std::runtime_error(context +
+					" has more mip levels than its dimensions allow.");
+			}
+			expected_width = std::max(1, expected_width / 2);
+			expected_height = std::max(1, expected_height / 2);
+		}
+	}
+
 	void check_view_count_in_capacity(int count, int capacity)
 	{
 		if (count < 0 || count > capacity)

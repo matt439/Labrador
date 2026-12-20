@@ -31,16 +31,16 @@ namespace labrador
 
 		void check_source(const MaterialSource& source, MaterialKind expected)
 		{
+			if (source.name.empty() || source.name.find('\0') != std::string_view::npos)
+			{
+				throw std::invalid_argument("add_material needs a nonempty source name "
+					"without NUL characters for diagnostics.");
+			}
 			if (source.kind != expected)
 			{
 				throw std::invalid_argument("add_material: " + std::string(source.name) +
 					" was built for another render backend. Rebuild it with "
 					"labrador_add_material for this configuration.");
-			}
-			if (source.name.empty() || source.name.find('\0') != std::string_view::npos)
-			{
-				throw std::invalid_argument("add_material needs a nonempty source name "
-					"without NUL characters for diagnostics.");
 			}
 			const std::span<const unsigned char> bytes = source.bytes;
 			bool valid = false;

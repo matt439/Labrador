@@ -134,6 +134,7 @@ namespace labrador
 
 		check_texture_dimension_limit(name, texture.width, texture.height,
 			renderer.texture_dimension_limit());
+		check_texture_data(name, texture);
 
 		Renderer::Impl& impl = *renderer.impl();
 		DeviceResources& device_resources = impl.device_resources;

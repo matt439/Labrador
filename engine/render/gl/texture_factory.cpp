@@ -146,6 +146,7 @@ namespace labrador
 		}
 		check_texture_dimension_limit(name, texture.width, texture.height,
 			renderer.texture_dimension_limit());
+		check_texture_data(name, texture);
 
 		// GL QUEUES ERRORS AND HANDS THEM OUT ONE AT A TIME, so an error raised
 		// by anything earlier is still waiting and the check below would report
