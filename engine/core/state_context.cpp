@@ -104,6 +104,11 @@ namespace labrador
 	void StateContext::push(std::unique_ptr<State> state,
 		std::function<void()> on_closed)
 	{
+		if (!on_closed)
+		{
+			throw std::invalid_argument(
+				"StateContext::push(state, on_closed) requires a non-empty callback.");
+		}
 		// Whatever the pop carried is dropped, which is the contract: this
 		// overload asked to be told, not to be told something.
 		this->push_frame(std::move(state),
@@ -246,9 +251,32 @@ namespace labrador
 
 	void StateContext::pop_frame(std::any result)
 	{
-		// Checked here as well as in apply_pop, because here is where the
-		// mistake was written and the caller is still on the stack to say so.
-		if (this->frames_.empty())
+		// Compute projected depth including pending operations so push/transition
+		// followed by pop from an empty-stack callback succeeds, and excessive
+		// queued pops fail loudly at the call site.
+		size_t projected_depth = this->frames_.size();
+		for (const PendingOp& pending : this->pending_)
+		{
+			switch (pending.kind)
+			{
+			case PendingOp::Kind::transition:
+				if (projected_depth == 0)
+				{
+					projected_depth = 1;
+				}
+				break;
+			case PendingOp::Kind::push:
+				++projected_depth;
+				break;
+			case PendingOp::Kind::pop:
+				if (projected_depth > 0)
+				{
+					--projected_depth;
+				}
+				break;
+			}
+		}
+		if (projected_depth == 0)
 		{
 			throw std::logic_error(
 				"StateContext::pop with nothing on the stack.");

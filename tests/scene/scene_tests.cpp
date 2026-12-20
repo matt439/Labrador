@@ -6,6 +6,7 @@
 #include "tests/collision/stub_collider.h"
 
 #include <functional>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -780,4 +781,20 @@ TEST_CASE("Scene forwards segment_cast, raycast and query_region over live colli
 	scene.query_region(RectangleF(0.0f, 0.0f, 50.0f, 20.0f), overlapping);
 	REQUIRE(overlapping.size() == 1);
 	CHECK(overlapping[0] == wall);
+}
+
+TEST_CASE("Scene::add rejects null objects and set_bounds rejects non-finite bounds")
+{
+	Scene scene = make_scene();
+	std::unique_ptr<GameObject> empty_object;
+	std::unique_ptr<CollisionObject> empty_collider;
+	CHECK_THROWS_AS(scene.add(std::move(empty_object)), std::invalid_argument);
+	CHECK_THROWS_AS(scene.add(std::move(empty_collider)), std::invalid_argument);
+	scene.end_tick();
+
+	const float nan = std::numeric_limits<float>::quiet_NaN();
+	CHECK_THROWS_AS(scene.set_bounds(RectangleF(nan, 0.0f, 10.0f, 10.0f)),
+		std::invalid_argument);
+	CHECK_THROWS_AS(scene.set_bounds(RectangleF(0.0f, 0.0f, nan, 10.0f)),
+		std::invalid_argument);
 }

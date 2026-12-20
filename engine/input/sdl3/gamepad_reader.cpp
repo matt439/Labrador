@@ -1,9 +1,13 @@
 #include "engine/input/gamepad_reader.h"
+
+#include "engine/core/diagnostic.h"
 #include "engine/input/gamepads.h"
 #include "engine/input/scripted_gamepad_source.h"
 #include "engine/input/sdl3/sdl_gamepad.h"
 #include "engine/input/vibration_output.h"
 
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_stdinc.h>
@@ -15,8 +19,9 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <span>
+#include <string>
 #include <utility>
-#include <vector>
 
 namespace labrador
 {
@@ -76,6 +81,12 @@ namespace labrador
 			SdlGamepadSubsystem() :
 				ok(init_sdl_gamepad_subsystem())
 			{
+				if (!this->ok)
+				{
+					report_diagnostic(
+						std::string("SDL_InitSubSystem(SDL_INIT_GAMEPAD) failed: ") +
+						SDL_GetError() + "\n");
+				}
 			}
 
 			~SdlGamepadSubsystem()
@@ -93,9 +104,21 @@ namespace labrador
 			SdlGamepadSubsystem& operator=(const SdlGamepadSubsystem&) = delete;
 		};
 
+		struct SdlFreeDeleter
+		{
+			void operator()(SDL_JoystickID* ids) const noexcept
+			{
+				SDL_free(ids);
+			}
+		};
+
 		struct SdlGamepadHandles
 		{
 			std::array<SDL_Gamepad*, Gamepads::max_count> pads = {};
+
+			SdlGamepadHandles() = default;
+			SdlGamepadHandles(const SdlGamepadHandles&) = delete;
+			SdlGamepadHandles& operator=(const SdlGamepadHandles&) = delete;
 
 			~SdlGamepadHandles()
 			{
@@ -275,23 +298,38 @@ namespace labrador
 			const PreserveWin32QuitMessage preserve_quit;
 #endif
 			SDL_UpdateGamepads();
+			// Drain joystick/gamepad events so builds that do not pump SDL's
+			// event queue (Win32 window + SDL3 input) cannot hit the 65,535-event cap.
+			SDL_FlushEvents(SDL_EVENT_JOYSTICK_AXIS_MOTION,
+				SDL_EVENT_GAMEPAD_STEAM_HANDLE_UPDATED);
 		}
 
 		int count = 0;
-		SDL_JoystickID* raw_ids = SDL_GetGamepads(&count);
-		std::vector<SDL_JoystickID> present;
-		if (raw_ids != nullptr && count > 0)
+		const std::unique_ptr<SDL_JoystickID, SdlFreeDeleter> raw_ids(
+			SDL_GetGamepads(&count));
+		std::span<const SDL_JoystickID> present;
+		if (raw_ids && count > 0)
 		{
-			present.assign(raw_ids, raw_ids + count);
-			std::sort(present.begin(), present.end());
-		}
-		if (raw_ids != nullptr)
-		{
-			SDL_free(raw_ids);
+			std::sort(raw_ids.get(), raw_ids.get() + count);
+			present = std::span<const SDL_JoystickID>(
+				raw_ids.get(), static_cast<std::size_t>(count));
 		}
 
 		const SdlGamepadSlots previous_ids = this->impl_->slot_ids;
-		assign_sdl_gamepad_slots(this->impl_->slot_ids, present);
+		SdlGamepadSlots next_ids = previous_ids;
+		assign_sdl_gamepad_slots(next_ids, present);
+
+		// Stop vibration on departed or replaced slots BEFORE closing/replacing
+		// handles so the stop request hits the old pad, matching Web.
+		for (int slot = 0; slot < Gamepads::max_count; ++slot)
+		{
+			if (next_ids[slot] != previous_ids[slot])
+			{
+				this->impl_->vibration.sampled(slot, false, now);
+			}
+		}
+
+		this->impl_->slot_ids = next_ids;
 
 		for (int slot = 0; slot < Gamepads::max_count; ++slot)
 		{
@@ -317,7 +355,10 @@ namespace labrador
 				this->impl_->slot_ids[slot] != no_sdl_gamepad &&
 				this->impl_->slot_ids[slot] == previous_ids[slot] &&
 				this->impl_->states[slot].connected;
-			this->impl_->vibration.sampled(slot, same_pad, now);
+			if (this->impl_->slot_ids[slot] == previous_ids[slot])
+			{
+				this->impl_->vibration.sampled(slot, same_pad, now);
+			}
 		}
 	}
 
@@ -366,6 +407,7 @@ namespace labrador
 			return this->scripted_->vibrate(slot, vibration);
 		}
 
+		check_vibration(vibration);
 		return this->impl_->vibration.start(slot, vibration,
 			vibration_clock_seconds());
 	}

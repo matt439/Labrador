@@ -414,4 +414,16 @@ TEST_SUITE("MouseTests")
 
 		CHECK(mouse.state().buttons == 0);
 	}
+
+	TEST_CASE("unfocused wheel deltas are ignored and unfocused polls publish zero wheel and buttons")
+	{
+		Mouse mouse;
+		mouse.on_wheel(3.0f);
+		mouse.on_wheel_horizontal(-2.0f);
+		mouse.on_button_down(MouseButton::left);
+		mouse.poll();
+		CHECK(mouse.wheel() == doctest::Approx(0.0f));
+		CHECK(mouse.wheel_horizontal() == doctest::Approx(0.0f));
+		CHECK(mouse.state().buttons == 0);
+	}
 }

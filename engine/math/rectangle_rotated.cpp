@@ -28,7 +28,7 @@ namespace labrador
 		// comparison, is not mistaken for a positive one.
 		bool not_positive(float half_width)
 		{
-			return half_width <= 0.0f;
+			return !(half_width > 0.0f);
 		}
 
 		bool any_not_positive(const Vector2F& half_extents)

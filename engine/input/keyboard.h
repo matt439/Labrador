@@ -120,6 +120,10 @@ namespace labrador
 		// One bit per Key, indexed by the enumerator; capacity is checked below.
 		uint64_t keys[2] = {};
 
+		// Incremented on focus loss so a loss-and-regain between two polls
+		// suppresses phantom released() edges across the reset.
+		uint64_t focus_epoch = 0;
+
 		// Tests the bit without consulting focused. False for Key::none,
 		// Key::count and values outside the key set.
 		bool is_down(Key key) const;

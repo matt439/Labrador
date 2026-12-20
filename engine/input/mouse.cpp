@@ -115,11 +115,19 @@ namespace labrador
 
 	void Mouse::on_wheel(float notches)
 	{
+		if (!this->live_.focused)
+		{
+			return;
+		}
 		this->live_.wheel += notches;
 	}
 
 	void Mouse::on_wheel_horizontal(float notches)
 	{
+		if (!this->live_.focused)
+		{
+			return;
+		}
 		this->live_.wheel_horizontal += notches;
 	}
 
@@ -149,6 +157,14 @@ namespace labrador
 	{
 		this->previous_ = this->current_;
 		this->current_ = this->live_;
+		if (!this->current_.focused)
+		{
+			this->current_.buttons = 0;
+			this->current_.pressed_buttons = 0;
+			this->current_.released_buttons = 0;
+			this->current_.wheel = 0.0f;
+			this->current_.wheel_horizontal = 0.0f;
+		}
 
 		// Held state persists; transitions and wheel input belong to one update.
 		this->live_.pressed_buttons = 0;
@@ -194,12 +210,12 @@ namespace labrador
 
 	float Mouse::wheel() const
 	{
-		return this->current_.wheel;
+		return this->current_.focused ? this->current_.wheel : 0.0f;
 	}
 
 	float Mouse::wheel_horizontal() const
 	{
-		return this->current_.wheel_horizontal;
+		return this->current_.focused ? this->current_.wheel_horizontal : 0.0f;
 	}
 
 	bool Mouse::focused() const

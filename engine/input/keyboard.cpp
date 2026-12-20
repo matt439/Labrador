@@ -40,7 +40,7 @@ namespace labrador
 		// Both frames, for the three reasons keyboard.h lists. Without it the
 		// first frame after launch, and every frame after an alt-tab back,
 		// reports a press for a key nobody touched.
-		if (!now.focused || !before.focused)
+		if (!now.focused || !before.focused || now.focus_epoch != before.focus_epoch)
 		{
 			return false;
 		}
@@ -50,7 +50,7 @@ namespace labrador
 	bool released(const KeyboardState& now, const KeyboardState& before,
 		Key key)
 	{
-		if (!now.focused || !before.focused)
+		if (!now.focused || !before.focused || now.focus_epoch != before.focus_epoch)
 		{
 			return false;
 		}
@@ -158,6 +158,7 @@ namespace labrador
 			// the window is gone; delivering it on the frame focus returns
 			// would put it in whatever field is open then.
 			this->pending_text_.clear();
+			++this->live_.focus_epoch;
 		}
 	}
 

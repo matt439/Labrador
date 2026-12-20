@@ -49,6 +49,14 @@ namespace labrador
 		const float along = Vector2F::dot(normal, axis);
 		if (std::abs(along) < min_axis_alignment)
 		{
+			if (along == 0.0f)
+			{
+				throw std::invalid_argument(
+					"separation_along: axis is perpendicular to the normal and "
+					"cannot separate an overlap of " +
+					std::to_string(penetration) +
+					". Use separation() to move along the normal itself.");
+			}
 			throw std::invalid_argument(
 				"separation_along: axis is too far from the normal to separate "
 				"this contact - dot is " + std::to_string(along) +

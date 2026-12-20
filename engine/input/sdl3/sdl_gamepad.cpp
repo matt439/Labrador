@@ -114,16 +114,22 @@ namespace labrador
 
 	Uint16 sdl_rumble_level(float normalized)
 	{
+		if (!std::isfinite(normalized))
+		{
+			return 0;
+		}
 		const float clamped = std::clamp(normalized, 0.0f, 1.0f);
 		return static_cast<Uint16>(std::lround(clamped * 65535.0f));
 	}
 
 	Uint32 sdl_rumble_duration_ms(float seconds)
 	{
-		if (seconds <= 0.0f)
+		if (!std::isfinite(seconds) || seconds <= 0.0f)
 		{
 			return 0;
 		}
-		return static_cast<Uint32>(std::lround(seconds * 1000.0f));
+		const float clamped = std::min(seconds, max_vibration_seconds);
+		return std::max<Uint32>(1u,
+			static_cast<Uint32>(std::lround(clamped * 1000.0f)));
 	}
 }

@@ -2,11 +2,12 @@
 
 #include "engine/assets/json.h"
 #include "engine/assets/json_object_keys.h"
-#include "engine/render/text_encoding.h"
+#include "engine/core/utf8.h"
 
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace labrador
@@ -22,6 +23,33 @@ namespace labrador
 					" must be an integer code point in [0, 65535].");
 			}
 			return static_cast<char32_t>(raw);
+		}
+
+		std::vector<char32_t> decode_strict_bmp_utf8(
+			std::string_view utf8,
+			const std::string& context)
+		{
+			std::vector<char32_t> codepoints;
+			size_t index = 0;
+			while (index < utf8.size())
+			{
+				const size_t start = index;
+				const char32_t codepoint = next_utf8_code_point(utf8, index);
+				const std::string_view consumed = utf8.substr(start, index - start);
+				if (codepoint == 0xFFFDu && consumed != "\xEF\xBF\xBD")
+				{
+					throw std::runtime_error(context +
+						" contains ill-formed UTF-8.");
+				}
+				if (codepoint > 0xFFFFu ||
+					(codepoint >= 0xD800u && codepoint <= 0xDFFFu))
+				{
+					throw std::runtime_error(context +
+						" must contain only BMP Unicode scalar values.");
+				}
+				codepoints.push_back(codepoint);
+			}
+			return codepoints;
 		}
 	}
 
@@ -94,16 +122,12 @@ namespace labrador
 
 		if (root.has("characters"))
 		{
-			const std::string chars = root.string("characters");
-			const std::wstring wide = widen(chars);
-			for (const wchar_t ch : wide)
-			{
-				const char32_t cp = static_cast<char32_t>(ch);
-				if (cp <= 0xFFFFu)
-				{
-					definition.options.extra_codepoints.push_back(cp);
-				}
-			}
+			const std::string characters = root.string("characters");
+			const std::vector<char32_t> decoded = decode_strict_bmp_utf8(
+				characters, root.where() + " 'characters'");
+			definition.options.extra_codepoints.insert(
+				definition.options.extra_codepoints.end(),
+				decoded.begin(), decoded.end());
 		}
 
 		if (root.has("padding"))
@@ -120,31 +144,37 @@ namespace labrador
 		if (root.has("stand_in"))
 		{
 			bool parsed_int = false;
+			int raw_stand_in = 0;
 			try
 			{
-				const int raw = root.integer("stand_in");
-				if (raw < 0 || raw > 0xFFFF)
-				{
-					throw std::runtime_error(root.where() +
-						" 'stand_in' must be in [0, 65535].");
-				}
-				definition.options.stand_in = static_cast<char32_t>(raw);
+				raw_stand_in = root.integer("stand_in");
 				parsed_int = true;
 			}
 			catch (const std::runtime_error&)
 			{
 				parsed_int = false;
 			}
-			if (!parsed_int)
+			if (parsed_int)
 			{
-				const std::wstring wide = widen(root.string("stand_in"));
-				if (wide.size() != 1)
+				if (raw_stand_in < 0 || raw_stand_in > 0xFFFF ||
+					(raw_stand_in >= 0xD800 && raw_stand_in <= 0xDFFF))
+				{
+					throw std::runtime_error(root.where() +
+						" 'stand_in' must be in [0, 65535] and not a surrogate.");
+				}
+				definition.options.stand_in = static_cast<char32_t>(raw_stand_in);
+			}
+			else
+			{
+				const std::vector<char32_t> decoded = decode_strict_bmp_utf8(
+					root.string("stand_in"), root.where() + " 'stand_in'");
+				if (decoded.size() != 1)
 				{
 					throw std::runtime_error(root.where() +
 						" 'stand_in' string must contain exactly one BMP "
 						"character.");
 				}
-				definition.options.stand_in = static_cast<char32_t>(wide[0]);
+				definition.options.stand_in = decoded[0];
 			}
 		}
 

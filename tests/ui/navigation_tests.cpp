@@ -4,6 +4,7 @@
 #include "engine/math/rectanglef.h"
 #include "tests/ui/stub_widget.h"
 
+#include <limits>
 #include <vector>
 
 using labrador::Direction;
@@ -270,4 +271,16 @@ TEST_CASE("widget ties preserve supplied order past null and self entries")
 	CHECK(nearest_in_direction(from, Direction::up, right_first, true) == &right);
 	CHECK(nearest_in_direction(from, Direction::up, left_first, false) == nullptr);
 	CHECK(nearest_in_direction(from, Direction::up, right_first, false) == nullptr);
+}
+
+TEST_CASE("nearest_in_direction skips non-finite boxes and returns -1 for non-finite origin")
+{
+	const float nan = std::numeric_limits<float>::quiet_NaN();
+	const RectangleF from(0.0f, 0.0f, 10.0f, 10.0f);
+	const std::vector<RectangleF> candidates = {
+		RectangleF(20.0f, nan, 10.0f, 10.0f),
+		RectangleF(20.0f, 0.0f, 10.0f, 10.0f),
+	};
+	CHECK(nearest_in_direction(from, Direction::right, candidates, false) == 1);
+	CHECK(nearest_in_direction(RectangleF(nan, 0.0f, 10.0f, 10.0f), Direction::right, candidates, false) == -1);
 }

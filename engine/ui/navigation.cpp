@@ -98,9 +98,12 @@ namespace labrador
 				extent(to, direction));
 		}
 
-		bool degenerate(const RectangleF& box)
+		bool is_invalid_box(const RectangleF& box)
 		{
-			return box.width <= 0.0f || box.height <= 0.0f;
+			return !std::isfinite(box.x) || !std::isfinite(box.y) ||
+				!std::isfinite(box.width) || !std::isfinite(box.height) ||
+				!std::isfinite(box.right()) || !std::isfinite(box.bottom()) ||
+				!(box.width > 0.0f && box.height > 0.0f);
 		}
 	}
 
@@ -109,7 +112,7 @@ namespace labrador
 		const std::vector<RectangleF>& candidates,
 		bool wrap)
 	{
-		if (direction == Direction::none)
+		if (direction == Direction::none || is_invalid_box(from))
 		{
 			return -1;
 		}
@@ -133,7 +136,7 @@ namespace labrador
 		for (int i = 0; i < count; i++)
 		{
 			const RectangleF& candidate = candidates[i];
-			if (degenerate(candidate) || candidate == from)
+			if (is_invalid_box(candidate) || candidate == from)
 			{
 				continue;
 			}

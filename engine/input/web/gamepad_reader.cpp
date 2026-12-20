@@ -277,6 +277,7 @@ namespace labrador
 			return this->scripted_->vibrate(slot, vibration);
 		}
 
+		check_vibration(vibration);
 		return this->impl_->vibration.start(slot, vibration,
 			vibration_clock_seconds());
 	}

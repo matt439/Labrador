@@ -104,6 +104,25 @@ TEST_CASE("read_truetype_font_definition parses defaults, custom options, and re
 		std::runtime_error);
 }
 
+TEST_CASE("read_truetype_font_definition propagates out-of-range integer stand_in and rejects ill-formed UTF-8")
+{
+	TempDirectory temp("labrador_ttf_loader_tests");
+	temp.write_file("bad_standin.json", R"({
+		"pixel_height": 20,
+		"stand_in": 70000
+	})");
+	CHECK_THROWS_WITH_AS(
+		read_truetype_font_definition(temp.dir_string(), "bad_standin"),
+		doctest::Contains("[0, 65535]"),
+		std::runtime_error);
+
+	temp.write_file("bad_utf8.json", "{\"pixel_height\":20,\"characters\":\"\xFF\"}");
+	CHECK_THROWS_WITH_AS(
+		read_truetype_font_definition(temp.dir_string(), "bad_utf8"),
+		doctest::Contains("ill-formed UTF-8"),
+		std::runtime_error);
+}
+
 #ifdef LABRADOR_TEST_NULL_RENDER
 TEST_CASE("ResourceLoader loads truetype_font manifest entries and reloads them on device restore")
 {

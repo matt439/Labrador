@@ -94,9 +94,11 @@ namespace labrador
 			// common case one call, and separates a missing name from a file
 			// that is there and refused - locked, or not ours to read.
 			std::error_code exists_error;
-			if (std::filesystem::exists(native, exists_error))
+			const bool exists = std::filesystem::exists(native, exists_error);
+			if (exists || exists_error)
 			{
-				throw std::runtime_error("Could not open " + path + ".");
+				throw std::runtime_error("Could not open " + path +
+					(exists_error ? ": " + exists_error.message() : "."));
 			}
 			throw std::out_of_range("No file at " + path + ".");
 		}
