@@ -28,7 +28,10 @@ namespace labrador
 
 		std::optional<int> configure_sdl_swap_interval(int interval)
 		{
-			static_cast<void>(SDL_GL_SetSwapInterval(interval));
+			if (!SDL_GL_SetSwapInterval(interval))
+			{
+				return std::nullopt;
+			}
 			int reported = interval;
 			if (!SDL_GL_GetSwapInterval(&reported))
 			{
