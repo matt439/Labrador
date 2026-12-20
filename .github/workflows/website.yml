@@ -13,7 +13,7 @@
 # above, and keeping a second copy of it here is a list that would rot.
 #
 # Ubuntu rather than Windows, because nothing here compiles C++ and the site's
-# build must not need the engine's toolchain (docs/website-plan.md). Node is
+# build must not need the engine's toolchain (docs/website/plan.md). Node is
 # the only dependency.
 #
 # This workflow keeps the built site as an artifact for review. Production
@@ -150,7 +150,7 @@ jobs:
 
   # The version selector, release index and arrival notice, checked in real
   # browsers against a two-release fixture (website/acceptance/, and
-  # docs/website-versioning.md's "Browser acceptance suite"). The fixture is built
+  # docs/website/versioning.md's "Browser acceptance suite"). The fixture is built
   # once from this commit: v0.3.0, then v0.4.0 with one extra guide, mounted
   # in the development site with one erratum. It names no real release, so it
   # needs no network beyond npm.

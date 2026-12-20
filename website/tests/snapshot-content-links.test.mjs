@@ -59,18 +59,18 @@ function* pages(directory) {
 
 test('Markdown, reference and JSX source links cannot freeze a moving branch into a snapshot', async () => {
 	for (const source of [
-		'[Record](https://github.com/matt439/Labrador/blob/master/docs/audio-input.md)',
+		'[Record](https://github.com/matt439/Labrador/blob/master/docs/features/audio-input.md)',
 		'[Pilot][record]\n\n[record]: https://github.com/matt439/Labrador/blob/master/tools/consumer_check/README.md#compiled-guide-pilot',
 		'<a href="https://github.com/Matt439/labrador/tree/main/samples/">Samples</a>',
 		'[Branch root](https://github.com/matt439/Labrador/tree/master)',
 		'<a href={\'https://github.com/matt439/Labrador/tree/master\'}>Branch root</a>',
-		'<LinkCard href="https://github.com/matt439/Labrador/blob/master/docs/audio-input.md" title="Record" />',
+		'<LinkCard href="https://github.com/matt439/Labrador/blob/master/docs/features/audio-input.md" title="Record" />',
 	]) assert.equal((await unpinnedLinks(source)).length, 1, source);
 });
 
 test('RepoLink, code examples and explicitly marked stable release history keep their scope', async () => {
 	const source = [
-		'<RepoLink path="docs/audio-input.md">Record</RepoLink>',
+		'<RepoLink path="docs/features/audio-input.md">Record</RepoLink>',
 		'<a href="https://github.com/matt439/Labrador/blob/v0.2.0/CHANGES.md" data-release-example>Earlier release</a>',
 		'[External](https://github.com/microsoft/DirectXTK/blob/main/README.md)',
 		'```md\n[Example](https://github.com/matt439/Labrador/blob/master/example.md)\n```',

@@ -7,7 +7,7 @@ browser tools for a problem that only reproduces there.
 
 Qualified on Windows with Emscripten **6.0.12**, Chrome for Testing
 **151.0.7922.34** and official C/C++ DevTools Support (DWARF)
-**0.2.5854.1**. [The dated evidence](../../docs/browser-debugging/2026-11-17/README.md)
+**0.2.5854.1**. The dated evidence (`docs/browser-debugging/2026-11-17/README.md`, *archived at tag `archive/evidence-2026`*)
 records the source breakpoint, named locals, step and corrected result.
 
 ## Build a separate Debug page

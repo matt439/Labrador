@@ -172,7 +172,7 @@ in `ci.yml`'s order, and stops at the first failure; its offline test fails
 when the job's step names, order or commands differ from the script's, but
 not when this paragraph's list does.
 
-The [source-enumeration check](docs/source-enumeration.md) requires explicit,
+The [source-enumeration check](docs/ops/source-enumeration.md) requires explicit,
 directory-aware declarations for tracked `.cpp` files in engine, tests,
 samples and bench across all conditional branches. It runs without a compiler
 and refuses unsupported source expressions with an actionable diagnostic;
@@ -198,14 +198,14 @@ uses that same timing for `x64-release-gl`,
 manual dispatch. Its four `weekly native (...)` / `weekly browser (...)`
 contexts are non-required and never report on a pull request or push. Do
 not add them to branch protection. [Its inventory, cost and qualification
-record](docs/verification-weekly.md) keeps the first hosted run separate from
+record](docs/verification/weekly.md) keeps the first hosted run separate from
 source preparation and local Release IPO evidence.
 
 The separate [native sanitizer workflow](.github/workflows/sanitizers.yml)
 runs `x64-debug-null-asan` on Monday 03:47 UTC or manual dispatch. It is a
 non-required maintainer check, outside the nineteen required contexts above;
 it adds no pull-request job or branch-protection requirement.
-[Its qualification record](docs/verification-asan.md) records the passing
+[Its qualification record](docs/verification/asan.md) records the passing
 local suite and the passing hosted run `49733616593` on 2026-12-16. It does not
 replace the release/driver sweep below.
 
@@ -234,7 +234,7 @@ run on `master` closes it. It is not a required check: it reports on
 `master` and gates nothing.
 
 For a deliberate dependency or toolchain bump, follow
-[Moving dependency and toolchain pins](docs/dependency-updates.md). It lists
+[Moving dependency and toolchain pins](docs/ops/dependency-updates.md). It lists
 fixed inputs and moving selectors, the derived consumer manifest, coupled
 changes and the qualification each bump needs. A scheduled drift run does
 not replace that verification.
@@ -249,7 +249,7 @@ source and takes longer.
 settings hold, and its contexts should be this list.
 
 For a read-only view of observed failures over an explicit creation window,
-[the manual CI report](docs/ci-failure-report.md) groups step observations by
+[the manual CI report](docs/ops/ci-failure-report.md) groups step observations by
 workflow, ref and attempt, keeps cancelled/incomplete data separate and can
 replay captured API responses offline. It triggers no runs or notifications;
 counts alone establish no flakiness or failure rate.
@@ -350,7 +350,7 @@ cut once PHILOSOPHY's settle criterion has run.
    **For `v0.3.0`, qualify documentation versioning before the tag is cut.**
    It is the first release with a complete immutable snapshot; `v0.1.0` and
    `v0.2.0` are not backfilled. The build, provenance, routing, search and
-   selector checks are in [the versioning policy](docs/website-versioning.md).
+   selector checks are in [the versioning policy](docs/website/versioning.md).
    GitHub immutable releases are enabled on the repository; keep them on.
 3. **Merge it, then wait for its push runs.** The commit's hash on `master`
    differs from the pull request's head, so find it there, and run
@@ -366,7 +366,7 @@ cut once PHILOSOPHY's settle criterion has run.
    **Then run what CI cannot, on that commit, on a real GPU:** check it out
    and run `python tools/ci_gap_report.py --execute` from a cmd shell with
    vcvars and emsdk_env, as
-   [the procedure](docs/verification.md#release-and-real-driver-qualification) says.
+   [the procedure](docs/verification/README.md#release-and-real-driver-qualification) says.
    Every preset passes before the commit is tagged. This is where a fault
    that only a real driver shows is caught, since CI's GL and Vulkan jobs draw
    on software rasterisers.
@@ -374,7 +374,7 @@ cut once PHILOSOPHY's settle criterion has run.
    merge made, then `git tag -a vX.Y.Z <sha> -m "Labrador X.Y.Z"`, signed with
    `-s` if a key is to hand, then `git push origin vX.Y.Z`. A pushed tag is
    never moved or deleted
-   ([docs/website-versioning.md](docs/website-versioning.md)), and a tag
+   ([docs/website/versioning.md](docs/website/versioning.md)), and a tag
    ruleset on `refs/tags/v*` (*Release tags are never moved or deleted*,
    in the repository's *Rules* settings) refuses both.
 5. **Create the release as a draft:**
@@ -490,7 +490,7 @@ cut once PHILOSOPHY's settle criterion has run.
    and `CollisionSample.exe` before upload.
 
    From `v0.3.0`, publish the release's documentation snapshot with it, by
-   [the versioning policy's procedure](docs/website-versioning.md#publishing-a-releases-documentation):
+   [the versioning policy's procedure](docs/website/versioning.md#publishing-a-releases-documentation):
    - in a clean checkout of the tag, from `website/`, run `npm ci` and
      `npm run snapshot:build -- vX.Y.Z`, review the candidate, then run
      `npm run snapshot:pack -- vX.Y.Z` and keep the entry it prints;
@@ -506,7 +506,7 @@ cut once PHILOSOPHY's settle criterion has run.
      history; never edit or remove a published entry, and correct a snapshot
      with an appended erratum or a newer release.
 6. **Record aggregate counters only when the owner invokes collection.**
-   The [manual counter snapshot](docs/release-counters.md) names the explicit
+   The [manual counter snapshot](docs/ops/release-counters.md) names the explicit
    repository, published release and available traffic window. Its default
    prints a plan. `--collect` requests public starter/documentation asset
    counts; `--include-traffic` separately requests owner-private views and
@@ -522,7 +522,7 @@ cut once PHILOSOPHY's settle criterion has run.
 
 ## Compare an existing release
 
-[Compare a release rebuild](docs/release-rebuild.md) is the manually invoked,
+[Compare a release rebuild](docs/ops/release-rebuild.md) is the manually invoked,
 compare-only procedure for a named immutable release. It preserves downloaded
 originals and rebuilt bytes, records source/toolchain/checkout conventions,
 and classifies exact hash matches, mismatches and incomplete runs. It does
@@ -594,7 +594,7 @@ their actual commit messages.
 
 For changes in render, audio, input, app, collision or scene, review the matrix
 with `python tools/verify_changes.py --area <area>`, or
-select `engine/` paths with `--path`. The [verification contract](docs/verification.md) explains its JSON
+select `engine/` paths with `--path`. The [verification contract](docs/verification/README.md) explains its JSON
 output, optional read-only tooling/cache preflight and explicit `--execute`
 sweep. Execution includes device and browser tests, stops at the first failure,
 and requires complete registrations/results. Review its effects and existing
@@ -615,7 +615,7 @@ qualifications separately from a printed plan or fake-command test result.
   release*), and on a pull request only when it changes golden images or the
   author has a GPU and has changed `engine/render/` or `engine/app/`. Paste its
   output under the template's "Configurations outside required PR CI", adding the
-  driver version; [the procedure](docs/verification.md#release-and-real-driver-qualification)
+  driver version; [the procedure](docs/verification/README.md#release-and-real-driver-qualification)
   says what the record does and does not show. Otherwise write "Not run".
 - If you edited a public engine header, a line a website page quotes, or a
   file a design document links to, run the website's gate (`npm ci` then

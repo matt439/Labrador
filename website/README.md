@@ -2,7 +2,7 @@
 
 The public site: a showcase, a getting-started path and the documentation.
 Live at **[labradorengine.com](https://labradorengine.com/)** since 8 October 2026.
-[docs/website-plan.md](../docs/website-plan.md) is the plan it implements and
+[docs/website/plan.md](../docs/website/plan.md) is the plan it implements and
 says what is decided and what is not.
 
 It is a static site built with [Astro](https://astro.build/) and
@@ -12,7 +12,7 @@ and the production build use, 24. Node is the only tool it needs.
 Nothing in the engine's CMake build depends on this folder, and nothing here
 needs the engine's toolchain.
 
-The [dependency triage](../docs/website-dependency-triage.md) records the
+The [dependency triage](../docs/website/dependency-triage.md) records the
 current security repair and its runtime/archive qualification boundaries.
 Use a current supported Node patch; the compatibility range is not a promise
 that every historical Node patch has current security fixes.
@@ -37,7 +37,7 @@ npm run acceptance -- --target chrome|firefox|safari|ios (--serve-dist <dist> | 
 
 The acceptance commands check the documentation-version selector, the release
 index and the arrival notice that
-[docs/website-versioning.md](../docs/website-versioning.md) describes, through
+[docs/website/versioning.md](../docs/website/versioning.md) describes, through
 W3C WebDriver against a fixture with two releases. They need the browser's
 driver (`chromedriver`, `geckodriver` or `safaridriver`) on `PATH`, in the
 folder `CHROMEWEBDRIVER` or `GECKOWEBDRIVER` names, or given with `--driver`;
@@ -204,7 +204,7 @@ The README's relative path resolves in the repository; the site imports it
 through Astro's existing asset pipeline, serving the exact PNG bytes with a
 content hash and the selected documentation base. The image and alternative
 text identify the scripted October 2026 LineSweeper frame; the review context
-is in [website-plan.md](../docs/website-plan.md).
+is in [website-plan.md](../docs/website/plan.md).
 
 `npm run build` checks the README's path/dimensions and every development
 page's Open Graph/Twitter image URL, original bytes, dimensions and alternative
@@ -275,7 +275,7 @@ when changing the mark, and review both themes at desktop and phone widths.
 
 The default build labels every page development documentation and shows its source commit.
 A preview with local changes says so, including changes to the website itself.
-[The versioning policy](../docs/website-versioning.md) defines complete,
+[The versioning policy](../docs/website/versioning.md) defines complete,
 commit-bound snapshots. The owner chose `v0.3.0` as the first snapshot;
 `v0.1.0` and `v0.2.0` are not backfilled. Implement and verify versioning before
 `v0.3.0` is cut, while keeping the current site as development documentation.
@@ -288,7 +288,7 @@ It verifies a clean Git checkout at the exact annotated release tag, checks
 the package version and tracked lockfile, and emits candidate source metadata
 as JSON. It requires `v0.3.0` or later and refuses archive commit overrides.
 It does not build a snapshot or add a published release; the
-[source-verification policy](../docs/website-versioning.md#release-source-verification)
+[source-verification policy](../docs/website/versioning.md#release-source-verification)
 owns its checks.
 
 `npm run snapshot:build -- <tag>` uses that gate and builds the release's own
@@ -298,7 +298,7 @@ candidate metadata to `dist/snapshot/snapshot-build.json`. This flat directory
 must be hosted at its recorded prefix. It is disposable output: a development
 build replaces `dist/`, so pack a reviewed candidate first. The command
 does not deploy, retain published versions or add a release-index entry.
-[Candidate-build checks and evidence](../docs/website-versioning.md#candidate-snapshot-builds)
+[Candidate-build checks and evidence](../docs/website/versioning.md#candidate-snapshot-builds)
 describe the isolated fixture qualification.
 
 `npm run snapshot:pack -- <tag>` verifies the source and candidate again and
@@ -310,7 +310,7 @@ listed release from its GitHub release asset under `dist/versions/<tag>/`,
 writing `dist/versions/index.json`. With no listed release it makes no network
 request; once one is listed the build needs GitHub, or a folder named by
 `LABRADOR_SNAPSHOT_CACHE` holding the assets, and fails rather than build a
-site without it. [The versioning policy](../docs/website-versioning.md#publishing-a-releases-documentation)
+site without it. [The versioning policy](../docs/website/versioning.md#publishing-a-releases-documentation)
 owns the manifest, the checks and the owner's publication procedure.
 
 ## Hosting and deployment

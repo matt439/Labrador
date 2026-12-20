@@ -57,7 +57,7 @@ measure a device's physical ceiling or hardware loss. No counter collection,
 new benchmark or informal hardware session was performed for these closures.
 
 The earlier failed collision protocol fixture at `7c830100` remains in the
-[handoff](../2026-11-17-overnight-handoff.md). `fadd1a63` aligns its outline
+handoff (`2026-11-17-overnight-handoff.md`, *archived at tag `archive/evidence-2026`*). `fadd1a63` aligns its outline
 key route with the shared Chromium/Firefox/Safari expectations and weekly
 inventory; the fresh complete suite supersedes that failure for this source.
 The [first checkpoint](2026-11-17-overnight-checkpoint.md) retains earlier

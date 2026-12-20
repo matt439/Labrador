@@ -43,7 +43,7 @@ EARLIEST = (1980, 1, 1, 0, 0, 0)
 
 
 def release_get_started(tag: str) -> str:
-    """A release's own Get Started, in its documentation snapshot (docs/website-versioning.md)."""
+    """A release's own Get Started, in its documentation snapshot (docs/website/versioning.md)."""
     return f"{SITE}/versions/{tag}/docs/get-started/"
 
 

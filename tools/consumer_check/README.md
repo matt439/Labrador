@@ -61,7 +61,7 @@ Started. Entries are sorted, carry the time of the tree's last commit and
 nothing else of the machine, so the same tree, checked out with the same line
 endings, gives the same bytes: entries are read from the working tree, so a
 CRLF checkout and an LF one differ
-([the `v0.3.0` rebuild](../../docs/website-versioning.md#rebuild-comparison-2026-11-13)
+([the `v0.3.0` rebuild](../../docs/website/versioning.md#rebuild-comparison-2026-11-13)
 matched the release's ZIP from a CRLF checkout). With
 `--release vX.Y.Z` it is named for that release and refuses a tree that is not
 exactly the tag: `vcpkg.json`'s `version-string` must match, `HEAD` must be
@@ -236,7 +236,7 @@ WARP drawing path. This is a configured engine selection retained by the
 installed game, not the ordinary starter default. Its installed smoke must
 report the actual Basic Render Driver and software kind through
 `tools/d3d_software_check.py`; exit zero alone is insufficient. The
-[software-test contract](../../docs/render-software-tests.md) owns the
+[software-test contract](../../docs/verification/render-software-tests.md) owns the
 default-refusal fixtures, separate build directories and qualification limits.
 
 CI's `wasm-consumer` job makes and extracts the same starter ZIP and builds the

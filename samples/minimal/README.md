@@ -76,7 +76,7 @@ carry it.
   `GAME_ICON`. An empty option preserves the ordinary default and supplies no
   branding. The icon stays inside the installed executable. Native titles can
   change through `Application::set_window_title`; browser title/favicon stay
-  with the host page. [The recipe](../../docs/window-icons.md) gives the build
+  with the host page. [The recipe](../../docs/features/window-icons.md) gives the build
   and install commands.
 
 - **2026-11-17, `971ab6b1`.** Development engines can load a required PCM WAV as a `wave`

@@ -183,7 +183,7 @@ class WeeklyTests(unittest.TestCase):
         self.assertIn("python tools/asan_receipt.py", self.sanitizer)
 
     def test_documented_weekly_counts_are_the_authoritative_inventory_counts(self):
-        documentation = (REPOSITORY / "docs/verification-weekly.md").read_text(encoding="utf-8")
+        documentation = (REPOSITORY / "docs/verification/weekly.md").read_text(encoding="utf-8")
         rows = re.findall(r"^\| `([^`]+)` \| ([0-9]+) \|", documentation, re.MULTILINE)
         counts = {preset: int(count) for preset, count in rows}
         self.assertEqual(set(counts), set(report.WEEKLY_PRESETS))

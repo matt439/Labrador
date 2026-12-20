@@ -25,14 +25,14 @@ the evidence and owner; it does not put a frozen review ahead of that order.
 | `rtcd/` *(archived at `archive/reviews-2026`)* | *Real-Time Collision Detection* candidate sweep | Frozen candidate list; reopen a technique only against a current need. |
 | `backend-equivalence/` *(archived at `archive/reviews-2026`)* | Three-backend audit at `57b65b3`; INVENTORY, TEST-GAP, DRIFT and GAPS | Superseded by the five-backend sweep. Use [backend-equivalence-2/STATUS.md](backend-equivalence-2/STATUS.md). |
 | `backend-equivalence-2/` *(source archived at `archive/reviews-2026`)* | Five-backend sweep at `ca5b2e3` | [STATUS.md](backend-equivalence-2/STATUS.md) is live: G6a now has its native-null live Application/viewport regression; the named low-tier p99 remains. See [remaining verification](#remaining-verification-and-hardware). |
-| `d3d12/` *(source archived at `archive/reviews-2026`)* | Fourth-backend review (`render/d3d12` removed in `v0.5.0`) | [STATUS.md](d3d12/STATUS.md) remains live for the D3D11 same-size factory-refresh item (`REV#3`). |
+| `d3d12/` *(source archived at `archive/reviews-2026`; `STATUS.md` archived at `archive/evidence-2026`)* | Fourth-backend review (`render/d3d12` removed in `v0.5.0`) | Live `REV#3` D3D11 same-size factory-refresh item moved to [D3D12 tracking below](#d3d12-tracking). |
 | [vulkan/README.md](vulkan/README.md) *(candidates archived at `archive/reviews-2026`)* | Fifth-backend review at `4d91b91` | `vulkan/README.md` stays live for its section 2 synchronization-validation settings; [Vulkan tracking below](#vulkan-tracking) records Section 6 resolutions. |
 | `gpt6/` *(archived at `archive/reviews-2026`)* | Review at `9dea4516` on 2026-09-17 | The eleven numbered findings are closed in [the resolution map below](#gpt-6-resolution-map). REV#7 is closed; other opportunities remain in TODO.md as REV#8 to REV#10. |
 | `2026-09-26/` *(probes/evidence archived at `archive/reviews-2026`)* | September 26 review, supplement and reproduction evidence | [STATUS.md](2026-09-26/STATUS.md) is live. All 23 numbered resolutions and four hardening candidates are closed; REV#12's manual checks remain. |
 | [colourwars-reports/](colourwars-reports/README.md) | Engine decisions on client reports, assessed at `0c15f34` | Live client decision ledger. Its decision table records the answers to the fifteen original reports, all withdrawn from filing. [OCA-87](../product/BACKLOG.md#oca-87) records report 19's native first-frame change and qualification. v0.4.0 ships [SM-78](../product/BACKLOG.md#sm-78)'s scripted pad source and [OCA-120](../product/BACKLOG.md#oca-120)'s exception type. The later backend mappings, [SM-98](../product/BACKLOG.md#sm-98)'s software-selection policy and [PI-25](../product/BACKLOG.md#pi-25)'s mutable contact participants are on master. PI-09's approved disclosure boundary excludes client ledger detail. |
-| `vulkan/2026-10-28-device-ownership.md` *(archived at `archive/reviews-2026`)* | Source-only SM-53 review at `15c6979`, 2026-10-28 | [Code hygiene](../code-hygiene.md#sm-53-vulkan-devicebuffer-ownership-review) records the keep verdict and [SM-56](../code-hygiene.md#sm-56-vulkan-exceptional-cleanup) records the verified fixes. |
-| `2026-10-28-renderer-construction.md` *(archived at `archive/reviews-2026`)* | Source-only SM-54 review at `8048e24`, 2026-10-28 | [Code hygiene](../code-hygiene.md#sm-54-renderer-construction-review) records the per-backend verdicts and completed fixes. |
-| `2026-10-28-webaudio-transport.md` *(archived at `archive/reviews-2026`)* | Source-only SM-55 review at `8048e24`, 2026-10-28 | [Code hygiene](../code-hygiene.md#sm-55-web-audio-transport-review) closes the keep verdict. |
+| `vulkan/2026-10-28-device-ownership.md` *(archived at `archive/reviews-2026`)* | Source-only SM-53 review at `15c6979`, 2026-10-28 | [Code hygiene](../hygiene/code-hygiene.md#sm-53-vulkan-devicebuffer-ownership-review) records the keep verdict and [SM-56](../hygiene/code-hygiene.md#sm-56-vulkan-exceptional-cleanup) records the verified fixes. |
+| `2026-10-28-renderer-construction.md` *(archived at `archive/reviews-2026`)* | Source-only SM-54 review at `8048e24`, 2026-10-28 | [Code hygiene](../hygiene/code-hygiene.md#sm-54-renderer-construction-review) records the per-backend verdicts and completed fixes. |
+| `2026-10-28-webaudio-transport.md` *(archived at `archive/reviews-2026`)* | Source-only SM-55 review at `8048e24`, 2026-10-28 | [Code hygiene](../hygiene/code-hygiene.md#sm-55-web-audio-transport-review) closes the keep verdict. |
 | `2026-11-05-hygiene/` *(archived at `archive/reviews-2026`)* | Read-only code hygiene review at `5cbc6b3`, 2026-11-05: 625 verified findings in 21 themes | Closed: SM-73, SM-74 and SM-75 took all themes on 2026-11-05. |
 | `2026-11-10/` *(findings archived at `archive/reviews-2026`)* | Read-only improvement and feature review at `e1fa9a8d`, 2026-11-10 | [STATUS.md](2026-11-10/STATUS.md) and [2026-11-12-github-counters.md](2026-11-10/2026-11-12-github-counters.md) are live; TODO.md indexes open work. |
 | `2026-11-10-first-run/` *(findings archived at `archive/reviews-2026`)* | First-run review at `3067c67c` and the released v0.3.0 starter, 2026-11-10 | [STATUS.md](2026-11-10-first-run/STATUS.md) and [2026-11-13-visual-studio-install.md](2026-11-10-first-run/2026-11-13-visual-studio-install.md) are live. |
@@ -44,24 +44,25 @@ the evidence and owner; it does not put a frozen review ahead of that order.
 The confirmed findings were addressed by the nine-commit series from
 `6ae4a15` through `06f0b5f`. Commit `e92a982` explicitly resolves section 6's
 items 7 and 8, the shared-header/backend counts and design-document counts.
-The [live status](d3d12/STATUS.md) now adjudicates the seven behavior questions,
-retaining their original numbers. Source duplication alone established no
-defect for items 1 and 4. A creation-only experiment refutes item 6's claimed
-5_1 minimum for the named D3D12 configuration; the selected build profiles
-remain unchanged and the ledger records the experiment's limits.
+`d3d12/STATUS.md` *(archived at tag `archive/evidence-2026`)* adjudicated the
+seven behavior questions, retaining their original numbers; `render/d3d12/` was
+removed in `v0.5.0`.
 
 Source: `d3d12/README.md#6-not-verified` *(archived at tag `archive/reviews-2026`)*.
 Work index: **REV#3** in TODO.md. Its display session was approved on
-2026-11-16 and remains blocked on owner-attended hardware; the
-[live ledger](d3d12/STATUS.md#approved-display-acceptance-2026-11-16) identifies
-the actual D3D11 same-size factory-refresh question and retains its limits.
+2026-11-16 and remains blocked on owner-attended hardware. It concerns the
+**D3D11 same-size factory-refresh path** (item 5 below): `d3d11/renderer.cpp`'s
+size guard returns before its sole call to `DeviceResources::WindowSizeChanged()`,
+while `d3d11/device_resources.cpp`'s `Present()` still checks `IsCurrent()` and
+calls `UpdateColorSpace()` (as do creation and actual resizes). This shares the
+approved display session with `BDP-07` (physical 60/144 Hz judder) and `OCA-66`
+(real 150% Windows scaling).
 
 - [x] **6.1** Both view-opening loops and the existing restart cases were
   checked; no behavior mismatch was found. No count-only refactor is owed.
-- [x] **6.2** [Ordinary getter-loop timings and the real workload's query
-  census](../performance/2026-10-26-d3d12-descriptor-queries.md) support retaining
-  the current calls on the named runtime. The count-based model is not a
-  measured frame cost or predicted caching gain; other devices remain unmeasured.
+- [x] **6.2** `docs/performance/2026-10-26-d3d12-descriptor-queries.md`
+  *(archived at tag `archive/evidence-2026`)* supported retaining the current
+  calls on the named runtime.
 - [x] **6.3** A warmed Debug CRT regression reproduced the temporary array's
   allocations; retained scratch capacity removes them in the measured scope.
   Analytic images preserve declared-view order and empty-view behavior.
@@ -84,11 +85,11 @@ confirmed exception-cleanup gaps, independent of the historical candidates:
 wrapper allocation after texture raw-handle cleanup ends, read-back cleanup
 against a replaced device when recovery throws, and a vertex module left
 without cleanup if pixel-module creation throws. **SM-56** in
-[Code hygiene](../code-hygiene.md#sm-56-vulkan-exceptional-cleanup) owns source
+[Code hygiene](../hygiene/code-hygiene.md#sm-56-vulkan-exceptional-cleanup) owns source
 fixes, deterministic error-path coverage and render/synchronization qualification.
 These source reviews ran no device or injected failure.
 
-SM-56 [closed 2026-10-29](../code-hygiene.md#sm-56-vulkan-exceptional-cleanup):
+SM-56 [closed 2026-10-29](../hygiene/code-hygiene.md#sm-56-vulkan-exceptional-cleanup):
 all three fixes have deterministic failure-path cases that ran on a real
 device, and Vulkan `RenderPixelTests` ran clean under `validate_sync`.
 

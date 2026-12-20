@@ -32,7 +32,7 @@ S · docs · E01 Know what Labrador is, and whether it fits, before installing �
 
 - Given `git grep -n -i 'nearly everywhere' -- website/src README.md`, When it runs, Then it returns nothing
 - Given why.mdx:24-26 and :191-198, index.mdx:29 and :137-139, and README.md:55, When they are read side by side, Then each names Windows plus a desktop browser (through WebGL2), none implies phones or native non-Windows platforms, and grepping website/src/content/docs and README.md for 'Windows today' and 'other than Windows' finds no hit that disagrees
-- Given docs/website-plan.md:36, When the change lands, Then it is amended in the same commit to 'Windows and a desktop browser; Vulkan does not establish support for other operating systems'
+- Given docs/website/plan.md:36, When the change lands, Then it is amended in the same commit to 'Windows and a desktop browser; Vulkan does not establish support for other operating systems'
 - Given why.mdx's fit test (:24-26), When a reader who wants a browser build reads it, Then it no longer turns them away, and its 'Platform support' section says phones are a planned phase and the hosted demo shows them a poster until real phones have played it (web.md:738-752), worded to follow that gate until G34 closes
 - Given the Safari wording, When it is written, Then it says neither 'supported' nor 'unchecked' as a final word: until SM-09 records the MacBook Air's Safari it says 'not yet checked', and SM-09's result replaces it with 'checked on Safari X' or 'out of reach on owned hardware'
 - Given website.yml on the PR, When it runs, Then it is green (a page that quotes an edited line is fixed in the same commit)
@@ -78,13 +78,13 @@ S · content · E01 Know what Labrador is, and whether it fits, before installin
 - Given examples.mdx '## LineSweeper: the one you read' (:50), When I read it, Then the demo link comes before the numbered reading order (:76-82)
 - Given README.md, When grepped for 'mattharding.dev/demo/linesweeper', Then a match is in the section that introduces LineSweeper; and samples/linesweeper/README.md has a match within its first 20 lines
 - Given the linked URL, When curl -I is run on the day of the change, Then it answers HTTP 200, and the commit message or website-plan.md records that date; on a desktop browser the game starts after a key or click
-- Given docs/website-plan.md:90, When the change lands, Then its 'not yet deployed' wording is amended in the same commit
+- Given docs/website/plan.md:90, When the change lands, Then its 'not yet deployed' wording is amended in the same commit
 - Given BDP-23's recorded flash check, When this link is merged, Then that record already exists (the link widens the page's audience, so the check comes first)
 - Given website.yml on the PR, When it runs, Then it passes
 
 **Trade-offs**
 
-- docs/website-plan.md:90: the demo is served by mattharding.dev, and linking to it from this site is a page edit; its 'not yet deployed' wording is amended in the same commit
+- docs/website/plan.md:90: the demo is served by mattharding.dev, and linking to it from this site is a page edit; its 'not yet deployed' wording is amended in the same commit
 - T1: linking an existing host adds no machinery; hosting on the engine's own site would reopen website-plan.md:90
 
 **Notes.** Merged from BDP-01 and SRL-01: one link (G04), three placements, one commit. Depends on BDP-23 (critique: the flash check must precede the link that raises the live page's traffic) and on SM-12 (records say the demo is live). The demo URL answered HTTP 200 on 2026-10-13. Rewording a quoted line can fail the site build, so build the site before committing. The deploy record (G05) is SM-12's.
@@ -103,7 +103,7 @@ L · process · E01 Know what Labrador is, and whether it fits, before installin
 - Given a web-dist bundle step generalised from samples/linesweeper/CMakeLists.txt's linesweeper_web_dist, When a wasm-release build runs, Then bundles exist for local_multiplayer and for the agreed small samples (proposed: minimal, collision and the components gallery; the set is negotiable)
 - Given the owner's hosting at mattharding.dev, When each hosted page is requested, Then it answers HTTP 200 and runs in headless Chrome with no console errors; local_multiplayer draws two views and moves each player from its own keys
 - Given website/src/content/docs/examples.mdx (:19 minimal, :101 collision, :112 components, and the local_multiplayer entry), When I read each section, Then it links that sample's hosted page and says which input it takes (the gallery takes keys and a pad, not a mouse; only minimal takes touch)
-- Given docs/website-plan.md (around :90), When I read it, Then it records which samples are hosted, where and why, amended in the same change
+- Given docs/website/plan.md (around :90), When I read it, Then it records which samples are hosted, where and why, amended in the same change
 - Given ctest under wasm-release with a Chromium at the commit the bundles were built from, When LocalMultiplayerPageTests, MinimalPageTests, CollisionPageTests and ComponentsPageTests run, Then they pass
 
 **Trade-offs**
@@ -1355,7 +1355,7 @@ S · process · E10 Releases, versions, upgrades and an answered report · gaps 
 - PHILOSOPHY.md:739-741 (The public face): releases are versioned once the API settles, so a 0.x tag promises nothing until a stated criterion makes 'settles' checkable; the criterion is amended in the same commit as the first tag
 - T1 (Not a licence for speculative frameworks): a tag plus notes is the minimal release process; no release branches or backports
 
-**Notes.** Merged from PI-04 and SM-33: one change, a settle criterion plus the first 0.x tag and release. The criterion's wording needs the owner's sign-off. Ordered after OCA-68 (a running change list) and OCA-69 (a deletion rule), because a tag with no follow-through would promise a stability the process cannot keep. Lands in PHILOSOPHY amendment B with OCA-69, the one owner-reviewed PHILOSOPHY PR, after amendment A (OCA-05 + FES-03). Cutting 1.0 now would contradict :739-741. Whether the site starts versioning at 0.x (docs/website-versioning.md) is an owner decision recorded separately.
+**Notes.** Merged from PI-04 and SM-33: one change, a settle criterion plus the first 0.x tag and release. The criterion's wording needs the owner's sign-off. Ordered after OCA-68 (a running change list) and OCA-69 (a deletion rule), because a tag with no follow-through would promise a stability the process cannot keep. Lands in PHILOSOPHY amendment B with OCA-69, the one owner-reviewed PHILOSOPHY PR, after amendment A (OCA-05 + FES-03). Cutting 1.0 now would contradict :739-741. Whether the site starts versioning at 0.x (docs/website/versioning.md) is an owner decision recorded separately.
 
 <a id="oca-68"></a>
 ### OCA-68. Read what changed that affects my game, from the pin I am on
@@ -2052,7 +2052,7 @@ S · verification-hardware · E12 A maintainer's process, CI and deploy that one
 
 **Acceptance**
 
-- Given docs/port/web.md:616-618, :1461 and docs/website-plan.md:90, When the change lands, Then none says the demo is not deployed, and web.md section 9 records it as live with the date checked
+- Given docs/port/web.md:616-618, :1461 and docs/website/plan.md:90, When the change lands, Then none says the demo is not deployed, and web.md section 9 records it as live with the date checked
 - Given the live URL, When curl -I is run with Accept-Encoding: br against the page and against linesweeper.wasm, Then Content-Type, both Cache-Control values (immutable under m/<hash>/ for the wasm, no-cache for the page) and the Content-Encoding served are pasted beside web-to-be-tested.md:88-91, and the box is ticked when the type is application/wasm and both Cache-Control values match
 - Given Chrome started with --disable-webgl2 on the live URL, When Play is clicked, Then the no-WebGL2 message appears and :95 is ticked with the run recorded
 - Given the phone-fallback item (:94), When run under Chrome's touch emulation, Then the network log shows no request for linesweeper.js or linesweeper.wasm, the run is recorded as emulated, and the real-phone half stays open, linked to SM-13
@@ -2382,7 +2382,7 @@ M · build-ci · E12 A maintainer's process, CI and deploy that one person and t
 - T5: a manual WCAG check becomes a build failure; the build is the cheapest reviewer
 - T9: accessibility scanning is edge tooling where reimplementation teaches nothing, so axe-core is bought, and the only cost to weigh is CI time
 
-**Notes.** The manual runs are recorded at docs/website-plan.md:131, 141-147 and 155-159. If a headless scan costs too much, the fallback is the written procedure alone.
+**Notes.** The manual runs are recorded at docs/website/plan.md:131, 141-147 and 155-159. If a headless scan costs too much, the fallback is the written procedure alone.
 
 <a id="sm-29"></a>
 ### SM-29. A procedure for previewing and rolling back the site
@@ -2394,11 +2394,11 @@ S · docs · E12 A maintainer's process, CI and deploy that one person and their
 **Acceptance**
 
 - Given website/README.md, When I read it, Then it says how to review website.yml's dist artifact before merging, how to roll back (dashboard or wrangler rollback), and what to check on the live site after deploy
-- Given docs/website-plan.md:132 and :218, Then they agree with that procedure or are amended
+- Given docs/website/plan.md:132 and :218, Then they agree with that procedure or are amended
 
 **Trade-offs**
 
-- No trade-off engaged: a website operations procedure; docs/website-plan.md:132 and :218 are the plan text to reconcile with website/README.md:194-201
+- No trade-off engaged: a website operations procedure; docs/website/plan.md:132 and :218 are the plan text to reconcile with website/README.md:194-201
 
 **Notes.** Cloudflare preview builds are off (website/README.md:201).
 

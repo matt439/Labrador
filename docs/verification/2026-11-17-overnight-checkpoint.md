@@ -25,7 +25,7 @@ Firefox 159.0.1 evidence elsewhere.
 | `ad711c050cea427a1ec64a1d084483628c7b483c` | CI's `wasm-release-null` override | 31/31, complete optimized build and serial CTest. |
 | `ad711c050cea427a1ec64a1d084483628c7b483c` | `lint_local.py --base f5c17f32` | All 13 phases; 497 Python tests, no skips with Git's bundled OpenSSL on the child PATH. |
 | `ad711c050cea427a1ec64a1d084483628c7b483c` | Website `npm run gate` | Check, 201 tests, build, internal links and release-snapshot assembly passed; 186 pages. |
-| `75131afd3aab93a1e471fd3f1354a6e6956725dd` | Isolated ASan / ordinary native null | 24/24 and 23/23; [instrumentation and detection evidence](../verification-asan.md#combined-source-qualification-2026-11-17). |
+| `75131afd3aab93a1e471fd3f1354a6e6956725dd` | Isolated ASan / ordinary native null | 24/24 and 23/23; [instrumentation and detection evidence](asan.md#combined-source-qualification-2026-11-17). |
 
 The changes between the native epoch `59c69c30` and browser epoch `ad711c05`
 add Emscripten-only JavaScript dependency metadata and its Node probe, update
@@ -34,7 +34,7 @@ native runtime behavior. Native results retain their actual measured source;
 no native rerun at the browser epoch is claimed.
 
 OCA-87's appearance evidence is the separately retained
-[all-rasteriser windowed/full-screen record](../review/colourwars-reports/window-19/2026-11-17/README.md).
+all-rasteriser windowed/full-screen record (`review/colourwars-reports/window-19/2026-11-17/README.md`, *archived at tag `archive/evidence-2026`*).
 Its eight visible client captures and eight redraws were inspected. Automated
 geometry/page results do not establish scan-out or exclude transients shorter
 than the capture interval. OCA-100's mapping evidence is synthetic; no physical

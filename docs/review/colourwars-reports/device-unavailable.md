@@ -11,7 +11,7 @@ derived from `std::runtime_error`, is selected.
 defines `RenderDeviceUnavailable`. The [category tests](../../../tests/render/device_unavailable_tests.cpp)
 throw it directly and check the narrow and base catches, retained message and
 handling of an unrelated error. The released backends still use their existing
-startup errors. The [November 17 handoff](../../2026-11-17-overnight-handoff.md#completed-isolated-scopes-awaiting-integration)
+startup errors. The November 17 handoff (`2026-11-17-overnight-handoff.md#completed-isolated-scopes-awaiting-integration`, *archived at tag `archive/evidence-2026`*)
 identifies the isolated backend-mapping commits. The current mappings and
 test cases are described below.
 
@@ -97,7 +97,7 @@ passes all six render/pixel/context-loss checks, optimized wasm-null passes
 the render/scene/audio cases, and optimized GL passes all five pixel/context
 checks and links/packages LineSweeper's shipping ES module. These are local
 source/device checks, not a hosted CI, release or new-platform qualification.
-The cross-backend verification procedure is in [verification](../../verification.md).
+The cross-backend verification procedure is in [verification](../../verification/README.md).
 
 ## Integration qualification, 2026-11-20
 

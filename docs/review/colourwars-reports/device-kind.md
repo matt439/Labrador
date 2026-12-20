@@ -8,11 +8,11 @@ refuses known software adapters, including an unflagged Basic Render Driver.
 The startup refusal uses the [common exception type](device-unavailable.md).
 Ordinary Debug tries eligible adapters before its WARP fallback.
 
-The [policy and verification procedure](../../render-software-tests.md)
+The [policy and verification procedure](../../verification/render-software-tests.md)
 document `LABRADOR_D3D_SOFTWARE_TEST`, which forces WARP for the opted-in CI
 and installed-consumer builds. Separate default-OFF Release fixtures cover
 refusal. Each software receipt requires the reported name and software kind.
-[Hosted qualification](../../render-software-tests.md#hosted-qualification-2026-11-20)
+[Hosted qualification](../../verification/render-software-tests.md#hosted-qualification-2026-11-20)
 passed. The public tracker response remains pending.
 
 The November 10 source check below records the original report and the

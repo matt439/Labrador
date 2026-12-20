@@ -269,11 +269,18 @@ being load-bearing.
 ├── bench/                  complexity gates beside ctest, plus the explicit
 │                           hardware frame-cadence executable outside it
 ├── tools/                  development operations outside the product targets
-│   ├── cloud_performance/  one frozen, one-shot EC2 reference measurement
-│   ├── linesweeper_capture/  exact, repeatable images of the sample, for
+│   ├── browser_debug/      extension setup for browser debugging sessions
+│   ├── cloud_performance/  frozen EC2 reference measurement lane
+│   ├── consumer_check/     starter ZIP, FetchContent and installed-game checks
+│   ├── flash_check/        WCAG flash analysis over captured frames
+│   ├── ios_simulator/      iOS Simulator pilot driver
+│   ├── linesweeper_capture/ exact, repeatable images of the sample, for
 │   │                       the website: a scripted match through the rules,
 │   │                       drawn on a device and read back
-│   └── web_bundle/         a browser sample's bundle, for a host site
+│   ├── save_check/         save-recovery checks and browser reload drivers
+│   ├── tests/              offline Python unit tests for tools/
+│   ├── web_bundle/         a browser sample's bundle, for a host site
+│   └── web_pacing/         browser frame-pacing instrumentation and analysis
 ├── external/               third-party source: rapidjson. SDL3, lodepng, stb
 │                           and doctest are vcpkg packages (vcpkg.json)
 ├── website/                the public website, built with npm and never by
@@ -283,21 +290,19 @@ being load-bearing.
 ├── .github/workflows/      CI: the engine, and the website beside it
 └── docs/
     ├── design/             philosophies, conventions, this document
-    ├── file-length-audit.md  which files are long, and which of them earn it
-    ├── performance/        what a declared host measured: one dated file per
-    │                       complete run of the cloud lane, raw evidence cited,
-    │                       and one per finding those runs settle between them
-    ├── port/               what a second platform costs, and in what order
-    ├── repo-split.md       the verified procedure for splitting engine from game
-    ├── review/             dated reviews, kept as written and not updated as
-    │                       findings are fixed; INDEX.md and each review's
-    │                       STATUS.md or README.md give current disposition
-    ├── survey/             a sweep of the whole tree asking what to build next.
-    │                       One per sweep, dated, in pairs: <date>.md is the
-    │                       survey as written and is not updated as items land,
-    │                       <date>-status.md is what landed and what it returned
-    ├── website-plan.md     what the website is for, and what is decided about it
-    └── website-inventory.md  what its documentation can be built from, by module
+    ├── effects.md          post-processing and render-target specification
+    ├── features/           bounded feature notes and candidate dispositions
+    ├── hygiene/            code-hygiene lane and file-length audits
+    ├── ops/                CI, dependency, release and enumeration procedures
+    ├── performance/        scoped benchmark reports and measurement decisions
+    ├── port/               browser, mobile and pacing port plans and status
+    ├── product/            personas, journeys, gaps, stories and live backlog
+    ├── review/             INDEX.md, live STATUS ledgers, colourwars-reports/,
+    │                       and active Vulkan validation recipe
+    ├── survey/             dated whole-tree surveys and their status records
+    ├── verification/       verification guide, ASan, weekly, software-D3D
+    │                       policies and release qualification records
+    └── website/            website plan, inventory, versioning and triage
 ```
 
 Every target directory owns its own `CMakeLists.txt`; the root file only

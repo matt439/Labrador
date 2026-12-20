@@ -3,7 +3,7 @@
 Default planning reads repository rules without tooling discovery. --preflight
 explicitly adds read-only tooling-environment, tool-path and cache inspection.
 --execute runs the modeled commands in the existing environment; see
-docs/verification.md for runtime effects and separate acceptance obligations.
+docs/verification/README.md for runtime effects and separate acceptance obligations.
 """
 
 from __future__ import annotations

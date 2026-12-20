@@ -285,7 +285,7 @@ Every rasterising backend prefers the high-performance or discrete GPU: DXGI HIG
 
 **major** · doc-drift · E01 · journeys: oca-evaluate-and-decide, anti-recognise-not-for-me, anti-nms-recognise-early, srl-read-a-finished-game
 
-Home's facts strip says 'Windows today' (index.mdx:29), and why.mdx's fit test turns away anyone who wants 'a platform other than Windows' (why.mdx:24-26). The same pages, and the README, say all six samples run in a desktop browser (index.mdx:137-139; why.mdx:193-195; README.md:55). why.mdx:170-172 goes further and says the samples run 'nearly everywhere', but the plan withholds the wasm from phones until a real iPhone and a real Android phone have played it (docs/port/web.md:738-752), and Safari is unchecked (web.md:1517). docs/website-plan.md:36 still says support 'must be stated as Windows', which predates the browser port. The result is that a skimming evaluator reads 'no' and a full reader reads 'yes'. The primary persona's success condition, a yes or no that every public page agrees with, fails. So does the anti-native-multiplatform-shipper's early exit.
+Home's facts strip says 'Windows today' (index.mdx:29), and why.mdx's fit test turns away anyone who wants 'a platform other than Windows' (why.mdx:24-26). The same pages, and the README, say all six samples run in a desktop browser (index.mdx:137-139; why.mdx:193-195; README.md:55). why.mdx:170-172 goes further and says the samples run 'nearly everywhere', but the plan withholds the wasm from phones until a real iPhone and a real Android phone have played it (docs/port/web.md:738-752), and Safari is unchecked (web.md:1517). docs/website/plan.md:36 still says support 'must be stated as Windows', which predates the browser port. The result is that a skimming evaluator reads 'no' and a full reader reads 'yes'. The primary persona's success condition, a yes or no that every public page agrees with, fails. So does the anti-native-multiplatform-shipper's early exit.
 
 **Evidence.**
 
@@ -293,7 +293,7 @@ Home's facts strip says 'Windows today' (index.mdx:29), and why.mdx's fit test t
 - website/src/content/docs/why.mdx:24-26, 170-172, 193-195
 - README.md:55
 - docs/port/web.md:738-752, 1517
-- docs/website-plan.md:36
+- docs/website/plan.md:36
 
 **Scope check.** No conflict. The browser build exists and is CI-tested (CLAUDE.md preset table, wasm-*). The fix keeps native Linux, macOS and Android stated as provisional, not supported, which is why the anti-native-multiplatform-shipper persona exists. It also has to amend website-plan.md:36.
 
@@ -322,7 +322,7 @@ why.mdx:98-101 says no sample in the repository draws a second view and that a p
 
 **major** · onboarding · E01 · journeys: oca-evaluate-and-decide, bdp-desktop-click-and-play, bdp-phone-visit, srl-read-a-finished-game
 
-A playable LineSweeper page is served at https://mattharding.dev/demo/linesweeper/ (HTTP 200 on 2026-10-13, rechecked in this session). Neither website/src nor README.md links it: a grep for mattharding or demo/linesweeper returns nothing. The site claims all six samples run in a browser but shows only footage, so the evaluator, the demo player arriving from Labrador and the learner off Windows all conclude that trying the engine needs a Windows toolchain. docs/website-plan.md:90 itself says the link 'is a page edit, not a technical project'.
+A playable LineSweeper page is served at https://mattharding.dev/demo/linesweeper/ (HTTP 200 on 2026-10-13, rechecked in this session). Neither website/src nor README.md links it: a grep for mattharding or demo/linesweeper returns nothing. The site claims all six samples run in a browser but shows only footage, so the evaluator, the demo player arriving from Labrador and the learner off Windows all conclude that trying the engine needs a Windows toolchain. docs/website/plan.md:90 itself says the link 'is a page edit, not a technical project'.
 
 **Evidence.**
 
@@ -332,7 +332,7 @@ A playable LineSweeper page is served at https://mattharding.dev/demo/linesweepe
 - website/src/content/docs/why.mdx:193-195
 - website/src/content/docs/examples.mdx (no Play link)
 - website/src/components/LineSweeperFootage.astro:20-23
-- docs/website-plan.md:90
+- docs/website/plan.md:90
 
 **Scope check.** No conflict. website-plan.md:90 decides the site itself need not host demos, but it plans to link the mattharding.dev demo. Linking reopens nothing, and hosting on labradorengine.com would.
 
@@ -348,7 +348,7 @@ Two journey walks rated 'no live URL' a blocker, citing docs/port/web.md:616-618
 - curl https://mattharding.dev/demo/linesweeper/ -> 200 (2026-10-13)
 - docs/port/web.md:604-618, 1461, 1519
 - docs/port/web-to-be-tested.md:86-100 (unticked; :88-91 names branch linesweeper-demo)
-- docs/website-plan.md:90
+- docs/website/plan.md:90
 - C:\VSProjects\PersonalWebsite git reflog 'merge linesweeper-demo: Fast-forward'; README.md:20-25
 
 **Scope check.** No conflict. Deploying is the owner's job in another repository by design (web.md §7). Closing this means ticking the checks against the live URL and amending the records, which adds no scope.
@@ -571,7 +571,7 @@ There are 0 git tags and 0 GitHub releases, vcpkg.json's 0.1.0 has never changed
 - gh api repos/matt439/Labrador/releases -> 0
 - vcpkg.json:3
 - docs/design/PHILOSOPHY.md:739-741
-- docs/website-versioning.md:8-30
+- docs/website/versioning.md:8-30
 - website/src/components/Revision.astro:7
 - website/src/content/docs/index.mdx:33, 144
 
@@ -610,8 +610,8 @@ PHILOSOPHY.md:742-751 deletes public names only on a caller count that names the
 - docs/design/PHILOSOPHY.md:742-758
 - commit 6b5c0bd; ColourWars 77a7a7f, a9a7cd3
 - ColourWars docs/review/engine-reports.md:496
-- docs/file-length-audit.md:145, 351
-- docs/website-versioning.md:8-10
+- docs/hygiene/file-length-audit.md:145, 351
+- docs/website/versioning.md:8-10
 
 **Scope check.** Deprecation shims while the API is unsettled would conflict with T1 and T3. A build step that reaches client repositories conflicts with PHILOSOPHY.md:748-750. A written policy, such as removing names only at a tagged release with a note, conflicts with neither.
 
@@ -663,7 +663,7 @@ T10 makes the beginner on-ramp the price of having no scripting layer, and 'The 
 
 - docs/design/PHILOSOPHY.md:182-183, 734-738
 - git grep -i 'introduction to c++' -> PHILOSOPHY.md:734, docs/review/round-2/all-findings.md:46024 only
-- docs/website-plan.md:59
+- docs/website/plan.md:59
 
 **Scope check.** No conflict. T10 requires it. Its priority sits below the primary persona's work. The target-tense rule allows the sentence, but a status note is still owed to a reader. Closing it by producing the material or by publishing a plan are both allowed.
 
@@ -933,7 +933,7 @@ ConsumerManifest.astro derives the consumer's vcpkg.json, including its builtin-
 - website/src/components/ConsumerManifest.astro:1-29
 - website/src/content/docs/docs/get-started/your-project.mdx:88-92
 - website/src/components/Revision.astro:6-10
-- docs/website-versioning.md:3-19
+- docs/website/versioning.md:3-19
 - C:\VSProjects\ColourWars\vcpkg.json; ColourWars 8b12576
 
 **Scope check.** No conflict if closed by a note or a configure-time comparison. A package-manager abstraction would be speculative (T1). The full versioned-docs archive is deliberately deferred until releases exist (website-versioning.md:13-19).
@@ -1074,7 +1074,7 @@ local_multiplayer builds as a page and is CI-tested (LocalMultiplayerPageTests),
 - website/src/content/docs/docs/get-started/prerequisites.mdx:7
 - website/src/content/docs/index.mdx:137
 
-**Scope check.** Tension with docs/website-plan.md:90 ('Browser-playable demos are not a feature this site needs'). Closing this means hosting on mattharding.dev as with LineSweeper, or amending that decision. There is no T1-T12 conflict.
+**Scope check.** Tension with docs/website/plan.md:90 ('Browser-playable demos are not a feature this site needs'). Closing this means hosting on mattharding.dev as with LineSweeper, or amending that decision. There is no T1-T12 conflict.
 
 <a id="g46"></a>
 ### G46. Emscripten setup and its pinned version are not on the website
@@ -1259,7 +1259,7 @@ The site has been live since 8 October 2026, and astro.config.ts has no 'site' k
 
 - website/README.md:4, 214-218
 - website/astro.config.ts (no 'site:')
-- docs/website-plan.md:122
+- docs/website/plan.md:122
 
 **Scope check.** No conflict.
 
@@ -1678,7 +1678,7 @@ mattharding.dev's page is said to show phones a 4.3 MB muted looped recording, a
 
 - docs/port/web.md:758-765
 - docs/port/web-to-be-tested.md:99-100
-- docs/website-plan.md:106-111
+- docs/website/plan.md:106-111
 
 **Scope check.** No conflict. It is the owner's decision on the other repository's page.
 
@@ -1898,7 +1898,7 @@ The site is static with no analytics, so whether full-environment seekers arrive
 
 **Evidence.**
 
-- docs/website-plan.md:90
+- docs/website/plan.md:90
 - personas.json anti-full-environment-seeker assumptions
 
 **Scope check.** Analytics would be a new third-party feature website-plan.md does not require. Accepting the gap is a valid closure.
@@ -2189,14 +2189,14 @@ Line clears throw sparks and a top-out throws 9,600 particles in one frame (samp
 
 **minor** · doc-drift · E01 · journeys: oca-evaluate-and-decide, bdp-desktop-click-and-play, srl-read-a-finished-game
 
-The website's accessibility is verified and recorded (docs/website-plan.md:131,141-147,155-159); nothing says what the hosted demo, samples or engine aim for. PHILOSOPHY has no accessibility mention in its trade-offs, UI section or non-goals (docs/design/PHILOSOPHY.md:583-612,781+), nor do README.md or web.md section 7. Consequences: game state never reaches assistive technology (the canvas's only accessible name is 'LineSweeper', index.html:129; the role=status line carries only instructions, loading and errors, index.html:75,145-157), and nothing says this is deliberate; palette.h:11-13 anticipates a colour-blind palette with no trigger or owner; an adopter judging whether their game can meet a platform's accessibility expectations has no page saying what the engine provides (brightness-based focus, a Tab-safe canvas, three input devices, fixed bindings by design) and what is the game's job. The current state is accidental, not decided.
+The website's accessibility is verified and recorded (docs/website/plan.md:131,141-147,155-159); nothing says what the hosted demo, samples or engine aim for. PHILOSOPHY has no accessibility mention in its trade-offs, UI section or non-goals (docs/design/PHILOSOPHY.md:583-612,781+), nor do README.md or web.md section 7. Consequences: game state never reaches assistive technology (the canvas's only accessible name is 'LineSweeper', index.html:129; the role=status line carries only instructions, loading and errors, index.html:75,145-157), and nothing says this is deliberate; palette.h:11-13 anticipates a colour-blind palette with no trigger or owner; an adopter judging whether their game can meet a platform's accessibility expectations has no page saying what the engine provides (brightness-based focus, a Tab-safe canvas, three input devices, fixed bindings by design) and what is the game's job. The current state is accidental, not decided.
 
 **Evidence.**
 
 - docs/design/PHILOSOPHY.md (no accessibility mention; UI at :583-612, Non-goals at :781)
 - samples/linesweeper/web/index.html:75,129,145-157
 - samples/linesweeper/presentation/palette.h:11-13
-- docs/website-plan.md:131 (site-only accessibility record)
+- docs/website/plan.md:131 (site-only accessibility record)
 - engine/app/web/dom_events.cpp:183-191 (Tab kept, undocumented as an accessibility property)
 
 **Scope check.** A statement, not a feature: mechanism vs game policy is T1 applied. Remappable controls stay known-absent and the statement should say so. No screen-reader layer or accessibility framework is proposed (speculative under T1).
@@ -2206,14 +2206,14 @@ The website's accessibility is verified and recorded (docs/website-plan.md:131,1
 
 **minor** · verification-debt · E12 · journeys: sm-land-an-engine-change
 
-The axe-core WCAG 2.2 A/AA runs, keyboard focus checks and contrast fixes were done by hand on 4 and 8 October and recorded as prose (docs/website-plan.md:131,141-147,155-159,184,203-204). website.yml runs only npm ci, astro check, npm test and astro build (.github/workflows/website.yml:51-62); website/tests holds only code-links.test.mjs and reference.test.mjs; Cloudflare's production build runs the same (website-plan.md:118). A new colour in site.css, a Starlight or Mermaid upgrade that changes theme greys (MarkdownContent.astro:31-33 already patches one), or a page without alt text all deploy green. Because the site is built from engine files, engine-side commits also produce pages nobody re-scans. There is no re-run procedure and no record of when it last ran against the current site.
+The axe-core WCAG 2.2 A/AA runs, keyboard focus checks and contrast fixes were done by hand on 4 and 8 October and recorded as prose (docs/website/plan.md:131,141-147,155-159,184,203-204). website.yml runs only npm ci, astro check, npm test and astro build (.github/workflows/website.yml:51-62); website/tests holds only code-links.test.mjs and reference.test.mjs; Cloudflare's production build runs the same (website-plan.md:118). A new colour in site.css, a Starlight or Mermaid upgrade that changes theme greys (MarkdownContent.astro:31-33 already patches one), or a page without alt text all deploy green. Because the site is built from engine files, engine-side commits also produce pages nobody re-scans. There is no re-run procedure and no record of when it last ran against the current site.
 
 **Evidence.**
 
 - .github/workflows/website.yml:51-62
 - website/tests/ (code-links.test.mjs, reference.test.mjs only)
-- docs/website-plan.md:118 (Workers build command)
-- docs/website-plan.md:131,141-147,155-159
+- docs/website/plan.md:118 (Workers build command)
+- docs/website/plan.md:131,141-147,155-159
 - website/src/components/overrides/MarkdownContent.astro:31-33
 
 **Scope check.** T6 and the repository's habit of turning checks into build failures argue for one headless axe pass over dist/ in website.yml; the fallback is a written re-run procedure in website/README.md. Not general tooling.
@@ -2473,14 +2473,14 @@ Branch protection requires contexts named after every matrix field in ci.yml:95-
 
 **minor** · release-process · E12 · journeys: sm-close-hardware-and-deploy-milestones
 
-docs/website-plan.md:218 says a preview should be reviewed before production and :132 says to retain a known working deployment for rollback. Cloudflare preview builds are off (website/README.md:201) and Workers Builds deploys every master commit straight to production (README:191). The only preview is website.yml's dist artifact (website.yml:61-65), which must be downloaded and served locally, and no document names it as the review step. Nothing says how to roll back (dashboard or wrangler rollback) or what to check on the live site. The pre-launch validation (axe AA in both themes, no sideways scroll at 360 px, focus order; website-plan.md:131) is not in the gate (website.yml:51-59; see G120). docs/website-versioning.md:60-62 states rollback only for a future first engine release.
+docs/website/plan.md:218 says a preview should be reviewed before production and :132 says to retain a known working deployment for rollback. Cloudflare preview builds are off (website/README.md:201) and Workers Builds deploys every master commit straight to production (README:191). The only preview is website.yml's dist artifact (website.yml:61-65), which must be downloaded and served locally, and no document names it as the review step. Nothing says how to roll back (dashboard or wrangler rollback) or what to check on the live site. The pre-launch validation (axe AA in both themes, no sideways scroll at 360 px, focus order; website-plan.md:131) is not in the gate (website.yml:51-59; see G120). docs/website/versioning.md:60-62 states rollback only for a future first engine release.
 
 **Evidence.**
 
-- docs/website-plan.md:131, 132, 218
+- docs/website/plan.md:131, 132, 218
 - website/README.md:191-212 (Preview builds: Off; no rollback text)
 - .github/workflows/website.yml:51-65
-- docs/website-versioning.md:60-62
+- docs/website/versioning.md:60-62
 
 **Scope check.** Reconcile plan with practice by writing the procedure or amending the plan (T3). Not G57 (site URL) or G115 (pin cadence).
 
