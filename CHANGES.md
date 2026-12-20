@@ -130,6 +130,16 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-20 — Fix app lifecycle and Win32, SDL3, and Web window defects (H02)
+
+**Initialization guards, Win32/SDL3/Web window state safety, and SDL3 HiDPI/input/key-label fixes.**
+- `Application` now tracks `initialized_` explicitly: a second `initialize()` throws `std::logic_error`, `run()` requires prior `initialize()`, `set_resolution()`/`set_fullscreen()` guard missing window/resolution state, and `initialize()` suspends audio and gamepad readers when starting hidden/suspended.
+- `run_app` on Emscripten constructs and initializes into a local `std::unique_ptr<Application>` before moving into the static lifetime holder, resets it on startup exception, and uses `"application failure: %s\n"` for fallback stderr diagnostics.
+- SDL3 `Window` disables quit-on-last-window-close and touch-synthesized mouse events, flushes stale window/quit events on teardown, enables `SDL_WINDOW_HIGH_PIXEL_DENSITY`, sizes fullscreen windows to monitor bounds and reports initial pixel size on visible `defer_show` / hidden `enter_fullscreen`, syncs and checks `SDL_SetWindowFullscreen` (forwarding `on_fullscreen_changed`), guards minimize/restore with `resume_from_minimized()` and rounded-up wait timeouts, deduplicates pixel size reports, filters indirect/mouse-emulated touch and maps `(touchID, fingerID)` to collision-free `uint32_t` IDs, populates key labels in `refresh_key_labels()`, validates options before `Impl` construction and throws on cursor creation failure, and wraps `resize_client()` notification exceptions.
+- SDL3 `utf8_from_wide()` delegates to `labrador::narrow()`, `sdl_keys` adds `sdl_scancode_from_key()`, and SDL3 video/audio/gamepad shutdown calls `SDL_Quit()` once `SDL_WasInit(0)` reaches zero.
+- Web `Window` restores the Wasm stack in `finally` on pointer callbacks, gates `preventDefault()` on `!closed`, schedules `on_closed` before `Module.onError`/`Module.onQuit`, guards multi-callback handlers on `!closed`, clears held buttons and notifies `on_mouse_capture_lost()` on hidden visibility transitions, handles `webkitfullscreenerror` and removes stale deferred fullscreen calls, and notifies `on_suspending()` when opened in a hidden tab.
+- Win32 `Window` updates `HWND_TOPMOST`/`HWND_NOTOPMOST` Z-order and validates state safely across fullscreen transitions, guards reentrant close in handlers/loops, assigns `created->handle` in `WM_CREATE`, zero-initializes and checks `GetClientRect` results, and dirties key labels only on activation (`WM_ACTIVATEAPP` with `w_param != 0`); `win32/key_labels.cpp` caches the reverse key-position table once.
+
 ### 2026-12-20 — Fix audio streaming, ownership, SDL3 mixer, and Web Audio defects (H03)
 
 **RAII stream closing, mono Ogg stereo duplication, resampler continuity, and Web Audio lifecycle fixes.**

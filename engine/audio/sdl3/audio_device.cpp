@@ -323,6 +323,10 @@ namespace labrador
 			{
 				SDL_QuitSubSystem(SDL_INIT_AUDIO);
 				this->audio_initialized = false;
+				if (SDL_WasInit(0u) == 0u)
+				{
+					SDL_Quit();
+				}
 			}
 		}
 

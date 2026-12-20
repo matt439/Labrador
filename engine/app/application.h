@@ -586,6 +586,7 @@ namespace labrador
 		bool foreground_ = true;
 		bool shown_ = true;
 		bool has_keyboard_ = true;
+		bool initialized_ = false;
 
 		// Brings the pads, the fed devices and the stack into line with the
 		// three facts above. Touch follows the first two alone, as the pads

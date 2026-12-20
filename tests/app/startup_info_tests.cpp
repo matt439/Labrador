@@ -58,6 +58,14 @@ TEST_CASE("a game launched with SW_SHOWNORMAL in STARTUPINFO shows its window")
 	CHECK(run_child(SW_SHOWNORMAL) == static_cast<DWORD>(startup_child_visible));
 }
 
+TEST_CASE("explicit hidden Window startup takes precedence over the launcher")
+{
+	CHECK(run_child(SW_SHOWNORMAL, LABRADOR_STARTUP_CHILD, L"hidden") ==
+		static_cast<DWORD>(startup_child_hidden));
+	CHECK(run_child(SW_SHOWMAXIMIZED, LABRADOR_STARTUP_CHILD, L"hidden") ==
+		static_cast<DWORD>(startup_child_hidden));
+}
+
 #if defined(LABRADOR_APPLICATION_STARTUP_CHILD)
 TEST_CASE("Application's first-frame reveal honors the launcher's STARTUPINFO")
 {

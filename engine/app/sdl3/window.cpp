@@ -5,9 +5,12 @@
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_touch.h>
 #include <SDL3/SDL_video.h>
 
 #include <algorithm>
@@ -21,6 +24,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace labrador
 {
@@ -30,9 +34,13 @@ namespace labrador
 		{
 			bool ok = false;
 
-			SdlVideoSubsystem() :
-				ok(SDL_InitSubSystem(SDL_INIT_VIDEO))
+			SdlVideoSubsystem()
 			{
+				static_cast<void>(SDL_SetHint(
+					SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0"));
+				static_cast<void>(SDL_SetHint(
+					SDL_HINT_TOUCH_MOUSE_EVENTS, "0"));
+				this->ok = SDL_InitSubSystem(SDL_INIT_VIDEO);
 				if (!this->ok)
 				{
 					throw std::runtime_error(
@@ -46,12 +54,63 @@ namespace labrador
 				if (this->ok)
 				{
 					SDL_QuitSubSystem(SDL_INIT_VIDEO);
+					if (SDL_WasInit(0u) == 0u)
+					{
+						SDL_Quit();
+					}
 				}
 			}
 
 			SdlVideoSubsystem(const SdlVideoSubsystem&) = delete;
 			SdlVideoSubsystem& operator=(const SdlVideoSubsystem&) = delete;
 		};
+
+		struct ActiveTouch
+		{
+			SDL_TouchID touch_id = 0u;
+			SDL_FingerID finger_id = 0u;
+			std::uint32_t point = 0u;
+		};
+
+		bool is_valid_key_label(std::string_view label) noexcept
+		{
+			if (label.empty())
+			{
+				return false;
+			}
+			bool visible = false;
+			std::size_t index = 0u;
+			while (index < label.size())
+			{
+				const char32_t point = next_utf8_code_point(label, index);
+				if (point < 0x20u || (point >= 0x7fu && point <= 0x9fu) ||
+					point == 0x2028u || point == 0x2029u)
+				{
+					return false;
+				}
+				visible = visible || point != U' ';
+			}
+			return visible;
+		}
+
+		void validate_window_icon_resource(
+			const std::optional<std::wstring>& resource)
+		{
+			if (!resource.has_value())
+			{
+				return;
+			}
+			if (resource->empty())
+			{
+				throw std::invalid_argument(
+					"Window icon resource name must not be empty.");
+			}
+			if (resource->find(L'\0') != std::wstring::npos)
+			{
+				throw std::invalid_argument(
+					"Window icon resource name must not contain embedded NUL.");
+			}
+		}
 
 		int wait_milliseconds(std::chrono::nanoseconds wait)
 		{
@@ -60,7 +119,7 @@ namespace labrador
 				return 0;
 			}
 			const std::chrono::milliseconds rounded =
-				std::chrono::duration_cast<std::chrono::milliseconds>(wait);
+				std::chrono::ceil<std::chrono::milliseconds>(wait);
 			const long long clamped = std::clamp<long long>(rounded.count(), 1LL, 1000LL);
 			return static_cast<int>(clamped);
 		}
@@ -87,27 +146,42 @@ namespace labrador
 		bool closed = false;
 		bool close_guard = false;
 		int exit_code = 0;
+		int held_buttons = 0;
+		int last_pixel_width = 0;
+		int last_pixel_height = 0;
 		std::exception_ptr failure;
 		ModifierSides modifiers;
 		bool key_labels_dirty = true;
+		std::vector<ActiveTouch> active_touches;
+		std::uint32_t next_touch_point = 1u;
 
 		~Impl()
 		{
-			if (this->active_cursor != nullptr)
-			{
-				SDL_DestroyCursor(this->active_cursor);
-				this->active_cursor = nullptr;
-			}
-			if (this->window != nullptr)
-			{
-				static_cast<void>(SDL_StopTextInput(this->window));
-				SDL_DestroyWindow(this->window);
-				this->window = nullptr;
-			}
+			this->destroy_window();
 		}
 
 		void destroy_window()
 		{
+			if (this->held_buttons > 0)
+			{
+				this->held_buttons = 0;
+				static_cast<void>(SDL_CaptureMouse(false));
+			}
+			if (this->active_cursor != nullptr)
+			{
+				SDL_Cursor* default_cursor = SDL_GetDefaultCursor();
+				if (default_cursor != nullptr)
+				{
+					static_cast<void>(SDL_SetCursor(default_cursor));
+				}
+				SDL_DestroyCursor(this->active_cursor);
+				this->active_cursor = nullptr;
+			}
+			if (!this->cursor_visible)
+			{
+				static_cast<void>(SDL_ShowCursor());
+				this->cursor_visible = true;
+			}
 			if (this->window != nullptr)
 			{
 				static_cast<void>(SDL_SetWindowMouseRect(this->window, nullptr));
@@ -115,8 +189,178 @@ namespace labrador
 				SDL_DestroyWindow(this->window);
 				this->window = nullptr;
 			}
+			SDL_FlushEvents(SDL_EVENT_WINDOW_FIRST, SDL_EVENT_WINDOW_LAST);
+			SDL_FlushEvent(SDL_EVENT_QUIT);
 			this->window_id = 0u;
+			this->active_touches.clear();
 			this->closed = true;
+		}
+
+		Vector2I logical_size_for_pixels(int pixel_width,
+			int pixel_height) const
+		{
+			if (this->window == nullptr)
+			{
+				return Vector2I(std::max(pixel_width, 1),
+					std::max(pixel_height, 1));
+			}
+			const float raw_density = SDL_GetWindowPixelDensity(this->window);
+			const float density = raw_density > 0.0f ? raw_density : 1.0f;
+			const int logical_w = std::max(1,
+				static_cast<int>(std::lround(
+					static_cast<float>(pixel_width) / density)));
+			const int logical_h = std::max(1,
+				static_cast<int>(std::lround(
+					static_cast<float>(pixel_height) / density)));
+			return Vector2I(logical_w, logical_h);
+		}
+
+		std::uint32_t find_or_add_touch(SDL_TouchID touch_id,
+			SDL_FingerID finger_id)
+		{
+			for (const ActiveTouch& active : this->active_touches)
+			{
+				if (active.touch_id == touch_id &&
+					active.finger_id == finger_id)
+				{
+					return active.point;
+				}
+			}
+			std::uint32_t candidate = this->next_touch_point;
+			if (candidate == 0u)
+			{
+				candidate = 1u;
+			}
+			while (true)
+			{
+				bool used = false;
+				for (const ActiveTouch& active : this->active_touches)
+				{
+					if (active.point == candidate)
+					{
+						used = true;
+						break;
+					}
+				}
+				if (!used)
+				{
+					break;
+				}
+				++candidate;
+				if (candidate == 0u)
+				{
+					candidate = 1u;
+				}
+			}
+			this->next_touch_point = candidate + 1u;
+			if (this->next_touch_point == 0u)
+			{
+				this->next_touch_point = 1u;
+			}
+			this->active_touches.push_back(ActiveTouch{
+				touch_id, finger_id, candidate });
+			return candidate;
+		}
+
+		std::optional<std::uint32_t> take_touch(SDL_TouchID touch_id,
+			SDL_FingerID finger_id)
+		{
+			for (std::size_t index = 0u; index < this->active_touches.size();
+				++index)
+			{
+				if (this->active_touches[index].touch_id == touch_id &&
+					this->active_touches[index].finger_id == finger_id)
+				{
+					const std::uint32_t point = this->active_touches[index].point;
+					this->active_touches.erase(
+						this->active_touches.begin() +
+						static_cast<std::ptrdiff_t>(index));
+					return point;
+				}
+			}
+			return std::nullopt;
+		}
+
+		std::optional<std::uint32_t> find_touch(SDL_TouchID touch_id,
+			SDL_FingerID finger_id) const
+		{
+			for (const ActiveTouch& active : this->active_touches)
+			{
+				if (active.touch_id == touch_id &&
+					active.finger_id == finger_id)
+				{
+					return active.point;
+				}
+			}
+			return std::nullopt;
+		}
+
+		void size_to_monitor_bounds() const
+		{
+			if (this->window == nullptr)
+			{
+				return;
+			}
+			SDL_DisplayID display_id = SDL_GetDisplayForWindow(this->window);
+			if (display_id == 0u)
+			{
+				display_id = SDL_GetPrimaryDisplay();
+			}
+			if (display_id == 0u)
+			{
+				return;
+			}
+			SDL_Rect bounds = {};
+			if (!SDL_GetDisplayBounds(display_id, &bounds) ||
+				bounds.w <= 0 || bounds.h <= 0)
+			{
+				return;
+			}
+			static_cast<void>(SDL_SetWindowPosition(
+				this->window, bounds.x, bounds.y));
+			static_cast<void>(SDL_SetWindowSize(
+				this->window, bounds.w, bounds.h));
+		}
+
+		void report_pixel_size(bool force)
+		{
+			if (this->window == nullptr || this->notify == nullptr ||
+				this->closed)
+			{
+				return;
+			}
+			int pix_w = 0;
+			int pix_h = 0;
+			SDL_GetWindowSizeInPixels(this->window, &pix_w, &pix_h);
+			if (pix_w <= 0 || pix_h <= 0)
+			{
+				return;
+			}
+			if (!force && pix_w == this->last_pixel_width &&
+				pix_h == this->last_pixel_height)
+			{
+				return;
+			}
+			this->last_pixel_width = pix_w;
+			this->last_pixel_height = pix_h;
+			this->notify->on_window_size_changed(pix_w, pix_h);
+		}
+
+		void resume_from_minimized()
+		{
+			if (!this->minimized)
+			{
+				return;
+			}
+			this->minimized = false;
+			this->report_pixel_size(false);
+			if (this->closed || this->window == nullptr ||
+				this->notify == nullptr)
+			{
+				return;
+			}
+			this->apply_cursor_confinement();
+			this->notify->on_resuming();
 		}
 
 		void apply_cursor_visibility() const
@@ -135,30 +379,29 @@ namespace labrador
 			}
 		}
 
-		void apply_cursor_shape()
+		void apply_cursor_shape(std::optional<CursorShape> shape)
 		{
 			if (this->window == nullptr)
 			{
 				return;
 			}
-			SDL_Cursor* next = nullptr;
-			if (this->cursor_shape.has_value())
+			const SDL_SystemCursor system_cursor = shape.has_value()
+				? sdl_cursor_for(*shape)
+				: SDL_SYSTEM_CURSOR_DEFAULT;
+			SDL_Cursor* next = SDL_CreateSystemCursor(system_cursor);
+			if (next == nullptr)
 			{
-				next = SDL_CreateSystemCursor(sdl_cursor_for(*this->cursor_shape));
+				throw std::runtime_error(
+					std::string("SDL_CreateSystemCursor failed: ") +
+					SDL_GetError());
 			}
-			else
+			static_cast<void>(SDL_SetCursor(next));
+			if (this->active_cursor != nullptr)
 			{
-				next = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_DEFAULT);
+				SDL_DestroyCursor(this->active_cursor);
 			}
-			if (next != nullptr)
-			{
-				static_cast<void>(SDL_SetCursor(next));
-				if (this->active_cursor != nullptr)
-				{
-					SDL_DestroyCursor(this->active_cursor);
-				}
-				this->active_cursor = next;
-			}
+			this->active_cursor = next;
+			this->cursor_shape = shape;
 		}
 
 		void apply_cursor_confinement() const
@@ -247,14 +490,8 @@ namespace labrador
 				}
 				if (!this->minimized)
 				{
-					int w = 0;
-					int h = 0;
-					SDL_GetWindowSizeInPixels(this->window, &w, &h);
-					if (w > 0 && h > 0)
-					{
-						this->apply_cursor_confinement();
-						this->notify->on_window_size_changed(w, h);
-					}
+					this->apply_cursor_confinement();
+					this->report_pixel_size(false);
 				}
 				return;
 
@@ -271,22 +508,63 @@ namespace labrador
 				{
 					return;
 				}
-				this->minimized = true;
-				this->apply_cursor_confinement();
-				this->notify->on_suspending();
+				if (!this->minimized)
+				{
+					this->minimized = true;
+					this->modifiers.clear();
+					if (this->held_buttons > 0)
+					{
+						this->held_buttons = 0;
+						static_cast<void>(SDL_CaptureMouse(false));
+						this->notify->on_mouse_capture_lost();
+						if (this->closed)
+						{
+							return;
+						}
+					}
+					this->apply_cursor_confinement();
+					this->notify->on_suspending();
+				}
 				return;
 
 			case SDL_EVENT_WINDOW_RESTORED:
+			case SDL_EVENT_WINDOW_MAXIMIZED:
 				if (event.window.windowID != this->window_id)
 				{
 					return;
 				}
+				this->resume_from_minimized();
+				return;
+
+			case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+				if (event.window.windowID != this->window_id)
+				{
+					return;
+				}
+				this->fullscreen = true;
 				if (this->minimized)
 				{
-					this->minimized = false;
-					this->apply_cursor_confinement();
-					this->notify->on_resuming();
+					this->resume_from_minimized();
+					if (this->closed || this->notify == nullptr)
+					{
+						return;
+					}
 				}
+				else
+				{
+					this->apply_cursor_confinement();
+				}
+				this->notify->on_fullscreen_changed(true);
+				return;
+
+			case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+				if (event.window.windowID != this->window_id)
+				{
+					return;
+				}
+				this->fullscreen = false;
+				this->apply_cursor_confinement();
+				this->notify->on_fullscreen_changed(false);
 				return;
 
 			case SDL_EVENT_WINDOW_FOCUS_GAINED:
@@ -307,6 +585,16 @@ namespace labrador
 				}
 				this->focused = false;
 				this->modifiers.clear();
+				if (this->held_buttons > 0)
+				{
+					this->held_buttons = 0;
+					static_cast<void>(SDL_CaptureMouse(false));
+					this->notify->on_mouse_capture_lost();
+					if (this->closed)
+					{
+						return;
+					}
+				}
 				this->apply_cursor_confinement();
 				this->notify->on_deactivated();
 				return;
@@ -363,7 +651,8 @@ namespace labrador
 
 			case SDL_EVENT_MOUSE_MOTION:
 			{
-				if (event.motion.windowID != this->window_id)
+				if (event.motion.windowID != this->window_id ||
+					event.motion.which == SDL_TOUCH_MOUSEID)
 				{
 					return;
 				}
@@ -378,7 +667,8 @@ namespace labrador
 			case SDL_EVENT_MOUSE_BUTTON_DOWN:
 			case SDL_EVENT_MOUSE_BUTTON_UP:
 			{
-				if (event.button.windowID != this->window_id)
+				if (event.button.windowID != this->window_id ||
+					event.button.which == SDL_TOUCH_MOUSEID)
 				{
 					return;
 				}
@@ -390,23 +680,41 @@ namespace labrador
 				}
 				if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
 				{
+					if (this->held_buttons == 0)
+					{
+						static_cast<void>(SDL_CaptureMouse(true));
+					}
+					++this->held_buttons;
 					this->notify->on_mouse_button_down(*button);
 				}
 				else
 				{
+					if (this->held_buttons > 0)
+					{
+						--this->held_buttons;
+						if (this->held_buttons == 0)
+						{
+							static_cast<void>(SDL_CaptureMouse(false));
+						}
+					}
 					this->notify->on_mouse_button_up(*button);
 				}
 				return;
 			}
 
 			case SDL_EVENT_MOUSE_WHEEL:
-				if (event.wheel.windowID != this->window_id)
+				if (event.wheel.windowID != this->window_id ||
+					event.wheel.which == SDL_TOUCH_MOUSEID)
 				{
 					return;
 				}
 				if (event.wheel.y != 0.0f)
 				{
 					this->notify->on_mouse_wheel(event.wheel.y);
+				}
+				if (this->closed)
+				{
+					return;
 				}
 				if (event.wheel.x != 0.0f)
 				{
@@ -419,15 +727,22 @@ namespace labrador
 			case SDL_EVENT_FINGER_UP:
 			case SDL_EVENT_FINGER_CANCELED:
 			{
-				if (event.tfinger.windowID != this->window_id)
+				if (event.tfinger.windowID != this->window_id ||
+					event.tfinger.touchID == SDL_MOUSE_TOUCHID ||
+					SDL_GetTouchDeviceType(event.tfinger.touchID) !=
+						SDL_TOUCH_DEVICE_DIRECT)
 				{
 					return;
 				}
-				const std::uint32_t point =
-					static_cast<std::uint32_t>(event.tfinger.fingerID);
 				if (event.type == SDL_EVENT_FINGER_CANCELED)
 				{
-					this->notify->on_touch_cancel(point);
+					const std::optional<std::uint32_t> point =
+						this->take_touch(event.tfinger.touchID,
+							event.tfinger.fingerID);
+					if (point.has_value())
+					{
+						this->notify->on_touch_cancel(*point);
+					}
 					return;
 				}
 				int pix_w = 0;
@@ -439,15 +754,29 @@ namespace labrador
 					std::lround(event.tfinger.y * static_cast<float>(pix_h)));
 				if (event.type == SDL_EVENT_FINGER_DOWN)
 				{
+					const std::uint32_t point = this->find_or_add_touch(
+						event.tfinger.touchID, event.tfinger.fingerID);
 					this->notify->on_touch_down(point, px, py);
 				}
 				else if (event.type == SDL_EVENT_FINGER_MOTION)
 				{
-					this->notify->on_touch_move(point, px, py);
+					const std::optional<std::uint32_t> point =
+						this->find_touch(event.tfinger.touchID,
+							event.tfinger.fingerID);
+					if (point.has_value())
+					{
+						this->notify->on_touch_move(*point, px, py);
+					}
 				}
 				else
 				{
-					this->notify->on_touch_up(point, px, py);
+					const std::optional<std::uint32_t> point =
+						this->take_touch(event.tfinger.touchID,
+							event.tfinger.fingerID);
+					if (point.has_value())
+					{
+						this->notify->on_touch_up(*point, px, py);
+					}
 				}
 				return;
 			}
@@ -464,21 +793,22 @@ namespace labrador
 	}
 
 	Window::Window(const WindowOptions& options, WindowNotify* notify,
-		bool defer_show) :
-		impl_(std::make_unique<Impl>())
+		bool defer_show)
 	{
 		Window::validate_cursor_shape(options.cursor_shape);
+		validate_window_icon_resource(options.window_icon_resource);
 		const std::string title = utf8_from_wide(options.window_title);
 
+		this->impl_ = std::make_unique<Impl>();
 		this->impl_->notify = notify;
 		this->impl_->visible = options.visible;
 		this->impl_->defer_show = defer_show;
 		this->impl_->fullscreen = options.fullscreen;
 		this->impl_->cursor_visible = options.cursor_visible;
 		this->impl_->cursor_confined = options.cursor_confined;
-		this->impl_->cursor_shape = options.cursor_shape;
 
-		SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;
+		SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN |
+			SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #if defined(LABRADOR_RENDER_GL)
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
@@ -508,31 +838,50 @@ namespace labrador
 		}
 
 		this->impl_->window_id = SDL_GetWindowID(this->impl_->window);
+		const float raw_density = SDL_GetWindowPixelDensity(this->impl_->window);
+		const float density = raw_density > 0.0f ? raw_density : 1.0f;
+		const Vector2I logical_min = this->impl_->logical_size_for_pixels(
+			options.min_window_width, options.min_window_height);
 		static_cast<void>(SDL_SetWindowMinimumSize(this->impl_->window,
-			options.min_window_width, options.min_window_height));
-		this->impl_->apply_cursor_shape();
+			logical_min.x, logical_min.y));
+		if (density != 1.0f)
+		{
+			const Vector2I logical_size = this->impl_->logical_size_for_pixels(
+				width, height);
+			static_cast<void>(SDL_SetWindowSize(this->impl_->window,
+				logical_size.x, logical_size.y));
+		}
+		this->impl_->apply_cursor_shape(options.cursor_shape);
 		this->impl_->apply_cursor_visibility();
 		static_cast<void>(SDL_StartTextInput(this->impl_->window));
+
+		if (options.fullscreen)
+		{
+			this->impl_->size_to_monitor_bounds();
+			static_cast<void>(SDL_SyncWindow(this->impl_->window));
+		}
 
 		if (options.visible && !defer_show)
 		{
 			if (options.fullscreen)
 			{
-				static_cast<void>(SDL_SetWindowFullscreen(this->impl_->window, true));
+				if (!SDL_SetWindowFullscreen(this->impl_->window, true))
+				{
+					this->impl_->fullscreen = false;
+				}
+				else
+				{
+					static_cast<void>(SDL_SyncWindow(this->impl_->window));
+				}
 			}
 			static_cast<void>(SDL_ShowWindow(this->impl_->window));
 			this->impl_->shown = true;
 			this->impl_->apply_cursor_confinement();
-			if (this->impl_->notify != nullptr)
-			{
-				int pix_w = 0;
-				int pix_h = 0;
-				SDL_GetWindowSizeInPixels(this->impl_->window, &pix_w, &pix_h);
-				if (pix_w > 0 && pix_h > 0)
-				{
-					this->impl_->notify->on_window_size_changed(pix_w, pix_h);
-				}
-			}
+			this->impl_->report_pixel_size(true);
+		}
+		else if (options.visible && defer_show)
+		{
+			this->impl_->report_pixel_size(true);
 		}
 	}
 
@@ -678,18 +1027,21 @@ namespace labrador
 		{
 			return;
 		}
+		const Vector2I logical_size = this->impl_->logical_size_for_pixels(
+			client_size.x, client_size.y);
 		static_cast<void>(SDL_SetWindowSize(this->impl_->window,
-			client_size.x, client_size.y));
+			logical_size.x, logical_size.y));
 		static_cast<void>(SDL_SyncWindow(this->impl_->window));
-		if (this->impl_->notify != nullptr)
+		this->impl_->apply_cursor_confinement();
+		try
 		{
-			int pix_w = 0;
-			int pix_h = 0;
-			SDL_GetWindowSizeInPixels(this->impl_->window, &pix_w, &pix_h);
-			if (pix_w > 0 && pix_h > 0)
-			{
-				this->impl_->notify->on_window_size_changed(pix_w, pix_h);
-			}
+			this->impl_->report_pixel_size(true);
+		}
+		catch (...)
+		{
+			this->impl_->failure = std::current_exception();
+			this->impl_->destroy_window();
+			throw;
 		}
 	}
 
@@ -699,9 +1051,24 @@ namespace labrador
 		{
 			return;
 		}
+		if (!this->impl_->shown)
+		{
+			this->impl_->fullscreen = true;
+			this->impl_->size_to_monitor_bounds();
+			static_cast<void>(SDL_SyncWindow(this->impl_->window));
+			this->impl_->report_pixel_size(true);
+			return;
+		}
+		if (!SDL_SetWindowFullscreen(this->impl_->window, true))
+		{
+			throw std::runtime_error(
+				std::string("SDL_SetWindowFullscreen failed: ") +
+				SDL_GetError());
+		}
+		static_cast<void>(SDL_SyncWindow(this->impl_->window));
 		this->impl_->fullscreen = true;
-		static_cast<void>(SDL_SetWindowFullscreen(this->impl_->window, true));
 		this->impl_->apply_cursor_confinement();
+		this->impl_->report_pixel_size(false);
 	}
 
 	void Window::leave_fullscreen(const Vector2I& client_size) const
@@ -710,8 +1077,14 @@ namespace labrador
 		{
 			return;
 		}
+		if (!SDL_SetWindowFullscreen(this->impl_->window, false))
+		{
+			throw std::runtime_error(
+				std::string("SDL_SetWindowFullscreen failed: ") +
+				SDL_GetError());
+		}
+		static_cast<void>(SDL_SyncWindow(this->impl_->window));
 		this->impl_->fullscreen = false;
-		static_cast<void>(SDL_SetWindowFullscreen(this->impl_->window, false));
 		this->resize_client(client_size);
 		this->impl_->apply_cursor_confinement();
 	}
@@ -728,13 +1101,12 @@ namespace labrador
 
 	void Window::set_cursor_shape(std::optional<CursorShape> shape) const
 	{
-		Window::validate_cursor_shape(shape);
 		if (this->impl_->window == nullptr)
 		{
 			return;
 		}
-		this->impl_->cursor_shape = shape;
-		this->impl_->apply_cursor_shape();
+		Window::validate_cursor_shape(shape);
+		this->impl_->apply_cursor_shape(shape);
 	}
 
 	std::optional<CursorShape> Window::cursor_shape() const
@@ -761,6 +1133,40 @@ namespace labrador
 		}
 		this->impl_->key_labels_dirty = false;
 		this->impl_->notify->on_key_labels_invalidated();
+		if (this->impl_->closed || this->impl_->window == nullptr)
+		{
+			return;
+		}
+		for (std::size_t index = 1u;
+			index < static_cast<std::size_t>(Key::count); ++index)
+		{
+			if (this->impl_->closed || this->impl_->window == nullptr)
+			{
+				return;
+			}
+			const Key key = static_cast<Key>(index);
+			const SDL_Scancode scancode = sdl_scancode_from_key(key);
+			if (scancode == SDL_SCANCODE_UNKNOWN)
+			{
+				continue;
+			}
+			const SDL_Keycode keycode = SDL_GetKeyFromScancode(
+				scancode, SDL_KMOD_NONE, false);
+			if (keycode == SDLK_UNKNOWN)
+			{
+				continue;
+			}
+			const char* name = SDL_GetKeyName(keycode);
+			if (name == nullptr)
+			{
+				continue;
+			}
+			const std::string_view label(name);
+			if (is_valid_key_label(label))
+			{
+				this->impl_->notify->on_key_label(key, label);
+			}
+		}
 	}
 
 	void Window::prepare_frame()
@@ -776,10 +1182,18 @@ namespace labrador
 		}
 		if (this->impl_->fullscreen)
 		{
-			static_cast<void>(SDL_SetWindowFullscreen(this->impl_->window, true));
+			if (!SDL_SetWindowFullscreen(this->impl_->window, true))
+			{
+				this->impl_->fullscreen = false;
+			}
+			else
+			{
+				static_cast<void>(SDL_SyncWindow(this->impl_->window));
+			}
 		}
 		static_cast<void>(SDL_ShowWindow(this->impl_->window));
 		this->impl_->shown = true;
 		this->impl_->apply_cursor_confinement();
+		this->impl_->report_pixel_size(false);
 	}
 }

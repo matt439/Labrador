@@ -151,6 +151,7 @@ EM_JS(void, labrador_watch_fullscreen_errors, (int on), {
 		previous.active = false;
 		JSEvents.removeDeferredCalls?.(previous.request);
 		document.removeEventListener("fullscreenerror", previous.error);
+		document.removeEventListener("webkitfullscreenerror", previous.error);
 		Module.labradorFullscreen = null;
 	}
 	if (!on) {
@@ -183,6 +184,7 @@ EM_JS(void, labrador_watch_fullscreen_errors, (int on), {
 	};
 	state.error = () => { state.refused = true; };
 	document.addEventListener("fullscreenerror", state.error);
+	document.addEventListener("webkitfullscreenerror", state.error);
 	Module.labradorFullscreen = state;
 });
 
@@ -193,6 +195,7 @@ EM_JS(int, labrador_request_fullscreen, (), {
 		!canvas || (!canvas.requestFullscreen && !canvas.webkitRequestFullscreen)) {
 		return 0;
 	}
+	JSEvents.removeDeferredCalls?.(state.request);
 	const generation = ++state.generation;
 	if (JSEvents.canPerformEventHandlerRequests &&
 		!JSEvents.canPerformEventHandlerRequests()) {
@@ -332,10 +335,14 @@ EM_JS(void, labrador_listen_pointers, (void* user_data, TouchCallback deliver), 
 	const call = getWasmTableEntry(deliver);
 	const listener = (event) => {
 		const stack = stackSave();
-		const taken = call(user_data, stringToUTF8OnStack(event.type),
-			stringToUTF8OnStack(event.pointerType || ""), event.pointerId >>> 0,
-			event.clientX, event.clientY);
-		stackRestore(stack);
+		let taken = 0;
+		try {
+			taken = call(user_data, stringToUTF8OnStack(event.type),
+				stringToUTF8OnStack(event.pointerType || ""), event.pointerId >>> 0,
+				event.clientX, event.clientY);
+		} finally {
+			stackRestore(stack);
+		}
 		if (!taken) {
 			return;
 		}
@@ -477,7 +484,7 @@ namespace labrador
 			try
 			{
 				handler();
-				return true;
+				return !this->closed;
 			}
 			catch (const std::exception& error)
 			{
@@ -593,6 +600,10 @@ namespace labrador
 		// focus it, or the player click it - so an owner that starts out
 		// assuming the keyboard, as a Win32 window has it, is told.
 		this->report_size();
+		if (this->hidden)
+		{
+			this->notify->on_suspending();
+		}
 		this->focused = labrador_canvas_has_focus() != 0;
 		if (!this->focused)
 		{
@@ -832,8 +843,8 @@ namespace labrador
 	{
 		std::fprintf(stderr, "%s\n", message);
 		this->stop();
-		labrador_tell_page_error(message);
 		this->schedule_closed();
+		labrador_tell_page_error(message);
 	}
 
 	void Window::Impl::frame(void* user_data)
@@ -844,11 +855,19 @@ namespace labrador
 				if (labrador_take_fullscreen_refusal() != 0)
 				{
 					self->report_fullscreen();
+					if (self->closed)
+					{
+						return;
+					}
 				}
 				if (self->measure())
 				{
 					self->notify->on_window_size_changed(self->buffer_width,
 						self->buffer_height);
+					if (self->closed)
+					{
+						return;
+					}
 				}
 				self->notify->tick();
 			});
@@ -870,6 +889,10 @@ namespace labrador
 					if (self->modifiers.update(event->code, true))
 					{
 						self->notify->on_key_down(key);
+						if (self->closed)
+						{
+							return;
+						}
 					}
 					const char32_t text = text_from_key(event->key,
 						event->ctrlKey, event->altKey, event->metaKey);
@@ -927,6 +950,10 @@ namespace labrador
 					// A differing fact makes every older observation suspect. Keep
 					// only this new one; no layout family or remap is inferred.
 					self->invalidate_key_labels();
+					if (self->closed)
+					{
+						return;
+					}
 				}
 				previous = label;
 				self->notify->on_key_label(key, previous);
@@ -948,6 +975,10 @@ namespace labrador
 				const Vector2I position =
 					self->client_position(event->clientX, event->clientY);
 				self->notify->on_mouse_move(position.x, position.y);
+				if (self->closed)
+				{
+					return;
+				}
 				++self->held_buttons;
 				self->notify->on_mouse_button_down(button);
 			});
@@ -1022,6 +1053,10 @@ namespace labrador
 				{
 					self->notify->on_mouse_wheel(
 						-wheel_notches(event->deltaY, event->deltaMode));
+					if (self->closed)
+					{
+						return;
+					}
 				}
 				if (event->deltaX != 0.0)
 				{
@@ -1057,6 +1092,10 @@ namespace labrador
 
 				self->modifiers.clear();
 				self->invalidate_key_labels();
+				if (self->closed)
+				{
+					return;
+				}
 				// Losing the keyboard mid-drag is a lost capture, as
 				// WM_CAPTURECHANGED is on Windows: the release will be
 				// delivered, if at all, to whatever has the page now.
@@ -1064,6 +1103,10 @@ namespace labrador
 				{
 					self->held_buttons = 0;
 					self->notify->on_mouse_capture_lost();
+					if (self->closed)
+					{
+						return;
+					}
 				}
 				self->notify->on_keyboard_lost();
 			});
@@ -1092,6 +1135,19 @@ namespace labrador
 				{
 					self->modifiers.clear();
 					self->invalidate_key_labels();
+					if (self->closed)
+					{
+						return;
+					}
+					if (self->held_buttons > 0)
+					{
+						self->held_buttons = 0;
+						self->notify->on_mouse_capture_lost();
+						if (self->closed)
+						{
+							return;
+						}
+					}
 					self->notify->on_suspending();
 				}
 				else
@@ -1126,21 +1182,31 @@ namespace labrador
 			return 0;
 		}
 
-		self->guarded([&]()
+		const bool taken = self->guarded([&]()
 			{
-				const Vector2I position =
-					self->client_position(client_x, client_y);
 				switch (touch)
 				{
 				case DomTouch::down:
+				{
+					const Vector2I position =
+						self->client_position(client_x, client_y);
 					self->notify->on_touch_down(point, position.x, position.y);
 					break;
+				}
 				case DomTouch::move:
+				{
+					const Vector2I position =
+						self->client_position(client_x, client_y);
 					self->notify->on_touch_move(point, position.x, position.y);
 					break;
+				}
 				case DomTouch::up:
+				{
+					const Vector2I position =
+						self->client_position(client_x, client_y);
 					self->notify->on_touch_up(point, position.x, position.y);
 					break;
+				}
 				case DomTouch::cancel:
 					self->notify->on_touch_cancel(point);
 					break;
@@ -1149,7 +1215,7 @@ namespace labrador
 				}
 			});
 
-		return 1;
+		return taken ? 1 : 0;
 	}
 
 	Window::Window(const WindowOptions& options, WindowNotify* notify) :
@@ -1215,8 +1281,8 @@ namespace labrador
 			return;
 		}
 		this->impl_->stop();
-		labrador_tell_page_quit();
 		this->impl_->schedule_closed();
+		labrador_tell_page_quit();
 	}
 
 	// Every call from here down does nothing once the window has closed
@@ -1295,6 +1361,10 @@ namespace labrador
 		// The report here is of the size the canvas has now, which keeps the
 		// caller from holding the size it asked for in the meantime.
 		labrador_exit_fullscreen();
+		if (this->impl_->closed)
+		{
+			return;
+		}
 		this->impl_->report_size();
 	}
 }

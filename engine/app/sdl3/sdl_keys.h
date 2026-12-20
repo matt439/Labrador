@@ -15,6 +15,7 @@
 namespace labrador
 {
 	Key key_from_sdl_scancode(SDL_Scancode scancode) noexcept;
+	SDL_Scancode sdl_scancode_from_key(Key key) noexcept;
 	bool is_right_sdl_modifier(SDL_Scancode scancode) noexcept;
 	std::optional<MouseButton> mouse_button_from_sdl(Uint8 button) noexcept;
 	SDL_SystemCursor sdl_cursor_for(CursorShape shape) noexcept;

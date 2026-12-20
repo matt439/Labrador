@@ -255,3 +255,14 @@ TEST_CASE("a client size is optional, and refused below the minimum window size 
 	options.client_size = Vector2I(0, 0);
 	refused_naming(options, "min_window_width");
 }
+
+TEST_CASE("Application guards run and resolution calls before initialize")
+{
+	ApplicationOptions options;
+	options.max_threads = 1;
+	Application app(options);
+	CHECK_THROWS_AS(app.run(nullptr), std::logic_error);
+	CHECK_NOTHROW(app.set_resolution(ScreenResolution::s_1280_720));
+	CHECK_NOTHROW(app.set_resolution(Vector2I(800, 600)));
+	CHECK_NOTHROW(app.set_fullscreen(true));
+}

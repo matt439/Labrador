@@ -120,4 +120,17 @@ TEST_CASE("run_app catches exceptions from the first-state factory")
 	CHECK(exit_code == 1);
 	CHECK(reported == "boom");
 }
+
+TEST_CASE("Application rejects a second initialize call")
+{
+	ApplicationOptions options;
+	options.window_class_name = L"LabradorDoubleInitClass";
+	options.visible = false;
+	options.view_capacity = 1;
+	options.max_threads = 1;
+
+	Application app(options);
+	app.initialize();
+	CHECK_THROWS_AS(app.initialize(), std::logic_error);
+}
 #endif

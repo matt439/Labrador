@@ -271,8 +271,11 @@ namespace labrador
 				return FALSE;
 			}
 
-			RECT client;
-			GetClientRect(window, &client);
+			RECT client = {};
+			if (GetClientRect(window, &client) == FALSE)
+			{
+				return FALSE;
+			}
 			const Vector2I outer = outer_size_for_client(
 				Vector2I(client.right - client.left,
 					client.bottom - client.top),
@@ -627,10 +630,9 @@ namespace labrador
 					client.bottom - client.top);
 			}
 		}
-		else
+		else if (options.visible)
 		{
 			ShowWindow(this->handle,
-				!options.visible ? SW_HIDE :
 				options.fullscreen ? SW_SHOWMAXIMIZED : SW_SHOWDEFAULT);
 		}
 
@@ -692,14 +694,16 @@ namespace labrador
 		}
 	}
 
-	void Window::Impl::fail(HWND window)
+	void Window::Impl::fail(HWND /*window*/)
 	{
 		if (!this->failure)
 		{
 			this->failure = std::current_exception();
 		}
-		this->handle = window;
-		this->take_down();
+		if (this->handle != nullptr)
+		{
+			this->take_down();
+		}
 	}
 
 	Window::Window(const WindowOptions& options, WindowNotify* notify) :
@@ -792,6 +796,10 @@ namespace labrador
 		this->impl_->notify->on_key_labels_invalidated();
 		for (unsigned int value = 1; value < static_cast<unsigned int>(Key::count); ++value)
 		{
+			if (this->impl_->handle == nullptr)
+			{
+				return;
+			}
 			const Key key = static_cast<Key>(value);
 			const std::string label = key_label_from_layout(key,
 				reinterpret_cast<std::uintptr_t>(layout));
@@ -950,23 +958,28 @@ namespace labrador
 			return;
 		}
 		const bool shown = IsWindowVisible(handle) != FALSE;
-		SetWindowLongPtr(handle, GWL_STYLE, WS_POPUP | (shown ? WS_VISIBLE : 0));
-		SetWindowLongPtr(handle, GWL_EXSTYLE, WS_EX_TOPMOST);
 		if (shown)
 		{
-			SetWindowPos(handle, HWND_TOP, 0, 0, 0, 0,
-				SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+			SetWindowLongPtr(handle, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+			SetWindowLongPtr(handle, GWL_EXSTYLE, WS_EX_TOPMOST);
+			SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0,
+				SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED);
+			if (this->impl_->handle == nullptr)
+			{
+				return;
+			}
 			ShowWindow(handle, SW_SHOWMAXIMIZED);
 			return;
 		}
 
-		// Sized as a shown window would be, and not shown. The window state
-		// differs - this one is restored rather than maximised - and WM_SIZE
-		// reports the two alike, so the size is the whole of what is promised.
+		// Read monitor bounds before mutating styles so a lookup failure leaves
+		// the hidden window's styles unchanged.
 		const RECT monitor = monitor_rect(handle);
-		SetWindowPos(handle, HWND_TOP, monitor.left, monitor.top,
+		SetWindowLongPtr(handle, GWL_STYLE, WS_POPUP);
+		SetWindowLongPtr(handle, GWL_EXSTYLE, WS_EX_TOPMOST);
+		SetWindowPos(handle, HWND_TOPMOST, monitor.left, monitor.top,
 			monitor.right - monitor.left, monitor.bottom - monitor.top,
-			SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+			SWP_NOACTIVATE | SWP_FRAMECHANGED);
 	}
 
 	void Window::leave_fullscreen(const Vector2I& client_size) const
@@ -990,13 +1003,17 @@ namespace labrador
 		if (shown)
 		{
 			ShowWindow(handle, SW_SHOWNORMAL);
-			SetWindowPos(handle, HWND_TOP, 0, 0, outer.x, outer.y,
-				SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED);
+			if (this->impl_->handle == nullptr)
+			{
+				return;
+			}
+			SetWindowPos(handle, HWND_NOTOPMOST, 0, 0, outer.x, outer.y,
+				SWP_NOMOVE | SWP_FRAMECHANGED);
 			return;
 		}
 
-		SetWindowPos(handle, HWND_TOP, 0, 0, outer.x, outer.y,
-			SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+		SetWindowPos(handle, HWND_NOTOPMOST, 0, 0, outer.x, outer.y,
+			SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 	}
 
 	void Window::set_cursor_visible(bool visible) const
@@ -1047,8 +1064,16 @@ namespace labrador
 		{
 			// The client rect in screen pixels. ClipCursor takes the right and
 			// bottom edges as exclusive, as GetClientRect gives them.
-			RECT client;
-			GetClientRect(window, &client);
+			RECT client = {};
+			if (GetClientRect(window, &client) == FALSE)
+			{
+				if (this->clipping)
+				{
+					ClipCursor(nullptr);
+					this->clipping = false;
+				}
+				return;
+			}
 			MapWindowPoints(window, nullptr,
 				reinterpret_cast<POINT*>(&client), 2);
 			if (ClipCursor(&client) != FALSE)
@@ -1139,6 +1164,10 @@ namespace labrador
 			{
 				this->notify->on_window_moved();
 			}
+			if (this->handle == nullptr)
+			{
+				break;
+			}
 			this->update_cursor_clip(window);
 			break;
 
@@ -1173,6 +1202,10 @@ namespace labrador
 				{
 					this->notify->on_window_size_changed(
 						LOWORD(l_param), HIWORD(l_param));
+					if (this->handle == nullptr)
+					{
+						break;
+					}
 				}
 				this->update_suspension();
 			}
@@ -1180,6 +1213,10 @@ namespace labrador
 			{
 				this->notify->on_window_size_changed(
 					LOWORD(l_param), HIWORD(l_param));
+			}
+			if (this->handle == nullptr)
+			{
+				break;
 			}
 			this->update_cursor_clip(window);
 			break;
@@ -1196,10 +1233,12 @@ namespace labrador
 			this->in_sizemove = false;
 			this->update_cursor_clip(window);
 
-			RECT client;
-			GetClientRect(window, &client);
-			this->notify->on_window_size_changed(
-				client.right - client.left, client.bottom - client.top);
+			RECT client = {};
+			if (GetClientRect(window, &client) != FALSE)
+			{
+				this->notify->on_window_size_changed(
+					client.right - client.left, client.bottom - client.top);
+			}
 			break;
 		}
 
@@ -1230,7 +1269,10 @@ namespace labrador
 
 		case WM_ACTIVATEAPP:
 			this->active = w_param != 0;
-			this->key_labels_dirty = true;
+			if (w_param)
+			{
+				this->key_labels_dirty = true;
+			}
 			this->update_cursor_clip(window);
 			if (w_param)
 			{
@@ -1549,8 +1591,13 @@ namespace labrador
 			if (l_param)
 			{
 				LPCREATESTRUCTW params = reinterpret_cast<LPCREATESTRUCTW>(l_param);
+				Impl* const created = static_cast<Impl*>(params->lpCreateParams);
 				SetWindowLongPtr(window, GWLP_USERDATA,
-					reinterpret_cast<LONG_PTR>(params->lpCreateParams));
+					reinterpret_cast<LONG_PTR>(created));
+				if (created != nullptr)
+				{
+					created->handle = window;
+				}
 			}
 			return DefWindowProc(window, message, w_param, l_param);
 

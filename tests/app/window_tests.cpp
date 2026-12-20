@@ -245,6 +245,11 @@ TEST_CASE("native key labels refresh on layout messages and activation without c
 
 	notify.labels.on_key_label(Key::escape, "fixture label");
 	notify.labels.poll();
+	std::ignore = SendMessageW(hwnd(window), WM_ACTIVATEAPP, FALSE, 0);
+	window.refresh_key_labels();
+	notify.labels.poll();
+	CHECK(*notify.labels.label(Key::escape) == "fixture label");
+
 	std::ignore = SendMessageW(hwnd(window), WM_ACTIVATEAPP, TRUE, 0);
 	window.refresh_key_labels();
 	notify.labels.poll();
