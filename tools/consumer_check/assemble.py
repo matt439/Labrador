@@ -53,11 +53,11 @@ ENGINE_ROOT_FILES = frozenset({
     "website/src/walkthrough/game-CMakeLists.txt",
     "website/acceptance/server.mjs",
     "website/scripts/snapshot-source.mjs",
-    "tests/render/web/run_page.mjs",
-    "tests/render/web/devtools.mjs",
-    "tests/render/web/page_harness.mjs",
-    "tests/render/web/page_wait.mjs",
-    "tests/render/web/sample_key.mjs",
+    "tests/web/run_page.mjs",
+    "tests/web/devtools.mjs",
+    "tests/web/page_harness.mjs",
+    "tests/web/page_wait.mjs",
+    "tests/web/sample_key.mjs",
     "tests/render/web/webgl_extension.mjs",
 })
 ENGINE_DIR_PREFIXES = (

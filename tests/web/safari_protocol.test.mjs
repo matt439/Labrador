@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { pixel_diagnostics } from './pixel_diagnostics.mjs';
+import { pixel_diagnostics } from '../render/web/pixel_diagnostics.mjs';
 import { PRELUDE } from './bundle_page.mjs';
 import { load_test_input_bridge } from './page_harness.mjs';
 import { COMPLAINT_HOOK, EVALUATE_SCRIPT, SAMPLES, SAMPLE_HOOK, SAMPLED_SAMPLE_HOOK, WebDriverError, artifact_files, bundle_input,
@@ -16,7 +16,7 @@ import { COMPLAINT_HOOK, EVALUATE_SCRIPT, SAMPLES, SAMPLE_HOOK, SAMPLED_SAMPLE_H
 	safari_tabs_to_links, sampled_linesweeper_quit, session_commands, substitute, webdriver_command } from './run_safari.mjs';
 import { SAMPLE_INPUT_HOOK } from './sample_key.mjs';
 import { SAFARI_WINDOW_HOOK, drive_safari_window, safari_window_input } from './safari_window.mjs';
-import { check_fullscreen_exit } from '../../app/web/window_input.mjs';
+import { check_fullscreen_exit } from '../app/web/window_input.mjs';
 
 test('hosted Safari fullscreen exit traces require restored size, focus and one exit notification', () => {
 	const exit = (events, focused = true, size = 'size 480 250') =>

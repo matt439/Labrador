@@ -96,12 +96,12 @@ jobs:
         continue-on-error: true
         run: |
           call C:/emsdk/emsdk_env.bat || exit /b 1
-          "%EMSDK_NODE%" external/labrador/tests/render/web/run_page.mjs --browser "%CHROME%" --page out/web-release/index.html --quit-keys Escape,Enter --timeout 60
+          "%EMSDK_NODE%" external/labrador/tests/web/run_page.mjs --browser "%CHROME%" --page out/web-release/index.html --quit-keys Escape,Enter --timeout 60
 
       - name: Draw and quit the packaged page
         run: |
           call C:/emsdk/emsdk_env.bat || exit /b 1
-          "%EMSDK_NODE%" external/labrador/tests/render/web/run_page.mjs --browser "%CHROME%" --page out/web-release/index.html --quit-keys Escape,Enter --timeout 60
+          "%EMSDK_NODE%" external/labrador/tests/web/run_page.mjs --browser "%CHROME%" --page out/web-release/index.html --quit-keys Escape,Enter --timeout 60
 
       - name: Keep the tested runtime
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

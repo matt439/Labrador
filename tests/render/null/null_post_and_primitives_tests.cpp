@@ -15,7 +15,7 @@
 #include "engine/render/sprite_frame.h"
 #include "engine/render/sprite_sheet.h"
 #include "engine/render/viewport.h"
-#include "tests/render/null_test_harness.h"
+#include "tests/render/null/null_test_harness.h"
 
 #include <limits>
 #include <stdexcept>

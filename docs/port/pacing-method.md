@@ -369,13 +369,13 @@ From the repository root, with a `wasm-release` build in `<build>`:
 ```text
 set LABRADOR_THROTTLE_OUT=out/throttle/r6
 set LABRADOR_THROTTLE_LABEL=cpu-4x
-node tests/render/web/run_page.mjs --browser <chrome> ^
+node tests/web/run_page.mjs --browser <chrome> ^
   --page <build>/samples/linesweeper/LineSweeperSample.html ^
   --input tools/web_pacing/throttle_input.mjs --cpu-throttle 4 --timeout 560
 
 set LABRADOR_THROTTLE_OUT=out/throttle/load
 set LABRADOR_THROTTLE_LABEL=slow-4g
-node tests/render/web/run_page.mjs --browser <chrome> ^
+node tests/web/run_page.mjs --browser <chrome> ^
   --page <build>/web-dist/linesweeper/index.html ^
   --input tools/web_pacing/bundle_load_input.mjs --network slow-4g --timeout 560
 ```

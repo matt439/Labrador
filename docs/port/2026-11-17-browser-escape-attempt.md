@@ -58,7 +58,7 @@ SHA-256 identifies those retained local files:
 
 ## Retained tooling and its limit
 
-`tests/render/web/run_page.mjs` now accepts the explicit pair
+`tests/web/run_page.mjs` now accepts the explicit pair
 `--browser-mode headed`; its default remains `headless`. Headed mode omits
 `--headless=new` and the Windows headless occlusion workaround. Both modes
 retain the runner-owned temporary profile, loopback server, finite deadline
@@ -69,7 +69,7 @@ For example, adding the option to an existing page check opens its test
 window while keeping that check's original input source:
 
 ```text
-node tests/render/web/run_page.mjs --browser <chrome.exe> --browser-mode headed --page out/build/wasm-debug/samples/components/ComponentsGallery.html --quit-keys ArrowDown,ArrowDown,ArrowLeft,ArrowUp,ArrowRight,KeyR,Escape,Escape --timeout 60
+node tests/web/run_page.mjs --browser <chrome.exe> --browser-mode headed --page out/build/wasm-debug/samples/components/ComponentsGallery.html --quit-keys ArrowDown,ArrowDown,ArrowLeft,ArrowUp,ArrowRight,KeyR,Escape,Escape --timeout 60
 ```
 
 This command is a headed **DevTools-key** page check, not the missing

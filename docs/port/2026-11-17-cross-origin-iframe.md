@@ -7,7 +7,7 @@ listed in `ctest_inventory.json` and the verification planner's exclusions.
 
 ## The retained check
 
-`tests/render/web/iframe_input.mjs` drives the packaged
+`tests/web/iframe_input.mjs` drives the packaged
 `web-dist/linesweeper/index.html` through `run_page.mjs`. The game server binds
 `127.0.0.1` and a second disposable server serves the embedding page as
 `localhost`, on independently allocated ports. Their sites and origins differ.

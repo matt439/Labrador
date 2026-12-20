@@ -314,7 +314,7 @@ present path. Run `wasm-debug` as both `RenderPixelTests` and
 adding coverage, because every pixel case already begins after an unpresented
 frame.
 
-- `tests/render/null_tests.cpp` (`RenderTests` under the `-null` presets).
+- `tests/render/null/null_tests.cpp` (`RenderTests` under the `-null` presets).
   Write this one first. It is the one place where a leaked recording is
   directly observable without a rasteriser. Frame 1 draws sprites A, submits,
   and is never presented. Frame 2 begins, draws sprite B, and submits. Assert

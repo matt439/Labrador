@@ -265,7 +265,8 @@ being load-bearing.
 │   ├── math/
 │   ├── render/
 │   ├── scene/
-│   └── ui/
+│   ├── ui/
+│   └── web/                shared browser page runners, protocol helpers, and bundle drivers
 ├── bench/                  complexity gates beside ctest, plus the explicit
 │                           hardware frame-cadence executable outside it
 ├── tools/                  development operations outside the product targets

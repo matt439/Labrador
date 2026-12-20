@@ -13,7 +13,7 @@
 #include "engine/render/viewport.h"
 #include "engine/scene/scene.h"
 #include "tests/allocation_scope.h"
-#include "tests/render/null_synthetic_harness.h"
+#include "tests/render/null/null_synthetic_harness.h"
 
 #include <memory>
 #include <set>

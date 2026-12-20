@@ -36,7 +36,7 @@ On Windows the existing wasm-release pages passed four focused CTest entries wit
 Historical source replay injected the hosted Firefox getTree timeout at the protocol boundary. At `9561c67d^` one session closed and the page never ran. At `9561c67d` both sessions closed and the page ran once. A page warning still failed after one session and one page call. The retained local harness runs with `node out/browser-investigation/replay-firefox-local.mjs`. The Safari callback at `9561c67d` rejected the recorded pointer trace, and at `c2929a2e` rejected the focus trace. At `86ab9ccd` the latter trace passed. Both now run in the checked-in fixtures alongside malformed traces and lost final focus. Run the regression suites and real browser routes from the repository root:
 
 ```text
-node --test tests/render/web/firefox_protocol.test.mjs tests/render/web/safari_protocol.test.mjs
+node --test tests/web/firefox_protocol.test.mjs tests/web/safari_protocol.test.mjs
 ctest --test-dir out/build/wasm-release -R "^(FirefoxWebWindowTests|WebWindowTests|FirefoxCollisionPageTests|LineSweeperBundlePageTests)$" --output-on-failure
 ```
 

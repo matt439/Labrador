@@ -22,7 +22,7 @@ and a note for template copies in the minimal sample's README.
 
 ## Regression evidence
 
-[`AppTests`](../../../tests/app/window_tests.cpp) creates a real hidden
+[`AppTests`](../../../tests/app/win32/window_tests.cpp) creates a real hidden
 window, in windowed and fullscreen subcases, and requests a 400 by 300 client
 area. A scoped native window-procedure observer records the
 `WM_WINDOWPOSCHANGING` flags before forwarding every message to the engine.

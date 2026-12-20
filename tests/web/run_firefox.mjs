@@ -7,11 +7,11 @@
 // fresh session after the owned browser and profile finish cleanup.
 // LABRADOR_FIREFOX_JOB_HELPER selects the Windows CI job-object supervisor.
 //
-// node tests/render/web/run_firefox.mjs --browser <firefox.exe>
+// node tests/web/run_firefox.mjs --browser <firefox.exe>
 //   --build-dir out/build/wasm-release --sample minimal [--timeout 60] [--frames 60]
-// node tests/render/web/run_firefox.mjs --browser <firefox.exe>
+// node tests/web/run_firefox.mjs --browser <firefox.exe>
 //   --build-dir out/build/wasm-release --test WebWindowTests [--timeout 60]
-// node tests/render/web/run_firefox.mjs --browser <firefox.exe>
+// node tests/web/run_firefox.mjs --browser <firefox.exe>
 //   --bundle out/build/wasm-release/web-dist/linesweeper [--timeout 120]
 // --test RenderPixelTests runs the golden/readback page. Its WithoutS3tc
 // and ThroughPost variants hide S3TC or route draws through the post stage,
@@ -50,9 +50,9 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { drive_window, expected_complaint as window_expected_complaint } from '../../app/web/window_input.mjs';
+import { drive_window, expected_complaint as window_expected_complaint } from '../app/web/window_input.mjs';
 import { BUNDLE_FILES, bundle_substitute } from './bundle_page.mjs';
-import { PIXEL_FILES } from './pixel_artifacts.mjs';
+import { PIXEL_FILES } from '../render/web/pixel_artifacts.mjs';
 import { FirefoxProtocol } from './firefox_protocol.mjs';
 import { SAMPLES, close_server, exited, key_actions, serve_files } from './page_harness.mjs';
 import {

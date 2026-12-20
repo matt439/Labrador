@@ -56,4 +56,4 @@ The second reader compared all 1,600 vendored engine files against the new relea
 
 ## Optional Windows icon
 
-A follow-up game commit (`d0c4c72`) passes `L"GAME_ICON"` to `ApplicationOptions::window_icon_resource` when CMake defines `GAME_HAS_ICON_RESOURCE`. A separate x64 Debug build selected the release's `tests/app/window_icon_fixture.ico` with `GAME_ICON_FILE` and passed 2/2 tests. During a full delivery, `GetClassLongPtrW(hwnd, GCLP_HICON)` found an icon on the configured game window and no icon on the default game window. Both runs restarted and quit. The distributed default uses the build without an icon.
+A follow-up game commit (`d0c4c72`) passes `L"GAME_ICON"` to `ApplicationOptions::window_icon_resource` when CMake defines `GAME_HAS_ICON_RESOURCE`. A separate x64 Debug build selected the release's `tests/app/win32/window_icon_fixture.ico` with `GAME_ICON_FILE` and passed 2/2 tests. During a full delivery, `GetClassLongPtrW(hwnd, GCLP_HICON)` found an icon on the configured game window and no icon on the default game window. Both runs restarted and quit. The distributed default uses the build without an icon.

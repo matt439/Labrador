@@ -457,7 +457,7 @@ The engine's *PageTests (run_page.mjs in headless Chrome) are registered only wh
 **Evidence.**
 
 - CMakeLists.txt:42-47, 142-182
-- tests/render/web/run_page.mjs
+- tests/web/run_page.mjs
 - grep smoke samples/minimal -> none
 - website/src/content/docs/docs/get-started/your-project.mdx:119-122
 - ColourWars commit 1ae9797
@@ -1122,7 +1122,7 @@ why.mdx sells a recording renderer for GPU-less tests, and the guides use the x6
 - website/src/walkthrough/CMakePresets.json
 - engine/CMakeLists.txt:121-124
 - website/src/lib/published.ts:76
-- tests/render/null_tests.cpp:3
+- tests/render/null/null_tests.cpp:3
 
 **Scope check.** Configure-time selection is T5 and stays. Publishing recording.h conflicts with 'backend folders hold no public API' (published.ts:76) unless it is argued as an exception. Documentation and a consumer null preset do not conflict.
 
@@ -1437,7 +1437,7 @@ run_page.mjs drives only CDP, so every page test, WebWindowTests and the pixel p
 **Evidence.**
 
 - docs/port/web-to-be-tested.md:102-106
-- tests/render/web/run_page.mjs (CDP only)
+- tests/web/run_page.mjs (CDP only)
 
 **Scope check.** Possible T1 tension: a WebDriver BiDi path is a second runner protocol and must be argued on a regression it would have caught.
 
@@ -2448,7 +2448,7 @@ ci.yml pins Emscripten because a compiler that moves under -Werror turns green t
 - .github/workflows/ci.yml:236-241 (pinning rationale given for emsdk only)
 - .github/workflows/ci.yml:310-318 (SwiftShader rounding history)
 - .github/workflows/ci.yml:13-17 and .github/workflows/website.yml:25-29 (no schedule:)
-- tests/render/web/run_page.mjs:76-78
+- tests/web/run_page.mjs:76-78
 - docs/review/2026-09-26/extension/evidence/vulkan-stream-loader.txt:51 (local SDK 1.4.357.0, the only recorded version)
 
 **Scope check.** CI hygiene for the existing build: pin the SDK URL and add a weekly scheduled run (T1-sized). No non-goal touched.

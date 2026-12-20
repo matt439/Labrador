@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { module_hook } from '../../../tests/render/web/page_harness.mjs';
+import { module_hook } from '../../../tests/web/page_harness.mjs';
 
 // The development page supplies only state depth and the actual camera's
 // board-to-client transform. The sample owns its target sizes; this driver

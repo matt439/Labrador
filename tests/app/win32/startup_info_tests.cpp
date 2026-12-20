@@ -1,6 +1,6 @@
 #include <doctest/doctest.h>
 
-#include "tests/app/startup_child_exit_codes.h"
+#include "tests/app/win32/startup_child_exit_codes.h"
 
 #include <Windows.h>
 #include <filesystem>

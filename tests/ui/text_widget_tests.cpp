@@ -6,7 +6,7 @@
 #include "engine/render/render_resources.h"
 #include "engine/render/renderer.h"
 #include "engine/ui/widget.h"
-#include "tests/render/null_synthetic_harness.h"
+#include "tests/render/null/null_synthetic_harness.h"
 
 // A real UiText, drawn into a recording.
 //

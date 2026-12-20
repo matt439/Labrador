@@ -166,7 +166,7 @@ qualification below (run `49733616593`, 2026-12-16).
 runs (`45108324197` on 2026-11-23, `46349567089` on 2026-11-30, `47745114684`
 on 2026-12-07 and `49208572621` on 2026-12-14) built all targets and matched
 the 24-entry inventory, then stopped at `asan_receipt: inconsistent sanitizer
-flags: .../tests/app/window_icon_fixture.rc` because Ninja exports Windows
+flags: .../tests/app/win32/window_icon_fixture.rc` because Ninja exports Windows
 `rc.exe` resource compilations into `compile_commands.json`. After teaching
 `tools/asan_receipt.py` to skip verified `.rc` (`rc.exe` -> `.res`) entries
 while still requiring instrumented C/C++ translation units, a local
@@ -176,7 +176,7 @@ while still requiring instrumented C/C++ translation units, a local
 - Exact inventory: **24/24** registered and **24/24** CTest entries passed in
   30.21 seconds (including `AsanDetectionTests`).
 - Instrumentation receipt: **414** instrumented translation units, **1** `.rc`
-  resource script (`tests/app/window_icon_fixture.rc`), `lodepng` annotations
+  resource script (`tests/app/win32/window_icon_fixture.rc`), `lodepng` annotations
   (`string=1`, `vector=1`, `optional=1`), `AudioTests` and `SDL3.dll` both
   importing `clang_rt.asan_dynamic-x86_64.dll`; `lodepng.lib` SHA-256
   `8ff6dabd1a9100aee438fb7653b099e724282b0eec39c2f16c0dd0854ed647fd`, `SDL3.dll`
@@ -198,7 +198,7 @@ v18.13.0 / MSVC toolset `14.52.37025`) using the reviewed Action pins
   20.67 seconds (including `AsanDetectionTests` in 0.72 seconds).
 - Instrumentation receipt: **414** instrumented translation units
   (`/fsanitize=address`), **1** `.rc` resource script
-  (`tests/app/window_icon_fixture.rc`), `lodepng` annotations (`string=1`,
+  (`tests/app/win32/window_icon_fixture.rc`), `lodepng` annotations (`string=1`,
   `vector=1`, `optional=1`), `AudioTests` and `SDL3.dll` both importing
   `clang_rt.asan_dynamic-x86_64.dll`; `lodepng.lib` SHA-256
   `9ac466fe35b93ad77b135d73b139c153892735a537b7b2f2bba8b4a2c72a76fe`, `SDL3.dll`

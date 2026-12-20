@@ -9,18 +9,18 @@ import vm from 'node:vm';
 import { SAMPLES, WEBDRIVER_KEYS, deadline_after, exited, key_actions, key_table,
 	module_hook } from './page_harness.mjs';
 
-// The root CMakeLists.txt's Chromium entries for the same pages, as written:
+// cmake/web_page_tests.cmake's Chromium entries for the same pages, as written:
 // each labrador_sample_page_test's name, target and quit keys, and the
 // samples and names the Firefox entries are made from.
 function cmake_sample_pages() {
-	const text = readFileSync(fileURLToPath(new URL('../../../CMakeLists.txt', import.meta.url)), 'utf8');
+	const text = readFileSync(fileURLToPath(new URL('../../cmake/web_page_tests.cmake', import.meta.url)), 'utf8');
 	const chromium = new Map();
 	for (const [, name, target, keys] of text.matchAll(/labrador_sample_page_test\(\s*(\w+)\s+(\w+)\s+"([^"]*)"/g)) {
 		chromium.set(name, { target, keys });
 	}
 	const list = (variable) => {
 		const found = new RegExp(`set\\(${variable}\\s+([^)]*)\\)`).exec(text);
-		assert.ok(found, `CMakeLists.txt sets no ${variable}`);
+		assert.ok(found, `cmake/web_page_tests.cmake sets no ${variable}`);
 		return found[1].trim().split(/\s+/);
 	};
 	return { chromium, samples: list('labrador_firefox_samples'), names: list('labrador_firefox_names') };
@@ -32,7 +32,7 @@ test('each sample\'s target and quit keys agree with its Chromium and Firefox ct
 	assert.equal(names.length, samples.length);
 	samples.forEach((sample, index) => {
 		const entry = chromium.get(`${names[index]}PageTests`);
-		assert.ok(entry, `CMakeLists.txt registers no ${names[index]}PageTests for ${sample}`);
+		assert.ok(entry, `cmake/web_page_tests.cmake registers no ${names[index]}PageTests for ${sample}`);
 		assert.equal(entry.target, SAMPLES[sample].target, sample);
 		assert.equal(entry.keys, SAMPLES[sample].keys.join(','), sample);
 	});

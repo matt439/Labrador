@@ -61,7 +61,7 @@ env:
   # RenderContextLossTests lost a context it had not asked for in 6 of 125.
   # With it off, 4 first loads in 5 kept theirs (runs 41874451571 to
   # 41880819039): fewer losses, not none, so wasm-consumer still throws its
-  # first load away. The flag is appended by tests/render/web/run_page.mjs;
+  # first load away. The flag is appended by tests/web/run_page.mjs;
   # a desktop run leaves it on.
   LABRADOR_TEST_BROWSER_ARGS: --disable-gpu-watchdog
 
@@ -237,7 +237,7 @@ jobs:
         run: node --test tools/web_pacing/analyse.test.mjs tools/web_pacing/page.test.mjs tools/web_pacing/page_input.test.mjs tools/web_pacing/throttle.test.mjs
 
       - name: Check web bundle verification against offline fixtures
-        run: node --test tools/web_bundle/bundle.test.mjs tools/web_bundle/check_live.test.mjs tests/render/web/bundle_host.test.mjs
+        run: node --test tools/web_bundle/bundle.test.mjs tools/web_bundle/check_live.test.mjs tests/web/bundle_host.test.mjs
 
       - name: Run the offline tooling tests
         run: python -m unittest discover tools/tests
@@ -548,7 +548,7 @@ jobs:
   # toolchain sets, so the step is the same ctest call the job above makes.
   # RenderPixelTests, RenderContextLossTests and WebWindowTests are the
   # exceptions: they are pages, run in the runner's Chrome by
-  # tests/render/web/run_page.mjs, and they have steps of their own below so
+  # tests/web/run_page.mjs, and they have steps of their own below so
   # that a failure there names itself. So are the six sample pages, each
   # loaded and quit in the same Chrome, in a step of their own after them.
   #
@@ -688,7 +688,7 @@ jobs:
         run: |
           call "%VCVARS%"
           if errorlevel 1 exit /b 1
-          node --test tests/render/web/firefox_job.test.mjs || exit /b 1
+          node --test tests/web/firefox_job.test.mjs || exit /b 1
           call C:\emsdk\emsdk_env.bat
           ctest --preset wasm-release -R "^Firefox" --no-tests=error -V
 
@@ -812,10 +812,10 @@ jobs:
       - name: Enable safaridriver
         run: sudo safaridriver --enable
       - name: Safari's WebGL2 renderer
-        run: node tests/render/web/run_safari.mjs --renderer
+        run: node tests/web/run_safari.mjs --renderer
       - name: Pixel readback in Safari
         run: |
-          node tests/render/web/run_safari.mjs --test-page "$RUNNER_TEMP/pixel/RenderPixelTests.html" \
+          node tests/web/run_safari.mjs --test-page "$RUNNER_TEMP/pixel/RenderPixelTests.html" \
             --pixel-output "$RUNNER_TEMP/safari-golden-actual" --timeout 180
       - name: Keep the frames Safari's golden check rejected
         if: failure()
@@ -829,13 +829,13 @@ jobs:
         run: |
           for sample in linesweeper minimal collision audio local_multiplayer components; do
             echo "::group::$sample"
-            node tests/render/web/run_safari.mjs --pages "$RUNNER_TEMP/samples" --sample "$sample" --timeout 90
+            node tests/web/run_safari.mjs --pages "$RUNNER_TEMP/samples" --sample "$sample" --timeout 90
             echo "::endgroup::"
           done
       - name: LineSweeper's bundle page in Safari
-        run: node tests/render/web/run_safari.mjs --bundle "$RUNNER_TEMP/linesweeper" --timeout 180
+        run: node tests/web/run_safari.mjs --bundle "$RUNNER_TEMP/linesweeper" --timeout 180
       - name: Drive the web window in Safari
-        run: node tests/render/web/run_safari.mjs --window-page "$RUNNER_TEMP/window/WebWindowTests.html" --timeout 180
+        run: node tests/web/run_safari.mjs --window-page "$RUNNER_TEMP/window/WebWindowTests.html" --timeout 180
 
   # THE SAME PRESET A SECOND TIME WITH BOTH NULL BACKENDS, because the sources
   # that assert drawing and playing are compiled only when the backend is null:

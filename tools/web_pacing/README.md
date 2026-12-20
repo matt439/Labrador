@@ -154,7 +154,7 @@ and original-URL readiness without reading generated JS or using a context.
 The driver command is:
 
 ```text
-node tests/render/web/run_page.mjs --browser <chromium-path> --page out/build/wasm-release/samples/linesweeper/LineSweeperSample.html --input tools/web_pacing/page_input.mjs --timeout 40
+node tests/web/run_page.mjs --browser <chromium-path> --page out/build/wasm-release/samples/linesweeper/LineSweeperSample.html --input tools/web_pacing/page_input.mjs --timeout 40
 ```
 
 Release rasterizing builds also register `LineSweeperPacingPageTests` when

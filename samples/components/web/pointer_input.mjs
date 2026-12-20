@@ -1,7 +1,7 @@
 import { drive_touch_controls } from './touch_controls_input.mjs';
 
 // The gallery driven by a real mouse and a real (emulated) touchscreen, as
-// ComponentsPointerPageTests: tests/render/web/run_page.mjs --input runs it
+// ComponentsPointerPageTests: tests/web/run_page.mjs --input runs it
 // against the built development page in Chromium. Each step dispatches
 // input over the DevTools protocol at the CSS position of a row, worked out
 // from the canvas's own box, and reads what changed from the console line

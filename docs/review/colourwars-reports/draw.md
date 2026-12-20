@@ -354,7 +354,7 @@ involved, so the Win32 and web windows are unaffected.
 
 **Tests.** All in the same commit:
 
-- `tests/render/null_tests.cpp` (in `RenderTests` under `x64-debug-null`,
+- `tests/render/null/null_tests.cpp` (in `RenderTests` under `x64-debug-null`,
   `x64-release-null` and CI's wasm null configure). Cases:
   - A fresh list reads `DEFAULT_CAMERA` and the whole buffer.
   - After `set_camera` and `set_viewport` the readers return them, including
@@ -618,7 +618,7 @@ noted. Add to `tests/render/sprite_sheet_object_tests.cpp`,
   element and the frame index unchanged. This is the case that pins the
   behaviour change.
 - A pair resolved before `release_device_resources` draws correctly after the
-  reload, in the shape of `tests/render/null_tests.cpp:721`. This one is
+  reload, in the shape of `tests/render/null/null_tests.cpp:721`. This one is
   null-preset only.
 
 No engine sample uses `AnimationObject`, so these tests are the only engine

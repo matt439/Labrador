@@ -273,7 +273,7 @@ licences and SDK-version input named in that step. It writes
 `--page out/web-release/index.html` to qualify that packaged copy; the starter
 still quits with `Escape,Enter`. `assemble.py` includes `bundle.mjs`,
 `page_wait.mjs` and the sibling modules the page runner imports from
-`tests/render/web/` and `website/acceptance/server.mjs`.
+`tests/web/` and `tests/render/web/webgl_extension.mjs` and `website/acceptance/server.mjs`.
 
 `python -m unittest tools.tests.test_consumer_browser_ci` runs the offline
 workflow and real-command packaging fixtures, including missing-input

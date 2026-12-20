@@ -1,5 +1,5 @@
 // Optional real-browser check of the built site's Mermaid wrapper. Run with
-// tests/render/web/run_page.mjs --root website/dist --page <built page>
+// tests/web/run_page.mjs --root website/dist --page <built page>
 // --input website/acceptance/diagram-input.mjs. The architecture and tick pages
 // exercise all three published diagrams; run each page separately.
 //

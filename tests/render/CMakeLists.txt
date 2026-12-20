@@ -74,10 +74,10 @@ add_dependencies(RenderTests render_test_content)
 # configuration.
 if(LABRADOR_RENDER_BACKEND STREQUAL "null")
     target_sources(RenderTests PRIVATE
-        null_post_and_primitives_tests.cpp
-        null_resource_tests.cpp
-        null_tests.cpp
-        material_null_tests.cpp)
+        null/null_post_and_primitives_tests.cpp
+        null/null_resource_tests.cpp
+        null/null_tests.cpp
+        null/material_null_tests.cpp)
 endif()
 
 if(LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
@@ -302,7 +302,7 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
             ${render_golden_images}
         )
 
-        # WHO RUNS IT: web/run_page.mjs, under the Node the other entries run
+        # WHO RUNS IT: tests/web/run_page.mjs, under the Node the other entries run
         # under, serving the page and driving a headless Chromium over the
         # DevTools protocol. ctest prepends no emulator to a command that is
         # not a target, so the emulator is named here.
@@ -314,7 +314,7 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
         if(LABRADOR_TEST_BROWSER)
             add_test(NAME RenderPixelTests
                 COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR}
-                    "${CMAKE_CURRENT_SOURCE_DIR}/web/run_page.mjs"
+                    "${PROJECT_SOURCE_DIR}/tests/web/run_page.mjs"
                     --browser "${LABRADOR_TEST_BROWSER}"
                     --page "$<TARGET_FILE:RenderPixelTests>"
                     --collect /golden-actual
@@ -331,7 +331,7 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
             # run inside the first, so a failure names which path it was.
             add_test(NAME RenderPixelTestsWithoutS3tc
                 COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR}
-                    "${CMAKE_CURRENT_SOURCE_DIR}/web/run_page.mjs"
+                    "${PROJECT_SOURCE_DIR}/tests/web/run_page.mjs"
                     --browser "${LABRADOR_TEST_BROWSER}"
                     --page "$<TARGET_FILE:RenderPixelTests>"
                     --collect /golden-actual
@@ -343,7 +343,7 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
             # chain, against the same golden set (docs/effects.md#10).
             add_test(NAME RenderPixelTestsThroughPost
                 COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR}
-                    "${CMAKE_CURRENT_SOURCE_DIR}/web/run_page.mjs"
+                    "${PROJECT_SOURCE_DIR}/tests/web/run_page.mjs"
                     --browser "${LABRADOR_TEST_BROWSER}"
                     --page "$<TARGET_FILE:RenderPixelTests>"
                     --collect /golden-actual
@@ -387,7 +387,7 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
         if(LABRADOR_TEST_BROWSER)
             add_test(NAME RenderContextLossTests
                 COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR}
-                    "${CMAKE_CURRENT_SOURCE_DIR}/web/run_page.mjs"
+                    "${PROJECT_SOURCE_DIR}/tests/web/run_page.mjs"
                     --browser "${LABRADOR_TEST_BROWSER}"
                     --page "$<TARGET_FILE:RenderContextLossTests>"
                     --timeout 60
@@ -398,7 +398,7 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
             # the post stage's GL resources are held to the same rebuild.
             add_test(NAME RenderContextLossWithPostTests
                 COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR}
-                    "${CMAKE_CURRENT_SOURCE_DIR}/web/run_page.mjs"
+                    "${PROJECT_SOURCE_DIR}/tests/web/run_page.mjs"
                     --browser "${LABRADOR_TEST_BROWSER}"
                     --page "$<TARGET_FILE:RenderContextLossTests>"
                     --timeout 60

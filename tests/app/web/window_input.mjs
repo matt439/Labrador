@@ -1,8 +1,8 @@
 // What the web window must tell its owner for each thing a browser delivers
 // to it: the input half of WebWindowTests, run by
-// tests/render/web/run_page.mjs --input against window_page.cpp's page in
-// Chromium, and by tests/render/web/run_firefox.mjs --test WebWindowTests in
-// Firefox, and by tests/render/web/run_safari.mjs --window-page in Safari.
+// tests/web/run_page.mjs --input against window_page.cpp's page in
+// Chromium, and by tests/web/run_firefox.mjs --test WebWindowTests in
+// Firefox, and by tests/web/run_safari.mjs --window-page in Safari.
 //
 // drive_window holds every step and what it must produce. The default
 // export hands it devtools_input, the DevTools

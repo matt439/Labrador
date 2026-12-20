@@ -48,7 +48,7 @@ namespace linesweeper_tests
 
 		// One object drawn into one view through `camera`, over the whole
 		// buffer. A copy, because the next begin_frame empties what
-		// recorded_sprites refers to (tests/render/null_test_harness.h,
+		// recorded_sprites refers to (tests/render/null/null_test_harness.h,
 		// Harness::end).
 		std::vector<labrador::RecordedSprite> draw(
 			const labrador::GameObject& object,

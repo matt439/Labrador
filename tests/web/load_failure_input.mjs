@@ -1,5 +1,5 @@
 // A development page whose .wasm cannot be fetched, as
-// MinimalLoadFailurePageTests: tests/render/web/run_page.mjs --input runs it
+// MinimalLoadFailurePageTests: tests/web/run_page.mjs --input runs it
 // against the minimal sample's built page in Chromium, with every request for
 // a .wasm answered 404 over the DevTools protocol before it reaches the
 // server.

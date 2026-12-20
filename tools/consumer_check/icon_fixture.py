@@ -13,7 +13,7 @@ import re
 import sys
 
 
-ICON = Path("tests/app/window_icon_fixture.ico")
+ICON = Path("tests/app/win32/window_icon_fixture.ico")
 PLACED = Path("game/icon fixture/consumer.test.ico")
 
 

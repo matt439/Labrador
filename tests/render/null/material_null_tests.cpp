@@ -4,7 +4,7 @@
 #include "engine/render/null/recording.h"
 #include "engine/render/renderer.h"
 #include "tests/render/material_transition_scene.h"
-#include "tests/render/null_test_harness.h"
+#include "tests/render/null/null_test_harness.h"
 
 #include <stdexcept>
 #include <tuple>

@@ -3,8 +3,8 @@
 // tests/audio/webaudio/README.md records the command and evidence boundaries.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { module_hook } from '../../render/web/page_harness.mjs';
-import { press_sample_key } from '../../render/web/sample_key.mjs';
+import { module_hook } from '../../web/page_harness.mjs';
+import { press_sample_key } from '../../web/sample_key.mjs';
 
 export const strict_complaints = true;
 export const ready = 'window.labradorAudioPlayback?.initialized === true';

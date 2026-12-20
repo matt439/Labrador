@@ -20,32 +20,32 @@ endif()
 if(LABRADOR_WINDOW_BACKEND STREQUAL "win32")
     enable_language(RC)
     target_sources(AppTests PRIVATE
-        keyboard_input_tests.cpp
-        key_labels_tests.cpp
-        pointer_input_tests.cpp
-        startup_info_tests.cpp
-        system_command_tests.cpp
-        window_cursor_tests.cpp
-        window_display_tests.cpp
-        window_input_tests.cpp
-        window_tests.cpp
+        win32/keyboard_input_tests.cpp
+        win32/key_labels_tests.cpp
+        win32/pointer_input_tests.cpp
+        win32/startup_info_tests.cpp
+        win32/system_command_tests.cpp
+        win32/window_cursor_tests.cpp
+        win32/window_display_tests.cpp
+        win32/window_input_tests.cpp
+        win32/window_tests.cpp
         win32/display_info_tests.cpp
 
-        window_title_icon_tests.cpp
-        window_icon_fixture.rc
-        window_icon_fixture.ico
+        win32/window_title_icon_tests.cpp
+        win32/window_icon_fixture.rc
+        win32/window_icon_fixture.ico
         ../../engine/app/web/dom_events.cpp
     )
     target_compile_definitions(AppTests PRIVATE
-        "WINDOW_ICON_FIXTURE_FILE=\"${CMAKE_CURRENT_SOURCE_DIR}/window_icon_fixture.ico\""
+        "WINDOW_ICON_FIXTURE_FILE=\"${CMAKE_CURRENT_SOURCE_DIR}/win32/window_icon_fixture.ico\""
     )
-    set_property(SOURCE window_icon_fixture.rc APPEND PROPERTY OBJECT_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/window_icon_fixture.ico")
+    set_property(SOURCE win32/window_icon_fixture.rc APPEND PROPERTY OBJECT_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/win32/window_icon_fixture.ico")
 
     # The child startup_info_tests.cpp launches with a STARTUPINFO of its own,
     # to see whether the engine's first ShowWindow honours it. A Windows
     # program, as a game is, so the show command reaches it as it reaches one.
-    add_executable(StartupInfoChild WIN32 startup_child.cpp)
+    add_executable(StartupInfoChild WIN32 win32/startup_child.cpp)
     target_link_libraries(StartupInfoChild PRIVATE
         LabradorEngine
         labrador_settings
@@ -79,7 +79,7 @@ if(LABRADOR_WINDOW_BACKEND STREQUAL "win32"
         application_scripted_pad_tests.cpp
         win32/application_display_info_tests.cpp
     )
-    add_executable(ApplicationStartupChild WIN32 startup_child.cpp)
+    add_executable(ApplicationStartupChild WIN32 win32/startup_child.cpp)
     target_link_libraries(ApplicationStartupChild PRIVATE
         LabradorEngine
         labrador_settings
@@ -142,7 +142,7 @@ if(EMSCRIPTEN)
     if(LABRADOR_TEST_BROWSER)
         add_test(NAME WebWindowTests
             COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR}
-                "${PROJECT_SOURCE_DIR}/tests/render/web/run_page.mjs"
+                "${PROJECT_SOURCE_DIR}/tests/web/run_page.mjs"
                 --browser "${LABRADOR_TEST_BROWSER}"
                 --page "$<TARGET_FILE:WebWindowTests>"
                 --input "${CMAKE_CURRENT_SOURCE_DIR}/web/window_input.mjs"

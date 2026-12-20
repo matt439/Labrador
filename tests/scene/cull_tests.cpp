@@ -22,7 +22,7 @@
 #include "engine/render/visual.h"
 #include "engine/scene/scene.h"
 #include "engine/ui/widget.h"
-#include "tests/render/null_synthetic_harness.h"
+#include "tests/render/null/null_synthetic_harness.h"
 
 #include <cmath>
 #include <limits>

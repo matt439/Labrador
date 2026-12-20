@@ -153,7 +153,7 @@ on 2026-12-14, with vcpkg/downloads/Emscripten/ccache restores, ccache save and
 all four artifact uploads succeeding. The published
 [sanitizer workflow](../verification/asan.md#scheduled-execution) executed on the
 same pins across four scheduled runs (`45108324197`–`49208572621`) but stopped
-at `asan_receipt.py` on `tests/app/window_icon_fixture.rc` before CTest or
+at `asan_receipt.py` on `tests/app/win32/window_icon_fixture.rc` before CTest or
 artifact upload; full hosted sanitizer qualification awaits the first passing
 run after the `.rc` receipt fix merges. The optional starter browser recipe
 still awaits a hosted run of the copied workflow.

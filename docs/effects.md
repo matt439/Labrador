@@ -1651,7 +1651,7 @@ split. Two authored shaders rotate the colour channels in opposite directions
 and use different parameter slots. The sequence switches shader, resizes with
 the second shader active, reselects the first without resetting its values, then
 draws directly with the HUD removed. Every pixel has an exact expected colour,
-including the old HUD footprint. The [null case](../tests/render/material_null_tests.cpp)
+including the old HUD footprint. The [null case](../tests/render/null/material_null_tests.cpp)
 checks the view and sprite order, post boundary, selected handle and its values.
 
 `RenderContextLossWithPostTests` switches shaders before forcing WebGL context

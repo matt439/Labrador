@@ -18,8 +18,8 @@
 // takes the page's canvas with a real labrador::Window and writes down, in
 // order, every call that window makes into its WindowNotify. It asserts
 // nothing. A runner dispatches real input at the page: in Chromium,
-// tests/render/web/run_page.mjs over the DevTools protocol, and in Firefox,
-// tests/render/web/run_firefox.mjs over WebDriver BiDi. window_input.mjs
+// tests/web/run_page.mjs over the DevTools protocol, and in Firefox,
+// tests/web/run_firefox.mjs over WebDriver BiDi. window_input.mjs
 // beside this file says what each input must have produced - so the input and
 // what it means are read side by side, in one file, rather than split between
 // a script that presses keys and a module that guesses when they arrived.

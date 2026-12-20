@@ -4,13 +4,13 @@
 // pages the `wasm` job built; it is not a ctest entry, because no Windows
 // configure has a Safari to find.
 //
-// node tests/render/web/run_safari.mjs --pages <build>/samples --sample minimal
+// node tests/web/run_safari.mjs --pages <build>/samples --sample minimal
 //   [--timeout 60] [--frames 60]
-// node tests/render/web/run_safari.mjs --bundle <build>/web-dist/linesweeper [--timeout 120]
-// node tests/render/web/run_safari.mjs --test-page <build>/tests/render/RenderPixelTests.html
+// node tests/web/run_safari.mjs --bundle <build>/web-dist/linesweeper [--timeout 120]
+// node tests/web/run_safari.mjs --test-page <build>/tests/render/RenderPixelTests.html
 //   [--pixel-output <directory>]
-// node tests/render/web/run_safari.mjs --window-page <build>/tests/app/WebWindowTests.html
-// node tests/render/web/run_safari.mjs --renderer
+// node tests/web/run_safari.mjs --window-page <build>/tests/app/WebWindowTests.html
+// node tests/web/run_safari.mjs --renderer
 //
 // --pages names a folder holding <sample>/<Target>.{html,js,wasm}: a build's
 // samples/ folder, or the artifact CI uploads from it. A sample run waits for
@@ -43,14 +43,14 @@
 // hardening made there for the acceptance suite's Safari and iOS runs reaches
 // this runner too.
 import { createHash } from 'node:crypto';
-import { pixel_diagnostics } from './pixel_diagnostics.mjs';
-import { PIXEL_FILES, save_pixel_files } from './pixel_artifacts.mjs';
+import { pixel_diagnostics } from '../render/web/pixel_diagnostics.mjs';
+import { PIXEL_FILES, save_pixel_files } from '../render/web/pixel_artifacts.mjs';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { driverArguments, killDriver, safariTabsToLinks, startDriver, targetCapabilities }
-	from '../../../website/acceptance/browsers.mjs';
-import { WebDriverError, command } from '../../../website/acceptance/webdriver.mjs';
+	from '../../website/acceptance/browsers.mjs';
+import { WebDriverError, command } from '../../website/acceptance/webdriver.mjs';
 import { BUNDLE_FILES, PRELUDE, READY, bundle_state, bundle_substitute, steps } from './bundle_page.mjs';
 import { SAMPLES, WEBDRIVER_OPTION, close_server, deadline_after, frames_expression,
 	key_actions as webdriver_key_actions, key_table, module_hook, serve_files, webdriver_bundle_input, webgl2_draw_hook } from './page_harness.mjs';
