@@ -10,10 +10,10 @@
 # after a key or click, so the script taps Alt before asking for it.
 #
 # From an engine checkout:
-#   powershell -ExecutionPolicy Bypass -File tools\input_drive\hold_key.ps1 `
+#   powershell -ExecutionPolicy Bypass -File tools\verify\hold_key.ps1 `
 #       -Exe out\build\x64-release\samples\minimal\MinimalSample.exe -Key Right
 # From a starter project, whose engine is in external\labrador:
-#   powershell -ExecutionPolicy Bypass -File external\labrador\tools\input_drive\hold_key.ps1 `
+#   powershell -ExecutionPolicy Bypass -File external\labrador\tools\verify\hold_key.ps1 `
 #       -Exe out\build\x64-debug\game\MyGame.exe -Key Right
 # The pictures go to out\input-drive under the folder the command runs in.
 

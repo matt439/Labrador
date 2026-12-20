@@ -255,7 +255,7 @@ cd /d C:\dev\mygame
 cmake --preset wasm-release
 cmake --build --preset wasm-release
 ctest --preset wasm-release
-"%EMSDK_NODE%" <engine>\tests\render\web\run_page.mjs --browser <chrome.exe> --page out\build\wasm-release\game\MyGame.html --quit-keys Escape,Enter --timeout 60
+"%EMSDK_NODE%" <engine>\tests\web\run_page.mjs --browser <chrome.exe> --page out\build\wasm-release\game\MyGame.html --quit-keys Escape,Enter --timeout 60
 ```
 
 ctest runs `MyGameTests` alone, under Node, and the last command must end
@@ -468,7 +468,7 @@ qualify the same source under Node and through the real page:
 cmake --preset wasm-debug
 cmake --build --preset wasm-debug --parallel 2
 ctest --preset wasm-debug --no-tests=error --output-on-failure
-"%EMSDK_NODE%" external\labrador\tests\render\web\run_page.mjs --browser <chrome.exe> --page out\build\wasm-debug\game\MyGame.html --quit-keys Space,Escape,Enter --timeout 60
+"%EMSDK_NODE%" external\labrador\tests\web\run_page.mjs --browser <chrome.exe> --page out\build\wasm-debug\game\MyGame.html --quit-keys Space,Escape,Enter --timeout 60
 ```
 
 The browser configuration registers `MyGameTests` and `MyGameWaveTests`; its

@@ -420,8 +420,8 @@ jobs:
         run: |
           call "%VCVARS%"
           cmake --preset ${{ matrix.refusal_preset }} -B out/build/${{ matrix.preset }}-default-refusal -DLABRADOR_D3D_SOFTWARE_TEST=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DVCPKG_MANIFEST_INSTALL=OFF "-DVCPKG_INSTALLED_DIR=${{ github.workspace }}/out/build/${{ matrix.preset }}/vcpkg_installed" || exit /b 1
-          python "%GITHUB_WORKSPACE%\tools\ci_build_retry.py" cmake --build out/build/${{ matrix.preset }}-default-refusal --target RenderPixelTests || exit /b 1
-          python tools\d3d_software_check.py --mode default-refusal --executable out/build/${{ matrix.preset }}-default-refusal/tests/render/RenderPixelTests.exe --compile-commands out/build/${{ matrix.preset }}-default-refusal/compile_commands.json --report out/d3d-default-${{ matrix.preset }}.json
+          python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build out/build/${{ matrix.preset }}-default-refusal --target RenderPixelTests || exit /b 1
+          python tools\verify\d3d_software_check.py --mode default-refusal --executable out/build/${{ matrix.preset }}-default-refusal/tests/render/RenderPixelTests.exe --compile-commands out/build/${{ matrix.preset }}-default-refusal/compile_commands.json --report out/d3d-default-${{ matrix.preset }}.json
 
       # Through ci_build_retry.py, which builds once more only when a link edge
       # fails on a locked output file, a runner flake whose cause is not known.
@@ -432,7 +432,7 @@ jobs:
         if: needs.changes.outputs.build == 'true'
         run: |
           call "%VCVARS%"
-          python "%GITHUB_WORKSPACE%\tools\ci_build_retry.py" cmake --build --preset ${{ matrix.preset }}
+          python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset ${{ matrix.preset }}
 
       # ctest passes with whatever is registered, so a CMake change that drops
       # a test would stay green without this.
@@ -440,7 +440,7 @@ jobs:
         if: needs.changes.outputs.build == 'true'
         run: |
           call "%VCVARS%"
-          python tools\check_ctest_inventory.py --configuration ${{ matrix.preset }} --build-dir out\build\${{ matrix.preset }}
+          python tools\checks\check_ctest_inventory.py --configuration ${{ matrix.preset }} --build-dir out\build\${{ matrix.preset }}
 
       # Each sample's program embeds samples/minimal/dpi_aware.manifest, so
       # Windows does not stretch it on a scaled display. This reads the
@@ -448,7 +448,7 @@ jobs:
       # 150% stays the owner's to see (OCA-66).
       - name: Check that each sample declares per-monitor DPI awareness
         if: needs.changes.outputs.build == 'true'
-        run: python tools\check_dpi_manifest.py out\build\${{ matrix.preset }}\samples
+        run: python tools\checks\check_dpi_manifest.py out\build\${{ matrix.preset }}\samples
 
       # The opt-in GPU probes are EXCLUDE_FROM_ALL and outside ctest, because
       # running them needs hardware a runner has not got. Compiling them does
@@ -457,7 +457,7 @@ jobs:
         if: needs.changes.outputs.build == 'true' && matrix.probes != ''
         run: |
           call "%VCVARS%"
-          python "%GITHUB_WORKSPACE%\tools\ci_build_retry.py" cmake --build --preset ${{ matrix.preset }} --target ${{ matrix.probes }}
+          python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset ${{ matrix.preset }} --target ${{ matrix.probes }}
 
       # THE REGISTRY VALUE AS WELL AS THE VARIABLE, because the Vulkan loader
       # ignores VK_DRIVER_FILES in an elevated process, which a runner's may be.
@@ -501,7 +501,7 @@ jobs:
 
       - name: Record and verify the explicit Direct3D software device
         if: needs.changes.outputs.build == 'true' && matrix.d3d_software_test
-        run: python tools\d3d_software_check.py --mode pixels --executable out/build/${{ matrix.preset }}/tests/render/RenderPixelTests.exe --compile-commands out/build/${{ matrix.preset }}/compile_commands.json --report out/d3d-software-${{ matrix.preset }}.json
+        run: python tools\verify\d3d_software_check.py --mode pixels --executable out/build/${{ matrix.preset }}/tests/render/RenderPixelTests.exe --compile-commands out/build/${{ matrix.preset }}/compile_commands.json --report out/d3d-software-${{ matrix.preset }}.json
 
       - name: Keep Direct3D default and software-test receipts
         if: always() && needs.changes.outputs.build == 'true' && matrix.d3d_software_test
@@ -617,7 +617,7 @@ jobs:
       - name: Check that every expected test is registered
         run: |
           call "%VCVARS%"
-          python tools\check_ctest_inventory.py --configuration wasm-release --build-dir out\build\wasm-release
+          python tools\checks\check_ctest_inventory.py --configuration wasm-release --build-dir out\build\wasm-release
 
       - name: Test
         run: |
@@ -899,7 +899,7 @@ jobs:
       - name: Check that every expected test is registered
         run: |
           call "%VCVARS%"
-          python tools\check_ctest_inventory.py --configuration wasm-release-null --build-dir out\build\wasm-release-null
+          python tools\checks\check_ctest_inventory.py --configuration wasm-release-null --build-dir out\build\wasm-release-null
 
       - name: Test
         run: |
@@ -1004,14 +1004,14 @@ jobs:
         run: |
           call "%VCVARS%"
           call C:\emsdk\emsdk_env.bat
-          "%EMSDK_NODE%" "%GITHUB_WORKSPACE%\tests\render\web\run_page.mjs" --browser "%CHROME%" --page out\build\wasm-release\game\MyGame.html --quit-keys Escape,Enter --timeout 60
+          "%EMSDK_NODE%" "%GITHUB_WORKSPACE%\tests\web\run_page.mjs" --browser "%CHROME%" --page out\build\wasm-release\game\MyGame.html --quit-keys Escape,Enter --timeout 60
 
       - name: Load and quit the game's page in headless Chrome
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
           call C:\emsdk\emsdk_env.bat
-          "%EMSDK_NODE%" "%GITHUB_WORKSPACE%\tests\render\web\run_page.mjs" --browser "%CHROME%" --page out\build\wasm-release\game\MyGame.html --quit-keys Escape,Enter --timeout 60
+          "%EMSDK_NODE%" "%GITHUB_WORKSPACE%\tests\web\run_page.mjs" --browser "%CHROME%" --page out\build\wasm-release\game\MyGame.html --quit-keys Escape,Enter --timeout 60
 
       - name: Script pads beside the shipping browser input library
         working-directory: C:\dev\mygame
@@ -1040,7 +1040,7 @@ jobs:
         run: |
           call "%VCVARS%"
           call C:\emsdk\emsdk_env.bat
-          "%EMSDK_NODE%" "%GITHUB_WORKSPACE%\tests\render\web\run_page.mjs" --browser "%CHROME%" --page out\build\wasm-release\game\MyGame.html --quit-keys Escape,Enter --timeout 60
+          "%EMSDK_NODE%" "%GITHUB_WORKSPACE%\tests\web\run_page.mjs" --browser "%CHROME%" --page out\build\wasm-release\game\MyGame.html --quit-keys Escape,Enter --timeout 60
 
       - name: Check the game shader's compiler diagnostics
         working-directory: C:\dev\mygame
@@ -1058,7 +1058,7 @@ jobs:
           cmake --preset wasm-release || exit /b 1
           cmake --build --preset wasm-release --target MyGameSaveTests MyGameSavePage || exit /b 1
           ctest --preset wasm-release -R "^MyGameSaveTests$" --no-tests=error --output-on-failure || exit /b 1
-          "%EMSDK_NODE%" "%GITHUB_WORKSPACE%\tests\render\web\run_page.mjs" --browser "%CHROME%" --page out\build\wasm-release\MyGameSavePage.html --input "%GITHUB_WORKSPACE%\tools\save_check\recovery_reload.mjs" --timeout 60
+          "%EMSDK_NODE%" "%GITHUB_WORKSPACE%\tests\web\run_page.mjs" --browser "%CHROME%" --page out\build\wasm-release\MyGameSavePage.html --input "%GITHUB_WORKSPACE%\tools\save_check\recovery_reload.mjs" --timeout 60
 
   # THE PROJECT GET STARTED TEACHES, BUILT AGAINST THIS CHANGE'S ENGINE. Every
   # job above builds Labrador as the top-level project, where CMAKE_SOURCE_DIR
@@ -1152,7 +1152,7 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
-          python "%GITHUB_WORKSPACE%\tools\ci_build_retry.py" cmake --build --preset x64-debug
+          python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset x64-debug
 
       # The consumer's root calls enable_testing() and its game registers two
       # tests, so every add_test() anywhere in its tree - the engine's
@@ -1209,7 +1209,7 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
-          python "%GITHUB_WORKSPACE%\tools\ci_build_retry.py" cmake --build --preset x64-release
+          python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset x64-release
 
       - name: Install the release folder and check what is in it
         working-directory: C:\dev\mygame
@@ -1220,7 +1220,7 @@ jobs:
 
       - name: Start the game from the release folder
         working-directory: C:\
-        run: python "%GITHUB_WORKSPACE%\tools\d3d_software_check.py" --mode installed --executable C:\dev\mygame-release\MyGame.exe --compile-commands C:\dev\mygame\out\build\x64-release\compile_commands.json --report "%GITHUB_WORKSPACE%\out\consumer-d3d-software.json"
+        run: python "%GITHUB_WORKSPACE%\tools\verify\d3d_software_check.py" --mode installed --executable C:\dev\mygame-release\MyGame.exe --compile-commands C:\dev\mygame\out\build\x64-release\compile_commands.json --report "%GITHUB_WORKSPACE%\out\consumer-d3d-software.json"
 
       - name: Keep installed-consumer software evidence
         if: always()
@@ -1276,7 +1276,7 @@ jobs:
           python "%GITHUB_WORKSPACE%\tools\consumer_check\icon_fixture.py" . || exit /b 1
           cmake --preset x64-release -DLABRADOR_D3D_SOFTWARE_TEST=ON "-DGAME_ICON_FILE=C:/dev/mygame/game/icon fixture/consumer.test.ico" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON || exit /b 1
           python "%GITHUB_WORKSPACE%\tools\consumer_check\icon_fixture.py" . --check-configured out\build\x64-release || exit /b 1
-          python "%GITHUB_WORKSPACE%\tools\ci_build_retry.py" cmake --build --preset x64-release || exit /b 1
+          python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset x64-release || exit /b 1
           cmake --install out\build\x64-release --prefix C:\dev\mygame-icon-release || exit /b 1
           python "%GITHUB_WORKSPACE%\tools\consumer_check\check_release.py" C:\dev\mygame-icon-release --icon-resource GAME_ICON || exit /b 1
           C:\dev\mygame-icon-release\MyGame.exe --smoke-test
@@ -1287,7 +1287,7 @@ jobs:
           call "%VCVARS%"
           python "%GITHUB_WORKSPACE%\tools\consumer_check\scripted_pad_fixture.py" . --source "%GITHUB_WORKSPACE%" || exit /b 1
           cmake --preset x64-debug || exit /b 1
-          python "%GITHUB_WORKSPACE%\tools\ci_build_retry.py" cmake --build --preset x64-debug --target ScriptedPadConsumerTests || exit /b 1
+          python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset x64-debug --target ScriptedPadConsumerTests || exit /b 1
           ctest --preset x64-debug -R "^ScriptedPadConsumerTests$" --no-tests=error --output-on-failure
 
       - name: Build and draw the game's own post material
@@ -1296,7 +1296,7 @@ jobs:
           call "%VCVARS%"
           python "%GITHUB_WORKSPACE%\tools\consumer_check\material_fixture.py" . || exit /b 1
           cmake --preset x64-debug || exit /b 1
-          python "%GITHUB_WORKSPACE%\tools\ci_build_retry.py" cmake --build --preset x64-debug || exit /b 1
+          python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset x64-debug || exit /b 1
           ctest --preset x64-debug
 
       - name: Check the game shader's compiler diagnostics
@@ -1311,5 +1311,5 @@ jobs:
           call "%VCVARS%"
           python "%GITHUB_WORKSPACE%\tools\consumer_check\save_fixture.py" . --source "%GITHUB_WORKSPACE%" || exit /b 1
           cmake --preset x64-debug || exit /b 1
-          python "%GITHUB_WORKSPACE%\tools\ci_build_retry.py" cmake --build --preset x64-debug --target MyGameSaveTests || exit /b 1
+          python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset x64-debug --target MyGameSaveTests || exit /b 1
           ctest --preset x64-debug -R "^MyGameSaveTests$" --no-tests=error --output-on-failure

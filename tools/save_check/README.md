@@ -90,7 +90,7 @@ browser store and page (replace `<chrome.exe>` with a real Chromium path):
 cmake --preset wasm-debug
 cmake --build --preset wasm-debug --target MyGameSaveTests MyGameSavePage
 ctest --preset wasm-debug -R "^MyGameSaveTests$" --no-tests=error --output-on-failure
-"%EMSDK_NODE%" external\labrador\tests\render\web\run_page.mjs --browser "<chrome.exe>" --page out\build\wasm-debug\MyGameSavePage.html --input external\labrador\tools\save_check\recovery_reload.mjs --timeout 60
+"%EMSDK_NODE%" external\labrador\tests\web\run_page.mjs --browser "<chrome.exe>" --page out\build\wasm-debug\MyGameSavePage.html --input external\labrador\tools\save_check\recovery_reload.mjs --timeout 60
 ```
 
 Use `wasm-release` for CI's Release configuration. Serve the same page over

@@ -14,7 +14,7 @@ Run from the repository root, with Python and an already configured `gh` on
 PATH. All four scope flags are required for a live invocation:
 
 ```bat
-python tools\ci_failure_report.py --repository matt439/Labrador --since 2026-11-01T00:00:00Z --until 2026-11-08T00:00:00Z --attempts all --workflow-path .github/workflows/ci.yml --capture out\ci-report\responses.json --output out\ci-report\report.md
+python tools\ci\ci_failure_report.py --repository matt439/Labrador --since 2026-11-01T00:00:00Z --until 2026-11-08T00:00:00Z --attempts all --workflow-path .github/workflows/ci.yml --capture out\ci-report\responses.json --output out\ci-report\report.md
 ```
 
 The timestamps select a half-open interval of the **original workflow run's
@@ -114,7 +114,7 @@ or credentials supplied to `gh`. API bodies can include repository metadata
 beyond the normalized report; the command does not publish either file.
 
 ```bat
-python tools\ci_failure_report.py --offline out\ci-report\responses.json --format json --output out\ci-report\replayed.json
+python tools\ci\ci_failure_report.py --offline out\ci-report\responses.json --format json --output out\ci-report\replayed.json
 ```
 
 Offline mode uses the captured scope and refuses live-query flags. A missing

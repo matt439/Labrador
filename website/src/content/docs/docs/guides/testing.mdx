@@ -603,7 +603,7 @@ folder, with nothing else of yours open over the game's window:
 
 ```bat
 cd /d C:\dev\mygame
-powershell -ExecutionPolicy Bypass -File external\labrador\tools\input_drive\hold_key.ps1 -Exe out\build\x64-debug\game\MyGame.exe -Key Right
+powershell -ExecutionPolicy Bypass -File external\labrador\tools\verify\hold_key.ps1 -Exe out\build\x64-debug\game\MyGame.exe -Key Right
 ```
 
 The game's window opens, the greeting moves right for half a second, and the window closes again
@@ -620,7 +620,7 @@ double-click each to see it. Holding the right arrow for half a second moves the
 checkout, looks like this:
 
 ```bat
-powershell -ExecutionPolicy Bypass -File tools\input_drive\hold_key.ps1 -Exe out\build\x64-release\samples\minimal\MinimalSample.exe -Key Right
+powershell -ExecutionPolicy Bypass -File tools\verify\hold_key.ps1 -Exe out\build\x64-release\samples\minimal\MinimalSample.exe -Key Right
 ```
 
 <Capture
@@ -660,7 +660,7 @@ has only after [Send your game to a friend](/docs/guides/your-release/). Build t
 the path from your project's folder, `out\build\x64-debug\game\MyGame.exe`.
 </Aside>
 
-<Aside type="caution" title="The argument 'external\labrador\tools\input_drive\hold_key.ps1' to the -File parameter does not exist.">
+<Aside type="caution" title="The argument 'external\labrador\tools\verify\hold_key.ps1' to the -File parameter does not exist.">
 PowerShell prints its banner after this and exits. The prompt is not in your project's folder:
 run the `cd /d C:\dev\mygame` line, then the command again.
 </Aside>

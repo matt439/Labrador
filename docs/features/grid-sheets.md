@@ -9,7 +9,7 @@ and loaded by the game.
 From a game project's folder, with the tool in its engine checkout:
 
 ```bat
-python external\labrador\tools\grid_sheet.py --image 128 32 --grid 4 1 --frame red 0 0 --strip cycle 0 0 4 0.25 true --output game\content\textures\lamp.json
+python external\labrador\tools\dev\grid_sheet.py --image 128 32 --grid 4 1 --frame red 0 0 --strip cycle 0 0 4 0.25 true --output game\content\textures\lamp.json
 ```
 
 The output folder must already exist. The command validates every input and
@@ -64,7 +64,7 @@ From the engine repository root:
 
 ```bat
 if not exist out mkdir out
-python tools\grid_sheet.py --image 64 16 --grid 4 1 --strip pulse_loop 0 0 4 0.25 true --strip pulse_once 0 0 4 0.25 false --output out\animation_preview.json
+python tools\dev\grid_sheet.py --image 64 16 --grid 4 1 --strip pulse_loop 0 0 4 0.25 true --strip pulse_once 0 0 4 0.25 false --output out\animation_preview.json
 ```
 
 This writes the same canonical JSON as

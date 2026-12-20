@@ -50,7 +50,7 @@ From the maintenance checkout, this prints the plan without creating output,
 downloading or building:
 
 ```bat
-python tools\release_rebuild.py --release v0.3.0 --source C:\dev\labrador-v030-rebuild --output C:\dev\rebuild-evidence\v030-first --convention "Windows; git -c core.autocrlf=true worktree add; raw bytes"
+python tools\release\release_rebuild.py --release v0.3.0 --source C:\dev\labrador-v030-rebuild --output C:\dev\rebuild-evidence\v030-first --convention "Windows; git -c core.autocrlf=true worktree add; raw bytes"
 ```
 
 Repeat the same command with `--execute` to perform the bounded run. The
