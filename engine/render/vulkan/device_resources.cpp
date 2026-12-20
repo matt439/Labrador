@@ -1,7 +1,6 @@
 #include "engine/render/vulkan/device_resources.h"
 
-#include "engine/core/diagnostic.h"
-#include "engine/render/device_unavailable.h"
+#include "engine/render/vulkan/device_setup.h"
 
 #if defined(LABRADOR_WINDOW_SDL3)
 #include <SDL3/SDL_error.h>
@@ -21,42 +20,6 @@ namespace labrador
 {
 	namespace
 	{
-		[[noreturn]] void refuse_device_requirement(bool startup,
-			const std::string& message)
-		{
-			if (startup)
-			{
-				throw RenderDeviceUnavailable(message);
-			}
-			throw std::runtime_error(message);
-		}
-
-		// THE FLOOR, AND IT IS THE HIGHEST OF THE FOUR BACKENDS.
-		//
-		// engine/render/d3d11/device_resources.cpp puts this engine's floor at
-		// feature level 10.0, and the GL one at 3.3 core - 2010 hardware. This
-		// is Vulkan 1.2 (2020), and the reason is one feature rather than a
-		// wish: a timeline semaphore. That keeps synchronisation to one counter
-		// and a value per frame slot instead of a lattice of binary semaphores
-		// and fences (device_resources.h explains).
-		//
-		// IT IS NOT WHERE THE PLATFORM ARGUMENT LIVES, AND IT IS THE ONE NUMBER
-		// THAT DECIDES WHICH PHONES THIS BACKEND CAN RUN ON. docs/port/
-		// android.md wants this backend for Android, Linux and - through
-		// MoltenVK - the Apple platforms. MoltenVK reports 1.2 and a desktop
-		// driver has since 2020, so both of those clear it. ANDROID IS WHERE
-		// THIS COSTS SOMETHING: Android 10 (2019) shipped 1.1, and 1.2 arrives
-		// with the Android 12/13-era drivers, so a phone from 2019 does NOT
-		// clear this floor - select_physical_device below refuses it by name
-		// and says which version it found. That is a deliberate price rather
-		// than an oversight, and the alternative is spelt out so that whoever
-		// pays it knows what they are buying: binary semaphores and fences say
-		// the same thing as a timeline in three objects and two rules, at the
-		// cost of replacing the single-counter synchronisation here. If the
-		// tier a port targets turns out to include those devices, that is the
-		// work - not a smaller edit here.
-		const uint32_t min_api_version = VK_API_VERSION_1_2;
-
 		// How many descriptor sets one pool holds. A set is one run - one
 		// texture, one filter, one viewport - and a frame that wants more takes
 		// another pool and keeps it. Sixty-four is a guess at the common case
@@ -78,468 +41,6 @@ namespace labrador
 		const VkImageUsageFlags swapchain_usage =
 			VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
 			VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-
-		// The stage and the access a barrier out of this layout has to name.
-		// Kept as one pair of functions rather than written at each barrier,
-		// because a barrier whose source mask does not match the layout it is
-		// leaving is the class of mistake that produces a frame that is right
-		// on one driver and torn on another.
-		VkPipelineStageFlags stage_of(VkImageLayout layout)
-		{
-			switch (layout)
-			{
-			case VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL:
-				return VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-			case VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:
-			case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL:
-				return VK_PIPELINE_STAGE_TRANSFER_BIT;
-			case VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL:
-				return VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-			case VK_IMAGE_LAYOUT_UNDEFINED:
-			default:
-				return VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
-			}
-		}
-
-		VkAccessFlags access_of(VkImageLayout layout)
-		{
-			switch (layout)
-			{
-			case VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL:
-				// READ AS WELL AS WRITE, because the blend equation reads what
-				// is already there - the destination factor is
-				// ONE_MINUS_SRC_ALPHA and not zero, which is a term
-				// RenderPixelTests pins by name.
-				return VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
-					VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
-			case VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:
-				return VK_ACCESS_TRANSFER_READ_BIT;
-			case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL:
-				return VK_ACCESS_TRANSFER_WRITE_BIT;
-			case VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL:
-				return VK_ACCESS_SHADER_READ_BIT;
-			case VK_IMAGE_LAYOUT_UNDEFINED:
-			default:
-				return 0;
-			}
-		}
-
-		VkImageMemoryBarrier image_barrier(VkImage image, VkImageLayout from,
-			VkImageLayout to)
-		{
-			VkImageMemoryBarrier barrier = {};
-			barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-			barrier.srcAccessMask = access_of(from);
-			barrier.dstAccessMask = access_of(to);
-			barrier.oldLayout = from;
-			barrier.newLayout = to;
-			barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-			barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-			barrier.image = image;
-			barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-			barrier.subresourceRange.baseMipLevel = 0;
-			barrier.subresourceRange.levelCount = VK_REMAINING_MIP_LEVELS;
-			barrier.subresourceRange.baseArrayLayer = 0;
-			barrier.subresourceRange.layerCount = VK_REMAINING_ARRAY_LAYERS;
-			return barrier;
-		}
-	}
-
-	void transition_image(VkCommandBuffer commands, VkImage image,
-		VkImageLayout old_layout, VkImageLayout new_layout)
-	{
-		const VkImageMemoryBarrier barrier =
-			image_barrier(image, old_layout, new_layout);
-		vkCmdPipelineBarrier(commands, stage_of(old_layout),
-			stage_of(new_layout), 0, 0, nullptr, 0, nullptr, 1, &barrier);
-	}
-
-	void destroy_vulkan_image_target(VkDevice device, VulkanImageTarget& target)
-	{
-		if (device == VK_NULL_HANDLE)
-		{
-			target = {};
-			return;
-		}
-		if (target.framebuffer != VK_NULL_HANDLE)
-		{
-			vkDestroyFramebuffer(device, target.framebuffer, nullptr);
-		}
-		if (target.view != VK_NULL_HANDLE)
-		{
-			vkDestroyImageView(device, target.view, nullptr);
-		}
-		if (target.image != VK_NULL_HANDLE)
-		{
-			vkDestroyImage(device, target.image, nullptr);
-		}
-		if (target.memory != VK_NULL_HANDLE)
-		{
-			vkFreeMemory(device, target.memory, nullptr);
-		}
-		target = {};
-	}
-
-	VulkanImageTarget create_vulkan_image_target(const VulkanDevice& owner,
-		VkRenderPass render_pass, VkFormat format, VkExtent2D extent,
-		VkImageUsageFlags usage, const char* what)
-	{
-		VkDevice device = owner.device;
-		const std::string name(what);
-		VulkanImageTarget target;
-
-		try
-		{
-			VkImageCreateInfo description = {};
-			description.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-			description.imageType = VK_IMAGE_TYPE_2D;
-			description.format = format;
-			description.extent = { extent.width, extent.height, 1 };
-			description.mipLevels = 1;
-			description.arrayLayers = 1;
-			description.samples = VK_SAMPLE_COUNT_1_BIT;
-			description.tiling = VK_IMAGE_TILING_OPTIMAL;
-			description.usage = usage;
-			description.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-			description.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-
-			VkImage image = VK_NULL_HANDLE;
-			check_vk(vkCreateImage(device, &description, nullptr, &image),
-				(name + " could not be created").c_str());
-			target.image = image;
-
-			VkMemoryRequirements requirements = {};
-			vkGetImageMemoryRequirements(device, target.image, &requirements);
-
-			VkMemoryAllocateInfo allocation = {};
-			allocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-			allocation.allocationSize = requirements.size;
-			allocation.memoryTypeIndex = owner.memory_type(
-				requirements.memoryTypeBits,
-				VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, what);
-
-			VkDeviceMemory memory = VK_NULL_HANDLE;
-			check_vk(vkAllocateMemory(device, &allocation, nullptr, &memory),
-				(name + "'s memory could not be allocated").c_str());
-			target.memory = memory;
-			check_vk(vkBindImageMemory(device, target.image, target.memory, 0),
-				(name + "'s memory could not be bound").c_str());
-
-			VkImageViewCreateInfo view = {};
-			view.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-			view.image = target.image;
-			view.viewType = VK_IMAGE_VIEW_TYPE_2D;
-			view.format = format;
-			view.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-			view.subresourceRange.levelCount = 1;
-			view.subresourceRange.layerCount = 1;
-
-			VkImageView image_view = VK_NULL_HANDLE;
-			check_vk(vkCreateImageView(device, &view, nullptr, &image_view),
-				(name + "'s view could not be created").c_str());
-			target.view = image_view;
-
-			VkFramebufferCreateInfo framebuffer = {};
-			framebuffer.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-			framebuffer.renderPass = render_pass;
-			framebuffer.attachmentCount = 1;
-			framebuffer.pAttachments = &target.view;
-			framebuffer.width = extent.width;
-			framebuffer.height = extent.height;
-			framebuffer.layers = 1;
-
-			VkFramebuffer made_framebuffer = VK_NULL_HANDLE;
-			check_vk(vkCreateFramebuffer(device, &framebuffer, nullptr,
-				&made_framebuffer),
-				(name + "'s framebuffer could not be created").c_str());
-			target.framebuffer = made_framebuffer;
-		}
-		catch (...)
-		{
-			destroy_vulkan_image_target(device, target);
-			throw;
-		}
-
-		return target;
-	}
-
-	namespace
-	{
-#if !defined(NDEBUG)
-		// The validation layers' own words, forwarded without allocation.
-		//
-		// Vulkan reports validation diagnostics through a callback, and checks
-		// strictly more than Direct3D's debug layer - every barrier, every
-		// layout, every descriptor a draw names - because the API has no
-		// runtime to check them for you. A backend written against a silent
-		// validation layer is a backend nobody has checked.
-		VKAPI_ATTR VkBool32 VKAPI_CALL report(
-			VkDebugUtilsMessageSeverityFlagBitsEXT severity,
-			VkDebugUtilsMessageTypeFlagsEXT type,
-			const VkDebugUtilsMessengerCallbackDataEXT* data,
-			void* user)
-		{
-			std::ignore = severity;
-			std::ignore = type;
-			std::ignore = user;
-
-			if (data != nullptr && data->pMessage != nullptr)
-			{
-				report_diagnostic(data->pMessage);
-			}
-
-			// FALSE, ALWAYS. Returning true aborts the call that raised the
-			// message, which is documented as being for layer development
-			// rather than for applications.
-			return VK_FALSE;
-		}
-
-		bool layer_available(const char* name)
-		{
-			uint32_t count = 0;
-			if (vkEnumerateInstanceLayerProperties(&count, nullptr) !=
-				VK_SUCCESS)
-			{
-				return false;
-			}
-
-			std::vector<VkLayerProperties> layers(count);
-			if (vkEnumerateInstanceLayerProperties(&count, layers.data()) !=
-				VK_SUCCESS)
-			{
-				return false;
-			}
-
-			for (const VkLayerProperties& layer : layers)
-			{
-				if (std::string(layer.layerName) == name)
-				{
-					return true;
-				}
-			}
-			return false;
-		}
-#endif
-	}
-
-	std::string vk_result_name(VkResult result)
-	{
-		switch (result)
-		{
-		case VK_SUCCESS:                        return "VK_SUCCESS";
-		case VK_NOT_READY:                      return "VK_NOT_READY";
-		case VK_TIMEOUT:                        return "VK_TIMEOUT";
-		case VK_INCOMPLETE:                     return "VK_INCOMPLETE";
-		case VK_SUBOPTIMAL_KHR:                 return "VK_SUBOPTIMAL_KHR";
-		case VK_ERROR_OUT_OF_HOST_MEMORY:
-			return "VK_ERROR_OUT_OF_HOST_MEMORY";
-		case VK_ERROR_OUT_OF_DEVICE_MEMORY:
-			return "VK_ERROR_OUT_OF_DEVICE_MEMORY";
-		case VK_ERROR_INITIALIZATION_FAILED:
-			return "VK_ERROR_INITIALIZATION_FAILED";
-		case VK_ERROR_DEVICE_LOST:              return "VK_ERROR_DEVICE_LOST";
-		case VK_ERROR_MEMORY_MAP_FAILED:
-			return "VK_ERROR_MEMORY_MAP_FAILED";
-		case VK_ERROR_LAYER_NOT_PRESENT:
-			return "VK_ERROR_LAYER_NOT_PRESENT";
-		case VK_ERROR_EXTENSION_NOT_PRESENT:
-			return "VK_ERROR_EXTENSION_NOT_PRESENT";
-		case VK_ERROR_FEATURE_NOT_PRESENT:
-			return "VK_ERROR_FEATURE_NOT_PRESENT";
-		case VK_ERROR_INCOMPATIBLE_DRIVER:
-			return "VK_ERROR_INCOMPATIBLE_DRIVER";
-		case VK_ERROR_FORMAT_NOT_SUPPORTED:
-			return "VK_ERROR_FORMAT_NOT_SUPPORTED";
-		case VK_ERROR_OUT_OF_POOL_MEMORY:
-			return "VK_ERROR_OUT_OF_POOL_MEMORY";
-		case VK_ERROR_SURFACE_LOST_KHR:
-			return "VK_ERROR_SURFACE_LOST_KHR";
-		case VK_ERROR_OUT_OF_DATE_KHR:          return "VK_ERROR_OUT_OF_DATE_KHR";
-		default:
-			return "VkResult " + std::to_string(static_cast<int>(result));
-		}
-	}
-
-	// EVERY CREATE IN THIS BACKEND WRITES INTO A LOCAL, and the local is
-	// published to a member or a cleanup record only after this has seen
-	// VK_SUCCESS. The spec leaves a failed command's outputs undefined, and
-	// every destroy path here treats a non-null handle as owned.
-	void check_vk(VkResult result, const char* what)
-	{
-		if (result == VK_SUCCESS)
-		{
-			return;
-		}
-
-		throw std::runtime_error(
-			std::string(what) + " (" + vk_result_name(result) + ").");
-	}
-
-	// --- VulkanDevice --------------------------------------------------------
-
-	VulkanDevice::~VulkanDevice()
-	{
-		// IN THIS ORDER AND NOT THE DECLARATION ORDER, which is why this is
-		// written out rather than left to the compiler: a VkDevice is destroyed
-		// with the instance that made it still alive, and a debug messenger is
-		// an instance object that has to go before the instance it reports for.
-		//
-		// Completion belongs to DeviceResources and its coordinating callers.
-		// Textures and read-back operations can retain this generation after
-		// DeviceResources releases it. Dropping the last shared owner only
-		// frees handles; it does not perform another wait.
-		if (this->device != VK_NULL_HANDLE)
-		{
-			vkDestroyDevice(this->device, nullptr);
-			this->device = VK_NULL_HANDLE;
-		}
-
-		if (this->messenger != VK_NULL_HANDLE)
-		{
-			PFN_vkDestroyDebugUtilsMessengerEXT destroy =
-				reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(
-					vkGetInstanceProcAddr(this->instance,
-						"vkDestroyDebugUtilsMessengerEXT"));
-			if (destroy != nullptr)
-			{
-				destroy(this->instance, this->messenger, nullptr);
-			}
-			this->messenger = VK_NULL_HANDLE;
-		}
-
-		if (this->instance != VK_NULL_HANDLE)
-		{
-			vkDestroyInstance(this->instance, nullptr);
-			this->instance = VK_NULL_HANDLE;
-		}
-	}
-
-	uint32_t VulkanDevice::memory_type(uint32_t allowed,
-		VkMemoryPropertyFlags wanted, const char* what) const
-	{
-		for (uint32_t i = 0; i < this->memory_properties.memoryTypeCount; i++)
-		{
-			const bool allowed_here = (allowed & (1u << i)) != 0u;
-			const VkMemoryPropertyFlags flags =
-				this->memory_properties.memoryTypes[i].propertyFlags;
-
-			if (allowed_here && (flags & wanted) == wanted)
-			{
-				return i;
-			}
-		}
-
-		throw std::runtime_error(std::string(what) + " needs memory this "
-			"device does not have a type for. Vulkan makes the heaps a caller's "
-			"business, so this is where 'the device will not take it' is said "
-			"rather than an allocation failing with a number.");
-	}
-
-	// --- VulkanBuffer --------------------------------------------------------
-
-	VulkanBuffer create_vulkan_buffer(const VulkanDevice& owner,
-		VkDeviceSize bytes, VkBufferUsageFlags usage,
-		VkMemoryPropertyFlags memory, const char* what)
-	{
-		VulkanBuffer result;
-		result.bytes = bytes;
-
-		VkBufferCreateInfo description = {};
-		description.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-		description.size = bytes;
-		description.usage = usage;
-		description.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-
-		VkBuffer created = VK_NULL_HANDLE;
-		check_vk(vkCreateBuffer(owner.device, &description, nullptr,
-			&created), what);
-		result.buffer = created;
-
-		// The buffer is owned here until every allocation/bind/map succeeds.
-		// Keep that ownership through memory_type() and check_vk() exceptions.
-		try
-		{
-			VkMemoryRequirements requirements = {};
-			vkGetBufferMemoryRequirements(owner.device, result.buffer,
-				&requirements);
-
-			VkMemoryAllocateInfo allocation = {};
-			allocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-			allocation.allocationSize = requirements.size;
-			allocation.memoryTypeIndex = owner.memory_type(
-				requirements.memoryTypeBits, memory, what);
-
-			// A failed API output is not an owned allocation or mapping. Publish
-			// each to the cleanup record only after its call reports success.
-			VkDeviceMemory allocated = VK_NULL_HANDLE;
-			check_vk(vkAllocateMemory(owner.device, &allocation, nullptr,
-				&allocated), what);
-			result.memory = allocated;
-
-			check_vk(vkBindBufferMemory(owner.device, result.buffer, result.memory,
-				0), what);
-
-			// MAPPED ONCE AND NEVER UNMAPPED, for the host-visible ones. That is
-			// the documented way to write from the CPU in this API; a map per
-			// frame would be a call per frame to say the same thing.
-			if ((memory & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0u)
-			{
-				void* mapped = nullptr;
-				check_vk(vkMapMemory(owner.device, result.memory, 0, VK_WHOLE_SIZE,
-					0, &mapped), what);
-				result.mapped = mapped;
-			}
-		}
-		catch (...)
-		{
-			destroy_vulkan_buffer(owner.device, result);
-			throw;
-		}
-
-		return result;
-	}
-
-	void destroy_vulkan_buffer(VkDevice device, VulkanBuffer& buffer)
-	{
-		if (device == VK_NULL_HANDLE)
-		{
-			buffer = VulkanBuffer{};
-			return;
-		}
-
-		if (buffer.mapped != nullptr)
-		{
-			vkUnmapMemory(device, buffer.memory);
-			buffer.mapped = nullptr;
-		}
-		if (buffer.buffer != VK_NULL_HANDLE)
-		{
-			vkDestroyBuffer(device, buffer.buffer, nullptr);
-			buffer.buffer = VK_NULL_HANDLE;
-		}
-		if (buffer.memory != VK_NULL_HANDLE)
-		{
-			vkFreeMemory(device, buffer.memory, nullptr);
-			buffer.memory = VK_NULL_HANDLE;
-		}
-		buffer.bytes = 0;
-	}
-
-	ScopedVulkanBuffer::ScopedVulkanBuffer(
-		std::shared_ptr<VulkanDevice> owner, VkDeviceSize bytes,
-		VkBufferUsageFlags usage, VkMemoryPropertyFlags memory,
-		const char* what)
-		: owner_(std::move(owner)),
-		buffer_(create_vulkan_buffer(*this->owner_, bytes, usage, memory,
-			what))
-	{
-	}
-
-	ScopedVulkanBuffer::~ScopedVulkanBuffer()
-	{
-		// Before the shared owner goes, which may be the last one and take
-		// the device with it.
-		destroy_vulkan_buffer(this->owner_->device, this->buffer_);
 	}
 
 	// --- DeviceResources -----------------------------------------------------
@@ -639,375 +140,17 @@ namespace labrador
 
 	void DeviceResources::create_instance(bool startup)
 	{
-		VkApplicationInfo application = {};
-		application.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-		application.pApplicationName = "Labrador";
-		application.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
-		application.pEngineName = "Labrador";
-		application.engineVersion = VK_MAKE_VERSION(1, 0, 0);
-		application.apiVersion = min_api_version;
-
-		std::vector<const char*> extensions;
-#if defined(LABRADOR_WINDOW_SDL3)
-		Uint32 sdl_extension_count = 0u;
-		const char* const* const sdl_extensions =
-			SDL_Vulkan_GetInstanceExtensions(&sdl_extension_count);
-		if (sdl_extensions == nullptr || sdl_extension_count == 0u)
-		{
-			refuse_device_requirement(startup,
-				std::string("SDL_Vulkan_GetInstanceExtensions failed: ") +
-				SDL_GetError());
-		}
-		for (Uint32 i = 0u; i < sdl_extension_count; ++i)
-		{
-			extensions.push_back(sdl_extensions[i]);
-		}
-#else
-		extensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
-		extensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
-#endif
-
-		bool portability_enumeration = false;
-		uint32_t available_ext_count = 0u;
-		if (vkEnumerateInstanceExtensionProperties(nullptr,
-				&available_ext_count, nullptr) == VK_SUCCESS &&
-			available_ext_count > 0u)
-		{
-			std::vector<VkExtensionProperties> available_exts(available_ext_count);
-			if (vkEnumerateInstanceExtensionProperties(nullptr,
-					&available_ext_count, available_exts.data()) == VK_SUCCESS)
-			{
-				for (const VkExtensionProperties& ext : available_exts)
-				{
-					if (std::strcmp(ext.extensionName,
-						VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) == 0)
-					{
-						portability_enumeration = true;
-						break;
-					}
-				}
-			}
-		}
-		if (portability_enumeration)
-		{
-			extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
-		}
-
-		std::vector<const char*> layers;
-
-#if !defined(NDEBUG)
-		VkDebugUtilsMessengerCreateInfoEXT messenger = {};
-		messenger.sType =
-			VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
-		messenger.messageSeverity =
-			VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT |
-			VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
-		messenger.messageType =
-			VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT |
-			VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT |
-			VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
-		messenger.pfnUserCallback = report;
-
-		// The validation layers are an optional install (they ship with the
-		// Vulkan SDK), so this asks and carries on: a machine without them is
-		// the normal case for a shipped build and is not a reason to refuse
-		// to run.
-		const bool validation =
-			layer_available("VK_LAYER_KHRONOS_validation");
-		if (validation)
-		{
-			layers.push_back("VK_LAYER_KHRONOS_validation");
-			extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
-		}
-		else
-		{
-			report_diagnostic(
-				"WARNING: Vulkan validation layers are not available\n");
-		}
-#endif
-
-		VkInstanceCreateInfo description = {};
-		description.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
-		if (portability_enumeration)
-		{
-			description.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
-		}
-		description.pApplicationInfo = &application;
-		description.enabledExtensionCount =
-			static_cast<uint32_t>(extensions.size());
-		description.ppEnabledExtensionNames = extensions.data();
-		description.enabledLayerCount = static_cast<uint32_t>(layers.size());
-		description.ppEnabledLayerNames = layers.data();
-
-#if !defined(NDEBUG)
-		// pNext covers only instance creation/destruction; the persistent
-		// messenger covers calls between them. report borrows no owner data,
-		// so the final texture can release the instance after this renderer.
-		if (validation)
-			description.pNext = &messenger;
-#endif
-
-		VkInstance instance = VK_NULL_HANDLE;
-		const VkResult created = vkCreateInstance(&description, nullptr,
-			&instance);
-		if (created == VK_ERROR_EXTENSION_NOT_PRESENT ||
-			created == VK_ERROR_INCOMPATIBLE_DRIVER)
-		{
-			refuse_device_requirement(startup,
-				std::string("The Vulkan instance could not be created (") +
-				vk_result_name(created) + ").");
-		}
-		check_vk(created, "The Vulkan instance could not be created");
-		this->owner_->instance = instance;
-
-#if !defined(NDEBUG)
-		if (validation)
-		{
-			PFN_vkCreateDebugUtilsMessengerEXT create =
-				reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
-					vkGetInstanceProcAddr(this->owner_->instance,
-						"vkCreateDebugUtilsMessengerEXT"));
-
-			// Optional, so a refusal is not an error: validation still
-			// reports through the instance's own pNext messenger. Only a
-			// messenger that was made is kept for ~VulkanDevice to destroy.
-			if (create != nullptr)
-			{
-				VkDebugUtilsMessengerEXT made = VK_NULL_HANDLE;
-				if (create(this->owner_->instance, &messenger, nullptr,
-					&made) == VK_SUCCESS)
-				{
-					this->owner_->messenger = made;
-				}
-			}
-		}
-#endif
+		create_vulkan_instance(*this->owner_, startup);
 	}
 
 	void DeviceResources::select_physical_device(bool startup)
 	{
-		uint32_t count = 0;
-		check_vk(vkEnumeratePhysicalDevices(this->owner_->instance, &count,
-			nullptr), "The Vulkan devices on this machine could not be listed");
-
-		if (count == 0)
-		{
-			// THE FAILURE A GPU-LESS BUILD MACHINE SEES, NAMED (T6). Direct3D
-			// has WARP in the box and falls back to it; Vulkan's software
-			// implementations - lavapipe, SwiftShader - are installed rather
-			// than shipped, which is why .github/workflows/ci.yml points the
-			// loader at the SwiftShader Chrome carries.
-			refuse_device_requirement(startup, "This machine has a Vulkan loader but no "
-				"Vulkan device. There is no in-box software implementation the "
-				"way Direct3D has WARP; a GPU driver or an installed software "
-				"ICD (lavapipe, SwiftShader) is what provides one.");
-		}
-
-		std::vector<VkPhysicalDevice> devices(count);
-		check_vk(vkEnumeratePhysicalDevices(this->owner_->instance, &count,
-			devices.data()),
-			"The Vulkan devices on this machine could not be listed");
-
-		// Prefer a discrete GPU among candidates passing the checks below.
-		// Other device types, including CPU implementations, share a priority;
-		// the first candidate at each priority wins ties.
-		int best_score = -1;
-		VkResult presentation_error = VK_SUCCESS;
-		std::string refusals;
-
-		for (VkPhysicalDevice candidate : devices)
-		{
-			VkPhysicalDeviceProperties properties = {};
-			vkGetPhysicalDeviceProperties(candidate, &properties);
-
-			if (properties.apiVersion < min_api_version)
-			{
-				refusals += std::string("\n  ") + properties.deviceName +
-					": Vulkan " +
-					std::to_string(VK_VERSION_MAJOR(properties.apiVersion)) +
-					"." +
-					std::to_string(VK_VERSION_MINOR(properties.apiVersion)) +
-					", and this backend needs 1.2 for timeline semaphores.";
-				continue;
-			}
-
-			// A queue family that can draw and can present to this surface.
-			// They are the same family on every desktop driver and are not
-			// required to be, so this asks rather than assumes.
-			uint32_t families = 0;
-			vkGetPhysicalDeviceQueueFamilyProperties(candidate, &families,
-				nullptr);
-			std::vector<VkQueueFamilyProperties> family_properties(families);
-			vkGetPhysicalDeviceQueueFamilyProperties(candidate, &families,
-				family_properties.data());
-
-			uint32_t chosen_family = families;
-			for (uint32_t i = 0; i < families; i++)
-			{
-				if ((family_properties[i].queueFlags &
-					VK_QUEUE_GRAPHICS_BIT) == 0u)
-				{
-					continue;
-				}
-
-				VkBool32 presents = VK_FALSE;
-				const VkResult queried = vkGetPhysicalDeviceSurfaceSupportKHR(candidate, i,
-					this->surface_, &presents);
-				if (queried != VK_SUCCESS)
-				{
-					if (presentation_error == VK_SUCCESS)
-					{
-						presentation_error = queried;
-					}
-					continue;
-				}
-				if (presents != VK_TRUE)
-				{
-					continue;
-				}
-
-				chosen_family = i;
-				break;
-			}
-
-			if (chosen_family == families)
-			{
-				refusals += std::string("\n  ") + properties.deviceName +
-					": no queue family both draws and presents to this window.";
-				continue;
-			}
-
-			VkPhysicalDeviceVulkan12Features twelve = {};
-			twelve.sType =
-				VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
-
-			VkPhysicalDeviceFeatures2 features = {};
-			features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-			features.pNext = &twelve;
-			vkGetPhysicalDeviceFeatures2(candidate, &features);
-
-			if (twelve.timelineSemaphore != VK_TRUE)
-			{
-				refusals += std::string("\n  ") + properties.deviceName +
-					": no timelineSemaphore, which is core in 1.2 and is what "
-					"this backend's frame pacing is written against.";
-				continue;
-			}
-
-			uint32_t ext_count = 0u;
-			bool has_swapchain = false;
-			bool has_portability_subset = false;
-			if (vkEnumerateDeviceExtensionProperties(candidate, nullptr,
-					&ext_count, nullptr) == VK_SUCCESS && ext_count > 0u)
-			{
-				std::vector<VkExtensionProperties> device_exts(ext_count);
-				if (vkEnumerateDeviceExtensionProperties(candidate, nullptr,
-						&ext_count, device_exts.data()) == VK_SUCCESS)
-				{
-					for (const VkExtensionProperties& ext : device_exts)
-					{
-						if (std::strcmp(ext.extensionName,
-							VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0)
-						{
-							has_swapchain = true;
-						}
-						else if (std::strcmp(ext.extensionName,
-							"VK_KHR_portability_subset") == 0)
-						{
-							has_portability_subset = true;
-						}
-					}
-				}
-			}
-			if (!has_swapchain)
-			{
-				refusals += std::string("\n  ") + properties.deviceName +
-					": missing required VK_KHR_swapchain extension.";
-				continue;
-			}
-
-			const int score = properties.deviceType ==
-				VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 2 : 1;
-			if (score <= best_score)
-			{
-				continue;
-			}
-
-			best_score = score;
-			this->owner_->physical_device = candidate;
-			this->owner_->queue_family = chosen_family;
-			this->owner_->block_compression =
-				features.features.textureCompressionBC == VK_TRUE;
-			this->owner_->portability_subset = has_portability_subset;
-			this->owner_->uniform_alignment = std::max<VkDeviceSize>(
-				properties.limits.minUniformBufferOffsetAlignment,
-				sizeof(float) * 4);
-		}
-
-		if (this->owner_->physical_device == VK_NULL_HANDLE)
-		{
-			check_vk(presentation_error,
-				"The Vulkan device's presentation support could not be queried");
-			refuse_device_requirement(startup, "No Vulkan device on this machine can run "
-				"this backend:" + refusals);
-		}
-
-		vkGetPhysicalDeviceMemoryProperties(this->owner_->physical_device,
-			&this->owner_->memory_properties);
+		select_vulkan_physical_device(*this->owner_, this->surface_, startup);
 	}
 
 	void DeviceResources::create_logical_device()
 	{
-		const float priority = 1.0f;
-
-		// ONE QUEUE, AND THE SEAM IS WHY. The parallelism axis is views and a
-		// view's recording is memory (backend.h), so nothing here ever submits
-		// from two threads - which means a second queue would be a second thing
-		// to synchronise for no work it could do in parallel (T1).
-		VkDeviceQueueCreateInfo queue = {};
-		queue.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-		queue.queueFamilyIndex = this->owner_->queue_family;
-		queue.queueCount = 1;
-		queue.pQueuePriorities = &priority;
-
-		std::vector<const char*> extensions;
-		extensions.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
-		if (this->owner_->portability_subset)
-		{
-			extensions.push_back("VK_KHR_portability_subset");
-		}
-
-		VkPhysicalDeviceVulkan12Features twelve = {};
-		twelve.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
-		twelve.timelineSemaphore = VK_TRUE;
-
-		// ASKED FOR EXPLICITLY, THOUGH IT IS CORE. A 1.2 feature that is core
-		// still has to be enabled at device creation to be used, which is the
-		// commonest way a first Vulkan port finds vkWaitSemaphores refusing a
-		// semaphore it just created.
-		VkPhysicalDeviceFeatures2 features = {};
-		features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-		features.pNext = &twelve;
-		features.features.textureCompressionBC =
-			this->owner_->block_compression ? VK_TRUE : VK_FALSE;
-
-		VkDeviceCreateInfo description = {};
-		description.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-		description.pNext = &features;
-		description.queueCreateInfoCount = 1;
-		description.pQueueCreateInfos = &queue;
-		description.enabledExtensionCount =
-			static_cast<uint32_t>(extensions.size());
-		description.ppEnabledExtensionNames = extensions.data();
-
-		VkDevice made = VK_NULL_HANDLE;
-		check_vk(vkCreateDevice(this->owner_->physical_device, &description,
-			nullptr, &made),
-			"This Vulkan device would not be created");
-		this->owner_->device = made;
-
-		vkGetDeviceQueue(this->owner_->device, this->owner_->queue_family, 0,
-			&this->owner_->queue);
+		create_vulkan_logical_device(*this->owner_);
 	}
 
 	void DeviceResources::create_frames()
@@ -1417,6 +560,103 @@ namespace labrador
 		this->destroy_tracked_image(this->scene_);
 	}
 
+	VkSurfaceFormatKHR DeviceResources::choose_swapchain_format() const
+	{
+		uint32_t formats = 0;
+		check_vk(vkGetPhysicalDeviceSurfaceFormatsKHR(
+			this->owner_->physical_device, this->surface_, &formats, nullptr),
+			"This window's Vulkan surface formats could not be listed");
+		std::vector<VkSurfaceFormatKHR> surface_formats(formats);
+		check_vk(vkGetPhysicalDeviceSurfaceFormatsKHR(
+			this->owner_->physical_device, this->surface_, &formats,
+			surface_formats.data()),
+			"This window's Vulkan surface formats could not be listed");
+
+		// B8G8R8A8_UNORM if it is offered, which on Win32 it always is, and the
+		// first thing offered otherwise.
+		//
+		// NOT THE _SRGB ONE, and the difference is the whole pixel contract. An
+		// sRGB swapchain format makes the presentation engine convert what it
+		// is handed, so the same bytes would come out lighter here than on the
+		// four backends whose buffers are UNORM - and read_back_buffer would
+		// still hand back the unconverted colour target, so nothing in
+		// RenderPixelTests could see it. It would be visible only on screen,
+		// only next to another backend.
+		VkSurfaceFormatKHR chosen = surface_formats.empty()
+			? VkSurfaceFormatKHR{ VK_FORMAT_B8G8R8A8_UNORM,
+				VK_COLOR_SPACE_SRGB_NONLINEAR_KHR }
+			: surface_formats[0];
+		for (const VkSurfaceFormatKHR& candidate : surface_formats)
+		{
+			if (candidate.format == VK_FORMAT_B8G8R8A8_UNORM &&
+				candidate.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+			{
+				return candidate;
+			}
+		}
+		for (const VkSurfaceFormatKHR& candidate : surface_formats)
+		{
+			if (candidate.format == VK_FORMAT_R8G8B8A8_UNORM &&
+				candidate.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+			{
+				return candidate;
+			}
+		}
+		for (const VkSurfaceFormatKHR& candidate : surface_formats)
+		{
+			if (candidate.format == VK_FORMAT_B8G8R8A8_UNORM ||
+				candidate.format == VK_FORMAT_R8G8B8A8_UNORM)
+			{
+				return candidate;
+			}
+		}
+		return chosen;
+	}
+
+	VkCompositeAlphaFlagBitsKHR DeviceResources::choose_composite_alpha(
+		const VkSurfaceCapabilitiesKHR& capabilities) const
+	{
+		if ((capabilities.supportedCompositeAlpha &
+			VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR) != 0u)
+		{
+			return VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+		}
+		const VkCompositeAlphaFlagBitsKHR fallbacks[] = {
+			VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
+			VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,
+			VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
+		};
+		for (const VkCompositeAlphaFlagBitsKHR flag : fallbacks)
+		{
+			if ((capabilities.supportedCompositeAlpha & flag) != 0u)
+			{
+				return flag;
+			}
+		}
+		return VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+	}
+
+	void DeviceResources::create_present_semaphores(size_t count)
+	{
+		// ONE PER IMAGE, NOT ONE PER FRAME IN FLIGHT. A semaphore a present is
+		// waiting on may not be reused until that present has finished with it,
+		// and the presentation engine - not this file - decides which image
+		// comes back when. Indexing by the acquired image is the only version
+		// of this that is correct rather than usually correct.
+		VkDevice device = this->owner_->device;
+		this->presentable_.resize(count, VK_NULL_HANDLE);
+		VkSemaphoreCreateInfo semaphore = {};
+		semaphore.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+		for (size_t i = 0; i < this->presentable_.size(); i++)
+		{
+			VkSemaphore presentable = VK_NULL_HANDLE;
+			check_vk(vkCreateSemaphore(device, &semaphore, nullptr,
+				&presentable),
+				"A present semaphore could not be created");
+			this->presentable_[i] = presentable;
+		}
+	}
+
 	bool DeviceResources::create_swapchain()
 	{
 		VkDevice device = this->owner_->device;
@@ -1480,86 +720,9 @@ namespace labrador
 			return true;
 		}
 
-		uint32_t formats = 0;
-		check_vk(vkGetPhysicalDeviceSurfaceFormatsKHR(
-			this->owner_->physical_device, this->surface_, &formats, nullptr),
-			"This window's Vulkan surface formats could not be listed");
-		std::vector<VkSurfaceFormatKHR> surface_formats(formats);
-		check_vk(vkGetPhysicalDeviceSurfaceFormatsKHR(
-			this->owner_->physical_device, this->surface_, &formats,
-			surface_formats.data()),
-			"This window's Vulkan surface formats could not be listed");
-
-		// B8G8R8A8_UNORM if it is offered, which on Win32 it always is, and the
-		// first thing offered otherwise.
-		//
-		// NOT THE _SRGB ONE, and the difference is the whole pixel contract. An
-		// sRGB swapchain format makes the presentation engine convert what it
-		// is handed, so the same bytes would come out lighter here than on the
-		// four backends whose buffers are UNORM - and read_back_buffer would
-		// still hand back the unconverted colour target, so nothing in
-		// RenderPixelTests could see it. It would be visible only on screen,
-		// only next to another backend.
-		VkSurfaceFormatKHR chosen = surface_formats.empty()
-			? VkSurfaceFormatKHR{ VK_FORMAT_B8G8R8A8_UNORM,
-				VK_COLOR_SPACE_SRGB_NONLINEAR_KHR }
-			: surface_formats[0];
-		bool found_format = false;
-		for (const VkSurfaceFormatKHR& candidate : surface_formats)
-		{
-			if (candidate.format == VK_FORMAT_B8G8R8A8_UNORM &&
-				candidate.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
-			{
-				chosen = candidate;
-				found_format = true;
-				break;
-			}
-		}
-		if (!found_format)
-		{
-			for (const VkSurfaceFormatKHR& candidate : surface_formats)
-			{
-				if (candidate.format == VK_FORMAT_R8G8B8A8_UNORM &&
-					candidate.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
-				{
-					chosen = candidate;
-					found_format = true;
-					break;
-				}
-			}
-		}
-		if (!found_format)
-		{
-			for (const VkSurfaceFormatKHR& candidate : surface_formats)
-			{
-				if (candidate.format == VK_FORMAT_B8G8R8A8_UNORM ||
-					candidate.format == VK_FORMAT_R8G8B8A8_UNORM)
-				{
-					chosen = candidate;
-					break;
-				}
-			}
-		}
-
-		VkCompositeAlphaFlagBitsKHR composite_alpha =
-			VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-		if ((capabilities.supportedCompositeAlpha &
-			VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR) == 0u)
-		{
-			const VkCompositeAlphaFlagBitsKHR fallbacks[] = {
-				VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
-				VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,
-				VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
-			};
-			for (const VkCompositeAlphaFlagBitsKHR flag : fallbacks)
-			{
-				if ((capabilities.supportedCompositeAlpha & flag) != 0u)
-				{
-					composite_alpha = flag;
-					break;
-				}
-			}
-		}
+		const VkSurfaceFormatKHR chosen = this->choose_swapchain_format();
+		const VkCompositeAlphaFlagBitsKHR composite_alpha =
+			this->choose_composite_alpha(capabilities);
 
 		uint32_t images = capabilities.minImageCount + 1;
 		if (capabilities.maxImageCount > 0u &&
@@ -1631,22 +794,7 @@ namespace labrador
 			this->swapchain_images_.data()),
 			"The swapchain's images could not be listed");
 
-		// ONE PER IMAGE, NOT ONE PER FRAME IN FLIGHT. A semaphore a present is
-		// waiting on may not be reused until that present has finished with it,
-		// and the presentation engine - not this file - decides which image
-		// comes back when. Indexing by the acquired image is the only version
-		// of this that is correct rather than usually correct.
-		this->presentable_.resize(count, VK_NULL_HANDLE);
-		VkSemaphoreCreateInfo semaphore = {};
-		semaphore.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-		for (size_t i = 0; i < this->presentable_.size(); i++)
-		{
-			VkSemaphore presentable = VK_NULL_HANDLE;
-			check_vk(vkCreateSemaphore(device, &semaphore, nullptr,
-				&presentable),
-				"A present semaphore could not be created");
-			this->presentable_[i] = presentable;
-		}
+		this->create_present_semaphores(count);
 
 		return true;
 	}
@@ -2101,51 +1249,49 @@ namespace labrador
 
 	// --- Presentation ---------------------------------------------------------
 
-	void DeviceResources::present()
+	void DeviceResources::present_without_swapchain()
 	{
-		if (this->swapchain_ == VK_NULL_HANDLE)
+		// Minimised, or a swapchain that could not be made at this size.
+		// Whatever the frame recorded still goes to the GPU, so a client
+		// that draws while minimised is doing ordinary work rather than
+		// accumulating it - and its answer is honoured here as everywhere
+		// else, because a device lost inside it has already put the frame
+		// index back to zero.
+		if (!this->execute())
 		{
-			// Minimised, or a swapchain that could not be made at this size.
-			// Whatever the frame recorded still goes to the GPU, so a client
-			// that draws while minimised is doing ordinary work rather than
-			// accumulating it - and its answer is honoured here as everywhere
-			// else, because a device lost inside it has already put the frame
-			// index back to zero.
-			if (!this->execute())
-			{
-				return;
-			}
-
-			// AND THIS IS WHERE THE WINDOW COMING BACK IS NOTICED, because
-			// nothing else in the tree will notice it.
-			// engine/app/win32/window.cpp turns a restore into on_resuming and
-			// forwards no size, so window_size_changed is never called and
-			// create_window_size_dependent_resources never runs - which would
-			// make the state create_swapchain calls temporary permanent
-			// instead, and a window that stops drawing when it is restored is
-			// worse than one that dies when it is minimised.
-			//
-			// ASKED OF THE SURFACE RATHER THAN OF THE SHELL, for the same
-			// reason create_swapchain takes its extent from there: the surface
-			// is the only thing that knows, and the presentation engine
-			// saying so with no window message anywhere near it is the term
-			// this backend exists to stress (device_resources.h). It costs one
-			// capabilities probe per frame in a state where nothing is being
-			// drawn to a screen at all.
-			if (this->surface_has_area() && !this->rebuild_swapchain())
-			{
-				return;
-			}
-
-			this->frame_index_ = (this->frame_index_ + 1) % frame_count;
 			return;
 		}
 
+		// AND THIS IS WHERE THE WINDOW COMING BACK IS NOTICED, because
+		// nothing else in the tree will notice it.
+		// engine/app/win32/window.cpp turns a restore into on_resuming and
+		// forwards no size, so window_size_changed is never called and
+		// create_window_size_dependent_resources never runs - which would
+		// make the state create_swapchain calls temporary permanent
+		// instead, and a window that stops drawing when it is restored is
+		// worse than one that dies when it is minimised.
+		//
+		// ASKED OF THE SURFACE RATHER THAN OF THE SHELL, for the same
+		// reason create_swapchain takes its extent from there: the surface
+		// is the only thing that knows, and the presentation engine
+		// saying so with no window message anywhere near it is the term
+		// this backend exists to stress (device_resources.h). It costs one
+		// capabilities probe per frame in a state where nothing is being
+		// drawn to a screen at all.
+		if (this->surface_has_area() && !this->rebuild_swapchain())
+		{
+			return;
+		}
+
+		this->frame_index_ = (this->frame_index_ + 1) % frame_count;
+	}
+
+	bool DeviceResources::acquire_swapchain_image(uint32_t& image)
+	{
 		// A SWAPCHAIN MADE FOR THE OTHER VSYNC IS ANSWERED AS AN OUT-OF-DATE
 		// ONE, by the branch below and without asking it for an image first:
 		// the present mode is fixed at creation, and the frame being presented
 		// is in the colour target, which a swapchain rebuild keeps.
-		uint32_t image = 0;
 		VkResult acquired = this->present_mode_stale_
 			? VK_ERROR_OUT_OF_DATE_KHR
 			: vkAcquireNextImageKHR(this->owner_->device,
@@ -2163,7 +1309,7 @@ namespace labrador
 			// Renderer::window_size_changed never hears about it.
 			if (!this->rebuild_swapchain())
 			{
-				return;
+				return false;
 			}
 
 			// A window that went away between the acquire and the rebuild -
@@ -2176,7 +1322,7 @@ namespace labrador
 					this->frame_index_ =
 						(this->frame_index_ + 1) % frame_count;
 				}
-				return;
+				return false;
 			}
 
 			acquired = vkAcquireNextImageKHR(this->owner_->device,
@@ -2187,16 +1333,18 @@ namespace labrador
 		if (acquired == VK_ERROR_DEVICE_LOST)
 		{
 			this->handle_device_lost();
-			return;
+			return false;
 		}
 		if (acquired != VK_SUCCESS && acquired != VK_SUBOPTIMAL_KHR)
 		{
 			check_vk(acquired, "No swapchain image could be acquired");
 		}
+		return true;
+	}
 
-		Frame& current = this->frame();
-		VkCommandBuffer commands = this->commands();
-
+	void DeviceResources::record_present_transfer(VkCommandBuffer commands,
+		uint32_t image)
+	{
 		this->transition_colour(VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
 
 		VkImage target = this->swapchain_images_[static_cast<size_t>(image)];
@@ -2214,7 +1362,7 @@ namespace labrador
 		// vkAcquireNextImageKHR. TOP_OF_PIPE is right only for an image
 		// nothing has touched, such as the upload barrier in
 		// texture_factory.cpp.
-		VkImageMemoryBarrier to_destination = image_barrier(target,
+		VkImageMemoryBarrier to_destination = vulkan_image_barrier(target,
 			VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 		vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT,
 			VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1,
@@ -2273,13 +1421,32 @@ namespace labrador
 				VK_FILTER_LINEAR);
 		}
 
-		VkImageMemoryBarrier to_present = image_barrier(target,
+		VkImageMemoryBarrier to_present = vulkan_image_barrier(target,
 			VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
 			VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
 		to_present.dstAccessMask = 0;
 		vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT,
 			VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0, nullptr, 1,
 			&to_present);
+	}
+
+	void DeviceResources::present()
+	{
+		if (this->swapchain_ == VK_NULL_HANDLE)
+		{
+			this->present_without_swapchain();
+			return;
+		}
+
+		uint32_t image = 0;
+		if (!this->acquire_swapchain_image(image))
+		{
+			return;
+		}
+
+		Frame& current = this->frame();
+		VkCommandBuffer commands = this->commands();
+		this->record_present_transfer(commands, image);
 
 		// THE WAIT STAGE IS THE ONE THE to_destination BARRIER ABOVE NAMES AS
 		// ITS SOURCE, and the argument for why is up there. Changing this one
@@ -2401,11 +1568,7 @@ namespace labrador
 			return;
 		}
 
-		const VkImageMemoryBarrier barrier = image_barrier(target.image,
-			target.layout, layout);
-
-		vkCmdPipelineBarrier(this->commands(), stage_of(target.layout),
-			stage_of(layout), 0, 0, nullptr, 0, nullptr, 1, &barrier);
+		transition_image(this->commands(), target.image, target.layout, layout);
 
 		target.layout = layout;
 	}
