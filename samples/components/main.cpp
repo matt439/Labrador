@@ -3,15 +3,16 @@
 
 #include "samples/components/gallery_state.h"
 
-#include "engine/app/application.h"
+#include "engine/app/run_app.h"
 
 #if defined(_WIN32)
 #include <Windows.h>
 #endif
 
 #include <cstdio>
-#include <exception>
 #include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
 
 using namespace components;
@@ -21,29 +22,27 @@ namespace
 {
 	int run_gallery()
 	{
-		try
-		{
-			ApplicationOptions options;
-			options.window_class_name = L"ComponentsGalleryWindow";
-			options.window_title = L"Labrador - components";
-			options.view_capacity = 1;
-			options.max_threads = 1;
+		ApplicationOptions options;
+		options.window_class_name = L"ComponentsGalleryWindow";
+		options.window_title = L"Labrador - components";
+		options.view_capacity = 1;
+		options.max_threads = 1;
 
-			Application app(std::move(options));
-			app.initialize();
-			app.load_manifest("./manifest.json");
-
-			return app.run(std::make_unique<GalleryState>(&app));
-		}
-		catch (const std::exception& error)
-		{
-			std::fprintf(stderr, "ComponentsGallery: %s\n", error.what());
+		return run_app(std::move(options),
+			[](Application& app) -> std::unique_ptr<State>
+			{
+				return std::make_unique<GalleryState>(&app);
+			},
+			"./manifest.json",
+			[](std::string_view message)
+			{
+				const std::string text(message);
+				std::fprintf(stderr, "ComponentsGallery: %s\n", text.c_str());
 #if defined(_WIN32)
-			MessageBoxA(nullptr, error.what(), "ComponentsGallery failure",
-				MB_OK | MB_ICONERROR);
+				MessageBoxA(nullptr, text.c_str(), "ComponentsGallery failure",
+					MB_OK | MB_ICONERROR);
 #endif
-			return 1;
-		}
+			});
 	}
 }
 

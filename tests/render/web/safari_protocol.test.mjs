@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { pixel_diagnostics } from './pixel_diagnostics.mjs';
 import { PRELUDE } from './bundle_page.mjs';
+import { load_test_input_bridge } from './page_harness.mjs';
 import { COMPLAINT_HOOK, EVALUATE_SCRIPT, SAMPLES, SAMPLE_HOOK, SAMPLED_SAMPLE_HOOK, WebDriverError, artifact_files, bundle_input,
 	assert_collision_keys, assert_test_exit, drive_test, TEST_LOG_HOOK, capabilities, driver_arguments, drive_sample, evaluator, held_expression, inject_head, key_actions, page_scripts, parse_options,
 	safari_tabs_to_links, sampled_linesweeper_quit, session_commands, substitute, webdriver_command } from './run_safari.mjs';
@@ -582,16 +583,11 @@ test('a sample run draws, survives a forced context loss, quits on its keys and 
 // for C++ state updates. Classic WebDriver actions feed real key levels to
 // that bridge; eighty catch-up updates run before each command returns.
 function sampled_session({ wrong_row = false, failure = null, missing_hook = false } = {}) {
-	const source = readFileSync(new URL('../../../samples/linesweeper/web/test_input.cpp', import.meta.url), 'utf8');
-	const body = (name) => {
-		const found = source.match(new RegExp(`EM_JS\\([^,]+, ${name},[\\s\\S]*?\\), \\{([\\s\\S]*?)\\n\\}\\);`));
-		assert.ok(found, name);
-		return found[1];
-	};
+	const { key_count, body } = load_test_input_bridge();
 	const heard = { quit: false, errors: [], input: vm.runInNewContext(SAMPLE_INPUT_HOOK) };
 	const module = { labradorTestInput: heard.input };
 	const bridge = vm.createContext({ Module: module, UTF8ToString: (text) => text });
-	const begin = vm.runInContext(`(function(held, pressed, completed) { const key_count = 9; ${body('linesweeper_test_input_begin')} })`, bridge);
+	const begin = vm.runInContext(`(function(held, pressed, completed) { const key_count = ${key_count}; ${body('linesweeper_test_input_begin')} })`, bridge);
 	const ack = vm.runInContext(`(function(id, completed, state, row, palette, result) { ${body('linesweeper_test_input_ack')} })`, bridge);
 	if (missing_hook) heard.input = undefined;
 	const actions = [];

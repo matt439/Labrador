@@ -99,6 +99,8 @@ namespace labrador
 		};
 
 		// find_pairs / find_colliding_pairs steps, in the order they run.
+		void find_pairs_impl(std::span<CollisionObject* const> objects,
+			std::vector<std::pair<int, int>>& pairs, bool filter_layers);
 		void clear_buffers();
 		void collect_candidates(std::span<CollisionObject* const> objects,
 			bool collect_layers);

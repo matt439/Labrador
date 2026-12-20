@@ -956,13 +956,9 @@ namespace labrador
 
 		WebStream& stream(StreamHandle handle)
 		{
-			if (!handle.valid() ||
-				static_cast<size_t>(handle.index()) >= this->streams.size())
-			{
-				throw std::out_of_range(
-					"AudioDevice stream handle is out of range.");
-			}
-			WebStream& entry = this->streams[static_cast<size_t>(handle.index())];
+			const size_t index = detail::check_stream_handle(handle,
+				this->streams.size());
+			WebStream& entry = this->streams[index];
 			if (entry.closed)
 			{
 				throw std::out_of_range(
@@ -1009,21 +1005,11 @@ namespace labrador
 
 			while (labrador_audio_stream_needs_frames(this->device, index) != 0)
 			{
-				int got = entry.decoder.read_interleaved_stereo_float(
-					this->stream_interleaved.data(), stream_chunk_frames);
-				bool reached_eof = false;
-				if (got == 0)
-				{
-					if (entry.looping && entry.decoder.rewind())
-					{
-						got = entry.decoder.read_interleaved_stereo_float(
-							this->stream_interleaved.data(), stream_chunk_frames);
-					}
-					if (got == 0)
-					{
-						reached_eof = true;
-					}
-				}
+				bool rewound = false;
+				const int got = entry.decoder.read_looping_stereo_float(
+					this->stream_interleaved.data(), stream_chunk_frames,
+					entry.looping, rewound);
+				const bool reached_eof = (got == 0);
 				for (int i = 0; i < got; ++i)
 				{
 					this->stream_left[static_cast<size_t>(i)] =
@@ -1118,46 +1104,13 @@ namespace labrador
 		const std::vector<std::string>& wave_names)
 	{
 		const std::string path = container_path(directory, name);
-
-		WaveBankData data;
-		try
-		{
-			data = read_xwb_file(path);
-		}
-		catch (const std::bad_alloc&)
-		{
-			// Out of memory is not a missing container, and turned into the
-			// runtime_error below it would be handled as an absent optional
-			// bank: silence and a warning instead of a stop (audio_device.h).
-			throw;
-		}
-		catch (const std::exception& unread)
-		{
-			// The seam's two failures are told apart by type, and the reader's
-			// "no file" is an out_of_range - which here would read as a content
-			// bug and defeat the optional-bank substitution. Anything else the
-			// reader could not do is the container not being there or not
-			// being readable, and the reader's own words say which.
-			throw std::runtime_error("Failed to open wave bank: " +
-				std::string(unread.what()));
-		}
+		WaveBankData data = detail::open_validated_xwb(path, wave_names);
 
 		std::vector<std::string> names;
 		names.reserve(data.waves.size());
 		for (const WaveData& wave : data.waves)
 		{
 			names.push_back(wave.name);
-		}
-
-		// Every name the definition lists, checked at load and in the same
-		// words as xaudio2/, for the reason that file gives.
-		for (const std::string& wave_name : wave_names)
-		{
-			if (std::find(names.begin(), names.end(), wave_name) == names.end())
-			{
-				throw std::out_of_range("Wave bank '" + path +
-					"' has no wave named '" + wave_name + "'.");
-			}
 		}
 
 		return this->impl_->publish_bank(data, std::move(names), path);

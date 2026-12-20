@@ -1,5 +1,8 @@
 #include "engine/app/web/dom_events.h"
 
+#include "engine/app/key_label_filter.h"
+#include "engine/core/utf8.h"
+
 #include <cmath>
 #include <cstddef>
 
@@ -101,57 +104,15 @@ namespace labrador
 				return 0;
 			}
 
-			const unsigned char lead = static_cast<unsigned char>(text[0]);
-			std::size_t length = 0;
-			char32_t value = 0;
-			char32_t minimum = 0;
-			if (lead < 0x80u)
-			{
-				length = 1;
-				value = lead;
-			}
-			else if ((lead & 0xE0u) == 0xC0u)
-			{
-				length = 2;
-				value = lead & 0x1Fu;
-				minimum = 0x80u;
-			}
-			else if ((lead & 0xF0u) == 0xE0u)
-			{
-				length = 3;
-				value = lead & 0x0Fu;
-				minimum = 0x800u;
-			}
-			else if ((lead & 0xF8u) == 0xF0u)
-			{
-				length = 4;
-				value = lead & 0x07u;
-				minimum = 0x10000u;
-			}
-			else
+			std::size_t index = 0;
+			const char32_t value = next_utf8_code_point(text, index);
+			if (index != text.size())
 			{
 				return 0;
 			}
-
-			if (text.size() != length)
-			{
-				return 0;
-			}
-
-			for (std::size_t index = 1; index < length; ++index)
-			{
-				const unsigned char unit = static_cast<unsigned char>(text[index]);
-				if ((unit & 0xC0u) != 0x80u)
-				{
-					return 0;
-				}
-				value = (value << 6) | (unit & 0x3Fu);
-			}
-
-			// Overlong forms, surrogates and anything past the last plane are
-			// not characters, however they were encoded.
-			if (value < minimum || value > 0x10FFFFu ||
-				(value >= 0xD800u && value <= 0xDFFFu))
+			// next_utf8_code_point reports ill-formed bytes as U+FFFD; only
+			// accept U+FFFD when the input bytes are the literal UTF-8 encoding.
+			if (value == 0xFFFDu && text != "\xEF\xBF\xBD")
 			{
 				return 0;
 			}
@@ -196,8 +157,8 @@ namespace labrador
 		bool composing)
 	{
 		const char32_t point = single_code_point(key);
-		if (modified || composing || point <= 0x20u ||
-			(point >= 0x7fu && point <= 0x9fu) || point == 0x2028u || point == 0x2029u)
+		if (modified || composing || point == 0u || point == U' ' ||
+			detail::is_key_label_control(point))
 		{
 			return {};
 		}

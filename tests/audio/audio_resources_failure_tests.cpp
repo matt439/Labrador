@@ -3,9 +3,7 @@
 #include <doctest/doctest.h>
 
 #include "engine/audio/audio_resources.h"
-#if defined(LABRADOR_ASAN)
-#include "tests/asan_allocation.h"
-#endif
+#include "tests/allocation_scope.h"
 #if defined(LABRADOR_TEST_NULL_AUDIO)
 #include "engine/assets/sound_bank_loader.h"
 #include "engine/audio/audio_device.h"
@@ -15,10 +13,10 @@
 #include <crtdbg.h>
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <memory>
 #include <new>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -38,175 +36,42 @@ namespace
 		bool hook_conflict = false;
 	};
 
-	thread_local AllocationFailureSample* active_sample = nullptr;
-	std::atomic_flag hook_owned = ATOMIC_FLAG_INIT;
-
-#if defined(LABRADOR_ASAN)
-	bool refuse_asan_allocation(std::size_t bytes) noexcept
-	{
-		if (active_sample != nullptr && bytes >= active_sample->minimum_bytes)
-		{
-			++active_sample->attempts;
-			if (active_sample->attempts == active_sample->fail_on)
-			{
-				active_sample->injected = true;
-				active_sample = nullptr;
-				return false;
-			}
-		}
-		return true;
-	}
-#else
-	std::atomic<_CRT_ALLOC_HOOK> previous_hook = nullptr;
-	static_assert(std::atomic<_CRT_ALLOC_HOOK>::is_always_lock_free);
-
-	int __cdecl refuse_allocation(int operation, void* data, size_t bytes,
-		int block_type, long request, const unsigned char* file, int line) noexcept
-	{
-		const _CRT_ALLOC_HOOK previous = previous_hook.load(std::memory_order_relaxed);
-		if (previous != nullptr &&
-			previous(operation, data, bytes, block_type, request, file, line) == 0)
-		{
-			return 0;
-		}
-
-		if (active_sample != nullptr && _BLOCK_TYPE(block_type) == _NORMAL_BLOCK &&
-			(operation == _HOOK_ALLOC || operation == _HOOK_REALLOC) &&
-			bytes >= active_sample->minimum_bytes)
-		{
-			++active_sample->attempts;
-			if (active_sample->attempts == active_sample->fail_on)
-			{
-				active_sample->injected = true;
-				// The CRT warning and exception machinery must not encounter a
-				// second refusal while reporting or unwinding this one.
-				active_sample = nullptr;
-				return 0;
-			}
-		}
-		return 1;
-	}
-#endif
-
-	// One process-wide hook owner, one targeted thread, one refusal. No heap
-	// operation or assertion belongs in the hook. Other instrumentation must
-	// not replace the hook or warning mode concurrently; conflicts fail the
-	// post-scope checks instead of silently overwriting the new owner.
 	class AllocationFailureScope
 	{
 	public:
-		explicit AllocationFailureScope(AllocationFailureSample& sample) : sample_(sample)
+		explicit AllocationFailureScope(AllocationFailureSample& sample) :
+			sample_(sample),
+			inner_(make_inner(sample))
 		{
-			if (hook_owned.test_and_set(std::memory_order_acquire))
-			{
-				throw std::logic_error("Audio allocation probes cannot overlap");
-			}
-			try
-			{
-				const int expected_mode = _CrtSetReportMode(_CRT_WARN, _CRTDBG_REPORT_MODE);
-				if (expected_mode < 0)
-				{
-					throw std::logic_error("Could not read the CRT warning mode");
-				}
-				this->warning_mode_ = expected_mode & ~_CRTDBG_MODE_WNDW;
-				this->previous_warning_mode_ = _CrtSetReportMode(_CRT_WARN, this->warning_mode_);
-				this->warning_mode_installed_ = true;
-				if (this->previous_warning_mode_ != expected_mode)
-				{
-					throw std::logic_error("CRT warning mode changed concurrently");
-				}
-
-#if defined(LABRADOR_ASAN)
-				this->previous_asan_ = labrador_tests::asan_allocation_hooks();
-				if (this->previous_asan_ != labrador_tests::AsanAllocationHooks{})
-				{
-					throw std::logic_error("Unexpected audio ASan allocation probe hook");
-				}
-				labrador_tests::set_asan_allocation_hooks({ refuse_asan_allocation, nullptr });
-				this->hook_installed_ = true;
-#else
-				const _CRT_ALLOC_HOOK expected = _CrtGetAllocHook();
-				if (expected == refuse_allocation)
-				{
-					throw std::logic_error("Unexpected audio allocation probe hook");
-				}
-				previous_hook.store(expected, std::memory_order_relaxed);
-				this->previous_ = _CrtSetAllocHook(refuse_allocation);
-				this->hook_installed_ = true;
-				if (this->previous_ != expected)
-				{
-					throw std::logic_error("CRT allocation hook changed concurrently");
-				}
-#endif
-				active_sample = &sample;
-			}
-			catch (...)
-			{
-				this->restore();
-				hook_owned.clear(std::memory_order_release);
-				throw;
-			}
+			this->scope_.emplace(this->inner_);
 		}
 
 		~AllocationFailureScope()
 		{
-			this->restore();
-			hook_owned.clear(std::memory_order_release);
+			this->scope_.reset();
+			this->sample_.attempts = this->inner_.attempts;
+			this->sample_.injected = this->inner_.refused > 0;
+			this->sample_.hook_conflict = this->inner_.hook_conflict;
 		}
 
 		AllocationFailureScope(const AllocationFailureScope&) = delete;
 		AllocationFailureScope& operator=(const AllocationFailureScope&) = delete;
 
 	private:
-		void restore() noexcept
+		static labrador_tests::AllocationSample make_inner(
+			const AllocationFailureSample& sample)
 		{
-			active_sample = nullptr;
-			if (this->hook_installed_)
-			{
-#if defined(LABRADOR_ASAN)
-				if (labrador_tests::asan_allocation_hooks() ==
-					labrador_tests::AsanAllocationHooks{ refuse_asan_allocation, nullptr })
-				{
-					labrador_tests::set_asan_allocation_hooks(this->previous_asan_);
-				}
-				else
-				{
-					this->sample_.hook_conflict = true;
-				}
-#else
-				if (_CrtGetAllocHook() == refuse_allocation)
-				{
-					_CrtSetAllocHook(this->previous_);
-				}
-				else
-				{
-					this->sample_.hook_conflict = true;
-				}
-#endif
-			}
-			if (this->warning_mode_installed_)
-			{
-				if (_CrtSetReportMode(_CRT_WARN, _CRTDBG_REPORT_MODE) == this->warning_mode_)
-				{
-					_CrtSetReportMode(_CRT_WARN, this->previous_warning_mode_);
-				}
-				else
-				{
-					this->sample_.hook_conflict = true;
-				}
-			}
+			labrador_tests::AllocationSample inner;
+			inner.refused_attempt = sample.fail_on;
+			inner.minimum_bytes = sample.minimum_bytes;
+			inner.single_shot = true;
+			inner.suppress_warning_dialog = true;
+			return inner;
 		}
 
 		AllocationFailureSample& sample_;
-#if defined(LABRADOR_ASAN)
-		labrador_tests::AsanAllocationHooks previous_asan_;
-#else
-		_CRT_ALLOC_HOOK previous_ = nullptr;
-#endif
-		int previous_warning_mode_ = 0;
-		int warning_mode_ = 0;
-		bool hook_installed_ = false;
-		bool warning_mode_installed_ = false;
+		labrador_tests::AllocationSample inner_;
+		std::optional<labrador_tests::AllocationScope> scope_;
 	};
 
 	// The CRT state an AllocationFailureScope must hand back: the allocation

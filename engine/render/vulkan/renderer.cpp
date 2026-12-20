@@ -288,6 +288,26 @@ namespace labrador
 		record_polygon(*this->view_, white, points, colour);
 	}
 
+	namespace
+	{
+		template <typename View, typename TextView>
+		void draw_text_impl(View& view, FontHandle font,
+			const TextView& text, const Vector2F& position, const Colour& tint,
+			float scale, float rotation, const Vector2F& origin)
+		{
+			// The font is the seam's table and its atlas this folder's
+			// (engine/render/render_resources.h).
+			const RenderResources& resources = *view.owner->resources;
+			const Font& the_font = *resources.font(font);
+			const VulkanTexture& atlas =
+				*resources.impl()->texture(the_font.atlas());
+			const ResolvedTexture<const VulkanTexture&> resolved{
+				atlas, atlas.size() };
+			record_text(view, the_font, resolved, text, position, tint, scale,
+				rotation, origin);
+		}
+	}
+
 	void DrawList::draw_text(FontHandle font,
 		const std::wstring& text,
 		const Vector2F& position,
@@ -298,18 +318,8 @@ namespace labrador
 		float layer_depth)
 	{
 		std::ignore = layer_depth;
-
-		// The font is the seam's table and its atlas this folder's
-		// (engine/render/render_resources.h).
-		const RenderResources& resources = *this->view_->owner->resources;
-		const Font& the_font = *resources.font(font);
-		const VulkanTexture& atlas =
-			*resources.impl()->texture(the_font.atlas());
-
-		const ResolvedTexture<const VulkanTexture&> resolved{
-			atlas, atlas.size() };
-		record_text(*this->view_, the_font, resolved, text, position, tint,
-			scale, rotation, origin);
+		draw_text_impl(*this->view_, font, text, position, tint, scale,
+			rotation, origin);
 	}
 
 	void DrawList::draw_text(FontHandle font,
@@ -322,16 +332,8 @@ namespace labrador
 		float layer_depth)
 	{
 		std::ignore = layer_depth;
-
-		const RenderResources& resources = *this->view_->owner->resources;
-		const Font& the_font = *resources.font(font);
-		const VulkanTexture& atlas =
-			*resources.impl()->texture(the_font.atlas());
-
-		const ResolvedTexture<const VulkanTexture&> resolved{
-			atlas, atlas.size() };
-		record_text(*this->view_, the_font, resolved, text, position, tint,
-			scale, rotation, origin);
+		draw_text_impl(*this->view_, font, text, position, tint, scale,
+			rotation, origin);
 	}
 
 	// --- Renderer::Impl ------------------------------------------------------
@@ -1454,56 +1456,26 @@ namespace labrador
 				impl.cleared_targets.end(), target) != impl.cleared_targets.end();
 			if (!already_cleared)
 			{
-				VkImageMemoryBarrier to_clear = {};
-				to_clear.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-				to_clear.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
-				to_clear.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-				to_clear.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-				to_clear.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-				to_clear.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-				to_clear.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-				to_clear.image = target->image();
-				to_clear.subresourceRange = range;
-				vkCmdPipelineBarrier(commands,
-					VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-					VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr,
-					1, &to_clear);
+				transition_image(commands, target->image(),
+					VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+					VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 
 				const VkClearColorValue transparent = { { 0.0f, 0.0f, 0.0f, 0.0f } };
 				vkCmdClearColorImage(commands, target->image(),
 					VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &transparent, 1,
 					&range);
 
-				VkImageMemoryBarrier to_attach = to_clear;
-				to_attach.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-				to_attach.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
-					VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-				to_attach.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-				to_attach.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-				vkCmdPipelineBarrier(commands,
-					VK_PIPELINE_STAGE_TRANSFER_BIT,
-					VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, 0,
-					nullptr, 0, nullptr, 1, &to_attach);
+				transition_image(commands, target->image(),
+					VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+					VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 
 				impl.cleared_targets.push_back(target);
 			}
 			else
 			{
-				VkImageMemoryBarrier to_attach = {};
-				to_attach.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-				to_attach.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
-				to_attach.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
-					VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-				to_attach.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-				to_attach.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-				to_attach.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-				to_attach.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-				to_attach.image = target->image();
-				to_attach.subresourceRange = range;
-				vkCmdPipelineBarrier(commands,
-					VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-					VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, 0,
-					nullptr, 0, nullptr, 1, &to_attach);
+				transition_image(commands, target->image(),
+					VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+					VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 			}
 
 			VkRenderPassBeginInfo target_pass = {};
@@ -1521,27 +1493,15 @@ namespace labrador
 			{
 				VkCommandBuffer commands;
 				VkImage image;
-				VkImageSubresourceRange range;
 				~TargetPassGuard()
 				{
 					vkCmdEndRenderPass(this->commands);
-					VkImageMemoryBarrier to_shader = {};
-					to_shader.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-					to_shader.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-					to_shader.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-					to_shader.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-					to_shader.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-					to_shader.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-					to_shader.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-					to_shader.image = this->image;
-					to_shader.subresourceRange = this->range;
-					vkCmdPipelineBarrier(this->commands,
-						VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-						VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0,
-						nullptr, 1, &to_shader);
+					transition_image(this->commands, this->image,
+						VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+						VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 				}
 			};
-			const TargetPassGuard guard{ commands, target->image(), range };
+			const TargetPassGuard guard{ commands, target->image() };
 			impl.record_views(commands, view_index, view_index + 1,
 				transform_slot, vertex_base);
 		};

@@ -478,4 +478,32 @@ TEST_SUITE("BroadPhaseTests")
 		const std::vector<std::pair<int, int>> expected = { { 0, 2 }, { 1, 2 } };
 		CHECK(colliding == expected);
 	}
+
+	TEST_CASE("cell_size resets to zero when a call has fewer than two candidates")
+	{
+		std::vector<std::unique_ptr<Box>> boxes;
+		boxes.push_back(std::make_unique<Box>(
+			RectangleF(0.0f, 0.0f, 20.0f, 20.0f), world_layer, mover_layer));
+		boxes.push_back(std::make_unique<Box>(
+			RectangleF(10.0f, 10.0f, 20.0f, 20.0f), mover_layer, world_layer));
+
+		const std::vector<CollisionObject*> two = pointers(boxes);
+		BroadPhase broad_phase;
+		std::vector<std::pair<int, int>> pairs;
+
+		broad_phase.find_pairs(two, pairs);
+		CHECK(broad_phase.cell_size() > 0.0f);
+
+		const std::vector<CollisionObject*> one = { two.front() };
+		broad_phase.find_pairs(one, pairs);
+		CHECK(pairs.empty());
+		CHECK(broad_phase.cell_size() == 0.0f);
+
+		broad_phase.find_colliding_pairs(two, pairs);
+		CHECK(broad_phase.cell_size() > 0.0f);
+
+		broad_phase.find_colliding_pairs({}, pairs);
+		CHECK(pairs.empty());
+		CHECK(broad_phase.cell_size() == 0.0f);
+	}
 }

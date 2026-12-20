@@ -130,6 +130,11 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-20 — Reset BroadPhase::cell_size() on fewer than two candidates (H08)
+
+**Silent behaviour change.**
+- `BroadPhase::find_pairs()` and `BroadPhase::find_colliding_pairs()` now reset `cell_size()` to `0.0f` inside `clear_buffers()` when fewer than two live candidates are submitted, instead of returning the previous call's cell size.
+
 ### 2026-12-20 — Fix CMake shader/tool discovery, warning isolation, consumer packaging, CI workflows, and tooling hygiene (H11, H12, C083)
 
 **Cross-platform shader-compiler discovery, third-party warning isolation, safer consumer packaging, and tooling/CI hygiene.**

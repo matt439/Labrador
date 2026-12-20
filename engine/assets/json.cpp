@@ -17,7 +17,9 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace labrador
@@ -203,13 +205,7 @@ namespace labrador
 
 	std::string JsonValue::string(const char* key) const
 	{
-		const JsonValue value = this->child(key);
-		const rapidjson::Value& raw = value_of(value.value_);
-		if (!raw.IsString())
-		{
-			value.fail("is not a string");
-		}
-		return std::string(raw.GetString(), raw.GetStringLength());
+		return this->child(key).as_string();
 	}
 
 	std::string JsonValue::identifier(const char* key) const
@@ -229,13 +225,7 @@ namespace labrador
 
 	int JsonValue::integer(const char* key) const
 	{
-		const JsonValue value = this->child(key);
-		const rapidjson::Value& raw = value_of(value.value_);
-		if (!raw.IsInt())
-		{
-			value.fail("is not a whole number");
-		}
-		return raw.GetInt();
+		return this->child(key).as_integer();
 	}
 
 	// Any JSON number, not only one written with a decimal point: `0` and `0.0`
@@ -245,30 +235,12 @@ namespace labrador
 	// and in practice an infinity that reaches positions and timings.
 	float JsonValue::number(const char* key) const
 	{
-		const JsonValue value = this->child(key);
-		const rapidjson::Value& raw = value_of(value.value_);
-		if (!raw.IsNumber())
-		{
-			value.fail("is not a number");
-		}
-		const double wide = raw.GetDouble();
-		if (!std::isfinite(wide) ||
-			std::fabs(wide) > static_cast<double>((std::numeric_limits<float>::max)()))
-		{
-			value.fail("is out of range for a float");
-		}
-		return static_cast<float>(wide);
+		return this->child(key).as_number();
 	}
 
 	bool JsonValue::boolean(const char* key) const
 	{
-		const JsonValue value = this->child(key);
-		const rapidjson::Value& raw = value_of(value.value_);
-		if (!raw.IsBool())
-		{
-			value.fail("is not true or false");
-		}
-		return raw.GetBool();
+		return this->child(key).as_boolean();
 	}
 
 	bool JsonValue::has(const char* key) const
@@ -400,11 +372,44 @@ namespace labrador
 			array,
 		};
 
-		explicit Impl(bool pretty_mode) :
-			pretty(pretty_mode),
-			pretty_writer(buffer),
-			compact_writer(buffer)
+		using CompactWriter = rapidjson::Writer<rapidjson::StringBuffer>;
+		using PrettyWriter = rapidjson::PrettyWriter<rapidjson::StringBuffer>;
+		using WriterVariant = std::variant<std::monostate, CompactWriter, PrettyWriter>;
+
+		explicit Impl(bool pretty_mode)
 		{
+			if (pretty_mode)
+			{
+				this->writer.emplace<PrettyWriter>(this->buffer);
+			}
+			else
+			{
+				this->writer.emplace<CompactWriter>(this->buffer);
+			}
+		}
+
+		template <typename WriteOp>
+		void dispatch_write(const char* caller, WriteOp&& op)
+		{
+			const bool ok = std::visit(
+				[&op](auto& active_writer) -> bool
+				{
+					using Active = std::decay_t<decltype(active_writer)>;
+					if constexpr (std::is_same_v<Active, std::monostate>)
+					{
+						return false;
+					}
+					else
+					{
+						return std::forward<WriteOp>(op)(active_writer);
+					}
+				},
+				this->writer);
+			if (!ok)
+			{
+				throw std::logic_error(
+					std::string("JsonWriter::") + caller + " failed.");
+			}
 		}
 
 		void require_value_slot(const char* caller)
@@ -435,10 +440,8 @@ namespace labrador
 			}
 		}
 
-		bool pretty = true;
 		rapidjson::StringBuffer buffer;
-		rapidjson::PrettyWriter<rapidjson::StringBuffer> pretty_writer;
-		rapidjson::Writer<rapidjson::StringBuffer> compact_writer;
+		WriterVariant writer;
 		std::vector<Container> stack;
 		bool has_key = false;
 		bool root_written = false;
@@ -457,13 +460,9 @@ namespace labrador
 	void JsonWriter::begin_object()
 	{
 		this->impl_->require_value_slot("begin_object");
-		const bool ok = this->impl_->pretty
-			? this->impl_->pretty_writer.StartObject()
-			: this->impl_->compact_writer.StartObject();
-		if (!ok)
-		{
-			throw std::logic_error("JsonWriter::begin_object failed.");
-		}
+		this->impl_->stack.reserve(this->impl_->stack.size() + 1);
+		this->impl_->dispatch_write("begin_object",
+			[](auto& w) { return w.StartObject(); });
 		this->impl_->stack.push_back(Impl::Container::object);
 	}
 
@@ -476,26 +475,17 @@ namespace labrador
 			throw std::logic_error(
 				"JsonWriter::end_object - no complete object is open.");
 		}
-		const bool ok = this->impl_->pretty
-			? this->impl_->pretty_writer.EndObject()
-			: this->impl_->compact_writer.EndObject();
-		if (!ok)
-		{
-			throw std::logic_error("JsonWriter::end_object failed.");
-		}
+		this->impl_->dispatch_write("end_object",
+			[](auto& w) { return w.EndObject(); });
 		this->impl_->stack.pop_back();
 	}
 
 	void JsonWriter::begin_array()
 	{
 		this->impl_->require_value_slot("begin_array");
-		const bool ok = this->impl_->pretty
-			? this->impl_->pretty_writer.StartArray()
-			: this->impl_->compact_writer.StartArray();
-		if (!ok)
-		{
-			throw std::logic_error("JsonWriter::begin_array failed.");
-		}
+		this->impl_->stack.reserve(this->impl_->stack.size() + 1);
+		this->impl_->dispatch_write("begin_array",
+			[](auto& w) { return w.StartArray(); });
 		this->impl_->stack.push_back(Impl::Container::array);
 	}
 
@@ -507,13 +497,8 @@ namespace labrador
 			throw std::logic_error(
 				"JsonWriter::end_array - no array is open.");
 		}
-		const bool ok = this->impl_->pretty
-			? this->impl_->pretty_writer.EndArray()
-			: this->impl_->compact_writer.EndArray();
-		if (!ok)
-		{
-			throw std::logic_error("JsonWriter::end_array failed.");
-		}
+		this->impl_->dispatch_write("end_array",
+			[](auto& w) { return w.EndArray(); });
 		this->impl_->stack.pop_back();
 	}
 
@@ -534,13 +519,8 @@ namespace labrador
 		const char* data = name.empty() ? "" : name.data();
 		const rapidjson::SizeType length =
 			static_cast<rapidjson::SizeType>(name.size());
-		const bool ok = this->impl_->pretty
-			? this->impl_->pretty_writer.Key(data, length)
-			: this->impl_->compact_writer.Key(data, length);
-		if (!ok)
-		{
-			throw std::logic_error("JsonWriter::key failed.");
-		}
+		this->impl_->dispatch_write("key",
+			[data, length](auto& w) { return w.Key(data, length); });
 		this->impl_->has_key = true;
 	}
 
@@ -555,37 +535,22 @@ namespace labrador
 		const char* data = value.empty() ? "" : value.data();
 		const rapidjson::SizeType length =
 			static_cast<rapidjson::SizeType>(value.size());
-		const bool ok = this->impl_->pretty
-			? this->impl_->pretty_writer.String(data, length)
-			: this->impl_->compact_writer.String(data, length);
-		if (!ok)
-		{
-			throw std::logic_error("JsonWriter::string failed.");
-		}
+		this->impl_->dispatch_write("string",
+			[data, length](auto& w) { return w.String(data, length); });
 	}
 
 	void JsonWriter::integer(std::int64_t value)
 	{
 		this->impl_->require_value_slot("integer");
-		const bool ok = this->impl_->pretty
-			? this->impl_->pretty_writer.Int64(value)
-			: this->impl_->compact_writer.Int64(value);
-		if (!ok)
-		{
-			throw std::logic_error("JsonWriter::integer failed.");
-		}
+		this->impl_->dispatch_write("integer",
+			[value](auto& w) { return w.Int64(value); });
 	}
 
 	void JsonWriter::uinteger(std::uint64_t value)
 	{
 		this->impl_->require_value_slot("uinteger");
-		const bool ok = this->impl_->pretty
-			? this->impl_->pretty_writer.Uint64(value)
-			: this->impl_->compact_writer.Uint64(value);
-		if (!ok)
-		{
-			throw std::logic_error("JsonWriter::uinteger failed.");
-		}
+		this->impl_->dispatch_write("uinteger",
+			[value](auto& w) { return w.Uint64(value); });
 	}
 
 	void JsonWriter::number(double value)
@@ -596,37 +561,22 @@ namespace labrador
 				"JsonWriter::number - JSON numbers must be finite.");
 		}
 		this->impl_->require_value_slot("number");
-		const bool ok = this->impl_->pretty
-			? this->impl_->pretty_writer.Double(value)
-			: this->impl_->compact_writer.Double(value);
-		if (!ok)
-		{
-			throw std::logic_error("JsonWriter::number failed.");
-		}
+		this->impl_->dispatch_write("number",
+			[value](auto& w) { return w.Double(value); });
 	}
 
 	void JsonWriter::boolean(bool value)
 	{
 		this->impl_->require_value_slot("boolean");
-		const bool ok = this->impl_->pretty
-			? this->impl_->pretty_writer.Bool(value)
-			: this->impl_->compact_writer.Bool(value);
-		if (!ok)
-		{
-			throw std::logic_error("JsonWriter::boolean failed.");
-		}
+		this->impl_->dispatch_write("boolean",
+			[value](auto& w) { return w.Bool(value); });
 	}
 
 	void JsonWriter::null_value()
 	{
 		this->impl_->require_value_slot("null_value");
-		const bool ok = this->impl_->pretty
-			? this->impl_->pretty_writer.Null()
-			: this->impl_->compact_writer.Null();
-		if (!ok)
-		{
-			throw std::logic_error("JsonWriter::null_value failed.");
-		}
+		this->impl_->dispatch_write("null_value",
+			[](auto& w) { return w.Null(); });
 	}
 
 	std::string JsonWriter::finish()

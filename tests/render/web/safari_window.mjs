@@ -4,7 +4,7 @@
 // pointers (desktop WebKit aliases a touch source to a mouse source).
 import { drive_window, expected_complaint } from '../../app/web/window_input.mjs';
 import { Keys } from '../../../website/acceptance/webdriver.mjs';
-import { WEBDRIVER_CONTROL, WEBDRIVER_OPTION, key_table } from './page_harness.mjs';
+import { WEBDRIVER_CONTROL, WEBDRIVER_OPTION, key_table, labrador_exit_hook } from './page_harness.mjs';
 
 const KEYS = Object.freeze({
 	...key_table(['ArrowLeft', 'KeyA', 'Tab']),
@@ -25,16 +25,7 @@ export const SAFARI_WINDOW_HOOK = `(() => {
 		configurable: true, get: () => ratio ?? 1,
 	});
 	fixture.set_ratio(null);
-	let exit;
-	Object.defineProperty(window, 'labradorExit', {
-		configurable: true, enumerable: true,
-		get: () => exit,
-		set(value) {
-			exit = value;
-			Promise.resolve(value).then((settled) => { fixture.exit = JSON.stringify(settled); },
-				(error) => { fixture.exit = JSON.stringify({ abort: String(error) }); });
-		},
-	});
+	${labrador_exit_hook('fixture.exit')}
 	// Execute a fullscreen probe in the actual trusted input handler. Classic
 	// script execution has no per-command user activation option. Capturing
 	// both key edges keeps this control input out of the application's log.

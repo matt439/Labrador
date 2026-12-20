@@ -291,6 +291,7 @@ elseif(LABRADOR_RENDER_BACKEND STREQUAL "gl")
         )
     elseif(LABRADOR_WINDOW_BACKEND STREQUAL "sdl3")
         target_sources(LabradorEngine PRIVATE
+            render/gl/desktop_gl.cpp
             render/gl/sdl_context.cpp
         )
         target_compile_definitions(LabradorEngine PRIVATE LABRADOR_RENDER_GL=1)
@@ -302,6 +303,7 @@ elseif(LABRADOR_RENDER_BACKEND STREQUAL "gl")
         endif()
     else()
         target_sources(LabradorEngine PRIVATE
+            render/gl/desktop_gl.cpp
             render/gl/wgl_context.cpp
         )
         target_link_libraries(LabradorEngine PUBLIC opengl32)

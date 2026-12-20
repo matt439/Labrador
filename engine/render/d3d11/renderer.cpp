@@ -326,7 +326,6 @@ namespace labrador
 		this->set_transform(pane);
 		this->viewport = Viewport(pane.TopLeftX, pane.TopLeftY, pane.Width,
 			pane.Height, pane.MinDepth, pane.MaxDepth);
-		this->apply_scissor();
 		this->bound = true;
 	}
 
@@ -400,7 +399,6 @@ namespace labrador
 		this->view_->context->RSSetViewports(1, &d3d_viewport);
 		this->view_->set_transform(d3d_viewport);
 		this->view_->viewport = viewport;
-		this->view_->apply_scissor();
 	}
 
 	void DrawList::set_clip_rect(const RectangleI& rect)
@@ -411,7 +409,6 @@ namespace labrador
 		}
 		this->view_->flush();
 		this->view_->clip_rect = rect;
-		this->view_->apply_scissor();
 	}
 
 	void DrawList::clear_clip_rect()
@@ -422,7 +419,6 @@ namespace labrador
 		}
 		this->view_->flush();
 		this->view_->clip_rect.reset();
-		this->view_->apply_scissor();
 	}
 
 	std::optional<RectangleI> DrawList::clip_rect() const
@@ -552,6 +548,19 @@ namespace labrador
 	Renderer::Impl::Impl()
 	{
 		this->device_resources.RegisterDeviceNotify(this);
+	}
+
+	void Renderer::Impl::clear_frame_targets()
+	{
+		ID3D11DeviceContext1* context =
+			this->device_resources.GetD3DDeviceContext();
+		context->ClearRenderTargetView(
+			this->device_resources.GetRenderTargetView(), clear_colour);
+		if (this->scene_target != nullptr)
+		{
+			context->ClearRenderTargetView(this->scene_target.Get(),
+				clear_colour);
+		}
 	}
 
 	ID3D11SamplerState* Renderer::Impl::sampler(TextureFilter filter) const
@@ -1126,20 +1135,9 @@ namespace labrador
 			// Cleared and rebound against the buffer that now exists, so a
 			// DrawList the caller is still holding draws into this frame
 			// instead of into a view with no target bound at all.
-			DeviceResources& device = impl.device_resources;
-			ID3D11DeviceContext1* context = device.GetD3DDeviceContext();
-			ID3D11RenderTargetView* render_target =
-				device.GetRenderTargetView();
-			const D3D11_VIEWPORT viewport = device.GetScreenViewport();
-
-			context->ClearRenderTargetView(render_target, clear_colour);
-			if (impl.scene_target != nullptr)
-			{
-				context->ClearRenderTargetView(impl.scene_target.Get(),
-					clear_colour);
-			}
-			context->OMSetRenderTargets(1, &render_target, nullptr);
-			context->RSSetViewports(1, &viewport);
+			const D3D11_VIEWPORT viewport =
+				impl.device_resources.GetScreenViewport();
+			impl.clear_frame_targets();
 
 			// None of them when the frame has not said how many it has yet,
 			// which leaves the clear above as the whole of the restart - and
@@ -1166,24 +1164,11 @@ namespace labrador
 
 	void Renderer::begin_frame()
 	{
-		DeviceResources& device = this->impl_->device_resources;
-
-		ID3D11DeviceContext1* context = device.GetD3DDeviceContext();
-		ID3D11RenderTargetView* render_target = device.GetRenderTargetView();
-		const D3D11_VIEWPORT viewport = device.GetScreenViewport();
-
 		// WITH A CHAIN, BOTH ARE CLEARED: the scene because the views draw into
 		// it, and the back buffer so that a frame begun and never submitted
 		// presents black rather than the last frame's post output
 		// (docs/effects.md#4).
-		context->ClearRenderTargetView(render_target, clear_colour);
-		if (this->impl_->scene_target != nullptr)
-		{
-			context->ClearRenderTargetView(this->impl_->scene_target.Get(),
-				clear_colour);
-		}
-		context->OMSetRenderTargets(1, &render_target, nullptr);
-		context->RSSetViewports(1, &viewport);
+		this->impl_->clear_frame_targets();
 		this->impl_->overlay_start = -1;
 
 		// Every view records into its own deferred context, so each needs the

@@ -441,134 +441,48 @@ namespace labrador
 				" exceeds the format's maximum image extent.");
 		}
 
-		VkImageCreateInfo description = {};
-		description.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-		description.imageType = VK_IMAGE_TYPE_2D;
-		description.format = VK_FORMAT_B8G8R8A8_UNORM;
-		description.extent = { static_cast<uint32_t>(width),
-			static_cast<uint32_t>(height), 1 };
-		description.mipLevels = 1;
-		description.arrayLayers = 1;
-		description.samples = VK_SAMPLE_COUNT_1_BIT;
-		description.tiling = VK_IMAGE_TILING_OPTIMAL;
-		description.usage = usage;
-		description.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-		description.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-
-		VkImage image = VK_NULL_HANDLE;
-		check_vk(vkCreateImage(device, &description, nullptr, &image),
-			"A render target image could not be created");
-
-		VkMemoryRequirements requirements = {};
-		vkGetImageMemoryRequirements(device, image, &requirements);
-
-		VkMemoryAllocateInfo allocation = {};
-		allocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-		allocation.allocationSize = requirements.size;
-
-		VkDeviceMemory memory = VK_NULL_HANDLE;
-		VkImageView view = VK_NULL_HANDLE;
-		VkFramebuffer framebuffer = VK_NULL_HANDLE;
+		const VkExtent2D extent{
+			static_cast<uint32_t>(width),
+			static_cast<uint32_t>(height),
+		};
+		VulkanImageTarget target = create_vulkan_image_target(
+			owner, device_resources.render_pass(), VK_FORMAT_B8G8R8A8_UNORM,
+			extent, usage, "A render target image");
 		std::unique_ptr<VulkanTexture> owned_texture;
 
 		try
 		{
-			allocation.memoryTypeIndex = owner.memory_type(
-				requirements.memoryTypeBits,
-				VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-				"A render target image");
-			VkDeviceMemory created_memory = VK_NULL_HANDLE;
-			check_vk(vkAllocateMemory(device, &allocation, nullptr,
-					&created_memory),
-				"Render target image memory could not be allocated");
-			memory = created_memory;
-			check_vk(vkBindImageMemory(device, image, memory, 0),
-				"Render target image memory could not be bound");
-
-			VkImageViewCreateInfo view_info = {};
-			view_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-			view_info.image = image;
-			view_info.viewType = VK_IMAGE_VIEW_TYPE_2D;
-			view_info.format = VK_FORMAT_B8G8R8A8_UNORM;
-			view_info.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-			view_info.subresourceRange.levelCount = 1;
-			view_info.subresourceRange.layerCount = 1;
-			VkImageView created_view = VK_NULL_HANDLE;
-			check_vk(vkCreateImageView(device, &view_info, nullptr,
-					&created_view),
-				"A render target image view could not be created");
-			view = created_view;
-
-			VkFramebufferCreateInfo fb_info = {};
-			fb_info.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-			fb_info.renderPass = device_resources.render_pass();
-			fb_info.attachmentCount = 1;
-			fb_info.pAttachments = &view;
-			fb_info.width = static_cast<uint32_t>(width);
-			fb_info.height = static_cast<uint32_t>(height);
-			fb_info.layers = 1;
-			VkFramebuffer created_framebuffer = VK_NULL_HANDLE;
-			check_vk(vkCreateFramebuffer(device, &fb_info, nullptr,
-					&created_framebuffer),
-				"A render target framebuffer could not be created");
-			framebuffer = created_framebuffer;
-
 			// Clear to transparent black and transition to SHADER_READ_ONLY_OPTIMAL
 			// so the target is immediately safe to sample or render into.
 			VkCommandBuffer commands = device_resources.begin_upload();
 
-			VkImageMemoryBarrier to_clear = {};
-			to_clear.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-			to_clear.srcAccessMask = 0;
-			to_clear.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-			to_clear.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-			to_clear.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-			to_clear.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-			to_clear.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-			to_clear.image = image;
-			to_clear.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-			to_clear.subresourceRange.levelCount = 1;
-			to_clear.subresourceRange.layerCount = 1;
-			vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-				VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1,
-				&to_clear);
+			transition_image(commands, target.image,
+				VK_IMAGE_LAYOUT_UNDEFINED,
+				VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 
+			VkImageSubresourceRange range = {};
+			range.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+			range.levelCount = 1;
+			range.layerCount = 1;
 			const VkClearColorValue transparent = { { 0.0f, 0.0f, 0.0f, 0.0f } };
-			vkCmdClearColorImage(commands, image,
-				VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &transparent, 1,
-				&to_clear.subresourceRange);
+			vkCmdClearColorImage(commands, target.image,
+				VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &transparent, 1, &range);
 
-			VkImageMemoryBarrier to_shader = to_clear;
-			to_shader.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-			to_shader.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-			to_shader.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-			to_shader.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-			vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT,
-				VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0,
-				nullptr, 1, &to_shader);
+			transition_image(commands, target.image,
+				VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+				VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
 			device_resources.end_upload(commands);
 
 			owned_texture = std::make_unique<VulkanTexture>(
-				device_resources.shared_device(), image, memory, view,
-				width, height, framebuffer);
+				device_resources.shared_device(), target.image, target.memory,
+				target.view, width, height, target.framebuffer);
+			target = {};
 		}
 		catch (...)
 		{
 			std::ignore = device_resources.try_wait_for_gpu();
-			if (framebuffer != VK_NULL_HANDLE)
-			{
-				vkDestroyFramebuffer(device, framebuffer, nullptr);
-			}
-			if (view != VK_NULL_HANDLE)
-			{
-				vkDestroyImageView(device, view, nullptr);
-			}
-			vkDestroyImage(device, image, nullptr);
-			if (memory != VK_NULL_HANDLE)
-			{
-				vkFreeMemory(device, memory, nullptr);
-			}
+			destroy_vulkan_image_target(device, target);
 			throw;
 		}
 

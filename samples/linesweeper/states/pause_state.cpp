@@ -296,10 +296,10 @@ namespace linesweeper
 		const Gamepads& pads = *this->app_->gamepads();
 		for (int slot = 0; slot < Gamepads::max_count; ++slot)
 		{
-			const Direction direction = pad_direction(pads.state(slot));
-			if (direction != Direction::none)
+			const Direction pad_dir = pad_direction(pads.state(slot));
+			if (pad_dir != Direction::none)
 			{
-				return direction;
+				return pad_dir;
 			}
 		}
 		return Direction::none;

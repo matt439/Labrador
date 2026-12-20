@@ -1,7 +1,7 @@
 #include "engine/audio/music_stream.h"
 
-#include <algorithm>
-#include <cmath>
+#include "engine/audio/wave_data_checks.h"
+
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -9,18 +9,6 @@
 
 namespace labrador
 {
-	namespace
-	{
-		float clamp_volume(float volume, const char* caller)
-		{
-			if (std::isnan(volume))
-			{
-				throw std::invalid_argument(
-					std::string(caller) + ": volume must not be NaN.");
-			}
-			return std::clamp(volume, 0.0f, 1.0f);
-		}
-	}
 	MusicStream::MusicStream(const AudioDevice* device,
 		AudioDevice::StreamHandle stream) :
 		device_(device),
@@ -112,7 +100,8 @@ namespace labrador
 
 	void MusicStream::play(bool loop, float volume)
 	{
-		volume = clamp_volume(volume, "MusicStream::play");
+		volume = detail::clamp_audio_level(volume, 0.0f, 1.0f,
+			"MusicStream::play", "volume");
 		this->volume_ = volume;
 		if (!this->audible())
 		{
@@ -151,7 +140,8 @@ namespace labrador
 
 	void MusicStream::set_volume(float volume)
 	{
-		volume = clamp_volume(volume, "MusicStream::set_volume");
+		volume = detail::clamp_audio_level(volume, 0.0f, 1.0f,
+			"MusicStream::set_volume", "volume");
 		this->volume_ = volume;
 		if (!this->audible())
 		{

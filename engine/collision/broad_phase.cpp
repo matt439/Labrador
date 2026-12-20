@@ -109,15 +109,16 @@ namespace labrador
 		this->boxes_.clear();
 		this->layers_.clear();
 		this->masks_.clear();
+		this->cell_size_ = 0.0f;
 	}
 
-	void BroadPhase::find_pairs(std::span<CollisionObject* const> objects,
-		std::vector<std::pair<int, int>>& pairs)
+	void BroadPhase::find_pairs_impl(std::span<CollisionObject* const> objects,
+		std::vector<std::pair<int, int>>& pairs, bool filter_layers)
 	{
 		pairs.clear();
 		this->clear_buffers();
 
-		this->collect_candidates(objects, false);
+		this->collect_candidates(objects, filter_layers);
 		if (this->candidates_.size() < 2)
 		{
 			return;
@@ -125,8 +126,8 @@ namespace labrador
 
 		this->choose_cell_size();
 		this->index_cells();
-		this->append_cell_pairs(pairs, false);
-		this->append_large_pairs(pairs, false);
+		this->append_cell_pairs(pairs, filter_layers);
+		this->append_large_pairs(pairs, filter_layers);
 
 		// Ascending, and each pair once.
 		//
@@ -138,26 +139,17 @@ namespace labrador
 		pairs.erase(std::unique(pairs.begin(), pairs.end()), pairs.end());
 	}
 
+	void BroadPhase::find_pairs(std::span<CollisionObject* const> objects,
+		std::vector<std::pair<int, int>>& pairs)
+	{
+		this->find_pairs_impl(objects, pairs, false);
+	}
+
 	void BroadPhase::find_colliding_pairs(
 		std::span<CollisionObject* const> objects,
 		std::vector<std::pair<int, int>>& pairs)
 	{
-		pairs.clear();
-		this->clear_buffers();
-
-		this->collect_candidates(objects, true);
-		if (this->candidates_.size() < 2)
-		{
-			return;
-		}
-
-		this->choose_cell_size();
-		this->index_cells();
-		this->append_cell_pairs(pairs, true);
-		this->append_large_pairs(pairs, true);
-
-		std::sort(pairs.begin(), pairs.end());
-		pairs.erase(std::unique(pairs.begin(), pairs.end()), pairs.end());
+		this->find_pairs_impl(objects, pairs, true);
 	}
 
 	// Every object that could take part, and its bounding box read once.

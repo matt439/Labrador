@@ -156,7 +156,7 @@ import { basename, dirname, extname, join, normalize, relative, resolve, sep } f
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CONTENT_TYPES } from '../../../website/acceptance/server.mjs';
 import { DevTools, browser_version } from './devtools.mjs';
-import { close_server, exited, module_hook } from './page_harness.mjs';
+import { close_server, exited, frames_expression, module_hook, wasm_memory_hook } from './page_harness.mjs';
 import { press_sample_key, SAMPLE_INPUT_HOOK } from './sample_key.mjs';
 import { hide_extension_script } from './webgl_extension.mjs';
 
@@ -560,18 +560,7 @@ function sample_hook(sampled_input) {
 	heard.input = ${sampled_input ? SAMPLE_INPUT_HOOK : 'undefined'};
 	window.labradorRun = heard;
 	window.labradorRunMemories = [];
-	for (const name of ['instantiate', 'instantiateStreaming']) {
-		const original = WebAssembly[name];
-		WebAssembly[name] = async function (...args) {
-			const result = await original.apply(this, args);
-			for (const value of Object.values((result.instance ?? result).exports)) {
-				if (value instanceof WebAssembly.Memory) {
-					window.labradorRunMemories.push(new WeakRef(value));
-				}
-			}
-			return result;
-		};
-	}
+	${wasm_memory_hook('window.labradorRunMemories')}
 	${module_hook('labradorRunHooked', 'if (heard.input) { value.labradorTestInput = heard.input; }')}
 })()`;
 }
@@ -586,14 +575,6 @@ export function heap_line(when, sizes) {
 	const text = sizes.length === 0 ? 'no module heap was seen' : sizes.map((bytes) =>
 		(bytes === null ? 'collected' : `${bytes} bytes (${(bytes / 1048576).toFixed(2)} MiB)`)).join(', ');
 	return `run_page: wasm heap ${when}: ${text}\n`;
-}
-
-function frames_expression(count) {
-	return `new Promise((done) => {
-		let left = ${count};
-		const step = () => { if (--left <= 0) { done(true); } else { requestAnimationFrame(step); } };
-		requestAnimationFrame(step);
-	})`;
 }
 
 // A sample's page, from the runtime to Module.onQuit. Returns an outcome in

@@ -1,6 +1,6 @@
 #include "engine/render/truetype_font_file.h"
 
-#include "engine/core/file_path.h"
+#include "engine/core/byte_reader.h"
 #include "engine/render/texture_data.h"
 #include "engine/render/texture_format.h"
 
@@ -11,9 +11,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -620,28 +617,7 @@ namespace labrador
 		// always report std::invalid_argument consistently.
 		static_cast<void>(collect_codepoints(options));
 
-		const std::filesystem::path native_path = path_from_utf8(path);
-		if (!std::filesystem::exists(native_path))
-		{
-			throw std::out_of_range("No TrueType font file at " + path + ".");
-		}
-
-		std::ifstream stream(native_path, std::ios::binary);
-		if (!stream)
-		{
-			throw std::runtime_error(
-				"Could not open TrueType font file " + path + ".");
-		}
-
-		const std::vector<unsigned char> bytes(
-			(std::istreambuf_iterator<char>(stream)),
-			std::istreambuf_iterator<char>());
-		if (!stream.eof() && stream.fail())
-		{
-			throw std::runtime_error(
-				"Could not read TrueType font file " + path + ".");
-		}
-
+		const std::vector<unsigned char> bytes = read_file_bytes(path);
 		return bake_truetype_font_bytes(bytes, options, path);
 	}
 }

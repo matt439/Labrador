@@ -171,13 +171,14 @@ class SourceEnumerationTests(unittest.TestCase):
         self.check({"engine/CMakeLists.txt": "add_library(E one.cpp)", "engine/one.cpp": ""})
         located = subprocess.CompletedProcess([], 0, (self.root.as_posix() + "\n").encode(), b"")
         tracked = subprocess.CompletedProcess([], 0, b"engine/CMakeLists.txt\0engine/one.cpp\0", b"")
-        with mock.patch.object(checker.subprocess, "run", side_effect=[located, tracked]) as run, contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch.object(checker.git_local.subprocess, "run", side_effect=[located, tracked]) as run, contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(checker.main(["--repo", str(self.root / "engine")]), 0)
-            self.assertEqual(run.call_args_list[1].args[0][2], str(self.root))
+            command = run.call_args_list[1].args[0]
+            self.assertEqual(command[command.index("-C") + 1], str(self.root))
         missing = subprocess.CompletedProcess([], 0, tracked.stdout + b"engine/missing.cpp\0", b"")
-        with mock.patch.object(checker.subprocess, "run", side_effect=[located, missing]), contextlib.redirect_stderr(io.StringIO()):
+        with mock.patch.object(checker.git_local.subprocess, "run", side_effect=[located, missing]), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(checker.main(["--repo", str(self.root)]), 1)
-        with mock.patch.object(checker.subprocess, "run", side_effect=OSError("git unavailable")), contextlib.redirect_stderr(io.StringIO()):
+        with mock.patch.object(checker.git_local.subprocess, "run", side_effect=OSError("git unavailable")), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(checker.main(["--repo", str(self.root)]), 2)
 
 

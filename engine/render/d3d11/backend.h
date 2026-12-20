@@ -357,6 +357,9 @@ namespace labrador
 		// What view `index` draws into this frame.
 		ID3D11RenderTargetView* view_target(int index);
 
+		// Clears the back buffer (and scene target when post effects are active).
+		void clear_frame_targets();
+
 		// The chain, into the back buffer, on the immediate context.
 		void draw_post(ID3D11DeviceContext1* immediate);
 

@@ -191,6 +191,26 @@ namespace labrador
 
 	void destroy_vulkan_buffer(VkDevice device, VulkanBuffer& buffer);
 
+	// Device-local 2D image with its view and compatible framebuffer.
+	struct VulkanImageTarget
+	{
+		VkImage image = VK_NULL_HANDLE;
+		VkDeviceMemory memory = VK_NULL_HANDLE;
+		VkImageView view = VK_NULL_HANDLE;
+		VkFramebuffer framebuffer = VK_NULL_HANDLE;
+	};
+
+	VulkanImageTarget create_vulkan_image_target(const VulkanDevice& owner,
+		VkRenderPass render_pass, VkFormat format, VkExtent2D extent,
+		VkImageUsageFlags usage, const char* what);
+
+	void destroy_vulkan_image_target(VkDevice device, VulkanImageTarget& target);
+
+	// Records one colour-aspect layout transition using the shared stage and
+	// access masks for `old_layout` and `new_layout`.
+	void transition_image(VkCommandBuffer commands, VkImage image,
+		VkImageLayout old_layout, VkImageLayout new_layout);
+
 	// A VulkanBuffer for one operation - a staging or read-back copy - that
 	// releases itself on every way out, through the device that made it. It
 	// holds that device's shared owner, so a recovery that replaces the

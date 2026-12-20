@@ -2,7 +2,11 @@
 
 #include "engine/audio/wave_data.h"
 
+#include <algorithm>
+#include <cmath>
 #include <limits>
+#include <stdexcept>
+#include <string>
 
 namespace labrador::detail
 {
@@ -13,6 +17,18 @@ namespace labrador::detail
 	{
 		return samples <= max_pcm_bytes / sizeof(int16_t) &&
 			frames <= static_cast<size_t>(std::numeric_limits<int>::max());
+	}
+
+	// Refuses NaN before clamping so no backend receives an unrepresentable level.
+	inline float clamp_audio_level(float value, float minimum, float maximum,
+		const char* call, const char* level)
+	{
+		if (std::isnan(value))
+		{
+			throw std::invalid_argument(std::string(call) + ": the " + level +
+				" is NaN.");
+		}
+		return std::clamp(value, minimum, maximum);
 	}
 
 	// Load-time checks shared by the memory-bank backends. This does not

@@ -53,7 +53,7 @@ import { driverArguments, killDriver, safariTabsToLinks, startDriver, targetCapa
 import { WebDriverError, command } from '../../../website/acceptance/webdriver.mjs';
 import { BUNDLE_FILES, PRELUDE, READY, bundle_state, bundle_substitute, steps } from './bundle_page.mjs';
 import { SAMPLES, WEBDRIVER_OPTION, close_server, deadline_after, frames_expression,
-	key_actions as webdriver_key_actions, key_table, module_hook, serve_files } from './page_harness.mjs';
+	key_actions as webdriver_key_actions, key_table, module_hook, serve_files, webdriver_bundle_input, webgl2_draw_hook } from './page_harness.mjs';
 import { press_sample_key, SAMPLE_INPUT_HOOK } from './sample_key.mjs';
 import { SAFARI_WINDOW_HOOK, drive_safari_window } from './safari_window.mjs';
 
@@ -252,28 +252,7 @@ export function sample_hook(sampled = false, extra = '') {
 		canvas.addEventListener('webglcontextlost', () => ++heard.lost);
 		canvas.addEventListener('webglcontextrestored', () => ++heard.restored);
 	};
-	const clear = WebGL2RenderingContext.prototype.clear;
-	WebGL2RenderingContext.prototype.clear = function (...args) {
-		const result = clear.apply(this, args);
-		if (this.canvas === module?.canvas && !this.isContextLost()) { watch(this.canvas); ++heard.clears; }
-		return result;
-	};
-	const draw = WebGL2RenderingContext.prototype.drawElements;
-	WebGL2RenderingContext.prototype.drawElements = function (...args) {
-		const result = draw.apply(this, args);
-		if (this.canvas === module?.canvas && !this.isContextLost()) {
-			watch(this.canvas);
-			++heard.draw_calls;
-			heard.elements += args[1];
-			if (heard.raw_api === null) {
-				heard.raw_api = this.getParameter(this.VERSION);
-				heard.raw_renderer = this.getParameter(this.RENDERER);
-				const info = this.getExtension('WEBGL_debug_renderer_info');
-				heard.unmasked_renderer = info ? this.getParameter(info.UNMASKED_RENDERER_WEBGL) : null;
-			}
-		}
-		return result;
-	};
+	${webgl2_draw_hook({ guard_lost: true, watch_canvas: true, unmasked_renderer: true })}
 })();`;
 }
 
@@ -305,30 +284,16 @@ export const safari_tabs_to_links = safariTabsToLinks;
 // than being skipped. `option_tab` holds Option around Tab, which is how
 // Safari's default preferences reach a button or link.
 export function bundle_input(session, evaluate, { option_tab = false, pause = wait } = {}) {
-	const mouse = (button_action, { x, y }) => session.perform([{ type: 'pointer', id: 'mouse',
-		parameters: { pointerType: 'mouse' }, actions: [
-			{ type: 'pointerMove', x: Math.round(x), y: Math.round(y), origin: 'viewport' },
-			{ type: button_action, button: 0 }] }]);
-	const key = (key_action, code) => {
-		if (!Object.hasOwn(KEY_VALUES, code)) throw new Error(`Unsupported bundle key ${code}.`);
-		const value = KEY_VALUES[code];
-		const actions = code === 'Tab' && option_tab ?
-			(key_action === 'keyDown' ? [{ type: 'keyDown', value: WEBDRIVER_OPTION }, { type: 'keyDown', value }] :
-				[{ type: 'keyUp', value }, { type: 'keyUp', value: WEBDRIVER_OPTION }]) :
-			[{ type: key_action, value }];
-		return session.perform([{ type: 'key', id: 'keyboard', actions }]);
-	};
-	const send = async (method, params) => {
-		if (method === 'Input.dispatchMouseEvent' && params.type === 'mousePressed') return mouse('pointerDown', params);
-		if (method === 'Input.dispatchMouseEvent' && params.type === 'mouseReleased') return mouse('pointerUp', params);
-		if (method === 'Input.dispatchKeyEvent' && (params.type === 'rawKeyDown' || params.type === 'keyDown')) {
-			return key('keyDown', params.code);
-		}
-		if (method === 'Input.dispatchKeyEvent' && params.type === 'keyUp') return key('keyUp', params.code);
-		if (method === 'Page.navigate') return session.navigate(params.url);
-		throw new Error(`${method} has no WebDriver translation in the Safari bundle run.`);
-	};
-	return { evaluate, send, wait: pause };
+	return webdriver_bundle_input({
+		perform: (actions) => session.perform(actions),
+		navigate: (url) => session.navigate(url),
+		evaluate,
+		keys: KEY_VALUES,
+		pointer_origin: 'viewport',
+		option_tab,
+		pause,
+		unsupported_suffix: 'has no WebDriver translation in the Safari bundle run.',
+	});
 }
 
 // ---------------------------------------------------------------------------

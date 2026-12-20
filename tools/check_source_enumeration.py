@@ -16,6 +16,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import git_local  # noqa: E402
+
 REPOSITORY = Path(__file__).resolve().parents[1]
 ROOTS = ("engine/", "tests/", "samples/", "bench/")
 VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
@@ -311,14 +314,12 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--repo", type=Path, default=REPOSITORY, help="checkout to inspect (default: this tool's checkout)")
     options = parser.parse_args(arguments)
     try:
-        located = subprocess.run(["git", "-C", str(options.repo), "rev-parse", "--show-toplevel"],
-                                 capture_output=True, timeout=30, check=True)
+        located = git_local.git(options.repo, "rev-parse", "--show-toplevel")
         repository = Path(located.stdout.decode("utf-8", errors="surrogateescape").rstrip("\r\n"))
-        listed = subprocess.run(["git", "-C", str(repository), "ls-files", "-z"],
-                                capture_output=True, timeout=30, check=True)
+        listed = git_local.git(repository, "ls-files", "-z")
         tracked = listed.stdout.decode("utf-8", errors="surrogateescape").split("\0")
         count, errors = check(repository, [path for path in tracked if path])
-    except (OSError, subprocess.SubprocessError) as error:
+    except (OSError, subprocess.SubprocessError, git_local.GitError) as error:
         print(f"Source enumeration could not complete: {error}", file=sys.stderr)
         return 2
     if errors:

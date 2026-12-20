@@ -437,33 +437,8 @@ namespace labrador
 		// has room.
 		void record(TextureKey texture, const SpriteVertex* corners)
 		{
-			const int first = static_cast<int>(this->vertices.size());
-
-			const bool joins = this->open_valid &&
-				this->open.topology == RunTopology::quads &&
-				this->open.texture == texture &&
-				this->open.filter == this->filter &&
-				this->open.viewport == this->viewport &&
-				this->open.clip_rect == this->clip_rect &&
-				this->open.vertex_count + vertices_per_sprite <= max_quad_vertices;
-
-			if (!joins)
-			{
-				this->close_run();
-				this->open.viewport = this->viewport;
-				this->open.clip_rect = this->clip_rect;
-				this->open.texture = texture;
-				this->open.filter = this->filter;
-				this->open.topology = RunTopology::quads;
-				this->open.first_vertex = first;
-				this->open.vertex_count = 0;
-				this->open_valid = true;
-			}
-
-			this->vertices.insert(this->vertices.end(), corners,
-				corners + vertices_per_sprite);
-			this->open.vertex_count += vertices_per_sprite;
-			this->touched = true;
+			this->record_vertices(RunTopology::quads, texture, corners,
+				vertices_per_sprite, max_quad_vertices);
 		}
 
 		// Appends one triangle's three vertices, joining the open run when the
@@ -471,15 +446,22 @@ namespace labrador
 		// has room.
 		void record_triangle(TextureKey texture, const SpriteVertex* triangle)
 		{
+			this->record_vertices(RunTopology::triangles, texture, triangle,
+				3, max_triangle_vertices);
+		}
+
+		void record_vertices(RunTopology topology, TextureKey texture,
+			const SpriteVertex* data, int count, int max_vertices)
+		{
 			const int first = static_cast<int>(this->vertices.size());
 
 			const bool joins = this->open_valid &&
-				this->open.topology == RunTopology::triangles &&
+				this->open.topology == topology &&
 				this->open.texture == texture &&
 				this->open.filter == this->filter &&
 				this->open.viewport == this->viewport &&
 				this->open.clip_rect == this->clip_rect &&
-				this->open.vertex_count + 3 <= max_triangle_vertices;
+				this->open.vertex_count + count <= max_vertices;
 
 			if (!joins)
 			{
@@ -488,14 +470,14 @@ namespace labrador
 				this->open.clip_rect = this->clip_rect;
 				this->open.texture = texture;
 				this->open.filter = this->filter;
-				this->open.topology = RunTopology::triangles;
+				this->open.topology = topology;
 				this->open.first_vertex = first;
 				this->open.vertex_count = 0;
 				this->open_valid = true;
 			}
 
-			this->vertices.insert(this->vertices.end(), triangle, triangle + 3);
-			this->open.vertex_count += 3;
+			this->vertices.insert(this->vertices.end(), data, data + count);
+			this->open.vertex_count += count;
 			this->touched = true;
 		}
 

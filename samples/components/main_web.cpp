@@ -9,59 +9,45 @@
 
 #include "samples/components/gallery_state.h"
 
-#include "engine/app/application.h"
+#include "engine/app/run_app.h"
 #include "engine/render/text_encoding.h"
-
-#include <emscripten/emscripten.h>
+#include "samples/sample_web.h"
 
 #include <cstdio>
-#include <exception>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 using namespace components;
 using namespace labrador;
 
-EM_JS_DEPS(components_main, "$UTF8ToString");
-
-EM_JS(void, components_tell_page_error, (const char* message), {
-	if (typeof Module.onError === "function") {
-		Module.onError(UTF8ToString(message));
-	}
-});
-
 int main()
 {
-	try
-	{
-		// main.cpp's options, less the window class and the title, which the
-		// page owns.
-		ApplicationOptions options;
-		options.view_capacity = 1;
-		options.max_threads = 1;
+	// main.cpp's options, less the window class and the title, which the
+	// page owns.
+	ApplicationOptions options;
+	options.view_capacity = 1;
+	options.max_threads = 1;
 
-		// NOT A LOCAL: run() unwinds this stack before the first frame.
-		static Application app(std::move(options));
-		app.initialize();
-		app.load_manifest("./manifest.json");
-
-		// Each status line to the console, where the page test's input
-		// script reads what a click, a tap or a drag changed.
-		return app.run(std::make_unique<GalleryState>(&app,
-			[](const std::wstring& text)
-			{
-				std::printf("Components: %s\n", narrow(text).c_str());
-			},
-			[](const std::wstring& text)
-			{
-				std::printf("Components label: %s\n", narrow(text).c_str());
-			}));
-	}
-	catch (const std::exception& error)
-	{
-		std::fprintf(stderr, "ComponentsGallery: %s\n", error.what());
-		components_tell_page_error(error.what());
-		return 1;
-	}
+	return run_app(std::move(options),
+		[](Application& app) -> std::unique_ptr<State>
+		{
+			// Each status line to the console, where the page test's input
+			// script reads what a click, a tap or a drag changed.
+			return std::make_unique<GalleryState>(&app,
+				[](const std::wstring& text)
+				{
+					std::printf("Components: %s\n", narrow(text).c_str());
+				},
+				[](const std::wstring& text)
+				{
+					std::printf("Components label: %s\n", narrow(text).c_str());
+				});
+		},
+		"./manifest.json",
+		[](std::string_view message)
+		{
+			samples::report_web_error("ComponentsGallery", message);
+		});
 }
