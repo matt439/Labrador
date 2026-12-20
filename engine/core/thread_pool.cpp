@@ -93,7 +93,6 @@ namespace labrador
 		min_num_threads(minimum),
 		max_num_threads(maximum)
 	{
-		InitializeThreadpoolEnvironment(&callback_environment);
 		pool = CreateThreadpool(nullptr);
 		if (!pool)
 		{
@@ -113,6 +112,7 @@ namespace labrador
 			CloseThreadpool(pool);
 			throw std::runtime_error("Failed to create cleanup group.");
 		}
+		InitializeThreadpoolEnvironment(&callback_environment);
 		SetThreadpoolCallbackPool(&callback_environment, pool);
 		SetThreadpoolCallbackCleanupGroup(&callback_environment, cleanup_group, nullptr);
 	}
@@ -266,27 +266,24 @@ namespace labrador
 			min_num_threads(minimum),
 			max_num_threads(maximum)
 		{
-			this->workers_.reserve(static_cast<std::size_t>(maximum));
-			for (int i = 0; i < maximum; ++i)
+			try
 			{
-				this->workers_.emplace_back([this]() { this->worker_loop(); });
+				this->workers_.reserve(static_cast<std::size_t>(maximum));
+				for (int i = 0; i < maximum; ++i)
+				{
+					this->workers_.emplace_back([this]() { this->worker_loop(); });
+				}
+			}
+			catch (...)
+			{
+				this->stop_and_join();
+				throw;
 			}
 		}
 
 		~Impl()
 		{
-			{
-				const std::lock_guard<std::mutex> lock(this->mutex_);
-				this->stop_ = true;
-			}
-			this->work_cv_.notify_all();
-			for (std::thread& worker : this->workers_)
-			{
-				if (worker.joinable())
-				{
-					worker.join();
-				}
-			}
+			this->stop_and_join();
 		}
 
 		Impl(const Impl&) = delete;
@@ -324,6 +321,22 @@ namespace labrador
 		int max_num_threads = -1;
 
 	private:
+		void stop_and_join() noexcept
+		{
+			{
+				const std::lock_guard<std::mutex> lock(this->mutex_);
+				this->stop_ = true;
+			}
+			this->work_cv_.notify_all();
+			for (std::thread& worker : this->workers_)
+			{
+				if (worker.joinable())
+				{
+					worker.join();
+				}
+			}
+		}
+
 		void worker_loop()
 		{
 			for (;;)
@@ -346,10 +359,7 @@ namespace labrador
 
 				try
 				{
-					if (task)
-					{
-						task();
-					}
+					task();
 				}
 				catch (...)
 				{

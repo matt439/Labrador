@@ -29,6 +29,11 @@ namespace labrador
 				std::isfinite(r.width) && std::isfinite(r.height);
 		}
 
+		bool is_valid_hit_point(const Point2F& point)
+		{
+			return std::isfinite(point.x) && std::isfinite(point.y);
+		}
+
 		std::optional<ShapeHit> cast_rectangle(const Point2F& start,
 			const Point2F& end, const RectangleF& rect)
 		{
@@ -37,32 +42,35 @@ namespace labrador
 				return std::nullopt;
 			}
 
-			const float min_x = rect.left();
-			const float max_x = rect.right();
-			const float min_y = rect.top();
-			const float max_y = rect.bottom();
+			const double min_x = static_cast<double>(rect.x);
+			const double max_x = min_x + static_cast<double>(rect.width);
+			const double min_y = static_cast<double>(rect.y);
+			const double max_y = min_y + static_cast<double>(rect.height);
+			const double start_x = static_cast<double>(start.x);
+			const double start_y = static_cast<double>(start.y);
 
-			if (start.x >= min_x && start.x <= max_x &&
-				start.y >= min_y && start.y <= max_y)
+			if (start_x >= min_x && start_x <= max_x &&
+				start_y >= min_y && start_y <= max_y)
 			{
 				return ShapeHit{ start, Vector2F::zero, 0.0f };
 			}
 
-			const Vector2F d = end - start;
-			float t_min = 0.0f;
-			float t_max = 1.0f;
+			const double delta_x = static_cast<double>(end.x) - start_x;
+			const double delta_y = static_cast<double>(end.y) - start_y;
+			double t_min = 0.0;
+			double t_max = 1.0;
 			Vector2F hit_normal = Vector2F::zero;
 
-			const auto test_axis = [&](float p, float dp, float slab_min,
-				float slab_max, const Vector2F& neg_normal,
+			const auto test_axis = [&](double p, double dp, double slab_min,
+				double slab_max, const Vector2F& neg_normal,
 				const Vector2F& pos_normal) -> bool
 			{
-				if (dp == 0.0f)
+				if (dp == 0.0)
 				{
 					return p >= slab_min && p <= slab_max;
 				}
-				float t1 = (slab_min - p) / dp;
-				float t2 = (slab_max - p) / dp;
+				double t1 = (slab_min - p) / dp;
+				double t2 = (slab_max - p) / dp;
 				Vector2F n = neg_normal;
 				if (t1 > t2)
 				{
@@ -78,21 +86,35 @@ namespace labrador
 				{
 					t_max = t2;
 				}
-				return t_min <= t_max;
+				return std::isfinite(t_min) && std::isfinite(t_max) &&
+					t_min <= t_max;
 			};
 
-			if (!test_axis(start.x, d.x, min_x, max_x,
+			if (!test_axis(start_x, delta_x, min_x, max_x,
 				Vector2F(-1.0f, 0.0f), Vector2F(1.0f, 0.0f)))
 			{
 				return std::nullopt;
 			}
-			if (!test_axis(start.y, d.y, min_y, max_y,
+			if (!test_axis(start_y, delta_y, min_y, max_y,
 				Vector2F(0.0f, -1.0f), Vector2F(0.0f, 1.0f)))
 			{
 				return std::nullopt;
 			}
 
-			return ShapeHit{ start + d * t_min, hit_normal, t_min };
+			if (!(t_min >= 0.0 && t_min <= 1.0) || !std::isfinite(t_min))
+			{
+				return std::nullopt;
+			}
+
+			const Point2F hit_point(
+				static_cast<float>(start_x + delta_x * t_min),
+				static_cast<float>(start_y + delta_y * t_min));
+			const float fraction = static_cast<float>(t_min);
+			if (!is_valid_hit_point(hit_point) || !std::isfinite(fraction))
+			{
+				return std::nullopt;
+			}
+			return ShapeHit{ hit_point, hit_normal, fraction };
 		}
 
 		std::optional<ShapeHit> cast_circle(const Point2F& start,
@@ -103,42 +125,68 @@ namespace labrador
 				return std::nullopt;
 			}
 
-			const Vector2F m = start - circle.center();
-			const float r = circle.radius();
-			const float c = Vector2F::dot(m, m) - r * r;
-			if (c <= 0.0f)
+			const double center_x = static_cast<double>(circle.center().x);
+			const double center_y = static_cast<double>(circle.center().y);
+			const double offset_x = static_cast<double>(start.x) - center_x;
+			const double offset_y = static_cast<double>(start.y) - center_y;
+			const double radius = static_cast<double>(circle.radius());
+			const double c = (offset_x * offset_x + offset_y * offset_y) -
+				radius * radius;
+			if (!std::isfinite(c))
+			{
+				return std::nullopt;
+			}
+			if (c <= 0.0)
 			{
 				return ShapeHit{ start, Vector2F::zero, 0.0f };
 			}
 
-			const Vector2F d = end - start;
-			const float a = Vector2F::dot(d, d);
-			if (a == 0.0f)
+			const double delta_x =
+				static_cast<double>(end.x) - static_cast<double>(start.x);
+			const double delta_y =
+				static_cast<double>(end.y) - static_cast<double>(start.y);
+			const double a = delta_x * delta_x + delta_y * delta_y;
+			if (!(a > 0.0) || !std::isfinite(a))
 			{
 				return std::nullopt;
 			}
 
-			const float b = Vector2F::dot(m, d);
-			if (b > 0.0f)
+			const double b = offset_x * delta_x + offset_y * delta_y;
+			if (!std::isfinite(b) || b > 0.0)
 			{
 				return std::nullopt;
 			}
 
-			const float discr = b * b - a * c;
-			if (discr < 0.0f)
+			const double discr = b * b - a * c;
+			if (!(discr >= 0.0) || !std::isfinite(discr))
 			{
 				return std::nullopt;
 			}
 
-			const float t = (-b - std::sqrt(discr)) / a;
-			if (t < 0.0f || t > 1.0f)
+			const double t = (-b - std::sqrt(discr)) / a;
+			if (!(t >= 0.0 && t <= 1.0) || !std::isfinite(t))
 			{
 				return std::nullopt;
 			}
 
-			const Point2F hit_point = start + d * t;
-			const Vector2F normal = (hit_point - circle.center()).normalized();
-			return ShapeHit{ hit_point, normal, t };
+			const double hit_x = static_cast<double>(start.x) + delta_x * t;
+			const double hit_y = static_cast<double>(start.y) + delta_y * t;
+			const Point2F hit_point(
+				static_cast<float>(hit_x), static_cast<float>(hit_y));
+			const float fraction = static_cast<float>(t);
+			const double nx = hit_x - center_x;
+			const double ny = hit_y - center_y;
+			const double nlen = std::hypot(nx, ny);
+			const Vector2F normal = (nlen > 0.0 && std::isfinite(nlen))
+				? Vector2F(static_cast<float>(nx / nlen),
+					static_cast<float>(ny / nlen))
+				: Vector2F::zero;
+			if (!is_valid_hit_point(hit_point) || !is_valid_hit_point(normal) ||
+				!std::isfinite(fraction))
+			{
+				return std::nullopt;
+			}
+			return ShapeHit{ hit_point, normal, fraction };
 		}
 
 		// Cyrus-Beck half-plane clipping against a convex polygon. Closed on
@@ -159,45 +207,62 @@ namespace labrador
 				return ShapeHit{ start, Vector2F::zero, 0.0f };
 			}
 
-			const float orientation = area > 0.0f ? 1.0f : -1.0f;
-			float t_first = 0.0f;
-			float t_last = 1.0f;
+			const double orientation = area > 0.0f ? 1.0 : -1.0;
+			double t_first = 0.0;
+			double t_last = 1.0;
 			Vector2F hit_normal = Vector2F::zero;
 			bool entered = false;
+			const double start_x = static_cast<double>(start.x);
+			const double start_y = static_cast<double>(start.y);
+			const double end_x = static_cast<double>(end.x);
+			const double end_y = static_cast<double>(end.y);
 
 			for (size_t i = 0; i < vertices.size(); ++i)
 			{
 				const Point2F& from = vertices[i];
 				const Point2F& to = vertices[(i + 1) % vertices.size()];
-				const Vector2F edge = to - from;
+				const double edge_x =
+					static_cast<double>(to.x) - static_cast<double>(from.x);
+				const double edge_y =
+					static_cast<double>(to.y) - static_cast<double>(from.y);
 
-				const float side_a =
-					Vector2F::cross(edge, start - from) * orientation;
-				const float side_b =
-					Vector2F::cross(edge, end - from) * orientation;
+				const double side_a = (edge_x * (start_y - static_cast<double>(from.y)) -
+					edge_y * (start_x - static_cast<double>(from.x))) * orientation;
+				const double side_b = (edge_x * (end_y - static_cast<double>(from.y)) -
+					edge_y * (end_x - static_cast<double>(from.x))) * orientation;
 
-				if (std::isnan(side_a) || std::isnan(side_b))
+				if (!std::isfinite(side_a) || !std::isfinite(side_b))
 				{
 					return std::nullopt;
 				}
-				if (side_a < 0.0f && side_b < 0.0f)
+				if (side_a < 0.0 && side_b < 0.0)
 				{
 					return std::nullopt;
 				}
-				if (side_a >= 0.0f && side_b >= 0.0f)
+				if (side_a >= 0.0 && side_b >= 0.0)
 				{
 					continue;
 				}
 
-				const float t = side_a / (side_a - side_b);
-				if (side_a < 0.0f)
+				const double denom = side_a - side_b;
+				const double t = side_a / denom;
+				if (!std::isfinite(t))
+				{
+					return std::nullopt;
+				}
+				if (side_a < 0.0)
 				{
 					if (!entered || t > t_first)
 					{
 						t_first = t;
 						entered = true;
-						hit_normal = Vector2F(
-							edge.y * orientation, -edge.x * orientation).normalized();
+						const double nx = edge_y * orientation;
+						const double ny = -edge_x * orientation;
+						const double nlen = std::hypot(nx, ny);
+						hit_normal = (nlen > 0.0 && std::isfinite(nlen))
+							? Vector2F(static_cast<float>(nx / nlen),
+								static_cast<float>(ny / nlen))
+							: Vector2F::zero;
 					}
 				}
 				else if (t < t_last)
@@ -211,7 +276,20 @@ namespace labrador
 				}
 			}
 
-			return ShapeHit{ start + (end - start) * t_first, hit_normal, t_first };
+			if (!(t_first >= 0.0 && t_first <= 1.0) || !std::isfinite(t_first))
+			{
+				return std::nullopt;
+			}
+			const Point2F hit_point(
+				static_cast<float>(start_x + (end_x - start_x) * t_first),
+				static_cast<float>(start_y + (end_y - start_y) * t_first));
+			const float fraction = static_cast<float>(t_first);
+			if (!is_valid_hit_point(hit_point) || !is_valid_hit_point(hit_normal) ||
+				!std::isfinite(fraction))
+			{
+				return std::nullopt;
+			}
+			return ShapeHit{ hit_point, hit_normal, fraction };
 		}
 	}
 
@@ -227,8 +305,7 @@ namespace labrador
 		switch (shape.shape_type())
 		{
 		case ShapeType::rectangle:
-			return cast_rectangle(start, end,
-				static_cast<const RectangleF&>(shape));
+			return cast_rectangle(start, end, shape.bounding_box());
 		case ShapeType::circle:
 			return cast_circle(start, end,
 				static_cast<const Circle&>(shape));
@@ -270,11 +347,15 @@ namespace labrador
 			throw std::invalid_argument(
 				"shape_intersects_rectangle requires a finite region.");
 		}
+		if (region.width < 0.0f || region.height < 0.0f)
+		{
+			return false;
+		}
 
 		switch (shape.shape_type())
 		{
 		case ShapeType::rectangle:
-			return region.intersects(static_cast<const RectangleF&>(shape));
+			return region.intersects(shape.bounding_box());
 		case ShapeType::circle:
 			return rectangle_circle_intersect(region,
 				static_cast<const Circle&>(shape));
@@ -325,7 +406,8 @@ namespace labrador
 			const Shape* shape = object->shape();
 			if (shape == nullptr)
 			{
-				continue;
+				throw std::invalid_argument(
+					"segment_cast: collision object has a null shape.");
 			}
 			if (!seg_box.intersects(shape->bounding_box()))
 			{
@@ -356,14 +438,21 @@ namespace labrador
 			throw std::invalid_argument(
 				"raycast requires finite origin/direction and non-negative max_distance.");
 		}
-		const float length = direction.length();
-		if (length <= 0.0f || !std::isfinite(length))
+		const double length = std::hypot(
+			static_cast<double>(direction.x),
+			static_cast<double>(direction.y));
+		if (!(length > 0.0) || !std::isfinite(length))
 		{
 			throw std::invalid_argument(
 				"raycast requires a non-zero finite direction.");
 		}
-		const Vector2F unit_dir = direction / length;
-		const Point2F end = origin + unit_dir * max_distance;
+		const double unit_x = static_cast<double>(direction.x) / length;
+		const double unit_y = static_cast<double>(direction.y) / length;
+		const Point2F end(
+			static_cast<float>(static_cast<double>(origin.x) +
+				unit_x * static_cast<double>(max_distance)),
+			static_cast<float>(static_cast<double>(origin.y) +
+				unit_y * static_cast<double>(max_distance)));
 		if (!is_finite_point(end))
 		{
 			throw std::invalid_argument(
@@ -384,6 +473,10 @@ namespace labrador
 			throw std::invalid_argument(
 				"query_region requires a finite region.");
 		}
+		if (region.width < 0.0f || region.height < 0.0f)
+		{
+			return;
+		}
 
 		for (CollisionObject* const object : objects)
 		{
@@ -398,7 +491,8 @@ namespace labrador
 			const Shape* shape = object->shape();
 			if (shape == nullptr)
 			{
-				continue;
+				throw std::invalid_argument(
+					"query_region: collision object has a null shape.");
 			}
 			if (!region.intersects(shape->bounding_box()))
 			{

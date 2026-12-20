@@ -1077,3 +1077,24 @@ TEST_CASE("a root forwards close requests to its owned stack")
 	root->game().transition_to(std::move(question));
 	CHECK_FALSE(application.notify_close_requested());
 }
+
+TEST_CASE("StateContext::push rejects empty callbacks and pop_frame tracks pending depth")
+{
+	std::vector<std::string> log;
+	StateContext context;
+	CHECK_THROWS_AS(context.push(std::make_unique<RecordingState>("a", &log),
+		std::function<void()>()), std::invalid_argument);
+	CHECK_THROWS_AS(context.push<int>(std::make_unique<RecordingState>("a", &log),
+		std::function<void(const int&)>()), std::invalid_argument);
+
+	// Excessive deferred pops fail loudly at the call site.
+	std::unique_ptr<RecordingState> state = std::make_unique<RecordingState>("only", &log);
+	state->on_update([&]()
+		{
+			context.pop();
+			CHECK_THROWS_AS(context.pop(), std::logic_error);
+		});
+	context.transition_to(std::move(state));
+	context.update(0.0f);
+	CHECK(context.depth() == 0);
+}

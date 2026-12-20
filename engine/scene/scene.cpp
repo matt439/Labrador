@@ -6,6 +6,7 @@
 #include "engine/render/renderer.h"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <stdexcept>
@@ -107,6 +108,13 @@ namespace labrador
 
 	void Scene::set_bounds(const RectangleF& bounds)
 	{
+		if (!std::isfinite(bounds.x) || !std::isfinite(bounds.y) ||
+			!std::isfinite(bounds.width) || !std::isfinite(bounds.height) ||
+			!std::isfinite(bounds.right()) || !std::isfinite(bounds.bottom()))
+		{
+			throw std::invalid_argument(
+				"Scene::set_bounds requires finite bounds.");
+		}
 		this->bounds_ = bounds;
 	}
 
@@ -199,6 +207,16 @@ namespace labrador
 				}
 			}
 		}
+
+		// Reserve destination storage before destroying retired/removed objects so
+		// moving pending additions and rebuilding collidables_ cannot throw and
+		// leave dangling pointers or moved-from nulls.
+		this->objects_.reserve(
+			this->objects_.size() + this->pending_objects_.size());
+		this->collision_objects_.reserve(
+			this->collision_objects_.size() + this->pending_collision_objects_.size());
+		this->collidables_.reserve(
+			this->collision_objects_.size() + this->pending_collision_objects_.size());
 
 		// Keep survivors in insertion order: Scene::draw uses that order for
 		// layering, so a removal must not reorder later draws. Stable erasure

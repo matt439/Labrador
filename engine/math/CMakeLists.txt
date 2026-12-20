@@ -1,6 +1,6 @@
 # LabradorMath — the math static library. Depends on nothing
-# (docs/design/ARCHITECTURE.md, the module table), and literally: no DirectXTK,
-# no D3D11, no Windows headers. Conversions to API types live at each
+# (docs/design/ARCHITECTURE.md, the module table), and literally: no graphics
+# APIs, no SDL3, no platform headers. Conversions to API types live at each
 # backend's edge.
 
 add_library(LabradorMath STATIC

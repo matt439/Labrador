@@ -191,6 +191,11 @@ namespace labrador
 	void StateContext::push(std::unique_ptr<State> state,
 		std::function<void(const Result&)> on_result)
 	{
+		if (!on_result)
+		{
+			throw std::invalid_argument(
+				"StateContext::push(state, on_result) requires a non-empty callback.");
+		}
 		this->push_frame(std::move(state),
 			[callback = std::move(on_result)](const std::any& result)
 			{

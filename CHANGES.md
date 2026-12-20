@@ -128,6 +128,18 @@ the release heading. Use `not consumer-visible` for that bookkeeping change.
 `labrador::version()` reports the new version to games after they reconfigure
 and build against the release.
 
+## Unreleased
+
+### 2026-12-20 — Fix core, collision, scene, UI, asset-loader, and input hygiene defects (H06)
+
+**Stricter preconditions and correctness fixes across core, math, collision, scene, UI, assets, and input.**
+- `Scene::add(nullptr)` now throws `std::invalid_argument` instead of queuing an unremovable null pointer; `Scene::set_bounds` now rejects non-finite bounds with `std::invalid_argument`.
+- `StateContext::push` callback overloads now reject empty `std::function` callbacks immediately with `std::invalid_argument`; `StateContext::pop` now checks projected stack depth across queued operations.
+- `segment_cast_shape` and `shape_intersects_rectangle` now use `shape.bounding_box()` for `ShapeType::rectangle` (avoiding UB on custom `Shape` subclasses), compute cast intermediates in `double`, return `false`/empty for negative-extent regions, and reject null collider shapes with `std::invalid_argument`.
+- `KeyboardState` adds `focus_epoch` (incremented on focus loss) so losing and regaining focus between two polls suppresses phantom `released()` edges; `Mouse` ignores unfocused wheel deltas and publishes zero buttons/wheel while unfocused.
+- `GamepadReader::vibrate` now runs `check_vibration()` consistently on SDL3 and Web as well as `ScriptedGamepadSource`; SDL3 stops vibration on departed/replaced slots before closing handles and flushes joystick/gamepad events after `SDL_UpdateGamepads()`.
+- `read_truetype_font_definition` decodes UTF-8 strictly to BMP scalar values and propagates out-of-range integer `stand_in` errors; `ResourceLoader::register_kind` rejects empty `load` callbacks and built-in loaders check subsystem pointers before dereferencing.
+
 ## v0.5.0 (2026-12-13)
 
 ### 2026-12-13 — Phase 5.1: verify CMake FetchContent consumption and document adoption routes (REV#65)

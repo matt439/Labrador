@@ -217,6 +217,10 @@ namespace labrador
 	std::unique_ptr<SpriteSheet> read_sprite_sheet(const char* json_path,
 		TextureHandle texture, const Vector2I& texture_size)
 	{
+		if (json_path == nullptr)
+		{
+			throw std::invalid_argument("read_sprite_sheet - null path.");
+		}
 		if (texture_size.x <= 0 || texture_size.y <= 0)
 		{
 			throw std::invalid_argument(std::string(json_path) +

@@ -101,7 +101,7 @@ namespace labrador
 		// A deadzone at or past full deflection would leave no live range to
 		// rescale into, and a negative one has nothing to cut, so both mean
 		// "pass it through" rather than divide by zero.
-		if (deadzone <= 0.0f || deadzone >= 1.0f)
+		if (!(deadzone > 0.0f && deadzone < 1.0f))
 		{
 			return value;
 		}
@@ -118,7 +118,7 @@ namespace labrador
 
 	Vector2F apply_deadzone(const Vector2F& stick, float deadzone)
 	{
-		if (deadzone <= 0.0f || deadzone >= 1.0f)
+		if (!(deadzone > 0.0f && deadzone < 1.0f))
 		{
 			return stick;
 		}

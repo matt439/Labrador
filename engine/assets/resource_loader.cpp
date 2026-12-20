@@ -33,6 +33,11 @@ namespace labrador
 	void ResourceLoader::register_kind(const std::string& kind,
 		AssetKind asset_kind)
 	{
+		if (!asset_kind.load)
+		{
+			throw std::invalid_argument("ResourceLoader::register_kind('" +
+				kind + "') requires a non-empty load callback.");
+		}
 		this->kinds_[kind] = std::move(asset_kind);
 	}
 
@@ -144,6 +149,11 @@ namespace labrador
 	void ResourceLoader::load_texture(const std::string& directory,
 		const std::string& name)
 	{
+		if (this->renderer_ == nullptr || this->render_resources_ == nullptr)
+		{
+			throw std::logic_error("ResourceLoader: cannot load texture '" +
+				name + "' without a Renderer and RenderResources.");
+		}
 		load_texture_asset(*this->renderer_, *this->render_resources_,
 			directory, name);
 	}
@@ -151,6 +161,11 @@ namespace labrador
 	void ResourceLoader::load_sprite_font(const std::string& directory,
 		const std::string& name)
 	{
+		if (this->renderer_ == nullptr || this->render_resources_ == nullptr)
+		{
+			throw std::logic_error("ResourceLoader: cannot load font '" +
+				name + "' without a Renderer and RenderResources.");
+		}
 		load_font_asset(*this->renderer_, *this->render_resources_,
 			directory, name);
 	}
@@ -158,6 +173,11 @@ namespace labrador
 	void ResourceLoader::load_truetype_font(const std::string& directory,
 		const std::string& name)
 	{
+		if (this->renderer_ == nullptr || this->render_resources_ == nullptr)
+		{
+			throw std::logic_error("ResourceLoader: cannot load truetype_font '" +
+				name + "' without a Renderer and RenderResources.");
+		}
 		const TrueTypeFontDefinition definition =
 			read_truetype_font_definition(directory, name);
 		load_truetype_font_asset(*this->renderer_, *this->render_resources_,
@@ -180,6 +200,11 @@ namespace labrador
 	void ResourceLoader::load_sound_bank(bool optional,
 		const std::string& directory, const std::string& name)
 	{
+		if (this->audio_device_ == nullptr || this->audio_resources_ == nullptr)
+		{
+			throw std::logic_error("ResourceLoader: cannot load sound_bank '" +
+				name + "' without an AudioDevice and AudioResources.");
+		}
 		// THE DEFINITION IS READ FIRST, AND THE ORDER IS LOAD-BEARING. A backend
 		// with no container answers wave_index out of the wave list this parse
 		// produces, so the list has to exist before open_wave_bank is called.
@@ -230,6 +255,11 @@ namespace labrador
 	void ResourceLoader::load_wave(bool optional,
 		const std::string& directory, const std::string& name)
 	{
+		if (this->audio_device_ == nullptr || this->audio_resources_ == nullptr)
+		{
+			throw std::logic_error("ResourceLoader: cannot load wave '" +
+				name + "' without an AudioDevice and AudioResources.");
+		}
 		const std::string path = directory + name + ".wav";
 		SoundBankDefinition definition;
 		definition.source_path = path;
@@ -282,6 +312,11 @@ namespace labrador
 	void ResourceLoader::load_music(bool optional,
 		const std::string& directory, const std::string& name)
 	{
+		if (this->audio_device_ == nullptr || this->audio_resources_ == nullptr)
+		{
+			throw std::logic_error("ResourceLoader: cannot load music '" +
+				name + "' without an AudioDevice and AudioResources.");
+		}
 		const std::string path = directory + name + ".ogg";
 		const auto unavailable = [this, optional, &name](const std::exception& error)
 		{

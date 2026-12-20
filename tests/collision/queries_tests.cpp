@@ -235,4 +235,60 @@ TEST_SUITE("CollisionQueriesTests")
 		CHECK_THROWS_AS(query_region(empty, RectangleF(0.0f, 0.0f, nan, 1.0f), results),
 			std::invalid_argument);
 	}
+
+	TEST_CASE("segment_cast_shape and shape_intersects_rectangle handle custom ShapeType::rectangle without downcast")
+	{
+		struct CustomBox final : public Shape
+		{
+			RectangleF box;
+			explicit CustomBox(const RectangleF& bounds) : box(bounds) {}
+			RectangleF bounding_box() const override { return box; }
+			ShapeType shape_type() const override { return ShapeType::rectangle; }
+			Point2F center() const override { return box.center(); }
+			void offset(const Vector2F& amount) override { box.offset(amount); }
+			void inflate(float amount) override { box.inflate(amount); }
+		};
+
+		const CustomBox box(RectangleF(10.0f, 0.0f, 10.0f, 10.0f));
+		const std::optional<ShapeHit> hit =
+			segment_cast_shape(Point2F(0.0f, 5.0f), Point2F(30.0f, 5.0f), box);
+		REQUIRE(hit.has_value());
+		CHECK(hit->point.x == doctest::Approx(10.0f));
+		CHECK(shape_intersects_rectangle(box, RectangleF(15.0f, 2.0f, 4.0f, 4.0f)));
+		CHECK_FALSE(shape_intersects_rectangle(box, RectangleF(25.0f, 2.0f, 4.0f, 4.0f)));
+		CHECK_FALSE(shape_intersects_rectangle(box, RectangleF(15.0f, 2.0f, -4.0f, 4.0f)));
+	}
+
+	TEST_CASE("segment casts return finite hits or nullopt for extreme finite magnitudes")
+	{
+		const Circle circle(Point2F::zero, 10.0f);
+		const std::optional<ShapeHit> circle_hit = segment_cast_shape(
+			Point2F(-1.0e20f, 0.0f), Point2F(1.0e20f, 0.0f), circle);
+		if (circle_hit.has_value())
+		{
+			CHECK(std::isfinite(circle_hit->fraction));
+			CHECK(std::isfinite(circle_hit->point.x));
+			CHECK(std::isfinite(circle_hit->point.y));
+		}
+
+		const RectangleF rect(10.0f, 10.0f, 20.0f, 20.0f);
+		const std::optional<ShapeHit> rect_hit = segment_cast_shape(
+			Point2F(-1.0e38f, 20.0f), Point2F(1.0e38f, 20.0f), rect);
+		if (rect_hit.has_value())
+		{
+			CHECK(std::isfinite(rect_hit->fraction));
+			CHECK(std::isfinite(rect_hit->point.x));
+			CHECK(std::isfinite(rect_hit->point.y));
+		}
+
+		const Triangle tri(Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f), Point2F(0.0f, 10.0f));
+		const std::optional<ShapeHit> tri_hit = segment_cast_shape(
+			Point2F(-1.0e25f, 2.0f), Point2F(1.0e25f, 2.0f), tri);
+		if (tri_hit.has_value())
+		{
+			CHECK(std::isfinite(tri_hit->fraction));
+			CHECK(std::isfinite(tri_hit->point.x));
+			CHECK(std::isfinite(tri_hit->point.y));
+		}
+	}
 }

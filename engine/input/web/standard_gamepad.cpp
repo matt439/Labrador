@@ -2,6 +2,7 @@
 #include "engine/math/vector2f.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -41,6 +42,24 @@ namespace labrador
 		constexpr int left_trigger_index = 6;
 		constexpr int right_trigger_index = 7;
 
+		float normalize_stick_axis(double raw)
+		{
+			if (!std::isfinite(raw))
+			{
+				return 0.0f;
+			}
+			return std::clamp(static_cast<float>(raw), -1.0f, 1.0f);
+		}
+
+		float normalize_trigger_axis(double raw)
+		{
+			if (!std::isfinite(raw))
+			{
+				return 0.0f;
+			}
+			return std::clamp(static_cast<float>(raw), 0.0f, 1.0f);
+		}
+
 		bool holds(const GamepadSlots& slots, int index)
 		{
 			return std::find(slots.begin(), slots.end(), index) != slots.end();
@@ -63,15 +82,17 @@ namespace labrador
 		}
 
 		result.connected = true;
-		result.left_stick = Vector2F(static_cast<float>(pad.axis[0]),
-			static_cast<float>(pad.axis[1]));
-		result.right_stick = Vector2F(static_cast<float>(pad.axis[2]),
-			static_cast<float>(pad.axis[3]));
+		result.left_stick = Vector2F(
+			normalize_stick_axis(pad.axis[0]),
+			normalize_stick_axis(pad.axis[1]));
+		result.right_stick = Vector2F(
+			normalize_stick_axis(pad.axis[2]),
+			normalize_stick_axis(pad.axis[3]));
 
 		result.left_trigger =
-			static_cast<float>(pad.analogButton[left_trigger_index]);
+			normalize_trigger_axis(pad.analogButton[left_trigger_index]);
 		result.right_trigger =
-			static_cast<float>(pad.analogButton[right_trigger_index]);
+			normalize_trigger_axis(pad.analogButton[right_trigger_index]);
 
 		uint16_t buttons = 0;
 		for (const ButtonIndex& entry : standard_buttons)

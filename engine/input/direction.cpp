@@ -16,7 +16,8 @@ namespace labrador
 		// zero inside the deadzone rather than something small. A tolerance
 		// here would be a second deadzone applied on top of the first, which
 		// is the mistake GamepadState's stick fields warn about (gamepad.h).
-		if (pushed == Vector2F::zero)
+		if (pushed == Vector2F::zero ||
+			!std::isfinite(pushed.x) || !std::isfinite(pushed.y))
 		{
 			return Direction::none;
 		}

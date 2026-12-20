@@ -6,6 +6,7 @@
 #include "engine/math/segment.h"
 #include "engine/math/vector2f.h"
 
+#include <limits>
 #include <stdexcept>
 
 using namespace labrador;
@@ -179,6 +180,14 @@ TEST_SUITE("RectangleRotated")
 		rr.inflate(1.0f);
 		CHECK(are_equal(rr.half_x_width(), 6.0f));
 		CHECK(are_equal(rr.point_2().x, 6.0f));
+		CHECK(rr.is_valid());
+
+		// NaN extents are rejected without corrupting state
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		CHECK_THROWS_AS([&] { rr.set_half_extents(Vector2F(nan, 2.0f)); }(), std::invalid_argument);
+		CHECK_THROWS_AS([&] { rr.set_half_x_width(nan); }(), std::invalid_argument);
+		CHECK_THROWS_AS([&] { rr.set_half_y_width(nan); }(), std::invalid_argument);
+		CHECK_THROWS_AS([&] { rr.inflate(nan); }(), std::invalid_argument);
 		CHECK(rr.is_valid());
 	}
 }

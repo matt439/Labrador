@@ -765,4 +765,19 @@ TEST_SUITE("KeyboardLabelTests")
 			CHECK_FALSE(key_from_name(label).has_value());
 		}
 	}
+
+	TEST_CASE("losing and regaining focus between polls suppresses phantom released edge")
+	{
+		Keyboard keyboard;
+		settle(keyboard);
+		keyboard.on_key_down(Key::space);
+		keyboard.poll();
+		REQUIRE(keyboard.held(Key::space));
+
+		keyboard.set_focused(false);
+		keyboard.set_focused(true);
+		keyboard.poll();
+		CHECK_FALSE(keyboard.held(Key::space));
+		CHECK_FALSE(keyboard.released(Key::space));
+	}
 }

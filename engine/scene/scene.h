@@ -13,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <type_traits>
 #include <unordered_set>
 #include <utility>
@@ -136,21 +137,29 @@ namespace labrador
 		T* add(std::unique_ptr<T> object)
 		{
 			T* result = object.get();
-
-			if constexpr (std::is_base_of_v<CollisionObject, T>)
+			if (result == nullptr)
 			{
-				this->pending_collision_objects_.push_back(std::move(object));
-			}
-			else
-			{
-				static_assert(std::is_base_of_v<GameObject, T>,
-					"Scene::add takes a GameObject.");
-				this->pending_objects_.push_back(std::move(object));
+				throw std::invalid_argument("Scene::add: null object.");
 			}
 
-			if (result != nullptr)
+			this->owned_.insert(static_cast<const GameObject*>(result));
+			try
 			{
-				this->owned_.insert(static_cast<const GameObject*>(result));
+				if constexpr (std::is_base_of_v<CollisionObject, T>)
+				{
+					this->pending_collision_objects_.push_back(std::move(object));
+				}
+				else
+				{
+					static_assert(std::is_base_of_v<GameObject, T>,
+						"Scene::add takes a GameObject.");
+					this->pending_objects_.push_back(std::move(object));
+				}
+			}
+			catch (...)
+			{
+				this->owned_.erase(static_cast<const GameObject*>(result));
+				throw;
 			}
 
 			return result;
