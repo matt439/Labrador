@@ -190,13 +190,13 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
         target_sources(RenderPixelTests PRIVATE
             vulkan/texture_tests.cpp
             vulkan/submit_allocation_tests.cpp
-            vulkan/pending_submission_tests.cpp
             vulkan/texture_limit_lifecycle_tests.cpp
         )
         target_link_libraries(RenderPixelTests PRIVATE Vulkan::Vulkan)
 
         if(WIN32 AND LABRADOR_WINDOW_BACKEND STREQUAL "win32")
             target_sources(RenderPixelTests PRIVATE
+                vulkan/pending_submission_tests.cpp
                 vulkan/submit_failure_tests.cpp
                 vulkan/initialization_tests.cpp
                 vulkan/shader_failure_tests.cpp

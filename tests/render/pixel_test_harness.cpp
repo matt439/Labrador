@@ -142,7 +142,15 @@ namespace render_tests::pixel
 
 	Pixel Harness::at(int x, int y) const
 	{
-		const size_t stride = static_cast<size_t>(this->buffer_.x) * 4;
+		const int width = static_cast<int>(this->buffer_.x);
+		const int height = static_cast<int>(this->buffer_.y);
+		if (x < 0 || y < 0 || x >= width || y >= height)
+		{
+			REQUIRE_MESSAGE(false, "pixel (", x, ", ", y,
+				") is outside the back buffer");
+			return {};
+		}
+		const size_t stride = static_cast<size_t>(width) * 4;
 		const size_t offset =
 			static_cast<size_t>(y) * stride + static_cast<size_t>(x) * 4;
 		// Guarded rather than asserted unconditionally: ink_bounds walks

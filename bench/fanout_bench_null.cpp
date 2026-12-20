@@ -1,6 +1,5 @@
 #include "bench/bench.h"
 
-#include "engine/render/null/recording.h"
 #include "engine/core/game_object.h"
 #include "engine/core/partitioner.h"
 #include "engine/core/thread_pool.h"
@@ -26,21 +25,19 @@
 
 // The per-view render fan-out, run.
 //
-// THIS TAKES THE PARALLEL BRANCH, WHICH NOTHING ELSE BUT ITS TEST DOES.
-// PHILOSOPHY commits to one axis of parallelism "and that one alone", and
-// scene.cpp returns before the fan-out when the view count is one or the pool
-// is null or the partitioner is null. The samples construct
-// Scene(nullptr, nullptr), so without this file the fan-out's cost would be
-// measured on no machine. tests/scene/fanout_tests.cpp pins what the fan-out
-// must produce; this measures what it costs.
+// THIS TAKES THE PARALLEL BRANCH when multiple views are configured with a
+// pool and partitioner. Scene::draw returns before the fan-out when the view
+// count is one or the pool or partitioner is null. This benchmark measures
+// the fan-out's cost across four panes; tests/scene/fanout_tests.cpp pins
+// what the fan-out must produce.
 //
 // COMPILED ONLY IN THE null CONFIGURATION, which is why it is its own file
 // rather than a case in scene_bench.cpp. Scene::draw needs a Renderer, and the
 // only Renderer that exists without a window and an adapter is this one -
 // bench/CMakeLists.txt lists this file or fanout_bench_absent.cpp beside it,
-// never both, and that file is where the four configurations without a fan-out
+// never both, and that file is where the three configurations without a fan-out
 // case say so out loud. scene_bench.cpp keeps its copy of the cull: it builds
-// in all five, and its comment says why a copied loop beats a case that
+// in all four, and its comment says why a copied loop beats a case that
 // measures a different thing depending on the preset.
 //
 // WHAT THE NUMBER IS AND IS NOT. Under this backend a draw is an entry pushed
@@ -87,9 +84,7 @@ using labrador::Vector2F;
 
 namespace
 {
-	// Four panes, because that is what the fan-out was written for.
-	// ApplicationOptions::view_capacity is 4 and says why: "Four is four-player
-	// split-screen, which is the widest layout either client has."
+	// Four panes match a four-player split-screen layout.
 	constexpr int view_count = 4;
 
 	// A 1280x720 back buffer cut into four of them.
@@ -151,11 +146,9 @@ namespace
 
 		void update(float /*dt*/) override {}
 
-		// THE PURE READ THE WHOLE AXIS RESTS ON, asked for at last. Several
-		// workers enter this on the same object at the same time - that is
-		// what a view fan-out is, and it is why GameObject::draw is const -
-		// so it reads two members and writes nothing. Until this file the
-		// discipline had never been exercised by anything.
+		// Several workers enter this concurrently during per-view fan-out, which
+		// is why GameObject::draw is const: it reads two members and writes
+		// nothing.
 		void draw(DrawList& list) const override
 		{
 			list.draw_sprite(this->texture_, RectangleI(0, 0, 2, 2),

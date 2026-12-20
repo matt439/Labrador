@@ -1,11 +1,11 @@
 #include <string>
 
-// What the other four configurations get instead of a fan-out case.
+// What the other three configurations get instead of a fan-out case.
 //
 // bench/fanout_bench_null.cpp drives Scene::draw for real, which needs a
 // Renderer, which needs a device - and the null backend is the only one that
 // has a Renderer without a window and an adapter. So the case exists in one
-// configuration of five, and this file is the sentence saying so where a reader
+// configuration of four, and this file is the sentence saying so where a reader
 // of the table would otherwise see nothing at all.
 //
 // A SOURCE LIST RATHER THAN AN #ifdef, which is the choice

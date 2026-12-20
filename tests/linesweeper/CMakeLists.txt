@@ -86,7 +86,7 @@ endif()
 # The native null backends also exercise the real play/pause states against
 # synthetic input and activation. A hidden window supplies Application's
 # services; no graphics device, audio endpoint or application loop is used.
-if(WIN32 AND LABRADOR_RENDER_BACKEND STREQUAL "null" AND
+if(NOT EMSCRIPTEN AND LABRADOR_RENDER_BACKEND STREQUAL "null" AND
         LABRADOR_AUDIO_BACKEND STREQUAL "null")
     target_sources(LineSweeperViewTests PRIVATE
         focus_pause_tests.cpp

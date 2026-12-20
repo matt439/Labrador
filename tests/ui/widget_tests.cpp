@@ -86,14 +86,49 @@ namespace
 
 TEST_CASE("a container draws, measures and updates its children")
 {
-	StubWidget a(0.0f, 0.0f, 100.0f, 50.0f);
-	StubWidget b(0.0f, 100.0f, 100.0f, 50.0f);
+	class RecordingWidget final : public labrador::UiWidget
+	{
+	public:
+		RecordingWidget(float x, float y, float width, float height) :
+			bounds_(x, y, width, height)
+		{
+		}
+
+		void update(float dt) override
+		{
+			++this->update_calls;
+			this->last_dt = dt;
+		}
+
+		void draw(labrador::DrawList& /*list*/) const override
+		{
+			++this->draw_calls;
+		}
+
+		labrador::RectangleF bounds() const override { return this->bounds_; }
+		void set_colour(const labrador::Colour& /*colour*/) override {}
+
+		int update_calls = 0;
+		float last_dt = 0.0f;
+		mutable int draw_calls = 0;
+
+	private:
+		labrador::RectangleF bounds_;
+	};
+
+	RecordingWidget first(0.0f, 0.0f, 100.0f, 50.0f);
+	RecordingWidget second(0.0f, 100.0f, 100.0f, 50.0f);
 
 	UiContainer container("rows");
-	container.add_child(&a);
-	container.add_child(&b);
+	container.add_child(&first);
+	container.add_child(&second);
 
 	CHECK(container.child_count() == 2);
+	container.update(0.25f);
+	CHECK(first.update_calls == 1);
+	CHECK(second.update_calls == 1);
+	CHECK(first.last_dt == doctest::Approx(0.25f));
+	CHECK(second.last_dt == doctest::Approx(0.25f));
 
 	// The union of the children's boxes, which is what the navigation walk and
 	// the culler read.
@@ -103,7 +138,7 @@ TEST_CASE("a container draws, measures and updates its children")
 	CHECK(bounds.width == doctest::Approx(100.0f));
 	CHECK(bounds.height == doctest::Approx(150.0f));
 
-	container.remove_child(&b);
+	container.remove_child(&second);
 	CHECK(container.child_count() == 1);
 	CHECK(container.bounds().height == doctest::Approx(50.0f));
 }

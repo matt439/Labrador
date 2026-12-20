@@ -176,6 +176,10 @@ TEST_CASE("the default writes exact bytes to stderr and terminates each message 
 TEST_CASE("worker diagnostics call the sink synchronously on their reporting threads")
 {
 	ConcurrentCapture capture;
+	struct ResetCallback
+	{
+		~ResetCallback() { labrador::set_diagnostic_callback(nullptr); }
+	} reset;
 	labrador::set_diagnostic_callback(count_message, &capture);
 	{
 		labrador::ThreadPool pool(1, 4);
@@ -190,7 +194,6 @@ TEST_CASE("worker diagnostics call the sink synchronously on their reporting thr
 		}
 		pool.wait_for_tasks_to_complete();
 	}
-	labrador::set_diagnostic_callback(nullptr);
 	CHECK(capture.calls == 32);
 	CHECK(capture.synchronous);
 }

@@ -219,7 +219,8 @@ namespace
 	// whose collidables churn - projectiles, debris, pickups - spawns and
 	// retires that many objects a tick, where a world of plain values churns
 	// inside one object as LineSweeper's particles do. Retirement through
-	// for_deletion() is the path for it: end_tick's erasure is one pass.
+	// for_deletion() is the path for it: it avoids sorting/binary-search
+	// passes in end_tick() and erases retired objects in one pass.
 	// Scene::remove is not, because it walks the scene to check its argument.
 	//
 	// The oldest go because survivors keep their order and spawns join the
@@ -253,7 +254,7 @@ namespace
 	//
 	// Copied rather than driven through Scene::draw because draw needs a
 	// Renderer, and only the null backend has one without a window and a
-	// device, while this benchmark builds under all five. Driving draw would
+	// device, while this benchmark builds under all four. Driving draw would
 	// measure a different thing depending on which preset ran it.
 	// bench/fanout_bench_null.cpp drives Scene::draw itself in the null
 	// configuration; this row is the cull every configuration measures.
@@ -291,7 +292,7 @@ void run_scene_benchmarks()
 		const std::unique_ptr<Scene>& scene = built.scene;
 		std::vector<Contact> swept;
 
-		bench::record(bench::run("Scene::update", count,
+		bench::record(bench::run("Scene::update", count * 2,
 			[&scene] { scene->update(1.0f / 60.0f); }));
 
 		// The scene's own resolve, which uses the broad phase.
@@ -312,7 +313,7 @@ void run_scene_benchmarks()
 		// much larger - so the cull rejects nearly everything, which is the
 		// case it exists for.
 		const RectangleF visible(0.0f, 0.0f, 640.0f, 360.0f);
-		bench::record(bench::run("render cull (one view)", count,
+		bench::record(bench::run("render cull (one view)", count * 2,
 			[&built, &visible] {
 				volatile int drawn = cull_count(built, visible);
 				(void)drawn;

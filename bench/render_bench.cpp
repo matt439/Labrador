@@ -19,7 +19,7 @@
 //
 // IT IS THE ENGINE'S HALF ONLY, AND THAT IS WHY IT BUILDS EVERYWHERE. No
 // Renderer is constructed and no device is created, so this compiles and runs
-// under all five render backends including null - which is the reason to
+// under all four render backends including null - which is the reason to
 // measure here rather than through Renderer::draw_sprite. The number it
 // produces is a floor and not a frame time: what a backend adds - the buffer
 // map, the upload, the draw call - is not in it and must not be read out of
@@ -28,14 +28,11 @@
 // fanout_bench_null.cpp's.
 //
 // WHAT THE FIGURE PRICES BESIDES THE ARITHMETIC. Both entry points are called
-// across a translation unit boundary, so are the Vector2F operators the corner
-// loop inside them uses (engine/math/vector2f.cpp), and this build turns on no
-// cross-module optimisation - so the number prices those call boundaries along
-// with the maths. That is the honest thing to measure, because a frame reaches
-// build_sprite_quad across exactly the same boundaries. It does mean the
-// figure is a property of how this tree is linked as much as of what the
-// function computes, and a build that inlined them would report a different
-// floor without a line of arithmetic changing.
+// across a translation unit boundary, as are the Vector2F operators used by
+// the corner loop inside them (engine/math/vector2f.cpp). Release builds may
+// enable cross-module optimization (IPO/LTO), so the figure reflects the
+// active build configuration's inlining and call boundaries alongside the
+// maths.
 //
 // THE OBJECT IN THE HARNESS'S "ns/object" COLUMN IS A SPRITE. bench.h counts
 // whatever n the caller passed, and n here is the sprite count rather than the
@@ -126,37 +123,36 @@ namespace
 		return calls;
 	}
 
-	// Keeps the vertices from being dead stores.
-	//
-	// Nothing here can be elided today - both entry points are in another
-	// translation unit and this build turns on no cross-module optimisation
-	// (cmake/settings.cmake) - so this is the guard against that stopping
-	// being true, and it costs one volatile store a repetition rather than one
-	// a sprite.
+	// Keeps every sprite's computed output from being dead-stored even when
+	// Release IPO/LTO inlines across translation units.
 	volatile float sink = 0.0f;
 
 	void build_sprite_quads(const std::vector<SpriteCall>& calls,
 		std::vector<SpriteVertex>& vertices)
 	{
+		float checksum = 0.0f;
 		for (size_t i = 0; i < calls.size(); i++)
 		{
 			labrador::build_sprite_quad(calls[i].destination, frame,
 				texture_size, calls[i].tint, calls[i].rotation, origin,
 				SpriteFlip::none, &vertices[i * 4]);
+			checksum += vertices[i * 4].position.x;
 		}
-		sink = vertices.back().position.x;
+		sink = checksum;
 	}
 
 	void build_scaled_quads(const std::vector<SpriteCall>& calls,
 		std::vector<SpriteVertex>& vertices)
 	{
+		float checksum = 0.0f;
 		for (size_t i = 0; i < calls.size(); i++)
 		{
 			labrador::build_scaled_quad(calls[i].destination.top_left(), scale,
 				frame, texture_size, calls[i].tint, calls[i].rotation, origin,
 				&vertices[i * 4]);
+			checksum += vertices[i * 4].position.x;
 		}
-		sink = vertices.back().position.x;
+		sink = checksum;
 	}
 }
 

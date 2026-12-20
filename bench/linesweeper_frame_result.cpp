@@ -179,11 +179,11 @@ namespace linesweeper_frame_bench
 
 	void print_usage()
 	{
-		std::fwprintf(stderr,
-			L"Usage: LineSweeperFrameBench --output FILE.json --run ID "
-			L"--release-hash SHA256 [--warmup FRAMES] [--sample FRAMES] "
-			L"[--refresh HZ] [--pacing software|presentation] [--process-observations on|off]\n"
-			L"ID is 1 to %zu ASCII letters, digits, '.', '_' or '-'.\n",
+		std::fprintf(stderr,
+			"Usage: LineSweeperFrameBench --output FILE.json --run ID "
+			"--release-hash SHA256 [--warmup FRAMES] [--sample FRAMES] "
+			"[--refresh HZ] [--pacing software|presentation] [--process-observations on|off]\n"
+			"ID is 1 to %zu ASCII letters, digits, '.', '_' or '-'.\n",
 			max_run_length);
 	}
 

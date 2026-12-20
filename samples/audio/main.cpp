@@ -1,10 +1,11 @@
-#include "engine/app/application.h"
 #include "samples/audio/audio_state.h"
 #include "samples/audio/smoke_test.h"
 
+#include "engine/app/application.h"
+#include "engine/render/text_encoding.h"
+
 #if defined(_WIN32)
-#include <Windows.h>
-#include <objbase.h>
+#include <windows.h>
 #include <shellapi.h>
 #endif
 
@@ -43,9 +44,6 @@ namespace
 	int run_audio_sample(const std::vector<std::string>& arguments)
 	{
 		bool smoke_test = false;
-#if defined(_WIN32)
-		bool com_initialized = false;
-#endif
 		try
 		{
 			smoke_test = !arguments.empty() && arguments[0] == "--smoke-test";
@@ -55,17 +53,7 @@ namespace
 			}
 			if (smoke_test)
 			{
-#if defined(_WIN32)
-				if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
-				{
-					throw std::runtime_error("Could not initialize COM");
-				}
-				com_initialized = true;
-#endif
 				audio::smoke_test();
-#if defined(_WIN32)
-				CoUninitialize();
-#endif
 				return 0;
 			}
 			labrador::ApplicationOptions options;
@@ -80,9 +68,6 @@ namespace
 		}
 		catch (const std::exception& error)
 		{
-#if defined(_WIN32)
-			if (com_initialized) { CoUninitialize(); }
-#endif
 			std::fprintf(stderr, "AudioSample: %s\n", error.what());
 #if defined(_WIN32)
 			if (!smoke_test)
@@ -104,15 +89,9 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE,
 	{
 		const std::vector<std::wstring> wide = command_arguments();
 		narrow.reserve(wide.size());
-		for (const std::wstring& arg : wide)
+		for (const std::wstring& argument : wide)
 		{
-			std::string s;
-			s.reserve(arg.size());
-			for (const wchar_t ch : arg)
-			{
-				s.push_back(static_cast<char>(ch));
-			}
-			narrow.push_back(std::move(s));
+			narrow.push_back(labrador::narrow(argument));
 		}
 	}
 	catch (const std::exception& error)

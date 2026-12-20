@@ -2,6 +2,8 @@
 
 #include <doctest/doctest.h>
 
+#include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -10,6 +12,12 @@
 #include <string_view>
 #include <system_error>
 #include <vector>
+
+#if defined(_WIN32)
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 namespace labrador_tests
 {
@@ -26,11 +34,22 @@ namespace labrador_tests
 		}
 	}
 
-	// A number of its own for every scratch file and folder in the run.
-	inline int next_scratch_id()
+	// A process-unique identifier for every scratch file and folder.
+	inline std::string next_scratch_prefix()
 	{
-		static int id = 0;
-		return ++id;
+		static const std::string run_tag = []()
+		{
+#if defined(_WIN32)
+			const unsigned long pid = static_cast<unsigned long>(_getpid());
+#else
+			const unsigned long pid = static_cast<unsigned long>(getpid());
+#endif
+			const std::uint64_t stamp = static_cast<std::uint64_t>(
+				std::chrono::steady_clock::now().time_since_epoch().count());
+			return "labrador_" + std::to_string(pid) + "_" + std::to_string(stamp) + "_";
+		}();
+		static std::atomic<std::uint64_t> counter{ 0 };
+		return run_tag + std::to_string(++counter) + "_";
 	}
 
 	// A file in the temporary directory, removed when the test leaves. The
@@ -70,15 +89,27 @@ namespace labrador_tests
 		void write(const std::string& name, const char* data, size_t size)
 		{
 			this->path_ = (std::filesystem::temp_directory_path() /
-				("labrador_" + std::to_string(next_scratch_id()) + "_" + name)).string();
+				(next_scratch_prefix() + name)).string();
 
 			std::ofstream file(this->path_, std::ios::binary);
-			REQUIRE(file.good());
+			if (!file.good())
+			{
+				std::error_code ignored;
+				std::filesystem::remove(this->path_, ignored);
+				FAIL("could not open scratch file: ", this->path_);
+			}
 			if (size != 0)
 			{
 				file.write(data, static_cast<std::streamsize>(size));
 			}
-			REQUIRE(file.good());
+			file.flush();
+			if (!file.good())
+			{
+				file.close();
+				std::error_code ignored;
+				std::filesystem::remove(this->path_, ignored);
+				FAIL("could not write scratch file: ", this->path_);
+			}
 		}
 
 		std::string path_;
@@ -93,8 +124,7 @@ namespace labrador_tests
 	public:
 		explicit ScratchFolder(const std::filesystem::path& name)
 		{
-			std::filesystem::path leaf(
-				"labrador_" + std::to_string(next_scratch_id()) + "_");
+			std::filesystem::path leaf(next_scratch_prefix());
 			leaf += name;
 			this->path_ = std::filesystem::temp_directory_path() / leaf;
 			// A crashed run's folder of the same name is emptied first, so

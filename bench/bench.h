@@ -1,6 +1,5 @@
 #pragma once
 
-#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -10,8 +9,7 @@
 //
 // "Benchmarks pin throughput the way tests pin behaviour: representative
 // scenes with large object counts, run alongside the test suite. A throughput
-// regression is a defect, not a curiosity." The word "benchmark" appeared zero
-// times in 863 review findings, and there was no target to put one in.
+// regression is a defect, not a curiosity."
 //
 // WHAT THIS ASSERTS, AND WHAT IT ONLY REPORTS. Absolute timings are a property
 // of the machine, so pinning them would either fail on a slower box or pass on
@@ -61,10 +59,10 @@ namespace bench
 	// Prints the table. One line per case, grouped by name.
 	void report();
 
-	// Whether the per-object cost grew by more than `factor` between two
-	// results of the same case. `growth` of 1.0 would be perfectly linear;
-	// anything set here is the slack allowed for cache effects and for a busy
-	// machine.
+	// Whether the per-object cost grew by more than `allowed_growth` between two
+	// results of the same case. An `allowed_growth` of 1.0 would be perfectly
+	// linear; anything higher is the slack allowed for cache effects and for a
+	// busy machine.
 	//
 	// Returns an empty string when the check passes, and the failure sentence
 	// when it does not, so the caller decides whether that is fatal. A small

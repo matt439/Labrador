@@ -637,14 +637,14 @@ TEST_CASE("a message ends a minimised wait at once, and the restored loop ticks 
 	// longest wait of one. The restore is posted from another thread 50 ms
 	// after the first minimised tick, as the system would post it, and has
 	// to end the wait there.
-	std::thread restorer;
+	std::jthread restorer;
 	std::chrono::steady_clock::time_point start;
 	notify.on_minimized_tick = [&]()
 		{
 			if (!restorer.joinable())
 			{
 				start = std::chrono::steady_clock::now();
-				restorer = std::thread([handle]()
+				restorer = std::jthread([handle]()
 					{
 						std::this_thread::sleep_for(
 							std::chrono::milliseconds(50));
@@ -1106,6 +1106,7 @@ TEST_CASE("system cursor choices keep selection when hidden and leave the frame 
 	window.close();
 	CHECK_NOTHROW(window.set_cursor_shape(static_cast<CursorShape>(99)));
 	CHECK(window.cursor_shape() == CursorShape::hand);
+	window.pump_until_quit();
 }
 
 TEST_CASE("initial cursor selection is per window and invalid choices register no class")

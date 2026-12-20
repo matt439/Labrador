@@ -421,11 +421,11 @@ TEST_CASE("CONTRACT: declaring another view leaves the filled ones alone")
 TEST_CASE("CONTRACT: a list reads back its camera and viewport, on a device")
 {
 	// NOT ABOUT A PIXEL, and so no golden image: nothing is drawn and nothing
-	// is read back. It is here because RenderPixelTests has a device on all
-	// four rasterising backends, and the answer is not reached
+	// is read back. It is here because RenderPixelTests has a device on every
+	// rasterising backend, and the answer is not reached
 	// the same way on all of them - gl and vulkan reset a Viewport kept beside
-	// the camera, while the two Direct3D backends write theirs when a view is
-	// bound, from the screen viewport they bind it with. This holds the four
+	// the camera, while Direct3D 11 writes its viewport when a view is
+	// bound, from the screen viewport it binds it with. This holds the backends
 	// to one answer: the whole back buffer to start with, what was given after
 	// a set_viewport, and the whole of the new buffer after a resize restarts
 	// the frame. null_tests.cpp asks the same of the backend without a device.

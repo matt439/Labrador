@@ -7,7 +7,7 @@
 #include "samples/linesweeper/presentation/palette.h"
 
 #include <cstddef>
-#include <string>
+#include <string_view>
 
 using namespace labrador;
 
@@ -16,15 +16,15 @@ namespace linesweeper
 	namespace
 	{
 		// The labels, indexed by Control. ASCII, because the font's atlas is.
-		const std::array<const wchar_t*, control_count> labels = {
-			L"<",
-			L">",
-			L"DOWN",
-			L"DROP",
-			L"CW",
-			L"CCW",
-			L"HOLD",
-			L"PAUSE",
+		constexpr std::array<std::string_view, control_count> labels = {
+			"<",
+			">",
+			"DOWN",
+			"DROP",
+			"CW",
+			"CCW",
+			"HOLD",
+			"PAUSE",
 		};
 
 		// Twice the font's size, so a label reads at the size a thumb is.

@@ -199,6 +199,7 @@ if(EMSCRIPTEN)
             --licence "Microsoft sample code=${PROJECT_SOURCE_DIR}/tools/web_bundle/Microsoft-LICENSE.txt"
             --licence "RapidJSON=${PROJECT_SOURCE_DIR}/external/rapidjson/license.txt"
             --licence "lodepng=${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/lodepng/copyright"
+            --licence "stb=${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/stb/copyright"
             --licence "JetBrains Mono=${CMAKE_CURRENT_SOURCE_DIR}/content/fonts/OFL.txt"
             --licence "Emscripten=${EMSCRIPTEN_ROOT_PATH}/LICENSE"
             --licence "libc++=${emscripten_libraries}/libcxx/LICENSE.TXT"
@@ -236,8 +237,8 @@ else()
     # instead.
     #
     # One texture, and it is one white texel. Every block, panel and rule on the
-    # screen is that texel with a tint on it - a solid rectangle is a sprite, and
-    # the renderer seam draws sprites (README.md, The whole screen is one white
-    # texel, says why there is no draw_rect and should not be one).
+    # screen is that texel with a tint on it (README.md, The whole screen is one
+    # white texel, explains why LineSweeper keeps its explicit white.dds sprite
+    # path rather than DrawList::draw_rect).
     linesweeper_add_content_copy(linesweeper_content LineSweeperSample)
 endif()

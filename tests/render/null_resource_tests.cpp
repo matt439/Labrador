@@ -17,6 +17,7 @@
 #include "engine/render/texture_format.h"
 #include "engine/render/texture_object.h"
 #include "tests/render/null_test_harness.h"
+#include "tests/scratch_file.h"
 
 #include <lodepng.h>
 
@@ -90,17 +91,9 @@ namespace
 	{
 	public:
 		explicit ScratchDirectory(const std::string& name) :
-			path_(std::filesystem::temp_directory_path() /
-				("labrador_png_" + name))
+			folder_("png_" + name),
+			path_(folder_.path())
 		{
-			std::filesystem::remove_all(this->path_);
-			REQUIRE(std::filesystem::create_directories(this->path_));
-		}
-
-		~ScratchDirectory()
-		{
-			std::error_code ignored;
-			std::filesystem::remove_all(this->path_, ignored);
 		}
 
 		ScratchDirectory(const ScratchDirectory&) = delete;
@@ -115,13 +108,16 @@ namespace
 			const std::vector<unsigned char>& bytes) const
 		{
 			std::ofstream out(this->path_ / file, std::ios::binary);
+			REQUIRE(out.good());
 			out.write(reinterpret_cast<const char*>(bytes.data()),
 				static_cast<std::streamsize>(bytes.size()));
+			out.flush();
 			REQUIRE(out.good());
 		}
 
 	private:
-		std::filesystem::path path_;
+		labrador_tests::ScratchFolder folder_;
+		const std::filesystem::path& path_;
 	};
 
 	std::vector<unsigned char> png_of(unsigned width, unsigned height)

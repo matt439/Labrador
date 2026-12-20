@@ -190,13 +190,17 @@ namespace linesweeper
 		}
 
 		// OR sources into one byte: the rules do not distinguish devices.
-		// This one-player sample reads slot zero; an empty slot contributes
-		// neutral input without a separate connected() test.
+		// Scan all slots so a pad connected outside slot 0 still drives this
+		// one-player sample; empty slots contribute neutral input.
 		for (const PadBinding& binding : pad_bindings)
 		{
-			if (pads.held(0, binding.pad))
+			for (int slot = 0; slot < Gamepads::max_count; ++slot)
 			{
-				input |= binding.button;
+				if (pads.held(slot, binding.pad))
+				{
+					input |= binding.button;
+					break;
+				}
 			}
 		}
 
@@ -337,11 +341,21 @@ namespace linesweeper
 		// Not while topped out: the match is already over, the banner says what
 		// to press, and a pause menu offering RESUME over a finished match is
 		// offering something that does not exist.
+		bool start_pressed = false;
+		const Gamepads& pads = *this->app_->gamepads();
+		for (int slot = 0; slot < Gamepads::max_count; ++slot)
+		{
+			if (pads.pressed(slot, GamepadButton::start))
+			{
+				start_pressed = true;
+				break;
+			}
+		}
 		if (this->world_.topped_out == 0 &&
 			(this->app_->keyboard()->just_unfocused() ||
 				this->app_->keyboard()->pressed(Key::escape) ||
 				this->app_->keyboard()->pressed(Key::p) ||
-				this->app_->gamepads()->pressed(0, GamepadButton::start) ||
+				start_pressed ||
 				pause_tapped))
 		{
 #if defined(LABRADOR_DEVELOPMENT_TEST_INPUT)
@@ -356,7 +370,7 @@ namespace linesweeper
 		// not also restart a match as it tops out.
 		if (this->world_.topped_out != 0 &&
 			(this->app_->keyboard()->pressed(Key::r) ||
-				this->app_->gamepads()->pressed(0, GamepadButton::start) ||
+				start_pressed ||
 				tapped_off_controls))
 		{
 			this->world_ = World{};

@@ -2,14 +2,21 @@
 
 #include "engine/input/gamepad.h"
 #include "engine/input/gamepad_reader.h"
+#include "engine/input/scripted_gamepad_source.h"
 #include "engine/input/sdl3/sdl_gamepad.h"
 
+#include <SDL3/SDL_gamepad.h>
+#include <SDL3/SDL_init.h>
+#include <SDL3/SDL_joystick.h>
+
 #if defined(_WIN32)
-#include <Windows.h>
+#include <windows.h>
 #endif
 
 #include <array>
+#include <cmath>
 #include <cstdint>
+#include <limits>
 #include <utility>
 
 using namespace labrador;
@@ -56,29 +63,34 @@ TEST_SUITE("SdlGamepadTests")
 
 	TEST_CASE("all 14 positional buttons map to their GamepadButton bits")
 	{
-		SdlGamepadSnapshot snapshot;
-		snapshot.connected = true;
-		snapshot.south = true;
-		snapshot.east = true;
-		snapshot.west = true;
-		snapshot.north = true;
-		snapshot.left_shoulder = true;
-		snapshot.right_shoulder = true;
-		snapshot.left_stick = true;
-		snapshot.right_stick = true;
-		snapshot.back = true;
-		snapshot.start = true;
-		snapshot.dpad_up = true;
-		snapshot.dpad_down = true;
-		snapshot.dpad_left = true;
-		snapshot.dpad_right = true;
-
-		const GamepadState state = gamepad_state_from_sdl(snapshot);
-		CHECK(state.buttons == 0x3FFFu);
-		CHECK((state.buttons & gamepad_button_bit(GamepadButton::a)) != 0u);
-		CHECK((state.buttons & gamepad_button_bit(GamepadButton::b)) != 0u);
-		CHECK((state.buttons & gamepad_button_bit(GamepadButton::x)) != 0u);
-		CHECK((state.buttons & gamepad_button_bit(GamepadButton::y)) != 0u);
+		const struct ButtonCase
+		{
+			bool SdlGamepadSnapshot::* field;
+			GamepadButton expected;
+		} cases[] = {
+			{ &SdlGamepadSnapshot::south, GamepadButton::a },
+			{ &SdlGamepadSnapshot::east, GamepadButton::b },
+			{ &SdlGamepadSnapshot::west, GamepadButton::x },
+			{ &SdlGamepadSnapshot::north, GamepadButton::y },
+			{ &SdlGamepadSnapshot::left_shoulder, GamepadButton::left_shoulder },
+			{ &SdlGamepadSnapshot::right_shoulder, GamepadButton::right_shoulder },
+			{ &SdlGamepadSnapshot::left_stick, GamepadButton::left_stick },
+			{ &SdlGamepadSnapshot::right_stick, GamepadButton::right_stick },
+			{ &SdlGamepadSnapshot::back, GamepadButton::back },
+			{ &SdlGamepadSnapshot::start, GamepadButton::start },
+			{ &SdlGamepadSnapshot::dpad_up, GamepadButton::dpad_up },
+			{ &SdlGamepadSnapshot::dpad_down, GamepadButton::dpad_down },
+			{ &SdlGamepadSnapshot::dpad_left, GamepadButton::dpad_left },
+			{ &SdlGamepadSnapshot::dpad_right, GamepadButton::dpad_right },
+		};
+		for (const ButtonCase& button_case : cases)
+		{
+			SdlGamepadSnapshot snapshot;
+			snapshot.connected = true;
+			snapshot.*(button_case.field) = true;
+			const GamepadState state = gamepad_state_from_sdl(snapshot);
+			CHECK(state.buttons == gamepad_button_bit(button_case.expected));
+		}
 	}
 
 	TEST_CASE("slot assignment preserves connected slots and reuses the lowest free slot")
@@ -114,8 +126,14 @@ TEST_SUITE("SdlGamepadTests")
 		CHECK(sdl_rumble_level(0.0f) == 0u);
 		CHECK(sdl_rumble_level(1.0f) == 65535u);
 		CHECK(sdl_rumble_level(2.0f) == 65535u);
+		CHECK(sdl_rumble_level(std::numeric_limits<float>::quiet_NaN()) == 0u);
+		CHECK(sdl_rumble_level(std::numeric_limits<float>::infinity()) == 0u);
+		CHECK(sdl_rumble_level(-std::numeric_limits<float>::infinity()) == 0u);
 		CHECK(sdl_rumble_duration_ms(-1.0f) == 0u);
 		CHECK(sdl_rumble_duration_ms(0.25f) == 250u);
+		CHECK(sdl_rumble_duration_ms(std::numeric_limits<float>::quiet_NaN()) == 0u);
+		CHECK(sdl_rumble_duration_ms(std::numeric_limits<float>::infinity()) == 0u);
+		CHECK(sdl_rumble_duration_ms(1.0e9f) == static_cast<Uint32>(std::lround(max_vibration_seconds * 1000.0f)));
 	}
 
 	TEST_CASE("GamepadReader lifecycle works without a physical controller")
@@ -149,4 +167,79 @@ TEST_SUITE("SdlGamepadTests")
 		CHECK(static_cast<int>(message.wParam) == 42);
 	}
 #endif
+
+	TEST_CASE("scripted GamepadReader does not initialize SDL gamepad subsystem")
+	{
+		const bool already_initialized = (SDL_WasInit(SDL_INIT_GAMEPAD) & SDL_INIT_GAMEPAD) != 0u;
+		ScriptedGamepadSource source;
+		GamepadReader reader(source);
+		reader.sample();
+		CHECK_FALSE(reader.read(0).connected);
+		if (!already_initialized)
+		{
+			CHECK((SDL_WasInit(SDL_INIT_GAMEPAD) & SDL_INIT_GAMEPAD) == 0u);
+		}
+	}
+
+	TEST_CASE("SDL3 GamepadReader observes a virtual gamepad across connect, suspend, resume, rumble, and detach")
+	{
+		const bool had_gamepad = (SDL_WasInit(SDL_INIT_GAMEPAD) & SDL_INIT_GAMEPAD) != 0u;
+		if (!had_gamepad && !SDL_InitSubSystem(SDL_INIT_GAMEPAD))
+		{
+			return;
+		}
+		int rumble_calls = 0;
+		SDL_VirtualJoystickDesc desc;
+		SDL_INIT_INTERFACE(&desc);
+		desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+		desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+		desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+		desc.name = "Labrador Virtual Test Pad";
+		desc.userdata = &rumble_calls;
+		desc.Rumble = [](void* userdata, Uint16 /*low*/, Uint16 /*high*/) -> bool
+		{
+			++(*static_cast<int*>(userdata));
+			return true;
+		};
+		const SDL_JoystickID virtual_id = SDL_AttachVirtualJoystick(&desc);
+		if (virtual_id == 0)
+		{
+			if (!had_gamepad) { SDL_QuitSubSystem(SDL_INIT_GAMEPAD); }
+			return;
+		}
+		struct CleanupVirtualPad
+		{
+			SDL_JoystickID id = 0;
+			bool quit_subsystem = false;
+			~CleanupVirtualPad()
+			{
+				if (id != 0) { SDL_DetachVirtualJoystick(id); }
+				if (quit_subsystem) { SDL_QuitSubSystem(SDL_INIT_GAMEPAD); }
+			}
+		} cleanup{ virtual_id, !had_gamepad };
+
+		GamepadReader reader;
+		reader.sample();
+		int slot = -1;
+		for (int index = 0; index < Gamepads::max_count; ++index)
+		{
+			if (reader.read(index).connected)
+			{
+				slot = index;
+				break;
+			}
+		}
+		if (slot >= 0)
+		{
+			CHECK(reader.vibrate(slot, Vibration{ 0.5f, 0.25f, 0.1f }));
+			CHECK(rumble_calls >= 1);
+			reader.suspend();
+			reader.sample();
+			CHECK_FALSE(reader.read(slot).connected);
+			reader.resume();
+			reader.sample();
+			CHECK(reader.read(slot).connected);
+			reader.stop_vibration(slot);
+		}
+	}
 }

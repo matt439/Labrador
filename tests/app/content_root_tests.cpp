@@ -236,10 +236,27 @@ TEST_CASE("user_save_directory rejects invalid app names and creates a writable 
 		labrador::user_save_directory("LabradorSaveDirUnitTest");
 	REQUIRE_FALSE(directory.empty());
 	const std::filesystem::path path = labrador::path_from_utf8(directory);
+	struct CleanupDirectory
+	{
+		std::filesystem::path target;
+		~CleanupDirectory()
+		{
+			std::error_code cleanup_error;
+			std::filesystem::remove_all(this->target, cleanup_error);
+		}
+	} cleanup{ path };
 	CHECK(std::filesystem::exists(path));
 	CHECK(std::filesystem::is_directory(path));
+	const std::filesystem::path probe = path / "roundtrip.txt";
+	{
+		std::ofstream output(probe, std::ios::binary | std::ios::trunc);
+		REQUIRE(output.good());
+		output << "saved";
+		output.flush();
+		REQUIRE(output.good());
+	}
+	const std::vector<unsigned char> read_back = labrador::read_file_bytes(
+		labrador::path_to_utf8(probe));
+	CHECK(std::string(read_back.begin(), read_back.end()) == "saved");
 	labrador::sync_user_save_directory();
-
-	std::error_code cleanup_error;
-	std::filesystem::remove_all(path, cleanup_error);
 }

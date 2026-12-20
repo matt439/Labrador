@@ -32,6 +32,18 @@ namespace components
 	{
 		const std::string font_name = "jetbrains_mono_bold_16";
 
+		bool any_pad_pressed(const Gamepads& pads, GamepadButton button)
+		{
+			for (int slot = 0; slot < Gamepads::max_count; ++slot)
+			{
+				if (pads.pressed(slot, button))
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
 		// The screen is laid out in this rectangle and fitted into whatever
 		// the window is, so a resize scales it rather than moving the rows.
 		const RectangleF layout_bounds(0.0f, 0.0f, 1280.0f, 720.0f);
@@ -339,7 +351,15 @@ namespace components
 			return Direction::right;
 		}
 
-		return pad_direction(this->app_->gamepads()->state(0));
+		for (int slot = 0; slot < Gamepads::max_count; ++slot)
+		{
+			const Direction direction = pad_direction(this->app_->gamepads()->state(slot));
+			if (direction != Direction::none)
+			{
+				return direction;
+			}
+		}
+		return Direction::none;
 	}
 
 	bool GalleryState::adjust_focused(Direction direction)
@@ -431,7 +451,7 @@ namespace components
 			// pointer gesture when a key acts, including a queued release that
 			// could otherwise reopen capture just ended by commit or cancel.
 			if (!this->binding_->capturing() || any_key_pressed(keyboard) ||
-				pads.pressed(0, GamepadButton::a) || pads.pressed(0, GamepadButton::b))
+				any_pad_pressed(pads, GamepadButton::a) || any_pad_pressed(pads, GamepadButton::b))
 			{
 				this->pointer_.cancel();
 				this->pressed_row_ = nullptr;
@@ -444,7 +464,7 @@ namespace components
 		}
 		else
 		{
-			if (keyboard.pressed(Key::escape) || pads.pressed(0, GamepadButton::b))
+			if (keyboard.pressed(Key::escape) || any_pad_pressed(pads, GamepadButton::b))
 			{
 				this->app_->quit();
 				return;
@@ -465,7 +485,7 @@ namespace components
 			}
 
 			const bool confirmed = keyboard.pressed(Key::enter) ||
-				keyboard.pressed(Key::space) || pads.pressed(0, GamepadButton::a);
+				keyboard.pressed(Key::space) || any_pad_pressed(pads, GamepadButton::a);
 			if (confirmed)
 			{
 				this->focus_.activate(0);
@@ -493,7 +513,7 @@ namespace components
 			!was_capturing && !this->binding_->capturing() && !binding_owned;
 		if (actions_enabled &&
 			(keyboard.pressed(this->bindings_.key(GalleryAction::restart_previews)) ||
-				pads.pressed(0, GamepadButton::x)))
+				any_pad_pressed(pads, GamepadButton::x)))
 		{
 			// Reset after the tick's step so the next draw shows frame zero.
 			this->loop_preview_->restart();

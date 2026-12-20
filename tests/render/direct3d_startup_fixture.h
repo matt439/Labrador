@@ -2,7 +2,7 @@
 
 #include "tests/render/dxgi_factory_fixture.h"
 
-#include <Windows.h>
+#include <windows.h>
 
 #include <bit>
 #include <stdexcept>
@@ -13,10 +13,7 @@ namespace render_tests::direct3d_startup
 	{
 		HRESULT creation_failure = S_OK;
 		HRESULT fallback_failure = S_OK;
-		HRESULT capability_failure = S_OK;
-		bool capability_success = false;
 		int creation_attempts = 0;
-		int capability_attempts = 0;
 	};
 
 	inline thread_local Probe* active = nullptr;

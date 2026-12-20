@@ -1,13 +1,5 @@
 #pragma once
 
-#include "samples/components/animation_preview.h"
-#include "samples/components/binding_row.h"
-#include "samples/components/gallery_bindings.h"
-#include "samples/components/option_row.h"
-#include "samples/components/pointer_capture.h"
-#include "samples/components/slider.h"
-#include "samples/components/text_field.h"
-
 #include "engine/app/application.h"
 #include "engine/core/state.h"
 #include "engine/input/direction.h"
@@ -15,6 +7,14 @@
 #include "engine/ui/focus.h"
 #include "engine/ui/pointer_target.h"
 #include "engine/ui/widget.h"
+
+#include "samples/components/animation_preview.h"
+#include "samples/components/binding_row.h"
+#include "samples/components/gallery_bindings.h"
+#include "samples/components/option_row.h"
+#include "samples/components/pointer_capture.h"
+#include "samples/components/slider.h"
+#include "samples/components/text_field.h"
 
 #include <functional>
 #include <memory>

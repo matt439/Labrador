@@ -468,13 +468,20 @@ TEST_CASE("TrueType font baked at load time renders tinted glyphs cleanly on eve
 		harness.resources().resolve_sprite_font("baked_ttf");
 
 	const Vector2F position(6.0f, 12.0f);
+	DrawList single = harness.begin();
+	single.draw_text(ttf_font, "H", position, Colour::red);
+	harness.end_not_comparable();
+	const RectangleI h_bounds = harness.ink_bounds();
+	harness.renderer().end_frame();
+
 	DrawList list = harness.begin();
 	list.draw_text(ttf_font, "Hi", position, Colour::red);
 	// Analytic glyph rasterisation assertion for baked TrueType atlas.
 	harness.end_not_comparable();
 
 	const RectangleI bounds = harness.ink_bounds();
-	CHECK(bounds.width > 8);
+	CHECK(bounds.width > h_bounds.width);
+	CHECK(bounds.right() > h_bounds.right());
 	CHECK(bounds.height > 8);
 	CHECK(bounds.left() >= 4);
 	CHECK(bounds.top() >= 10);
@@ -483,13 +490,13 @@ TEST_CASE("TrueType font baked at load time renders tinted glyphs cleanly on eve
 	const std::vector<Pixel> frame = harness.snapshot();
 	bool only_red_channel = true;
 	int red_ink = 0;
-	for (const Pixel& px : frame)
+	for (const Pixel& pixel : frame)
 	{
-		if (px.r > 0)
+		if (pixel.r > 0)
 		{
 			++red_ink;
 		}
-		if (px.g != 0 || px.b != 0)
+		if (pixel.g != 0 || pixel.b != 0)
 		{
 			only_red_channel = false;
 			break;

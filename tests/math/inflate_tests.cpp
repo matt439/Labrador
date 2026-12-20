@@ -57,17 +57,22 @@ TEST_SUITE("Inflate")
 
 		SUBCASE("a straight-through vertex still takes the parallel push")
 		{
-			// A quad with three collinear points along one side.
-			// Its determinant is also near zero, but the normals agree in
-			// direction, so the straight push is the correct limit.
-			Quad q(Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f),
-				Point2F(10.0f, 10.0f), Point2F(0.0f, 10.0f));
+			// Quad::is_valid() rejects strictly collinear edges, so bow the
+			// midpoint outward by 1e-4 along the top edge. That keeps the
+			// diagonals strictly crossing while putting |determinant| inside
+			// default_epsilon with dot(n0, n1) > 0, hitting the parallel push.
+			const Point2F top_mid(5.0f, -0.0001f);
+			Quad quad(Point2F(0.0f, 0.0f), top_mid,
+				Point2F(10.0f, 0.0f), Point2F(5.0f, 10.0f));
 
-			q.inflate(1.0f);
+			quad.inflate(1.0f);
 
-			CHECK(quad_point_intersect(q, Point2F(0.0f, 0.0f)));
-			CHECK(quad_point_intersect(q, Point2F(10.0f, 10.0f)));
-			CHECK(quad_point_intersect(q, Point2F(5.0f, 5.0f)));
+			CHECK(quad.point_1().x == doctest::Approx(5.0f).epsilon(0.001));
+			CHECK(quad.point_1().y == doctest::Approx(-1.0f).epsilon(0.001));
+			CHECK(quad_point_intersect(quad, Point2F(0.0f, 0.0f)));
+			CHECK(quad_point_intersect(quad, top_mid));
+			CHECK(quad_point_intersect(quad, Point2F(10.0f, 0.0f)));
+			CHECK(quad_point_intersect(quad, Point2F(5.0f, 10.0f)));
 		}
 	}
 	TEST_CASE("inflate moves every edge out by the full amount, not by a cosine")

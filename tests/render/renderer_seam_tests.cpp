@@ -15,14 +15,14 @@
 // COMPILED UNCONDITIONALLY, unlike null_tests.cpp beside it, and that is the
 // point of a separate file. It names no backend type and creates no device, so
 // the same assertions run against every backend there is - which
-// is the only way this repository can say "all five answer this the same way"
+// is the only way this repository can say every backend answers this the same way
 // at all. RenderPixelTests needs an adapter and is not built against null;
 // null_tests.cpp compiles only against null. Between them they never hold two
 // backends to one statement. tests/render/golden/ does, as one set of images
-// that all four rasterising backends are held to, byte for byte - a comparison
+// that all rasterising backends are held to, byte for byte - a comparison
 // across processes where this is a comparison across configurations. The two
-// answer different halves. This file says the five agree about a refusal; the
-// golden set says the four agree about a pixel.
+// answer different halves. This file says the backends agree about a refusal; the
+// golden set says the rasterising backends agree about a pixel.
 //
 // WHAT BELONGS HERE is anything a Renderer answers before create_device, and
 // anything that is a throw rather than a pixel. What does not is anything that
@@ -248,4 +248,10 @@ TEST_CASE("CONTRACT: the post stage's refusals are the same on every backend")
 
 	// An empty chain is always legal outside a frame.
 	CHECK_NOTHROW(renderer.set_post_effects({}));
+
+	// Pre-device add_render_target fails loudly on every backend.
+	RenderResources resources;
+	renderer.set_resources(&resources);
+	CHECK_THROWS_AS(add_render_target(renderer, resources, "early_rt", 16, 16),
+		std::logic_error);
 }

@@ -1,13 +1,14 @@
 #include <doctest/doctest.h>
 
 #include "engine/audio/ogg_vorbis_stream.h"
+#include "tests/scratch_file.h"
 
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
-#include <fstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace labrador::detail;
@@ -40,8 +41,8 @@ TEST_CASE("OggVorbisStream decodes stereo 48 kHz tone.ogg incrementally and rewi
 		}
 		for (int i = 0; i < got * 2; ++i)
 		{
-			const double s = static_cast<double>(chunk[static_cast<std::size_t>(i)]);
-			energy += s * s;
+			const double sample = static_cast<double>(chunk[static_cast<std::size_t>(i)]);
+			energy += sample * sample;
 		}
 		total_frames += got;
 	}
@@ -60,6 +61,20 @@ TEST_CASE("OggVorbisStream decodes stereo 48 kHz tone.ogg incrementally and rewi
 		second_chunk.data(), static_cast<int>(first_chunk.size() / 2u));
 	REQUIRE(re_read == static_cast<int>(first_chunk.size() / 2u));
 	CHECK(second_chunk == first_chunk);
+
+	// Rewind + move construction/assignment transfer ownership and close the source.
+	CHECK(stream.rewind());
+	OggVorbisStream moved(std::move(stream));
+	CHECK_FALSE(stream.is_open());
+	CHECK(stream.read_interleaved_stereo_float(second_chunk.data(), chunk_frames) == 0);
+	CHECK(moved.is_open());
+	OggVorbisStream assigned;
+	assigned = std::move(moved);
+	CHECK_FALSE(moved.is_open());
+	CHECK(assigned.is_open());
+	OggVorbisStream empty;
+	CHECK_FALSE(empty.is_open());
+	CHECK(empty.read_interleaved_stereo_float(nullptr, 0) == 0);
 }
 
 TEST_CASE("OggVorbisStream rejects missing and corrupt files with named exceptions")
@@ -68,19 +83,12 @@ TEST_CASE("OggVorbisStream rejects missing and corrupt files with named exceptio
 		OggVorbisStream::open_file("./content/does_not_exist.ogg"),
 		std::out_of_range);
 
-	const std::filesystem::path bad_path =
-		std::filesystem::temp_directory_path() / "labrador_bad_vorbis.ogg";
-	{
-		std::ofstream out(bad_path, std::ios::binary);
-		out << "not an ogg vorbis stream";
-	}
+	const labrador_tests::ScratchFile bad("bad_vorbis.ogg", "not an ogg vorbis stream");
 	CHECK_THROWS_AS(
-		OggVorbisStream::open_file(bad_path.generic_string()),
+		OggVorbisStream::open_file(bad.path()),
 		std::runtime_error);
 	CHECK_THROWS_AS(
 		OggVorbisStream::open_file(
 			std::filesystem::temp_directory_path().generic_string()),
 		std::runtime_error);
-	std::error_code ec;
-	std::filesystem::remove(bad_path, ec);
 }

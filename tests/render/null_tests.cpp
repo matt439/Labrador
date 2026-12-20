@@ -543,10 +543,9 @@ TEST_CASE("a frame that is never submitted contributes nothing to the next")
 	// it is a push_back either way; on D3D11 the first draw's geometry is
 	// already inside a deferred context by the time the second one is
 	// recorded, and a deferred context keeps what is in it until something
-	// takes the command list away. Three of the five backends make this case
-	// trivially true - gl, null and vulkan, each of which holds a frame in
-	// vectors - and the two that record into a command list had to be taught
-	// it, which is the whole reason it is a case rather than an assumption.
+	// takes the command list away. gl, null and vulkan hold a frame in vectors,
+	// while D3D11 records into a deferred command list; this case keeps all
+	// backends honest about discarding abandoned draws.
 	// See docs/review/INDEX.md (backend-equivalence defect B; frozen on tag archive/reviews-2026).
 	DrawList abandoned = harness.begin();
 	abandoned.draw_sprite(harness.quad, Harness::whole(),

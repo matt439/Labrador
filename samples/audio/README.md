@@ -39,7 +39,7 @@ afterward. Losing focus pauses a playing loop and returning resumes it; a loop
 the player paused remains paused. Leaving the state stops the loop while its
 borrowed bank is still alive.
 
-The normal Windows presets use XAudio2 and need an active Windows audio output
+The normal desktop presets use SDL3 audio and need an active audio output
 to play, the browser build uses Web Audio (below), and the `-null` presets
 record commands without sound; the sample labels that mode
 on screen. `SoundBank::audible()` means loaded content, and is also true under
@@ -59,10 +59,10 @@ effects are checked through playing, paused, resumed and stopped states. It
 also opens an owned PCM bank with a 128-frame region beginning at frame 32,
 destroys the caller's containers, then plays, pauses, resumes and stops that
 loop through the same backend. It exits in about a second. A
-missing bank or inactive audio endpoint fails the XAudio2 check rather than
+missing bank or inactive audio endpoint fails the SDL3 audio check rather than
 accepting silence. With null audio it checks the same lifecycle and explicitly
 reports no playback; it does not validate the XWB container. The `-null`
-presets register that run as `AudioSmokeTests`; the XAudio2 run needs an
+presets register that run as `AudioSmokeTests`; the SDL3 run needs an
 active endpoint and stays a check made by hand.
 
 ## In a browser
@@ -195,7 +195,7 @@ reader refuses compact entries by name. `AudioTests` reads this bank with it and
 compares every wave with its source WAV. The tool embeds a build timestamp, so
 regenerations can differ there even when all source PCM is identical. The
 verifier checks format, durations, names, signal levels and every payload byte;
-run the XAudio2 playback check after rebuilding. Python and XWBTool are not
+run the SDL3 audio playback check after rebuilding. Python and XWBTool are not
 needed to build or run the checked-in example.
 
 None of the three waves carries a loop region, and the verifier requires that:
@@ -210,8 +210,8 @@ checked-in sounds carry none.
 The font is copied at build time from `samples/minimal/content/fonts`; its
 provenance is in the root [NOTICE](../../NOTICE). The Windows build also
 compiles the template's DPI awareness declaration,
-`samples/minimal/dpi_aware.manifest`. On Windows the sample plays
-the XWB bank through XAudio2 and DirectXTK's reader; in a browser, through the
+`samples/minimal/dpi_aware.manifest`. On desktop the sample plays
+the XWB bank through the engine's XWB reader and SDL3 audio; in a browser, through the
 engine's own XWB reader and Web Audio. The standalone WAV uses the shared PCM
 reader and owned memory-bank seam on every backend. It introduces no codec
 dependency or streamed-audio format.

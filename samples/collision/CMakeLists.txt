@@ -68,14 +68,14 @@ else()
     set_tests_properties(CollisionSmokeTests PROPERTIES TIMEOUT 60)
 endif()
 
-find_package(doctest CONFIG REQUIRED)
+labrador_find_package(doctest)
 add_executable(CollisionSampleTests arena_tests.cpp pads_tests.cpp)
 if(LABRADOR_RENDER_BACKEND STREQUAL "null")
     target_sources(CollisionSampleTests PRIVATE null/entry_marker_draw_tests.cpp)
 endif()
 target_link_libraries(CollisionSampleTests PRIVATE
     CollisionExample doctest::doctest labrador_settings)
-if(WIN32 AND LABRADOR_RENDER_BACKEND STREQUAL "null"
+if(NOT EMSCRIPTEN AND LABRADOR_RENDER_BACKEND STREQUAL "null"
     AND LABRADOR_AUDIO_BACKEND STREQUAL "null")
     target_sources(CollisionSampleTests PRIVATE outlines_state_tests.cpp collision_state.cpp)
     add_dependencies(CollisionSampleTests collision_content)

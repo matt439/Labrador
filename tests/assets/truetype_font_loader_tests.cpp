@@ -6,6 +6,7 @@
 #include "engine/core/file_path.h"
 #include "engine/render/render_resources.h"
 #include "engine/render/renderer.h"
+#include "tests/scratch_file.h"
 
 #include <filesystem>
 #include <fstream>
@@ -18,36 +19,32 @@ namespace
 {
 	struct TempDirectory
 	{
-		std::filesystem::path path;
+		labrador_tests::ScratchFolder folder;
+		const std::filesystem::path& path;
 
-		explicit TempDirectory(const std::string& name)
-			: path(std::filesystem::temp_directory_path() / name)
+		explicit TempDirectory(const std::string& name) :
+			folder(name),
+			path(folder.path())
 		{
-			std::error_code ec;
-			std::filesystem::remove_all(this->path, ec);
-			std::filesystem::create_directories(this->path);
-		}
-
-		~TempDirectory()
-		{
-			std::error_code ec;
-			std::filesystem::remove_all(this->path, ec);
 		}
 
 		std::string dir_string() const
 		{
-			std::string s = this->path.generic_string();
-			if (!s.empty() && s.back() != '/')
+			std::string directory = this->path.generic_string();
+			if (!directory.empty() && directory.back() != '/')
 			{
-				s.push_back('/');
+				directory.push_back('/');
 			}
-			return s;
+			return directory;
 		}
 
 		void write_file(const std::string& filename, const std::string& text) const
 		{
 			std::ofstream out(this->path / filename, std::ios::binary);
+			REQUIRE(out.good());
 			out << text;
+			out.flush();
+			REQUIRE(out.good());
 		}
 	};
 }
@@ -85,23 +82,34 @@ TEST_CASE("read_truetype_font_definition parses defaults, custom options, and re
 	CHECK(custom.options.stand_in == U'?');
 	REQUIRE(custom.options.ranges.size() == 2);
 	CHECK(custom.options.ranges[0].first == U'0');
+	CHECK(custom.options.ranges[0].last == U'9');
+	CHECK(custom.options.ranges[1].first == U'A');
 	CHECK(custom.options.ranges[1].last == U'Z');
 	REQUIRE(custom.options.extra_codepoints.size() == 2);
+	CHECK(custom.options.extra_codepoints[0] == U'!');
+	CHECK(custom.options.extra_codepoints[1] == U'?');
 
-	temp.write_file("bad_key.json", R"({
-		"pixel_height": 16,
-		"typo_field": 1
-	})");
-	CHECK_THROWS_AS(
-		read_truetype_font_definition(temp.dir_string(), "bad_key"),
-		std::runtime_error);
-
-	temp.write_file("bad_height.json", R"({
-		"pixel_height": -4
-	})");
-	CHECK_THROWS_AS(
-		read_truetype_font_definition(temp.dir_string(), "bad_height"),
-		std::runtime_error);
+	const struct ValidationCase
+	{
+		const char* name;
+		const char* json;
+	} invalid_cases[] = {
+		{ "empty_file.json", R"({"file":"","pixel_height":16})" },
+		{ "bad_padding.json", R"({"pixel_height":16,"padding":-1})" },
+		{ "bad_ranges.json", R"({"pixel_height":16,"ranges":[[90,65]]})" },
+		{ "bad_standin_str.json", R"({"pixel_height":16,"stand_in":"ab"})" },
+		{ "bad_key.json", R"({"pixel_height":16,"typo_field":1})" },
+		{ "bad_height.json", R"({"pixel_height":-4})" },
+	};
+	for (const ValidationCase& test_case : invalid_cases)
+	{
+		CAPTURE(test_case.name);
+		temp.write_file(test_case.name, test_case.json);
+		const std::string stem = std::filesystem::path(test_case.name).stem().string();
+		CHECK_THROWS_AS(
+			read_truetype_font_definition(temp.dir_string(), stem),
+			std::runtime_error);
+	}
 }
 
 TEST_CASE("read_truetype_font_definition propagates out-of-range integer stand_in and rejects ill-formed UTF-8")

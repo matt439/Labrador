@@ -105,6 +105,68 @@ namespace labrador
 				!std::isfinite(box.right()) || !std::isfinite(box.bottom()) ||
 				!(box.width > 0.0f && box.height > 0.0f);
 		}
+
+		int find_nearest_index(const RectangleF& from,
+			Direction direction,
+			const std::vector<RectangleF>& candidates,
+			bool wrap,
+			bool skip_equal_box)
+		{
+			if (direction == Direction::none || is_invalid_box(from))
+			{
+				return -1;
+			}
+			int forward = -1;
+			float forward_gap = 0.0f;
+			float forward_cross = 0.0f;
+			int wrapped = -1;
+			float wrapped_gap = 0.0f;
+			float wrapped_cross = 0.0f;
+			const Direction back = opposite(direction);
+			const int count = static_cast<int>(candidates.size());
+			for (int i = 0; i < count; i++)
+			{
+				const RectangleF& candidate = candidates[i];
+				if (is_invalid_box(candidate) || (skip_equal_box && candidate == from))
+				{
+					continue;
+				}
+				const float cross = cross_distance(from, candidate, direction);
+				const float tolerance = -overlap_tolerance(from, candidate, direction);
+				const float ahead = gap(from, candidate, direction);
+				if (ahead >= tolerance)
+				{
+					if (forward < 0 || ahead < forward_gap ||
+						(ahead == forward_gap && cross < forward_cross))
+					{
+						forward = i;
+						forward_gap = ahead;
+						forward_cross = cross;
+					}
+					continue;
+				}
+				if (!wrap)
+				{
+					continue;
+				}
+				const float behind = gap(from, candidate, back);
+				if (behind >= tolerance)
+				{
+					if (wrapped < 0 || behind > wrapped_gap ||
+						(behind == wrapped_gap && cross < wrapped_cross))
+					{
+						wrapped = i;
+						wrapped_gap = behind;
+						wrapped_cross = cross;
+					}
+				}
+			}
+			if (forward >= 0)
+			{
+				return forward;
+			}
+			return wrap ? wrapped : -1;
+		}
 	}
 
 	int nearest_in_direction(const RectangleF& from,
@@ -112,74 +174,7 @@ namespace labrador
 		const std::vector<RectangleF>& candidates,
 		bool wrap)
 	{
-		if (direction == Direction::none || is_invalid_box(from))
-		{
-			return -1;
-		}
-
-		// Nearest thing ahead.
-		int forward = -1;
-		float forward_gap = 0.0f;
-		float forward_cross = 0.0f;
-
-		// Furthest thing behind, which is where a wrap lands. Eligibility is
-		// the same test with the direction reversed rather than "everything
-		// that is not ahead" - otherwise pressing left in a vertical menu,
-		// where nothing is ahead and nothing is behind, would still jump
-		// somewhere.
-		int wrapped = -1;
-		float wrapped_gap = 0.0f;
-		float wrapped_cross = 0.0f;
-
-		const Direction back = opposite(direction);
-		const int count = static_cast<int>(candidates.size());
-		for (int i = 0; i < count; i++)
-		{
-			const RectangleF& candidate = candidates[i];
-			if (is_invalid_box(candidate) || candidate == from)
-			{
-				continue;
-			}
-
-			const float cross = cross_distance(from, candidate, direction);
-			const float tolerance =
-				-overlap_tolerance(from, candidate, direction);
-
-			const float ahead = gap(from, candidate, direction);
-			if (ahead >= tolerance)
-			{
-				if (forward < 0 || ahead < forward_gap ||
-					(ahead == forward_gap && cross < forward_cross))
-				{
-					forward = i;
-					forward_gap = ahead;
-					forward_cross = cross;
-				}
-				continue;
-			}
-
-			if (!wrap)
-			{
-				continue;
-			}
-			const float behind = gap(from, candidate, back);
-			if (behind >= tolerance)
-			{
-				if (wrapped < 0 || behind > wrapped_gap ||
-					(behind == wrapped_gap && cross < wrapped_cross))
-				{
-					wrapped = i;
-					wrapped_gap = behind;
-					wrapped_cross = cross;
-				}
-			}
-		}
-
-		if (forward >= 0)
-		{
-			return forward;
-		}
-		return wrap ? wrapped : -1;
+		return find_nearest_index(from, direction, candidates, wrap, true);
 	}
 
 	UiWidget* nearest_in_direction(const UiWidget& from,
@@ -187,22 +182,21 @@ namespace labrador
 		const std::vector<UiWidget*>& candidates,
 		bool wrap)
 	{
+		const RectangleF origin = from.bounds();
+		if (is_invalid_box(origin))
+		{
+			return nullptr;
+		}
 		std::vector<RectangleF> boxes;
 		boxes.reserve(candidates.size());
 		for (const UiWidget* candidate : candidates)
 		{
-			// Null entries and `from` itself keep their slot, so the returned
-			// index still lines up with the caller's list; a zero box is
-			// skipped by the walk. `from` is excluded here, by pointer, rather
-			// than left to the rectangle overload's by-value comparison - two
-			// widgets can honestly share a box, and only one of them is you.
 			boxes.push_back(candidate == nullptr || candidate == &from
 				? RectangleF::zero
 				: candidate->bounds());
 		}
 
-		const int index = nearest_in_direction(from.bounds(), direction, boxes,
-			wrap);
+		const int index = find_nearest_index(origin, direction, boxes, wrap, false);
 		return index < 0 ? nullptr : candidates[static_cast<size_t>(index)];
 	}
 }

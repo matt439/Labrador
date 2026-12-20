@@ -30,6 +30,7 @@
 #include "samples/linesweeper/presentation/palette.h"
 #include "samples/linesweeper/presentation/particles.h"
 #include "samples/linesweeper/presentation/top_out_banner.h"
+#include "samples/linesweeper/presentation/touch_controls.h"
 #include "samples/linesweeper/rules/tick.h"
 #include "samples/linesweeper/rules/world.h"
 #include "samples/linesweeper/web/pacing_fixture.h"
@@ -66,6 +67,9 @@ namespace
 			this->scene_.add(std::make_unique<Label>(pad_hint_text, font_name,
 				Vector2F(hint_x, pad_hint_y), &this->harness_.resources(),
 				Colour::dark_gray));
+			TouchControls* const controls = this->scene_.add(
+				std::make_unique<TouchControls>(&this->harness_.resources()));
+			controls->set(arrange(Vector2F(1280.0f, 720.0f)), 0, true);
 			this->scene_.end_tick();
 			this->scene_.add_view(Viewport(0.0f, 0.0f, 1280.0f, 720.0f));
 		}

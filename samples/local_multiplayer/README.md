@@ -103,7 +103,7 @@ start "Sample server" "%EMSDK_PYTHON%" -m http.server 8000 --bind 127.0.0.1 --di
 then `http://127.0.0.1:8000/LocalMultiplayerSample.html`, reloading with
 Ctrl+F5 after a rebuild. A browser will not compile a module read from
 `file://`. The keyboard controls are the same. The pads come from the
-browser's Gamepad API rather than XInput, and no pad has driven that path
+browser's Gamepad API rather than SDL3, and no pad has driven that path
 yet. Escape stops the loop and the page says
 so, because a page cannot close itself. The browser build has no threads, so
 the two views fan out on the serial pool, one slice after the other. There is
@@ -158,8 +158,8 @@ reads between `submit` and `end_frame`. Its parent directory must exist.
 change the source's first include to the header's new project path, and list
 the `.cpp` in the game's native and browser targets. It uses the existing
 engine `Camera` transform; following, dead-zone choice, world bounds and
-resize policy remain the game's. `Arena::camera`'s direct-centre formula is
-replaced by the state-owned tracking array in `PlayState::rebuild_views`.
+resize policy remain the game's. The per-view tracking array lives in
+`PlayState::rebuild_views`.
 
 Everything else is in this folder or in the engine. A copy that leaves the
 repository has these to deal with:

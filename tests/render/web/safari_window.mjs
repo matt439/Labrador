@@ -149,22 +149,40 @@ export async function drive_safari_window(session, url, evaluate_page, { timeout
 	const evaluate = async (expression, { user_gesture = false } = {}) => {
 		if (!user_gesture) return check_page(expression);
 		await check_page(`labradorWindowFixture.activation = { expression: ${JSON.stringify(expression)} }, true`);
+		let primary_error = null;
 		try {
 			await input.key('ArrowLeft');
 			const result = await check_page('labradorWindowFixture.activation.result ?? null');
 			if (result === null) throw new Error('The fullscreen probe received no trusted keydown');
 			if (Object.hasOwn(result, 'error')) throw new Error(`Fullscreen probe failed: ${result.error}`);
 			return result.value;
+		} catch (error) {
+			primary_error = error;
+			throw error;
 		} finally {
-			await check_page('labradorWindowFixture.activation = null, true');
+			try {
+				await check_page('labradorWindowFixture.activation = null, true');
+			} catch (cleanup_error) {
+				if (primary_error === null) throw cleanup_error;
+				console.error(`WebWindow activation cleanup failed: ${cleanup_error.message}`);
+			}
 		}
 	};
 	const native_ratio = await check_page('labradorWindowFixture.native_ratio');
 	log(`${label} WebWindow: native DPR ${native_ratio}; synthetic DPR override and touch pointers.`);
+	let drive_error = null;
 	try {
 		await drive({ evaluate, wait: pause }, input);
+	} catch (error) {
+		drive_error = error;
+		throw error;
 	} finally {
-		await session.release();
+		try {
+			await session.release();
+		} catch (cleanup_error) {
+			if (drive_error === null) throw cleanup_error;
+			console.error(`WebWindow session release failed: ${cleanup_error.message}`);
+		}
 	}
 	const complaints = await check_page('window.labradorComplaints ?? []');
 	const unexpected = complaints.filter((entry) => {

@@ -118,6 +118,62 @@ TEST_CASE("MusicStream constructor validates arguments and close_music_stream en
 	CHECK_THROWS_AS(MusicStream(nullptr, handle), std::invalid_argument);
 	CHECK_THROWS_AS(MusicStream(&device, AudioDevice::StreamHandle()),
 		std::out_of_range);
+
+	MusicStream unowned(&device, handle);
+	AudioResources resources;
+	const AudioResources::SoundGroupHandle group = resources.add_sound_group("music");
+	CHECK_THROWS_AS(unowned.set_group(group), std::logic_error);
+
+	const AudioDevice::StreamHandle handle2 =
+		device.open_music_stream("./content/tone.ogg");
+	resources.add_music("owned", std::make_unique<MusicStream>(&device, handle2));
+	MusicStream* const grouped_stream = resources.music("owned");
+	REQUIRE(grouped_stream != nullptr);
+
+	AudioResources other;
+	other.add_sound_group("g0");
+	const AudioResources::SoundGroupHandle foreign_group = other.add_sound_group("g1");
+	CHECK_THROWS_AS(grouped_stream->set_group(foreign_group), std::out_of_range);
+
+	CHECK_NOTHROW(grouped_stream->play(false, -0.5f));
+	CHECK(grouped_stream->state() == SoundState::playing);
+	CHECK_NOTHROW(grouped_stream->set_volume(std::numeric_limits<float>::infinity()));
+	grouped_stream->set_group(group);
+	resources.set_group_volume(group, 0.5f);
+	grouped_stream->pause();
+	grouped_stream->set_group(AudioResources::SoundGroupHandle{});
+	grouped_stream->stop();
+#ifdef LABRADOR_TEST_NULL_AUDIO
+	const std::vector<RecordedSound>& calls = recorded_sounds(device);
+	bool saw_zero_clamp = false;
+	bool saw_inf_clamp = false;
+	bool saw_group_half = false;
+	bool saw_ungroup_restore = false;
+	for (const RecordedSound& call : calls)
+	{
+		if (call.stream == handle2 && call.call == SoundCall::play_stream &&
+			call.volume == doctest::Approx(0.0f))
+		{
+			saw_zero_clamp = true;
+		}
+		if (call.stream == handle2 && call.call == SoundCall::set_stream_volume)
+		{
+			if (call.volume == doctest::Approx(1.0f))
+			{
+				saw_inf_clamp = true;
+				saw_ungroup_restore = true;
+			}
+			else if (call.volume == doctest::Approx(0.5f))
+			{
+				saw_group_half = true;
+			}
+		}
+	}
+	CHECK(saw_zero_clamp);
+	CHECK(saw_inf_clamp);
+	CHECK(saw_group_half);
+	CHECK(saw_ungroup_restore);
+#endif
 	CHECK_THROWS_AS(device.close_music_stream(AudioDevice::StreamHandle()),
 		std::out_of_range);
 
