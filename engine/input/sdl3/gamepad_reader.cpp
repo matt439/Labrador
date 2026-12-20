@@ -97,6 +97,10 @@ namespace labrador
 					const PreserveWin32QuitMessage preserve_quit;
 #endif
 					SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+					if (SDL_WasInit(0u) == 0u)
+					{
+						SDL_Quit();
+					}
 				}
 			}
 

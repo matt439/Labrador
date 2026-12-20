@@ -34,13 +34,13 @@ namespace labrador
 				(position.extended ? 1u << 24 : 0u));
 		}
 
-		std::optional<KeyPosition> position_of(Key key)
+		std::array<std::optional<KeyPosition>, static_cast<std::size_t>(Key::count)>
+		build_position_table()
 		{
-			// These two share a set-1 scan and are distinguished by the
-			// virtual-key aliases in key_from_message. Their name queries use
-			// the ordinary Pause and extended NumLock forms respectively.
-			if (key == Key::pause) return KeyPosition{ 0x45, false };
-			if (key == Key::num_lock) return KeyPosition{ 0x45, true };
+			std::array<std::optional<KeyPosition>,
+				static_cast<std::size_t>(Key::count)> table = {};
+			table[static_cast<std::size_t>(Key::pause)] = KeyPosition{ 0x45, false };
+			table[static_cast<std::size_t>(Key::num_lock)] = KeyPosition{ 0x45, true };
 
 			// Reverse the existing position translator rather than duplicating
 			// its key table. Ordinary forms come first, making left modifiers
@@ -50,13 +50,25 @@ namespace labrador
 				for (unsigned int scan = 1; scan <= 0xffu; ++scan)
 				{
 					const KeyPosition position{ scan, extended };
-					if (key_from_message(0, message_bits(position)) == key)
+					const Key key = key_from_message(0, message_bits(position));
+					const std::size_t index = static_cast<std::size_t>(key);
+					if (key != Key::none && index < table.size() &&
+						!table[index].has_value())
 					{
-						return position;
+						table[index] = position;
 					}
 				}
 			}
-			return std::nullopt;
+			return table;
+		}
+
+		std::optional<KeyPosition> position_of(Key key)
+		{
+			static const std::array<std::optional<KeyPosition>,
+				static_cast<std::size_t>(Key::count)> table =
+				build_position_table();
+			const std::size_t index = static_cast<std::size_t>(key);
+			return index < table.size() ? table[index] : std::nullopt;
 		}
 
 		bool character_key(Key key)

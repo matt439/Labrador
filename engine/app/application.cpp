@@ -127,6 +127,11 @@ namespace labrador
 
 	void Application::initialize()
 	{
+		if (this->initialized_)
+		{
+			throw std::logic_error(
+				"Application::initialize() was called more than once.");
+		}
 		// Initialize the COM apartment the Windows audio and image APIs are
 		// called from; a browser build has no counterpart.
 #if defined(_WIN32)
@@ -181,10 +186,16 @@ namespace labrador
 		this->set_input_focus(this->foreground_ && this->shown_ &&
 			this->has_keyboard_);
 		this->touch_->set_focused(this->foreground_ && this->shown_);
+		if (!this->shown_)
+		{
+			this->audio_device_->suspend();
+			this->gamepad_reader_->suspend();
+		}
 
 		this->timer_.SetFixedTimeStep(true);
 		this->timer_.SetTargetElapsedSeconds(
 			1.0 / static_cast<double>(this->options_.target_fps));
+		this->initialized_ = true;
 	}
 
 	void Application::create_window()
@@ -248,7 +259,7 @@ namespace labrador
 	{
 		// Before the first state is entered, not after: its init() is the
 		// game's own code, and would be the first to meet a null service.
-		if (!this->window_)
+		if (!this->initialized_ || !this->window_)
 		{
 			throw std::logic_error("Application::run was called before "
 				"Application::initialize().");
@@ -282,7 +293,7 @@ namespace labrador
 	{
 		this->options_.resolution = resolution;
 		this->options_.client_size.reset();
-		if (!this->window_)
+		if (!this->window_ || !this->resolution_manager_)
 		{
 			return;
 		}
@@ -304,7 +315,7 @@ namespace labrador
 		requested.validate();
 
 		this->options_.client_size = client_size;
-		if (!this->window_)
+		if (!this->window_ || !this->resolution_manager_)
 		{
 			return;
 		}
@@ -315,7 +326,7 @@ namespace labrador
 	void Application::set_fullscreen(bool fullscreen)
 	{
 		this->options_.fullscreen = fullscreen;
-		if (!this->window_)
+		if (!this->window_ || !this->resolution_manager_)
 		{
 			return;
 		}
@@ -655,6 +666,7 @@ namespace labrador
 		// closed and it listens to nothing. The Application is left with no
 		// services, which nothing reaches, since its loop and every callback
 		// into it have stopped.
+		this->initialized_ = false;
 		this->clear();
 		if (this->audio_device_)
 		{

@@ -1,6 +1,7 @@
 #include "engine/app/sdl3/sdl_keys.h"
-#include "engine/core/utf8.h"
+#include "engine/render/text_encoding.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
@@ -127,6 +128,112 @@ namespace labrador
 		}
 	}
 
+	SDL_Scancode sdl_scancode_from_key(Key key) noexcept
+	{
+		switch (key)
+		{
+		case Key::a: return SDL_SCANCODE_A;
+		case Key::b: return SDL_SCANCODE_B;
+		case Key::c: return SDL_SCANCODE_C;
+		case Key::d: return SDL_SCANCODE_D;
+		case Key::e: return SDL_SCANCODE_E;
+		case Key::f: return SDL_SCANCODE_F;
+		case Key::g: return SDL_SCANCODE_G;
+		case Key::h: return SDL_SCANCODE_H;
+		case Key::i: return SDL_SCANCODE_I;
+		case Key::j: return SDL_SCANCODE_J;
+		case Key::k: return SDL_SCANCODE_K;
+		case Key::l: return SDL_SCANCODE_L;
+		case Key::m: return SDL_SCANCODE_M;
+		case Key::n: return SDL_SCANCODE_N;
+		case Key::o: return SDL_SCANCODE_O;
+		case Key::p: return SDL_SCANCODE_P;
+		case Key::q: return SDL_SCANCODE_Q;
+		case Key::r: return SDL_SCANCODE_R;
+		case Key::s: return SDL_SCANCODE_S;
+		case Key::t: return SDL_SCANCODE_T;
+		case Key::u: return SDL_SCANCODE_U;
+		case Key::v: return SDL_SCANCODE_V;
+		case Key::w: return SDL_SCANCODE_W;
+		case Key::x: return SDL_SCANCODE_X;
+		case Key::y: return SDL_SCANCODE_Y;
+		case Key::z: return SDL_SCANCODE_Z;
+		case Key::digit_0: return SDL_SCANCODE_0;
+		case Key::digit_1: return SDL_SCANCODE_1;
+		case Key::digit_2: return SDL_SCANCODE_2;
+		case Key::digit_3: return SDL_SCANCODE_3;
+		case Key::digit_4: return SDL_SCANCODE_4;
+		case Key::digit_5: return SDL_SCANCODE_5;
+		case Key::digit_6: return SDL_SCANCODE_6;
+		case Key::digit_7: return SDL_SCANCODE_7;
+		case Key::digit_8: return SDL_SCANCODE_8;
+		case Key::digit_9: return SDL_SCANCODE_9;
+		case Key::f1: return SDL_SCANCODE_F1;
+		case Key::f2: return SDL_SCANCODE_F2;
+		case Key::f3: return SDL_SCANCODE_F3;
+		case Key::f4: return SDL_SCANCODE_F4;
+		case Key::f5: return SDL_SCANCODE_F5;
+		case Key::f6: return SDL_SCANCODE_F6;
+		case Key::f7: return SDL_SCANCODE_F7;
+		case Key::f8: return SDL_SCANCODE_F8;
+		case Key::f9: return SDL_SCANCODE_F9;
+		case Key::f10: return SDL_SCANCODE_F10;
+		case Key::f11: return SDL_SCANCODE_F11;
+		case Key::f12: return SDL_SCANCODE_F12;
+		case Key::escape: return SDL_SCANCODE_ESCAPE;
+		case Key::tab: return SDL_SCANCODE_TAB;
+		case Key::caps_lock: return SDL_SCANCODE_CAPSLOCK;
+		case Key::shift: return SDL_SCANCODE_LSHIFT;
+		case Key::control: return SDL_SCANCODE_LCTRL;
+		case Key::alt: return SDL_SCANCODE_LALT;
+		case Key::space: return SDL_SCANCODE_SPACE;
+		case Key::enter: return SDL_SCANCODE_RETURN;
+		case Key::backspace: return SDL_SCANCODE_BACKSPACE;
+		case Key::insert: return SDL_SCANCODE_INSERT;
+		case Key::del: return SDL_SCANCODE_DELETE;
+		case Key::home: return SDL_SCANCODE_HOME;
+		case Key::end: return SDL_SCANCODE_END;
+		case Key::page_up: return SDL_SCANCODE_PAGEUP;
+		case Key::page_down: return SDL_SCANCODE_PAGEDOWN;
+		case Key::left: return SDL_SCANCODE_LEFT;
+		case Key::right: return SDL_SCANCODE_RIGHT;
+		case Key::up: return SDL_SCANCODE_UP;
+		case Key::down: return SDL_SCANCODE_DOWN;
+		case Key::print_screen: return SDL_SCANCODE_PRINTSCREEN;
+		case Key::scroll_lock: return SDL_SCANCODE_SCROLLLOCK;
+		case Key::pause: return SDL_SCANCODE_PAUSE;
+		case Key::num_lock: return SDL_SCANCODE_NUMLOCKCLEAR;
+		case Key::minus: return SDL_SCANCODE_MINUS;
+		case Key::equals: return SDL_SCANCODE_EQUALS;
+		case Key::left_bracket: return SDL_SCANCODE_LEFTBRACKET;
+		case Key::right_bracket: return SDL_SCANCODE_RIGHTBRACKET;
+		case Key::backslash: return SDL_SCANCODE_BACKSLASH;
+		case Key::semicolon: return SDL_SCANCODE_SEMICOLON;
+		case Key::apostrophe: return SDL_SCANCODE_APOSTROPHE;
+		case Key::grave: return SDL_SCANCODE_GRAVE;
+		case Key::comma: return SDL_SCANCODE_COMMA;
+		case Key::period: return SDL_SCANCODE_PERIOD;
+		case Key::slash: return SDL_SCANCODE_SLASH;
+		case Key::numpad_0: return SDL_SCANCODE_KP_0;
+		case Key::numpad_1: return SDL_SCANCODE_KP_1;
+		case Key::numpad_2: return SDL_SCANCODE_KP_2;
+		case Key::numpad_3: return SDL_SCANCODE_KP_3;
+		case Key::numpad_4: return SDL_SCANCODE_KP_4;
+		case Key::numpad_5: return SDL_SCANCODE_KP_5;
+		case Key::numpad_6: return SDL_SCANCODE_KP_6;
+		case Key::numpad_7: return SDL_SCANCODE_KP_7;
+		case Key::numpad_8: return SDL_SCANCODE_KP_8;
+		case Key::numpad_9: return SDL_SCANCODE_KP_9;
+		case Key::numpad_add: return SDL_SCANCODE_KP_PLUS;
+		case Key::numpad_subtract: return SDL_SCANCODE_KP_MINUS;
+		case Key::numpad_multiply: return SDL_SCANCODE_KP_MULTIPLY;
+		case Key::numpad_divide: return SDL_SCANCODE_KP_DIVIDE;
+		case Key::numpad_decimal: return SDL_SCANCODE_KP_PERIOD;
+		case Key::international_backslash: return SDL_SCANCODE_NONUSBACKSLASH;
+		default: return SDL_SCANCODE_UNKNOWN;
+		}
+	}
+
 	bool is_right_sdl_modifier(SDL_Scancode scancode) noexcept
 	{
 		return scancode == SDL_SCANCODE_RSHIFT ||
@@ -168,38 +275,6 @@ namespace labrador
 			throw std::invalid_argument(
 				"Window title must not contain an embedded NUL character.");
 		}
-
-		std::string utf8;
-		utf8.reserve(wide.size());
-		if constexpr (sizeof(wchar_t) == 2u)
-		{
-			for (std::size_t i = 0u; i < wide.size(); ++i)
-			{
-				const std::uint16_t unit = static_cast<std::uint16_t>(wide[i]);
-				if (unit >= 0xD800u && unit <= 0xDBFFu && i + 1u < wide.size())
-				{
-					const std::uint16_t low =
-						static_cast<std::uint16_t>(wide[i + 1u]);
-					if (low >= 0xDC00u && low <= 0xDFFFu)
-					{
-						const char32_t cp = 0x10000u +
-							((static_cast<char32_t>(unit - 0xD800u) << 10u) |
-								static_cast<char32_t>(low - 0xDC00u));
-						append_utf8(utf8, cp);
-						++i;
-						continue;
-					}
-				}
-				append_utf8(utf8, static_cast<char32_t>(unit));
-			}
-		}
-		else
-		{
-			for (const wchar_t ch : wide)
-			{
-				append_utf8(utf8, static_cast<char32_t>(ch));
-			}
-		}
-		return utf8;
+		return narrow(wide);
 	}
 }

@@ -146,8 +146,10 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE,
 			mode == L"fullscreen-to-windowed" || mode == L"fullscreen-round-trip"));
 		return observation.result;
 #else
-		const WindowOptions options = labrador::window_options_for(
+		WindowOptions options = labrador::window_options_for(
 			ApplicationOptions(), labrador::Vector2I(320, 200));
+		const std::wstring_view mode(command_line);
+		options.visible = mode != L"hidden";
 
 		SilentNotify notify;
 		const Window window(options, &notify);
