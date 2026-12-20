@@ -109,7 +109,7 @@ export function defaultField(width, height) {
 export function readPng(file) {
 	const data = readFileSync(file);
 	const signature = [137, 80, 78, 71, 13, 10, 26, 10];
-	if (signature.some((byte, index) => data[index] !== byte)) {
+	if (data.length < 8 || signature.some((byte, index) => data[index] !== byte)) {
 		throw new Error(`${file} is not a PNG.`);
 	}
 	let width = 0;
@@ -117,10 +117,19 @@ export function readPng(file) {
 	let channels = 0;
 	const compressed = [];
 	for (let offset = 8; offset < data.length;) {
+		if (offset + 12 > data.length) {
+			throw new Error(`${file} has a truncated PNG chunk header.`);
+		}
 		const length = data.readUInt32BE(offset);
+		if (offset + 12 + length > data.length) {
+			throw new Error(`${file} has a truncated PNG chunk body.`);
+		}
 		const type = data.toString('latin1', offset + 4, offset + 8);
 		const body = data.subarray(offset + 8, offset + 8 + length);
 		if (type === 'IHDR') {
+			if (length !== 13) {
+				throw new Error(`${file} has an invalid IHDR chunk length (${length}).`);
+			}
 			width = body.readUInt32BE(0);
 			height = body.readUInt32BE(4);
 			const depth = body[8];
@@ -483,7 +492,8 @@ export class FlashAnalyser {
 	// another span for the concurrent count is being priced.
 	constructor(width, height, field = defaultField(width, height),
 		{ first = 0, edge = CONCURRENT_FRAMES } = {}) {
-		if (field.width > width || field.height > height) {
+		if (field.width <= 0 || field.height <= 0 ||
+			field.width > width || field.height > height) {
 			throw new Error(`A ${field.width}x${field.height} field does not fit a ${width}x${height} frame.`);
 		}
 		const pixels = width * height;
@@ -559,7 +569,7 @@ function main(argv) {
 	const rest = [];
 	for (let i = 0; i < argv.length; ++i) {
 		if (argv[i] === '--field') {
-			const match = /^(\d+)x(\d+)$/.exec(argv[++i] ?? '');
+			const match = /^([1-9]\d*)x([1-9]\d*)$/.exec(argv[++i] ?? '');
 			if (!match) throw new Error(USAGE);
 			field = { width: Number(match[1]), height: Number(match[2]) };
 		} else if (argv[i] === '--frames') {

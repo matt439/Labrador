@@ -97,6 +97,9 @@ TEST_CASE("MATERIAL: refused registration leaves an existing selection intact")
 		true, true), std::logic_error);
 	CHECK_THROWS_AS(std::ignore = table.add(null_material(""),
 		MaterialKind::null, true, false), std::invalid_argument);
+	CHECK_THROWS_AS(std::ignore = table.add(
+		{ MaterialKind::d3d11, {}, std::string_view("a\0b", 3) },
+		MaterialKind::null, true, false), std::invalid_argument);
 	CHECK_THROWS_AS(std::ignore = table.add(null_material(), MaterialKind::glsl,
 		true, false), std::invalid_argument);
 	CHECK(table.size() == 1);

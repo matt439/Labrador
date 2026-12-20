@@ -8,6 +8,7 @@
 #include "engine/render/renderer.h"
 
 #include <array>
+#include <limits>
 #include <stdexcept>
 
 using components::NineSlice;
@@ -124,6 +125,19 @@ TEST_CASE("borders that do not fit, and impossible sizes, are refused")
 	CHECK_THROWS_AS(nine_slice(frame, border,
 		RectangleF(0.0f, 0.0f, -1.0f, 10.0f)), std::invalid_argument);
 	CHECK_THROWS_AS(nine_slice(frame, border, somewhere, 0.0f),
+		std::invalid_argument);
+	const float nan = std::numeric_limits<float>::quiet_NaN();
+	const float inf = std::numeric_limits<float>::infinity();
+	CHECK_THROWS_AS(nine_slice(frame, border,
+		RectangleF(nan, 0.0f, 10.0f, 10.0f)), std::invalid_argument);
+	CHECK_THROWS_AS(nine_slice(frame, border,
+		RectangleF(0.0f, 0.0f, inf, 10.0f)), std::invalid_argument);
+	CHECK_THROWS_AS(nine_slice(frame, border, somewhere, nan),
+		std::invalid_argument);
+	CHECK_THROWS_AS(nine_slice(frame, border, somewhere, inf),
+		std::invalid_argument);
+	const int max_int = std::numeric_limits<int>::max();
+	CHECK_THROWS_AS(nine_slice(frame, SliceBorder{ max_int, 0, 1, 0 }, somewhere),
 		std::invalid_argument);
 
 	// Borders that exactly fill the source are a frame with no middle.

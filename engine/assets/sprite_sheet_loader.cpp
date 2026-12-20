@@ -137,6 +137,11 @@ namespace labrador
 
 				validate_rectangle(source_rectangle, texture_size,
 					frame.where() + " ('" + name + "')");
+				if (sprite_frames.contains(name))
+				{
+					throw std::runtime_error(frame.where() +
+						" defines duplicate sprite frame '" + name + "'.");
+				}
 				sprite_frames.add(name, SpriteFrame(source_rectangle, origin));
 			}
 			return sprite_frames;
@@ -197,6 +202,11 @@ namespace labrador
 				{
 					validate_strip_bounds(first_frame, frame_count, texture_size,
 						strip.where() + " ('" + name + "')");
+					if (animation_strips.contains(name))
+					{
+						throw std::runtime_error(strip.where() +
+							" defines duplicate animation strip '" + name + "'.");
+					}
 					AnimationStrip animation(
 						first_frame,
 						frame_count,

@@ -7,6 +7,7 @@
 
 #include <lodepng.h>
 
+#include <cstdlib>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -235,4 +236,78 @@ TEST_CASE("a PNG that is not there is out_of_range, as a missing .dds is")
 {
 	CHECK_THROWS_AS(std::ignore =
 		read_png_file("./content/no_such_picture.png"), std::out_of_range);
+}
+
+TEST_CASE("an Adam7 interlaced PNG decodes cleanly under the scanline budget")
+{
+	lodepng::State state;
+	state.info_raw.colortype = LCT_RGBA;
+	state.info_raw.bitdepth = 8;
+	state.info_png.color.colortype = LCT_RGBA;
+	state.info_png.color.bitdepth = 8;
+	state.info_png.interlace_method = 1;
+	state.encoder.auto_convert = 0;
+
+	const std::vector<unsigned char> pixels = {
+		255, 0, 0, 255,   0, 255, 0, 255,   0, 0, 255, 255,
+		10, 20, 30, 255,  40, 50, 60, 255,  70, 80, 90, 255,
+	};
+	std::vector<unsigned char> png;
+	REQUIRE(lodepng::encode(png, pixels, 3, 2, state) == 0);
+
+	const TextureData texture = decode_png(png, "interlaced.png");
+	CHECK(texture.width == 3);
+	CHECK(texture.height == 2);
+	CHECK(texture.pixels == pixels);
+}
+
+TEST_CASE("a PNG whose IDAT inflates past its scanline budget is refused")
+{
+	// Start from a valid 1x1 RGBA PNG, then replace IDAT with a zlib stream
+	// that inflates to 4096 bytes (well above 1x1's 5-byte filtered scanline).
+	std::vector<unsigned char> png = encode(
+		std::vector<unsigned char>{ 1, 2, 3, 255 }, 1, 1, LCT_RGBA, 8);
+	const std::vector<unsigned char> inflated(4096, 0);
+	unsigned char* zdata = nullptr;
+	size_t zsize = 0;
+	LodePNGCompressSettings csettings;
+	lodepng_compress_settings_init(&csettings);
+	REQUIRE(lodepng_zlib_compress(&zdata, &zsize, inflated.data(),
+		inflated.size(), &csettings) == 0);
+
+	// Locate IDAT chunk after 8-byte signature.
+	std::vector<unsigned char> crafted(png.begin(), png.begin() + 8);
+	size_t at = 8;
+	while (at + 12 <= png.size())
+	{
+		const size_t length =
+			(static_cast<size_t>(png[at]) << 24) |
+			(static_cast<size_t>(png[at + 1]) << 16) |
+			(static_cast<size_t>(png[at + 2]) << 8) |
+			static_cast<size_t>(png[at + 3]);
+		const std::string type(
+			reinterpret_cast<const char*>(png.data() + at + 4), 4);
+		if (type == "IDAT")
+		{
+			const size_t chunk_start = crafted.size();
+			crafted.push_back(static_cast<unsigned char>((zsize >> 24) & 0xFFu));
+			crafted.push_back(static_cast<unsigned char>((zsize >> 16) & 0xFFu));
+			crafted.push_back(static_cast<unsigned char>((zsize >> 8) & 0xFFu));
+			crafted.push_back(static_cast<unsigned char>(zsize & 0xFFu));
+			crafted.insert(crafted.end(), { 'I', 'D', 'A', 'T' });
+			crafted.insert(crafted.end(), zdata, zdata + zsize);
+			crafted.insert(crafted.end(), { 0, 0, 0, 0 });
+			lodepng_chunk_generate_crc(crafted.data() + chunk_start);
+		}
+		else
+		{
+			crafted.insert(crafted.end(), png.begin() + at,
+				png.begin() + at + 12 + length);
+		}
+		at += 12 + length;
+	}
+	std::free(zdata);
+
+	const std::string message = message_of(crafted, "bomb_idat.png");
+	CHECK(message.find("bomb_idat.png") != std::string::npos);
 }

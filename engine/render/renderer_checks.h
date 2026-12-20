@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/render/post_effect.h"
+#include "engine/render/texture_data.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -34,6 +35,12 @@ namespace labrador
 	// positive-size validation still belong to their existing upload paths.
 	void check_texture_dimension_limit(std::string_view name, int width,
 		int height, std::optional<std::uint32_t> limit);
+
+	// Validates TextureData dimensions, format, mip chain shape, per-level
+	// stride/rows/size, and pixel-buffer bounds (overflow-safe) before any
+	// backend allocates or reads texture bytes. Throws std::runtime_error
+	// naming `name`.
+	void check_texture_data(std::string_view name, const TextureData& texture);
 
 	// Throws std::out_of_range for an index outside [0, view_count).
 	void check_view_index(int index, int view_count);

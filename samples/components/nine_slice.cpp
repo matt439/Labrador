@@ -3,6 +3,7 @@
 #include "engine/math/vector2f.h"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 using namespace labrador;
@@ -44,6 +45,13 @@ namespace components
 		void check(const RectangleI& source, const SliceBorder& border,
 			const RectangleF& destination, float scale)
 		{
+			if (!std::isfinite(destination.x) || !std::isfinite(destination.y) ||
+				!std::isfinite(destination.width) || !std::isfinite(destination.height) ||
+				!std::isfinite(destination.right()) || !std::isfinite(destination.bottom()))
+			{
+				throw std::invalid_argument(
+					"nine_slice: destination must be finite");
+			}
 			if (border.left < 0 || border.top < 0 || border.right < 0 ||
 				border.bottom < 0)
 			{
@@ -55,15 +63,16 @@ namespace components
 				throw std::invalid_argument(
 					"nine_slice: the source or destination has a negative size");
 			}
-			if (border.left + border.right > source.width ||
-				border.top + border.bottom > source.height)
+			if (static_cast<long long>(border.left) + border.right > source.width ||
+				static_cast<long long>(border.top) + border.bottom > source.height)
 			{
 				throw std::invalid_argument("nine_slice: the borders across "
 					"an axis are wider than the source");
 			}
-			if (!(scale > 0.0f))
+			if (!std::isfinite(scale) || !(scale > 0.0f))
 			{
-				throw std::invalid_argument("nine_slice: scale must be above zero");
+				throw std::invalid_argument(
+					"nine_slice: scale must be finite and above zero");
 			}
 		}
 	}

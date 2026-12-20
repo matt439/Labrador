@@ -407,3 +407,38 @@ TEST_CASE("RenderResources::release_texture, release_font and release_sprite_she
 	load_texture_asset(harness.renderer(), harness.resources(), "./content/", "quad");
 	CHECK(harness.resources().texture_size(harness.quad) == Vector2I(2, 2));
 }
+
+TEST_CASE("add_texture_asset rejects invalid TextureData dimensions, levels, and bounds")
+{
+	Harness harness;
+
+	TextureData bad_dims;
+	bad_dims.width = 0;
+	bad_dims.height = 4;
+	CHECK_THROWS_AS(add_texture_asset(harness.renderer(), harness.resources(),
+		"bad_dims", bad_dims), std::runtime_error);
+
+	TextureData no_levels;
+	no_levels.width = 4;
+	no_levels.height = 4;
+	CHECK_THROWS_AS(add_texture_asset(harness.renderer(), harness.resources(),
+		"no_levels", no_levels), std::runtime_error);
+
+	TextureData bad_stride;
+	bad_stride.width = 4;
+	bad_stride.height = 4;
+	TextureLevel level = texture_level(bad_stride.format, 4, 4, 0);
+	bad_stride.pixels.resize(level.size, 0);
+	level.stride += 4;
+	bad_stride.levels.push_back(level);
+	CHECK_THROWS_AS(add_texture_asset(harness.renderer(), harness.resources(),
+		"bad_stride", bad_stride), std::runtime_error);
+
+	TextureData short_pixels;
+	short_pixels.width = 4;
+	short_pixels.height = 4;
+	short_pixels.levels.push_back(texture_level(short_pixels.format, 4, 4, 0));
+	short_pixels.pixels.resize(short_pixels.levels.front().size - 1, 0);
+	CHECK_THROWS_AS(add_texture_asset(harness.renderer(), harness.resources(),
+		"short_pixels", short_pixels), std::runtime_error);
+}

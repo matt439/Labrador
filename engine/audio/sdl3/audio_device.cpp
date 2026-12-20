@@ -40,13 +40,47 @@ namespace labrador
 			names.reserve(data.waves.size());
 			for (WaveData& wave : data.waves)
 			{
+				if (wave.channels != 1 && wave.channels != 2)
+				{
+					throw std::invalid_argument(
+						"AudioDevice: wave '" + wave.name +
+						"' must have 1 or 2 channels.");
+				}
+				if (wave.sample_rate <= 0)
+				{
+					throw std::invalid_argument(
+						"AudioDevice: wave '" + wave.name +
+						"' must have a positive sample rate.");
+				}
+				const std::size_t channel_count =
+					static_cast<std::size_t>(wave.channels);
+				if (wave.samples.empty() || wave.samples.size() % channel_count != 0)
+				{
+					throw std::invalid_argument(
+						"AudioDevice: wave '" + wave.name +
+						"' must contain nonempty whole interleaved frames.");
+				}
+				const std::size_t frames = wave.samples.size() / channel_count;
+				if (!detail::portable_pcm_size_fits(wave.samples.size(), frames))
+				{
+					throw std::invalid_argument(
+						"AudioDevice: wave '" + wave.name +
+						"' exceeds portable PCM limits.");
+				}
+				if (wave.loop_length > 0 &&
+					(static_cast<std::size_t>(wave.loop_start) >= frames ||
+						static_cast<std::size_t>(wave.loop_length) >
+							frames - static_cast<std::size_t>(wave.loop_start)))
+				{
+					throw std::invalid_argument(
+						"AudioDevice: wave '" + wave.name +
+						"' loop region is outside the wave.");
+				}
+
 				detail::MixerWave entry;
 				entry.channels = wave.channels;
 				entry.sample_rate = wave.sample_rate;
-				entry.frame_count = wave.channels > 0
-					? static_cast<int>(wave.samples.size() /
-						static_cast<std::size_t>(wave.channels))
-					: 0;
+				entry.frame_count = static_cast<int>(frames);
 				if (wave.loop_length > 0)
 				{
 					entry.loop_start = wave.loop_start;

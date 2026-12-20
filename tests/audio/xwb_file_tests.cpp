@@ -627,4 +627,45 @@ TEST_CASE("a bank this engine cannot play says which way")
 			std::vector<unsigned char>(3 * mono_block, 0) };
 		CHECK(contains(refusal(build_bank({ wide })), "3 channels"));
 	}
+
+	SUBCASE("PCM in more than two channels")
+	{
+		const Entry wide = { "tone", mini_format(tag_pcm, 3, 8000, 6, true),
+			std::vector<unsigned char>(6, 0) };
+		CHECK(contains(refusal(build_bank({ wide })), "3 channels"));
+	}
+
+	SUBCASE("slice-aliasing bank exceeding decoded PCM memory budget")
+	{
+		// Build one 4 MiB PCM slice and alias 65 entries to it (260 MiB > 256 MiB).
+		const uint32_t entry_count = 65;
+		const uint32_t slice_bytes = 4u * 1024u * 1024u;
+		const uint32_t entries_at = 52 + 96;
+		const uint32_t data_at = entries_at + 24 * entry_count;
+		std::vector<unsigned char> bytes(data_at + slice_bytes, 0);
+		put_u32_le(bytes, 0, 0x444E4257);
+		put_u32_le(bytes, 4, 46);
+		put_u32_le(bytes, 8, 44);
+		const std::vector<uint32_t> segments = { 52, 96, entries_at,
+			24 * entry_count, data_at, 0, data_at, 0, data_at, slice_bytes };
+		for (size_t i = 0; i < segments.size(); i++)
+		{
+			put_u32_le(bytes, 12 + 4 * i, segments[i]);
+		}
+		put_u32_le(bytes, 52, 0u);
+		put_u32_le(bytes, 56, entry_count);
+		bytes[60] = 'b';
+		put_u32_le(bytes, 124, 24);
+		put_u32_le(bytes, 128, 0);
+		put_u32_le(bytes, 132, 4);
+		const uint32_t format = mini_format(tag_pcm, 1, 8000, 2, true);
+		for (uint32_t i = 0; i < entry_count; i++)
+		{
+			const size_t at = entries_at + 24 * i;
+			put_u32_le(bytes, at + 4, format);
+			put_u32_le(bytes, at + 8, 0u);
+			put_u32_le(bytes, at + 12, slice_bytes);
+		}
+		CHECK(contains(refusal(bytes), "memory budget"));
+	}
 }

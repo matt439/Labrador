@@ -122,4 +122,47 @@ TEST_CASE("bake_truetype_font_bytes and read_truetype_font_file reject bad input
 	CHECK_THROWS_AS(
 		read_truetype_font_file("./content/test_font.ttf", inverted_range),
 		std::invalid_argument);
+
+	TrueTypeFontOptions huge_padding;
+	huge_padding.padding = 65;
+	CHECK_THROWS_AS(
+		read_truetype_font_file("./content/test_font.ttf", huge_padding),
+		std::invalid_argument);
+
+	TrueTypeFontOptions huge_atlas;
+	huge_atlas.max_atlas_side = 16385;
+	CHECK_THROWS_AS(
+		read_truetype_font_file("./content/test_font.ttf", huge_atlas),
+		std::invalid_argument);
+
+	TrueTypeFontOptions surrogate_stand_in;
+	surrogate_stand_in.stand_in = 0xD800u;
+	CHECK_THROWS_AS(
+		read_truetype_font_file("./content/test_font.ttf", surrogate_stand_in),
+		std::invalid_argument);
+
+	TrueTypeFontOptions non_bmp_stand_in;
+	non_bmp_stand_in.stand_in = 0x1F600u;
+	CHECK_THROWS_AS(
+		read_truetype_font_file("./content/test_font.ttf", non_bmp_stand_in),
+		std::invalid_argument);
+
+	// Truncated SFNT header with valid magic is rejected before stb_truetype.
+	const std::vector<unsigned char> truncated_sfnt = {
+		0x00, 0x01, 0x00, 0x00, 0x00, 0x05, 0x00, 0x40,
+		0x00, 0x02, 0x00, 0x10, 0x68, 0x65, 0x61, 0x64
+	};
+	CHECK_THROWS_AS(
+		bake_truetype_font_bytes(truncated_sfnt, options, "truncated.ttf"),
+		std::runtime_error);
+
+	// Valid stand_in outside requested ranges is baked into result.glyphs.
+	TrueTypeFontOptions stand_in_opts;
+	stand_in_opts.ranges = { { U'A', U'C' } };
+	stand_in_opts.stand_in = U'?';
+	const SpriteFontFile with_stand_in =
+		read_truetype_font_file("./content/test_font.ttf", stand_in_opts);
+	const Font font_with_stand_in(TextureHandle(0), with_stand_in.glyphs,
+		with_stand_in.line_spacing);
+	CHECK(font_with_stand_in.contains(U'?'));
 }

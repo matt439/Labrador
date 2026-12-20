@@ -7,6 +7,7 @@
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -525,11 +526,17 @@ namespace labrador
 			throw std::logic_error(
 				"JsonWriter::key - key() is only valid inside an object before a value.");
 		}
+		if (name.size() > std::numeric_limits<rapidjson::SizeType>::max())
+		{
+			throw std::length_error(
+				"JsonWriter::key - key exceeds RapidJSON maximum length.");
+		}
+		const char* data = name.empty() ? "" : name.data();
 		const rapidjson::SizeType length =
 			static_cast<rapidjson::SizeType>(name.size());
 		const bool ok = this->impl_->pretty
-			? this->impl_->pretty_writer.Key(name.data(), length)
-			: this->impl_->compact_writer.Key(name.data(), length);
+			? this->impl_->pretty_writer.Key(data, length)
+			: this->impl_->compact_writer.Key(data, length);
 		if (!ok)
 		{
 			throw std::logic_error("JsonWriter::key failed.");
@@ -540,11 +547,17 @@ namespace labrador
 	void JsonWriter::string(std::string_view value)
 	{
 		this->impl_->require_value_slot("string");
+		if (value.size() > std::numeric_limits<rapidjson::SizeType>::max())
+		{
+			throw std::length_error(
+				"JsonWriter::string - string exceeds RapidJSON maximum length.");
+		}
+		const char* data = value.empty() ? "" : value.data();
 		const rapidjson::SizeType length =
 			static_cast<rapidjson::SizeType>(value.size());
 		const bool ok = this->impl_->pretty
-			? this->impl_->pretty_writer.String(value.data(), length)
-			: this->impl_->compact_writer.String(value.data(), length);
+			? this->impl_->pretty_writer.String(data, length)
+			: this->impl_->compact_writer.String(data, length);
 		if (!ok)
 		{
 			throw std::logic_error("JsonWriter::string failed.");
@@ -641,6 +654,12 @@ namespace labrador
 				"write_json_file - path must not be null or empty.");
 		}
 		const std::filesystem::path target = path_from_utf8(path);
+		if (target.filename().empty())
+		{
+			throw std::invalid_argument(
+				std::string("write_json_file - path '") + path +
+				"' has no filename.");
+		}
 		const std::filesystem::path parent = target.parent_path();
 		if (!parent.empty())
 		{
@@ -654,23 +673,60 @@ namespace labrador
 			}
 		}
 
-		std::ofstream output(target, std::ios::binary | std::ios::trunc);
+		// Write to a sibling temporary file and rename into place so a failed
+		// or interrupted write never leaves a truncated target file behind.
+		static std::atomic<std::uint64_t> temp_counter{ 0 };
+		const std::uint64_t token =
+			temp_counter.fetch_add(1, std::memory_order_relaxed);
+		const std::filesystem::path temp = parent / (
+			target.filename().native() +
+			path_from_utf8(".tmp." + std::to_string(token)).native());
+
+		struct TempGuard
+		{
+			std::filesystem::path path;
+			bool active = true;
+
+			~TempGuard()
+			{
+				if (this->active)
+				{
+					std::error_code ignored;
+					std::filesystem::remove(this->path, ignored);
+				}
+			}
+		};
+		TempGuard guard{ temp, true };
+
+		std::ofstream output(temp, std::ios::binary | std::ios::trunc);
 		if (!output.is_open())
 		{
 			throw std::runtime_error(
-				std::string("write_json_file - could not open '") + path +
-				"' for writing.");
+				std::string("write_json_file - could not open temporary file for '") +
+				path + "'.");
 		}
 		if (!json.empty())
 		{
 			output.write(json.data(), static_cast<std::streamsize>(json.size()));
 		}
 		output.flush();
-		if (!output.good())
+		const bool flushed = output.good();
+		output.close();
+		if (!flushed || !output || output.fail())
 		{
 			throw std::runtime_error(
 				std::string("write_json_file - failed while writing '") + path +
 				"'.");
 		}
+
+		std::error_code rename_error;
+		std::filesystem::rename(temp, target, rename_error);
+		if (rename_error)
+		{
+			throw std::runtime_error(
+				std::string("write_json_file - could not replace '") + path +
+				"': " + rename_error.message());
+		}
+		guard.active = false;
 	}
 }

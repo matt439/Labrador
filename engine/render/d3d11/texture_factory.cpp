@@ -109,6 +109,7 @@ namespace labrador
 		}
 		check_texture_dimension_limit(name, texture.width, texture.height,
 			renderer.texture_dimension_limit());
+		check_texture_data(name, texture);
 
 		D3D11_TEXTURE2D_DESC description = {};
 		description.Width = static_cast<UINT>(texture.width);

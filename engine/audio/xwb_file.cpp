@@ -215,9 +215,12 @@ namespace labrador
 		}
 
 		// The entry's bytes into `wave.samples`, by codec.
+		constexpr size_t max_bank_decoded_pcm_bytes = 256u * 1024u * 1024u;
+
 		void decode_entry(const std::vector<unsigned char>& bytes,
 			size_t data_at, uint32_t data_length, uint32_t format,
-			uint32_t duration, const std::string& label, WaveData& wave)
+			uint32_t duration, const std::string& label, WaveData& wave,
+			size_t& bank_decoded_bytes)
 		{
 			const uint32_t tag = format & 0x3u;
 			const int channels = static_cast<int>((format >> 2) & 0x7u);
@@ -241,6 +244,12 @@ namespace labrador
 				throw std::runtime_error(label + " describes " +
 					std::to_string(channels) + " channels at " +
 					std::to_string(sample_rate) + " Hz, which is not a sound.");
+			}
+			if (channels > 2)
+			{
+				throw std::runtime_error(label + " has " +
+					std::to_string(channels) + " channels; this engine "
+					"supports mono and stereo only.");
 			}
 
 			wave.channels = channels;
@@ -269,6 +278,20 @@ namespace labrador
 
 				const size_t samples = data_length /
 					static_cast<size_t>(bytes_per_sample);
+				if (samples > max_bank_decoded_pcm_bytes / sizeof(int16_t))
+				{
+					throw std::runtime_error(label + " exceeds the decoded wave bank "
+						"memory budget (" + std::to_string(max_bank_decoded_pcm_bytes) +
+						" bytes).");
+				}
+				const size_t decoded_bytes = samples * sizeof(int16_t);
+				if (decoded_bytes > max_bank_decoded_pcm_bytes - bank_decoded_bytes)
+				{
+					throw std::runtime_error(label + " exceeds the decoded wave bank "
+						"memory budget (" + std::to_string(max_bank_decoded_pcm_bytes) +
+						" bytes).");
+				}
+				bank_decoded_bytes += decoded_bytes;
 				wave.samples.reserve(samples);
 				if (sixteen_bit)
 				{
@@ -306,10 +329,18 @@ namespace labrador
 					"decodes mono and stereo, which is what XAudio2 plays.");
 			}
 
-			const size_t full_align = static_cast<size_t>(
-				(block_align + adpcm_block_align_offset) * channels);
-			const size_t samples_per_block = full_align * 2 /
-				static_cast<size_t>(channels) - 12;
+			const uint64_t full_align_64 =
+				(static_cast<uint64_t>(block_align) +
+					static_cast<uint64_t>(adpcm_block_align_offset)) *
+				static_cast<uint64_t>(channels);
+			const uint64_t samples_per_block_64 =
+				full_align_64 * 2u / static_cast<uint64_t>(channels) - 12u;
+			if (full_align_64 == 0 || samples_per_block_64 == 0)
+			{
+				throw std::runtime_error(label + " has an invalid MS-ADPCM block layout.");
+			}
+			const size_t full_align = static_cast<size_t>(full_align_64);
+			const size_t samples_per_block = static_cast<size_t>(samples_per_block_64);
 			if (data_length % full_align != 0)
 			{
 				throw std::runtime_error(label + " holds " +
@@ -321,8 +352,34 @@ namespace labrador
 
 			wave.encoding = WaveEncoding::adpcm;
 			const size_t blocks = data_length / full_align;
-			wave.samples.reserve(blocks * samples_per_block *
-				static_cast<size_t>(channels));
+			const uint64_t channel_count = static_cast<uint64_t>(channels);
+			const uint64_t max_samples =
+				static_cast<uint64_t>(max_bank_decoded_pcm_bytes / sizeof(int16_t));
+			if (blocks > 0 && (blocks > max_samples / channel_count ||
+				samples_per_block_64 > max_samples / (static_cast<uint64_t>(blocks) * channel_count)))
+			{
+				throw std::runtime_error(label + " exceeds the decoded wave bank "
+					"memory budget (" + std::to_string(max_bank_decoded_pcm_bytes) +
+					" bytes).");
+			}
+			const size_t decoded_samples =
+				blocks * samples_per_block * static_cast<size_t>(channels);
+			const size_t trimmed_frames =
+				(duration > 0 && static_cast<uint64_t>(duration) <
+					static_cast<uint64_t>(blocks) * samples_per_block_64)
+				? static_cast<size_t>(duration)
+				: blocks * samples_per_block;
+			const size_t decoded_bytes =
+				decoded_samples * sizeof(int16_t);
+			const size_t retained_bytes =
+				trimmed_frames * static_cast<size_t>(channels) * sizeof(int16_t);
+			if (decoded_bytes > max_bank_decoded_pcm_bytes - bank_decoded_bytes)
+			{
+				throw std::runtime_error(label + " exceeds the decoded wave bank "
+					"memory budget (" + std::to_string(max_bank_decoded_pcm_bytes) +
+					" bytes).");
+			}
+			wave.samples.reserve(decoded_samples);
 			for (size_t b = 0; b < blocks; b++)
 			{
 				decode_adpcm_block(data + b * full_align, full_align, channels,
@@ -339,6 +396,7 @@ namespace labrador
 				wave.samples.resize(static_cast<size_t>(duration) *
 					static_cast<size_t>(channels));
 			}
+			bank_decoded_bytes += retained_bytes;
 		}
 	}
 
@@ -442,6 +500,7 @@ namespace labrador
 		WaveBankData bank;
 		bank.name = bank_name;
 		bank.waves.reserve(entry_count);
+		size_t bank_decoded_bytes = 0;
 		for (uint32_t i = 0; i < entry_count; i++)
 		{
 			WaveData wave;
@@ -474,7 +533,7 @@ namespace labrador
 
 			decode_entry(bytes,
 				static_cast<size_t>(wave_data.offset) + play_offset,
-				play_length, format, duration, label, wave);
+				play_length, format, duration, label, wave, bank_decoded_bytes);
 
 			const uint64_t loop_end =
 				static_cast<uint64_t>(wave.loop_start) + wave.loop_length;

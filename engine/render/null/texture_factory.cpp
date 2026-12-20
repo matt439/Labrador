@@ -44,6 +44,7 @@ namespace labrador
 			throw std::runtime_error("Texture '" + name + "' was loaded before "
 				"create_device.");
 		}
+		check_texture_data(name, texture);
 
 		resources.impl()->add_texture(name,
 			std::make_unique<NullTexture>(texture.width, texture.height));

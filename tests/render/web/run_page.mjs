@@ -500,7 +500,7 @@ export async function cleanup_input_driver(driver, write_error) {
 // it. A directory listing of a folder that exists cannot miss.
 function collect_expression(folder) {
 	return `(() => {
-		const out = {};
+		const out = Object.create(null);
 		const fs = (typeof Module !== 'undefined') ? Module.FS : undefined;
 		if (!fs) { return out; }
 		let at = '/';
@@ -898,9 +898,17 @@ async function run() {
 			const files = await asked(collect_expression(options.collect), {});
 			const names = Object.keys(files);
 			if (names.length > 0) {
-				const into = join(root, basename(options.collect));
+				const folder = basename(options.collect);
+				if (!folder || folder === '.' || folder === '..' || !/^[A-Za-z0-9_.-]+$/.test(folder)) {
+					throw new Error(`Invalid --collect directory name: ${options.collect}`);
+				}
+				const into = join(root, folder);
 				mkdirSync(into, { recursive: true });
 				for (const name of names) {
+					if (!/^[A-Za-z0-9_.-]+$/.test(name) || name === '.' || name === '..' ||
+						name.includes('..') || typeof files[name] !== 'string') {
+						throw new Error(`Invalid collected artifact name or data: ${name}`);
+					}
 					writeFileSync(join(into, name), Buffer.from(files[name], 'base64'));
 				}
 				process.stderr.write(`run_page: ${names.length} file(s) from ${options.collect} written to ${into}\n`);

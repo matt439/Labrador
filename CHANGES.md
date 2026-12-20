@@ -130,6 +130,18 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-20 — Harden untrusted input parsers, texture admission, and JSON/save safety (H05)
+
+**Stricter validation and safer writes across parsers, render texture upload, and save paths.**
+- `write_json_file` now writes to a sibling temporary file, verifies `flush()` and `close()`, rejects paths with no filename, and atomically replaces the target via `std::filesystem::rename`; `JsonWriter::key`/`string` handle empty `std::string_view` safely and reject lengths past `rapidjson::SizeType`.
+- `user_save_directory` now rejects `DEL` (`0x7F`), trailing space or dot, and reserved Windows device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, bare or before `.`).
+- `read_xwb_file` now rejects >2-channel PCM as well as MS-ADPCM, performs MS-ADPCM arithmetic in `uint64_t` with overflow guards, and enforces a 256 MiB cumulative decoded PCM budget per bank; SDL3 `build_mixer_bank` validates channels, sample rate, whole frames, portable limits, and loop bounds.
+- `add_texture_asset` validates `TextureData` dimensions, mip chain shape, per-level layout, and overflow-safe pixel-buffer bounds across D3D11, GL, Vulkan, and Null backends (after existing device-limit checks).
+- `decode_png` disables text and unknown ancillary chunks, caps `max_icc_size` at 256 KiB, and bounds `zlibsettings.max_output_size` to the inspected filtered scanline byte budget (including Adam7 interlacing).
+- `bake_truetype_font_bytes` validates SFNT/TTC directory and table bounds (`head`, `hhea`, `maxp`, `cmap`, `hmtx`, `loca`/`glyf`) before calling `stb_truetype`, bounds `padding` to `[1, 64]` and `max_atlas_side` to `[64, 16384]`, guards glyph packing and atlas doubling against overflow, and validates and includes BMP `stand_in` in the baked codepoint set.
+- `read_sprite_sheet` rejects duplicate frame and animation strip names; `MaterialTable` validates `source.name` for empty/NUL before formatting diagnostics; D3D11 `CreateWindowSizeDependentResources` clamps signed dimensions before casting to `UINT`; sample `nine_slice` and `Slider` reject non-finite geometry/scales and guard `value_at(NaN)`.
+- Updated `SECURITY.md` for current backends, `stb_truetype`/`stb_vorbis`, ASan status, and parser bounds; hardened `tests/render/web/run_page.mjs` `--collect` and `tools/flash_check/flash_check.mjs`.
+
 ### 2026-12-20 — Fix core, collision, scene, UI, asset-loader, and input hygiene defects (H06)
 
 **Stricter preconditions and correctness fixes across core, math, collision, scene, UI, assets, and input.**
