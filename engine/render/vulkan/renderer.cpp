@@ -7,18 +7,6 @@
 #include "engine/render/sprite_geometry.h"
 #include "engine/render/sprite_vertex.h"
 
-// The shaders, as bytes this build compiled (cmake/compile_shaders.cmake) from
-// engine/render/sprite.hlsl - the same source the two Direct3D backends
-// compile, through a different compiler into a different intermediate. That
-// file says why it is one file and not three, and compile_shaders.cmake says
-// what reaching SPIR-V from HLSL cost and which of the two dxc.exe on a Windows
-// developer's machine can do it.
-#include "engine/render/vulkan/post_crt_pixel_shader.h"
-#include "engine/render/vulkan/post_identity_pixel_shader.h"
-#include "engine/render/vulkan/post_vertex_shader.h"
-#include "engine/render/vulkan/sprite_pixel_shader.h"
-#include "engine/render/vulkan/sprite_vertex_shader.h"
-
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
@@ -109,45 +97,7 @@ namespace labrador
 			transform[3] = values.y_offset;
 		}
 
-		// The post frame's registers under its binding shifts, b+0, t+1 and
-		// s+5 (engine/CMakeLists.txt; docs/effects.md#6.3).
-		const uint32_t post_frame_binding = 0;
-		const uint32_t post_input_0_binding = 1;
-		const uint32_t post_point_sampler_binding = 5;
-		const uint32_t post_linear_sampler_binding = 6;
-
-		// A shader module from a byte array this build produced.
-		//
-		// COPIED INTO uint32_t RATHER THAN CAST TO IT. The generated header
-		// declares an unsigned char array, whose alignment is one, and
-		// VkShaderModuleCreateInfo::pCode is a const uint32_t* the loader may
-		// read as words. It costs a few kilobytes twice at device creation and
-		// removes the only place in this backend where a reinterpret_cast would
-		// have been relying on a compiler's habits.
-		VkShaderModule create_shader(VkDevice device,
-			const unsigned char* bytes, size_t size, const char* what)
-		{
-			if (size == 0 || size % sizeof(uint32_t) != 0)
-			{
-				throw std::runtime_error(std::string(what) + " is " +
-					std::to_string(size) + " bytes, which is not a whole "
-					"number of SPIR-V words. The build did not produce what "
-					"cmake/compile_shaders.cmake says it produces.");
-			}
-
-			std::vector<uint32_t> words(size / sizeof(uint32_t));
-			std::memcpy(words.data(), bytes, size);
-
-			VkShaderModuleCreateInfo description = {};
-			description.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
-			description.codeSize = size;
-			description.pCode = words.data();
-
-			VkShaderModule shader = VK_NULL_HANDLE;
-			check_vk(vkCreateShaderModule(device, &description, nullptr,
-				&shader), what);
-			return shader;
-		}
+		// The shader modules and pipelines live in pipelines.cpp.
 	}
 
 	// --- DrawList::View ------------------------------------------------------
@@ -366,618 +316,15 @@ namespace labrador
 		this->destroy_device_dependent_resources();
 	}
 
-	VkSampler Renderer::Impl::sampler(TextureFilter filter) const
-	{
-		return filter == TextureFilter::linear
-			? this->linear_sampler
-			: this->point_sampler;
-	}
-
 	void Renderer::Impl::create_device_dependent_resources()
 	{
-		VkDevice device = this->device_resources.device();
-
-		// --- The descriptor set layout ---------------------------------------
-		//
-		// THREE BINDINGS IN ONE SET, AND THE NUMBERS ARE THE BUILD'S RATHER
-		// THAN THIS FILE'S. HLSL has a register space per resource kind, so
-		// sprite.hlsl's b0, t0 and s0 would all arrive at set 0, binding 0 -
-		// three resources in one slot and a layout that cannot be written. The
-		// shifts that spread them to 0, 1 and 2 are dxc flags in
-		// cmake/compile_shaders.cmake, which is where that argument lives; what
-		// is here is the other end of it.
-		//
-		// AND THE TRANSFORM IS A UNIFORM BUFFER WHERE D3D12 HAS ROOT CONSTANTS.
-		// Push constants are this API's root constants and are what four floats
-		// want - but reaching them from HLSL needs a [[vk::push_constant]]
-		// annotation on the cbuffer, which is an edit to a file two other
-		// backends compile. sprite.hlsl says a backend owns "the profile and
-		// how it binds b0" and that neither difference reaches the shader; a
-		// push constant would be the first one that did. So the binding pays a
-		// uniform buffer and the shared source stays shared.
-		VkDescriptorSetLayoutBinding bindings[3] = {};
-		bindings[0].binding = 0;
-		bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-		bindings[0].descriptorCount = 1;
-		bindings[0].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
-
-		bindings[1].binding = 1;
-		bindings[1].descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
-		bindings[1].descriptorCount = 1;
-		bindings[1].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-
-		bindings[2].binding = 2;
-		bindings[2].descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
-		bindings[2].descriptorCount = 1;
-		bindings[2].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-
-		VkDescriptorSetLayoutCreateInfo set_description = {};
-		set_description.sType =
-			VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-		set_description.bindingCount = 3;
-		set_description.pBindings = bindings;
-
-		VkDescriptorSetLayout made_set_layout = VK_NULL_HANDLE;
-		check_vk(vkCreateDescriptorSetLayout(device, &set_description, nullptr,
-			&made_set_layout),
-			"The sprite descriptor set layout could not be created");
-		this->set_layout = made_set_layout;
-
-		VkPipelineLayoutCreateInfo layout_description = {};
-		layout_description.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-		layout_description.setLayoutCount = 1;
-		layout_description.pSetLayouts = &this->set_layout;
-
-		VkPipelineLayout made_pipeline_layout = VK_NULL_HANDLE;
-		check_vk(vkCreatePipelineLayout(device, &layout_description, nullptr,
-			&made_pipeline_layout),
-			"The sprite pipeline layout could not be created");
-		this->pipeline_layout = made_pipeline_layout;
-
-		// --- The pipeline ----------------------------------------------------
-		//
-		// ONE OBJECT, AS ON D3D12, AND MADE ONCE. The blend, the rasteriser
-		// state, the vertex layout and both shaders are fields of it, so there
-		// is nothing to bind per draw call that the D3D11 backend binds. The
-		// two samplers are the exception and are not in here: the seam lets a
-		// draw list change its filter mid-list, so they are descriptors a draw
-		// call names rather than state a pipeline fixes.
-		VkShaderModule vertex_shader = create_shader(device,
-			sprite_vertex_shader, sizeof(sprite_vertex_shader),
-			"The sprite vertex shader could not be created");
-		VkShaderModule pixel_shader = VK_NULL_HANDLE;
-		try
-		{
-			pixel_shader = create_shader(device,
-				sprite_pixel_shader, sizeof(sprite_pixel_shader),
-				"The sprite pixel shader could not be created");
-		}
-		catch (...)
-		{
-			vkDestroyShaderModule(device, vertex_shader, nullptr);
-			throw;
-		}
-
-		VkPipelineShaderStageCreateInfo stages[2] = {};
-		stages[0].sType =
-			VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-		stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
-		stages[0].module = vertex_shader;
-		stages[0].pName = "vertex_main";
-
-		stages[1].sType =
-			VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-		stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-		stages[1].module = pixel_shader;
-		stages[1].pName = "pixel_main";
-
-		VkVertexInputBindingDescription binding = {};
-		binding.binding = 0;
-		binding.stride = static_cast<uint32_t>(sizeof(SpriteVertex));
-		binding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
-
-		// The three fields of SpriteVertex, located by offsetof rather than by
-		// position, which is why sprite_vertex.h is free to declare them in any
-		// order it likes. The locations are the shader's, assigned by dxc in
-		// the order the HLSL struct declares its semantics.
-		VkVertexInputAttributeDescription attributes[3] = {};
-		attributes[0].location = 0;
-		attributes[0].binding = 0;
-		attributes[0].format = VK_FORMAT_R32G32_SFLOAT;
-		attributes[0].offset =
-			static_cast<uint32_t>(offsetof(SpriteVertex, position));
-
-		attributes[1].location = 1;
-		attributes[1].binding = 0;
-		attributes[1].format = VK_FORMAT_R32G32B32A32_SFLOAT;
-		attributes[1].offset =
-			static_cast<uint32_t>(offsetof(SpriteVertex, colour));
-
-		attributes[2].location = 2;
-		attributes[2].binding = 0;
-		attributes[2].format = VK_FORMAT_R32G32_SFLOAT;
-		attributes[2].offset =
-			static_cast<uint32_t>(offsetof(SpriteVertex, texcoord));
-
-		VkPipelineVertexInputStateCreateInfo vertex_input = {};
-		vertex_input.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-		vertex_input.vertexBindingDescriptionCount = 1;
-		vertex_input.pVertexBindingDescriptions = &binding;
-		vertex_input.vertexAttributeDescriptionCount = 3;
-		vertex_input.pVertexAttributeDescriptions = attributes;
-
-		VkPipelineInputAssemblyStateCreateInfo assembly = {};
-		assembly.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-		assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-
-		// BOTH DYNAMIC, WHICH IS NOT A PREFERENCE. The seam lets a draw list
-		// change its viewport mid-list and a frame fan out to several panes, so
-		// a pipeline that baked one would need a pipeline per pane.
-		VkPipelineViewportStateCreateInfo viewport_state = {};
-		viewport_state.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
-		viewport_state.viewportCount = 1;
-		viewport_state.scissorCount = 1;
-
-		const VkDynamicState dynamic_states[] =
-		{
-			VK_DYNAMIC_STATE_VIEWPORT,
-			VK_DYNAMIC_STATE_SCISSOR,
-		};
-
-		VkPipelineDynamicStateCreateInfo dynamic = {};
-		dynamic.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
-		dynamic.dynamicStateCount = 2;
-		dynamic.pDynamicStates = dynamic_states;
-
-		// NO CULLING. A sprite is a quad whose winding never changes: a flip
-		// mirrors the texture coordinates and leaves the corners where they
-		// were (sprite_geometry.cpp). It matters more here than anywhere
-		// else, because the negative viewport height in submit() reverses the
-		// winding as it reverses y - so a backend that culled would have to
-		// match its front-face convention to that viewport.
-		VkPipelineRasterizationStateCreateInfo rasteriser = {};
-		rasteriser.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
-		rasteriser.polygonMode = VK_POLYGON_MODE_FILL;
-		rasteriser.cullMode = VK_CULL_MODE_NONE;
-		rasteriser.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
-		rasteriser.lineWidth = 1.0f;
-
-		VkPipelineMultisampleStateCreateInfo multisample = {};
-		multisample.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-		multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
-
-		// PREMULTIPLIED ALPHA: the source factor is ONE and not SRC_ALPHA.
-		// RenderPixelTests calls this the term most likely to be got wrong,
-		// because both answers look plausible and every opaque sprite renders
-		// identically either way. Every backend's blend state carries the same
-		// two words.
-		VkPipelineColorBlendAttachmentState blend = {};
-		blend.blendEnable = VK_TRUE;
-		blend.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
-		blend.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-		blend.colorBlendOp = VK_BLEND_OP_ADD;
-		blend.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-		blend.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-		blend.alphaBlendOp = VK_BLEND_OP_ADD;
-		blend.colorWriteMask = VK_COLOR_COMPONENT_R_BIT |
-			VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT |
-			VK_COLOR_COMPONENT_A_BIT;
-
-		VkPipelineColorBlendStateCreateInfo blending = {};
-		blending.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-		blending.attachmentCount = 1;
-		blending.pAttachments = &blend;
-
-		VkGraphicsPipelineCreateInfo description = {};
-		description.sType =
-			VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-		description.stageCount = 2;
-		description.pStages = stages;
-		description.pVertexInputState = &vertex_input;
-		description.pInputAssemblyState = &assembly;
-		description.pViewportState = &viewport_state;
-		description.pRasterizationState = &rasteriser;
-		description.pMultisampleState = &multisample;
-
-		// No depth state at all, because there is no depth attachment for one
-		// to apply to - which this API lets a pipeline say by omission where
-		// D3D12 wants DepthEnable = FALSE spelt out.
-		description.pDepthStencilState = nullptr;
-		description.pColorBlendState = &blending;
-		description.pDynamicState = &dynamic;
-		description.layout = this->pipeline_layout;
-		description.renderPass = this->device_resources.render_pass();
-		description.subpass = 0;
-
-		VkPipeline made_pipeline = VK_NULL_HANDLE;
-		const VkResult built = vkCreateGraphicsPipelines(device,
-			VK_NULL_HANDLE, 1, &description, nullptr, &made_pipeline);
-
-		vkDestroyShaderModule(device, vertex_shader, nullptr);
-		vkDestroyShaderModule(device, pixel_shader, nullptr);
-
-		check_vk(built, "The sprite pipeline could not be created");
-		this->pipeline = made_pipeline;
-
-		// --- The samplers ----------------------------------------------------
-		//
-		// Clamped, so a source rectangle at the edge of an atlas cannot bleed
-		// the far side of it into a sprite - which is what a sheet is full of.
-		//
-		// LEVEL ZERO, ALWAYS, and maxLod is where this backend says it: a
-		// minified draw samples level zero however many levels the texture
-		// carries, under either filter. renderer.h decides that beside
-		// set_filter and says why it is the seam's decision and not a
-		// backend's.
-		VkSamplerCreateInfo sampler_description = {};
-		sampler_description.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-		sampler_description.addressModeU =
-			VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-		sampler_description.addressModeV =
-			VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-		sampler_description.addressModeW =
-			VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-		sampler_description.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
-		sampler_description.minLod = 0.0f;
-		sampler_description.maxLod = 0.0f;
-		sampler_description.maxAnisotropy = 1.0f;
-		sampler_description.borderColor =
-			VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
-
-		sampler_description.magFilter = VK_FILTER_NEAREST;
-		sampler_description.minFilter = VK_FILTER_NEAREST;
-		VkSampler made_point_sampler = VK_NULL_HANDLE;
-		check_vk(vkCreateSampler(device, &sampler_description, nullptr,
-			&made_point_sampler),
-			"The point sampler could not be created");
-		this->point_sampler = made_point_sampler;
-
-		sampler_description.magFilter = VK_FILTER_LINEAR;
-		sampler_description.minFilter = VK_FILTER_LINEAR;
-		VkSampler made_linear_sampler = VK_NULL_HANDLE;
-		check_vk(vkCreateSampler(device, &sampler_description, nullptr,
-			&made_linear_sampler),
-			"The linear sampler could not be created");
-		this->linear_sampler = made_linear_sampler;
-
-		// --- The index buffer -------------------------------------------------
-		//
-		// The same two triangles per sprite for every sprite there will ever
-		// be, so it is filled once and never touched again. IN DEVICE-LOCAL
-		// MEMORY AND COPIED THERE, where D3D11 says IMMUTABLE and hands over
-		// the bytes: this API has no initial-data parameter either, so
-		// "upload it once at creation" is a staging buffer, a copy on a command
-		// buffer and a wait - the same three steps every texture takes
-		// (texture_factory.cpp).
-		const std::vector<unsigned short> index_data =
-			quad_indices(DrawList::View::max_run_sprites);
-
-		const VkDeviceSize index_bytes =
-			static_cast<VkDeviceSize>(index_data.size()) *
-			sizeof(unsigned short);
-
-		this->indices = create_vulkan_buffer(this->device_resources.owner(),
-			index_bytes,
-			VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-			VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, "The sprite index buffer");
-
-		// RELEASED ON EVERY WAY OUT, because begin_upload, end_upload and the
-		// wait inside it all throw, and this path also runs inside
-		// handle_device_lost's restore, where a leak is a leak per loss rather
-		// than one per process.
-		const ScopedVulkanBuffer staging(this->device_resources.shared_device(),
-			index_bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-			VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-			VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-			"The sprite index buffer's staging copy");
-
-		std::memcpy(staging.buffer().mapped, index_data.data(),
-			static_cast<size_t>(index_bytes));
-
-		VkCommandBuffer upload = this->device_resources.begin_upload();
-
-		VkBufferCopy copy = {};
-		copy.size = index_bytes;
-		vkCmdCopyBuffer(upload, staging.buffer().buffer, this->indices.buffer,
-			1, &copy);
-
-		// TRANSFER_WRITE -> INDEX_READ, WHICH IS THE SAME BARRIER THE TEXTURE
-		// PATH EMITS AND FOR THE SAME REASON. end_upload waits for the whole
-		// queue afterwards, so this looks redundant - and it is exactly as
-		// redundant as texture_factory.cpp's TRANSFER -> FRAGMENT_SHADER
-		// barrier, which is there because a host wait is not an availability
-		// operation for a later queue access.
-		VkBufferMemoryBarrier to_index = {};
-		to_index.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
-		to_index.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-		to_index.dstAccessMask = VK_ACCESS_INDEX_READ_BIT;
-		to_index.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-		to_index.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-		to_index.buffer = this->indices.buffer;
-		to_index.offset = 0;
-		to_index.size = VK_WHOLE_SIZE;
-
-		vkCmdPipelineBarrier(upload, VK_PIPELINE_STAGE_TRANSFER_BIT,
-			VK_PIPELINE_STAGE_VERTEX_INPUT_BIT, 0, 0, nullptr, 1,
-			&to_index, 0, nullptr);
-
-		try
-		{
-			this->device_resources.end_upload(upload);
-		}
-		catch (...)
-		{
-			std::ignore = this->device_resources.try_wait_for_gpu();
-			throw;
-		}
-
-		this->create_post_resources();
-	}
-
-	void Renderer::Impl::create_post_resources()
-	{
-		VkDevice device = this->device_resources.device();
-
-		// THE FRAME'S REGISTERS, NOT A MATERIAL'S. post_frame.hlsli declares
-		// every one, so this layout serves every material.
-		VkDescriptorSetLayoutBinding bindings[4] = {};
-		bindings[0].binding = post_frame_binding;
-		bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-		bindings[0].descriptorCount = 1;
-		bindings[0].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-
-		bindings[1].binding = post_input_0_binding;
-		bindings[1].descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
-		bindings[1].descriptorCount = 1;
-		bindings[1].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-
-		bindings[2].binding = post_point_sampler_binding;
-		bindings[2].descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
-		bindings[2].descriptorCount = 1;
-		bindings[2].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-
-		bindings[3].binding = post_linear_sampler_binding;
-		bindings[3].descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
-		bindings[3].descriptorCount = 1;
-		bindings[3].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-
-		VkDescriptorSetLayoutCreateInfo set_description = {};
-		set_description.sType =
-			VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-		set_description.bindingCount = 4;
-		set_description.pBindings = bindings;
-
-		VkDescriptorSetLayout made_set_layout = VK_NULL_HANDLE;
-		check_vk(vkCreateDescriptorSetLayout(device, &set_description, nullptr,
-			&made_set_layout),
-			"The post descriptor set layout could not be created");
-		this->post_set_layout = made_set_layout;
-
-		VkPipelineLayoutCreateInfo layout_description = {};
-		layout_description.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-		layout_description.setLayoutCount = 1;
-		layout_description.pSetLayouts = &this->post_set_layout;
-
-		VkPipelineLayout made_pipeline_layout = VK_NULL_HANDLE;
-		check_vk(vkCreatePipelineLayout(device, &layout_description, nullptr,
-			&made_pipeline_layout),
-			"The post pipeline layout could not be created");
-		this->post_pipeline_layout = made_pipeline_layout;
-
-		this->post_identity_pipeline = this->create_post_pipeline({
-			MaterialKind::spirv,
-			{ post_identity_bytecode, sizeof(post_identity_bytecode) },
-			"identity" });
-		this->post_crt_pipeline = this->create_post_pipeline({
-			MaterialKind::spirv,
-			{ post_crt_bytecode, sizeof(post_crt_bytecode) }, "CRT" });
-		this->material_pipelines.reserve(this->materials.size());
-		for (size_t i = 0; i < this->materials.size(); ++i)
-		{
-			this->material_pipelines.push_back(
-				this->create_post_pipeline(this->materials.source(i)));
-		}
-	}
-
-	VkPipeline Renderer::Impl::create_post_pipeline(const MaterialSource& source)
-	{
-		VkDevice device = this->device_resources.device();
-		const std::string shader_error = "The post material '" +
-			std::string(source.name) + "' shader could not be created";
-		const std::string pipeline_error = "The post material '" +
-			std::string(source.name) + "' pipeline could not be created";
-		VkShaderModule vertex_shader = create_shader(device,
-			post_vertex_bytecode, sizeof(post_vertex_bytecode),
-			"The post vertex shader could not be created");
-		VkShaderModule pixel_shader = VK_NULL_HANDLE;
-		try
-		{
-			pixel_shader = create_shader(device, source.bytes.data(),
-				source.bytes.size(), shader_error.c_str());
-		}
-		catch (...)
-		{
-			vkDestroyShaderModule(device, vertex_shader, nullptr);
-			throw;
-		}
-
-		VkPipelineShaderStageCreateInfo stages[2] = {};
-		stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-		stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
-		stages[0].module = vertex_shader;
-		stages[0].pName = "post_vertex_main";
-		stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-		stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-		stages[1].module = pixel_shader;
-		stages[1].pName = "post_pixel_main";
-
-		// NO VERTEX INPUT: the triangle comes from the vertex index alone.
-		VkPipelineVertexInputStateCreateInfo vertex_input = {};
-		vertex_input.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-
-		VkPipelineInputAssemblyStateCreateInfo assembly = {};
-		assembly.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-		assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-
-		VkPipelineViewportStateCreateInfo viewport_state = {};
-		viewport_state.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
-		viewport_state.viewportCount = 1;
-		viewport_state.scissorCount = 1;
-
-		const VkDynamicState dynamic_states[] =
-		{
-			VK_DYNAMIC_STATE_VIEWPORT,
-			VK_DYNAMIC_STATE_SCISSOR,
-		};
-
-		VkPipelineDynamicStateCreateInfo dynamic = {};
-		dynamic.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
-		dynamic.dynamicStateCount = 2;
-		dynamic.pDynamicStates = dynamic_states;
-
-		// No culling, for the sprite pipeline's reason: the negative viewport
-		// reverses the winding.
-		VkPipelineRasterizationStateCreateInfo rasteriser = {};
-		rasteriser.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
-		rasteriser.polygonMode = VK_POLYGON_MODE_FILL;
-		rasteriser.cullMode = VK_CULL_MODE_NONE;
-		rasteriser.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
-		rasteriser.lineWidth = 1.0f;
-
-		VkPipelineMultisampleStateCreateInfo multisample = {};
-		multisample.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-		multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
-
-		// A FULL-SCREEN PASS REPLACES; only draw lists blend
-		// (docs/effects.md#5.3).
-		VkPipelineColorBlendAttachmentState blend = {};
-		blend.blendEnable = VK_FALSE;
-		blend.colorWriteMask = VK_COLOR_COMPONENT_R_BIT |
-			VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT |
-			VK_COLOR_COMPONENT_A_BIT;
-
-		VkPipelineColorBlendStateCreateInfo blending = {};
-		blending.sType =
-			VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-		blending.attachmentCount = 1;
-		blending.pAttachments = &blend;
-
-		// Against the loading pass, compatible with the output pass.
-		VkGraphicsPipelineCreateInfo description = {};
-		description.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-		description.stageCount = 2;
-		description.pStages = stages;
-		description.pVertexInputState = &vertex_input;
-		description.pInputAssemblyState = &assembly;
-		description.pViewportState = &viewport_state;
-		description.pRasterizationState = &rasteriser;
-		description.pMultisampleState = &multisample;
-		description.pColorBlendState = &blending;
-		description.pDynamicState = &dynamic;
-		description.layout = this->post_pipeline_layout;
-		description.renderPass = this->device_resources.render_pass();
-
-		VkPipeline made_pipeline = VK_NULL_HANDLE;
-		const VkResult built = vkCreateGraphicsPipelines(device,
-			VK_NULL_HANDLE, 1, &description, nullptr, &made_pipeline);
-		vkDestroyShaderModule(device, vertex_shader, nullptr);
-		vkDestroyShaderModule(device, pixel_shader, nullptr);
-		if (built != VK_SUCCESS && made_pipeline != VK_NULL_HANDLE)
-		{
-			vkDestroyPipeline(device, made_pipeline, nullptr);
-		}
-		check_vk(built, pipeline_error.c_str());
-		return made_pipeline;
+		this->pipelines.create(this->device_resources, this->materials,
+			DrawList::View::max_run_sprites);
 	}
 
 	void Renderer::Impl::destroy_device_dependent_resources()
 	{
-		VkDevice device = this->device_resources.device();
-		if (device == VK_NULL_HANDLE)
-		{
-			this->indices = VulkanBuffer{};
-			this->pipeline = VK_NULL_HANDLE;
-			this->pipeline_layout = VK_NULL_HANDLE;
-			this->set_layout = VK_NULL_HANDLE;
-			this->point_sampler = VK_NULL_HANDLE;
-			this->linear_sampler = VK_NULL_HANDLE;
-			this->post_identity_pipeline = VK_NULL_HANDLE;
-			this->post_crt_pipeline = VK_NULL_HANDLE;
-			this->post_pipeline_layout = VK_NULL_HANDLE;
-			this->post_set_layout = VK_NULL_HANDLE;
-			this->material_pipelines.clear();
-			return;
-		}
-
-		destroy_vulkan_buffer(device, this->indices);
-
-		if (this->pipeline != VK_NULL_HANDLE)
-		{
-			vkDestroyPipeline(device, this->pipeline, nullptr);
-			this->pipeline = VK_NULL_HANDLE;
-		}
-		if (this->pipeline_layout != VK_NULL_HANDLE)
-		{
-			vkDestroyPipelineLayout(device, this->pipeline_layout, nullptr);
-			this->pipeline_layout = VK_NULL_HANDLE;
-		}
-		if (this->set_layout != VK_NULL_HANDLE)
-		{
-			vkDestroyDescriptorSetLayout(device, this->set_layout, nullptr);
-			this->set_layout = VK_NULL_HANDLE;
-		}
-		if (this->point_sampler != VK_NULL_HANDLE)
-		{
-			vkDestroySampler(device, this->point_sampler, nullptr);
-			this->point_sampler = VK_NULL_HANDLE;
-		}
-		if (this->linear_sampler != VK_NULL_HANDLE)
-		{
-			vkDestroySampler(device, this->linear_sampler, nullptr);
-			this->linear_sampler = VK_NULL_HANDLE;
-		}
-		if (this->post_identity_pipeline != VK_NULL_HANDLE)
-		{
-			vkDestroyPipeline(device, this->post_identity_pipeline, nullptr);
-			this->post_identity_pipeline = VK_NULL_HANDLE;
-		}
-		if (this->post_crt_pipeline != VK_NULL_HANDLE)
-		{
-			vkDestroyPipeline(device, this->post_crt_pipeline, nullptr);
-			this->post_crt_pipeline = VK_NULL_HANDLE;
-		}
-		for (const VkPipeline material_pipeline : this->material_pipelines)
-		{
-			vkDestroyPipeline(device, material_pipeline, nullptr);
-		}
-		this->material_pipelines.clear();
-		if (this->post_pipeline_layout != VK_NULL_HANDLE)
-		{
-			vkDestroyPipelineLayout(device, this->post_pipeline_layout,
-				nullptr);
-			this->post_pipeline_layout = VK_NULL_HANDLE;
-		}
-		if (this->post_set_layout != VK_NULL_HANDLE)
-		{
-			vkDestroyDescriptorSetLayout(device, this->post_set_layout,
-				nullptr);
-			this->post_set_layout = VK_NULL_HANDLE;
-		}
+		this->pipelines.destroy(this->device_resources.device());
 	}
 
 	void Renderer::Impl::reset_views()
@@ -1360,6 +707,151 @@ namespace labrador
 		return this->impl_->views[static_cast<size_t>(index)]->target_handle;
 	}
 
+	void Renderer::Impl::record_game_target_view(VkCommandBuffer commands,
+		int view_index, size_t& transform_slot, size_t& vertex_base)
+	{
+		const DrawList::View& view =
+			*this->views[static_cast<size_t>(view_index)];
+		const VulkanTexture* target = view.target_texture;
+		const Vector2I size = target->texel_size();
+
+		VkImageSubresourceRange range = {};
+		range.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+		range.levelCount = 1;
+		range.layerCount = 1;
+
+		const bool already_cleared = std::find(this->cleared_targets.begin(),
+			this->cleared_targets.end(), target) != this->cleared_targets.end();
+		if (!already_cleared)
+		{
+			transition_image(commands, target->image(),
+				VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+				VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+
+			const VkClearColorValue transparent = { { 0.0f, 0.0f, 0.0f, 0.0f } };
+			vkCmdClearColorImage(commands, target->image(),
+				VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &transparent, 1,
+				&range);
+
+			transition_image(commands, target->image(),
+				VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+				VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
+			this->cleared_targets.push_back(target);
+		}
+		else
+		{
+			transition_image(commands, target->image(),
+				VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+				VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+		}
+
+		VkRenderPassBeginInfo target_pass = {};
+		target_pass.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+		target_pass.renderPass = this->device_resources.render_pass();
+		target_pass.framebuffer = target->framebuffer();
+		target_pass.renderArea.offset = { 0, 0 };
+		target_pass.renderArea.extent = {
+			static_cast<uint32_t>(size.x),
+			static_cast<uint32_t>(size.y)
+		};
+		vkCmdBeginRenderPass(commands, &target_pass,
+			VK_SUBPASS_CONTENTS_INLINE);
+		struct TargetPassGuard
+		{
+			VkCommandBuffer commands;
+			VkImage image;
+			~TargetPassGuard()
+			{
+				vkCmdEndRenderPass(this->commands);
+				transition_image(this->commands, this->image,
+					VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+					VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+			}
+		};
+		const TargetPassGuard guard{ commands, target->image() };
+		this->record_views(commands, view_index, view_index + 1,
+			transform_slot, vertex_base);
+	}
+
+	void Renderer::Impl::record_default_views(VkCommandBuffer commands,
+		const VkExtent2D& extent, int first, int last, bool to_scene,
+		size_t& transform_slot, size_t& vertex_base)
+	{
+		if (first >= last)
+		{
+			return;
+		}
+		if (to_scene)
+		{
+			this->device_resources.transition_scene(
+				VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+		}
+		else
+		{
+			this->device_resources.transition_colour(
+				VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+		}
+
+		VkRenderPassBeginInfo pass = {};
+		pass.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+		pass.renderPass = this->device_resources.render_pass();
+		pass.framebuffer = to_scene
+			? this->device_resources.scene_framebuffer()
+			: this->device_resources.framebuffer();
+		pass.renderArea.offset = { 0, 0 };
+		pass.renderArea.extent = extent;
+		vkCmdBeginRenderPass(commands, &pass, VK_SUBPASS_CONTENTS_INLINE);
+		try
+		{
+			this->record_views(commands, first, last, transform_slot,
+				vertex_base);
+		}
+		catch (...)
+		{
+			vkCmdEndRenderPass(commands);
+			throw;
+		}
+		vkCmdEndRenderPass(commands);
+		if (to_scene)
+		{
+			this->device_resources.set_scene_layout(
+				VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+		}
+		else
+		{
+			this->device_resources.set_colour_layout(
+				VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+		}
+	}
+
+	void Renderer::Impl::record_range(VkCommandBuffer commands,
+		const VkExtent2D& extent, int first, int last, bool to_scene,
+		size_t& transform_slot, size_t& vertex_base)
+	{
+		int i = first;
+		while (i < last)
+		{
+			if (this->views[static_cast<size_t>(i)]->target_texture != nullptr)
+			{
+				this->record_game_target_view(commands, i, transform_slot,
+					vertex_base);
+				++i;
+			}
+			else
+			{
+				const int span_start = i;
+				while (i < last &&
+					this->views[static_cast<size_t>(i)]->target_texture == nullptr)
+				{
+					++i;
+				}
+				this->record_default_views(commands, extent, span_start, i,
+					to_scene, transform_slot, vertex_base);
+			}
+		}
+	}
+
 	void Renderer::submit()
 	{
 		// ONCE PER FRAME, AND A SECOND CALL ADDS NOTHING (renderer.h). Cleared
@@ -1440,147 +932,11 @@ namespace labrador
 		vertex_base = 0;
 
 		impl.cleared_targets.clear();
-		const auto record_game_target_view = [&](int view_index)
-		{
-			const DrawList::View& view =
-				*impl.views[static_cast<size_t>(view_index)];
-			const VulkanTexture* target = view.target_texture;
-			const Vector2I size = target->texel_size();
-
-			VkImageSubresourceRange range = {};
-			range.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-			range.levelCount = 1;
-			range.layerCount = 1;
-
-			const bool already_cleared = std::find(impl.cleared_targets.begin(),
-				impl.cleared_targets.end(), target) != impl.cleared_targets.end();
-			if (!already_cleared)
-			{
-				transition_image(commands, target->image(),
-					VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-					VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-
-				const VkClearColorValue transparent = { { 0.0f, 0.0f, 0.0f, 0.0f } };
-				vkCmdClearColorImage(commands, target->image(),
-					VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &transparent, 1,
-					&range);
-
-				transition_image(commands, target->image(),
-					VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-					VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-
-				impl.cleared_targets.push_back(target);
-			}
-			else
-			{
-				transition_image(commands, target->image(),
-					VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-					VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-			}
-
-			VkRenderPassBeginInfo target_pass = {};
-			target_pass.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-			target_pass.renderPass = device_resources.render_pass();
-			target_pass.framebuffer = target->framebuffer();
-			target_pass.renderArea.offset = { 0, 0 };
-			target_pass.renderArea.extent = {
-				static_cast<uint32_t>(size.x),
-				static_cast<uint32_t>(size.y)
-			};
-			vkCmdBeginRenderPass(commands, &target_pass,
-				VK_SUBPASS_CONTENTS_INLINE);
-			struct TargetPassGuard
-			{
-				VkCommandBuffer commands;
-				VkImage image;
-				~TargetPassGuard()
-				{
-					vkCmdEndRenderPass(this->commands);
-					transition_image(this->commands, this->image,
-						VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-						VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-				}
-			};
-			const TargetPassGuard guard{ commands, target->image() };
-			impl.record_views(commands, view_index, view_index + 1,
-				transform_slot, vertex_base);
-		};
-
-		const auto record_default_views = [&](int first, int last, bool to_scene)
-		{
-			if (first >= last)
-			{
-				return;
-			}
-			if (to_scene)
-			{
-				device_resources.transition_scene(
-					VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-			}
-			else
-			{
-				device_resources.transition_colour(
-					VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-			}
-
-			VkRenderPassBeginInfo pass = {};
-			pass.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-			pass.renderPass = device_resources.render_pass();
-			pass.framebuffer = to_scene
-				? device_resources.scene_framebuffer()
-				: device_resources.framebuffer();
-			pass.renderArea.offset = { 0, 0 };
-			pass.renderArea.extent = extent;
-			vkCmdBeginRenderPass(commands, &pass, VK_SUBPASS_CONTENTS_INLINE);
-			try
-			{
-				impl.record_views(commands, first, last, transform_slot,
-					vertex_base);
-			}
-			catch (...)
-			{
-				vkCmdEndRenderPass(commands);
-				throw;
-			}
-			vkCmdEndRenderPass(commands);
-			if (to_scene)
-			{
-				device_resources.set_scene_layout(
-					VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-			}
-			else
-			{
-				device_resources.set_colour_layout(
-					VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-			}
-		};
-
-		const auto record_range = [&](int first, int last, bool to_scene)
-		{
-			int i = first;
-			while (i < last)
-			{
-				if (impl.views[static_cast<size_t>(i)]->target_texture != nullptr)
-				{
-					record_game_target_view(i);
-					++i;
-				}
-				else
-				{
-					const int span_start = i;
-					while (i < last &&
-						impl.views[static_cast<size_t>(i)]->target_texture == nullptr)
-					{
-						++i;
-					}
-					record_default_views(span_start, i, to_scene);
-				}
-			}
-		};
 
 		if (!chain)
 		{
-			record_range(0, impl.view_count, false);
+			impl.record_range(commands, extent, 0, impl.view_count, false,
+				transform_slot, vertex_base);
 			return;
 		}
 
@@ -1588,7 +944,8 @@ namespace labrador
 			? std::min(impl.overlay_start, impl.view_count)
 			: impl.view_count;
 
-		record_range(0, post_at, true);
+		impl.record_range(commands, extent, 0, post_at, true, transform_slot,
+			vertex_base);
 
 		device_resources.transition_scene(
 			VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
@@ -1624,7 +981,8 @@ namespace labrador
 		device_resources.set_colour_layout(
 			VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 
-		record_range(overlay_inline_end, impl.view_count, false);
+		impl.record_range(commands, extent, overlay_inline_end,
+			impl.view_count, false, transform_slot, vertex_base);
 	}
 
 	void Renderer::Impl::record_views(VkCommandBuffer commands, int first,
@@ -1691,12 +1049,12 @@ namespace labrador
 				if (!bound)
 				{
 					vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
-						this->pipeline);
+						this->pipelines.pipeline);
 
 					const VkDeviceSize vertex_offset = 0;
 					vkCmdBindVertexBuffers(commands, 0, 1,
 						&frame.vertices.buffer, &vertex_offset);
-					vkCmdBindIndexBuffer(commands, this->indices.buffer, 0,
+					vkCmdBindIndexBuffer(commands, this->pipelines.indices.buffer, 0,
 						VK_INDEX_TYPE_UINT16);
 					bound = true;
 				}
@@ -1749,7 +1107,7 @@ namespace labrador
 				// once per run.
 				VkDescriptorSet set =
 					this->device_resources.allocate_descriptor_set(
-						this->set_layout);
+						this->pipelines.set_layout);
 
 				VkDescriptorBufferInfo transform_binding = {};
 				transform_binding.buffer = frame.transforms.buffer;
@@ -1762,7 +1120,7 @@ namespace labrador
 					VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 
 				VkDescriptorImageInfo sampler_binding = {};
-				sampler_binding.sampler = this->sampler(run.filter);
+				sampler_binding.sampler = this->pipelines.sampler(run.filter);
 
 				VkWriteDescriptorSet writes[3] = {};
 				writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -1790,7 +1148,8 @@ namespace labrador
 					writes, 0, nullptr);
 
 				vkCmdBindDescriptorSets(commands,
-					VK_PIPELINE_BIND_POINT_GRAPHICS, this->pipeline_layout, 0,
+					VK_PIPELINE_BIND_POINT_GRAPHICS,
+					this->pipelines.pipeline_layout, 0,
 					1, &set, 0, nullptr);
 
 				const int32_t base_vertex = static_cast<int32_t>(
@@ -1836,15 +1195,15 @@ namespace labrador
 		// have already drawn into the scene, so the pass cannot be skipped,
 		// and resampling through the CRT's arithmetic is not exact on every
 		// device (docs/effects.md#7).
-		VkPipeline material_pipeline = this->post_identity_pipeline;
+		VkPipeline material_pipeline = this->pipelines.post_identity_pipeline;
 		if (this->materials.has_selection())
 		{
-			material_pipeline = this->material_pipelines[
+			material_pipeline = this->pipelines.material_pipelines[
 				static_cast<size_t>(this->materials.selected().index())];
 		}
 		else if (effective_post_effect(effect, values) == PostEffect::crt)
 		{
-			material_pipeline = this->post_crt_pipeline;
+			material_pipeline = this->pipelines.post_crt_pipeline;
 		}
 
 		std::memcpy(static_cast<unsigned char*>(frame.transforms.mapped) +
@@ -1871,7 +1230,7 @@ namespace labrador
 		vkCmdSetScissor(commands, 0, 1, &scissor);
 
 		VkDescriptorSet set = this->device_resources.allocate_descriptor_set(
-			this->post_set_layout);
+			this->pipelines.post_set_layout);
 
 		VkDescriptorBufferInfo frame_binding = {};
 		frame_binding.buffer = frame.transforms.buffer;
@@ -1883,10 +1242,10 @@ namespace labrador
 		scene_binding.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 
 		VkDescriptorImageInfo point_binding = {};
-		point_binding.sampler = this->point_sampler;
+		point_binding.sampler = this->pipelines.point_sampler;
 
 		VkDescriptorImageInfo linear_binding = {};
-		linear_binding.sampler = this->linear_sampler;
+		linear_binding.sampler = this->pipelines.linear_sampler;
 
 		VkWriteDescriptorSet writes[4] = {};
 		writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -1921,7 +1280,7 @@ namespace labrador
 			nullptr);
 
 		vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
-			this->post_pipeline_layout, 0, 1, &set, 0, nullptr);
+			this->pipelines.post_pipeline_layout, 0, 1, &set, 0, nullptr);
 
 		// One triangle from the vertex index alone; no vertex buffer.
 		vkCmdDraw(commands, 3, 1, 0, 0);
@@ -2125,20 +1484,15 @@ namespace labrador
 		const MaterialHandle handle = impl.materials.add(source,
 			MaterialKind::spirv,
 			!impl.device_info.backend.empty(), impl.frame_begun);
-		VkPipeline pipeline = VK_NULL_HANDLE;
 		try
 		{
-			pipeline = impl.create_post_pipeline(impl.materials.source(
-				static_cast<size_t>(handle.index())));
-			impl.material_pipelines.push_back(pipeline);
+			impl.pipelines.add_material_pipeline(
+				impl.device_resources.device(),
+				impl.device_resources.render_pass(),
+				impl.materials.source(static_cast<size_t>(handle.index())));
 		}
 		catch (...)
 		{
-			if (pipeline != VK_NULL_HANDLE)
-			{
-				vkDestroyPipeline(impl.device_resources.device(), pipeline,
-					nullptr);
-			}
 			impl.materials.remove_last();
 			throw;
 		}

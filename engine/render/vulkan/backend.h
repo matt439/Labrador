@@ -13,6 +13,7 @@
 #include "engine/render/sprite_vertex.h"
 #include "engine/render/viewport.h"
 #include "engine/render/vulkan/device_resources.h"
+#include "engine/render/vulkan/pipelines.h"
 
 #include <array>
 #include <memory>
@@ -209,15 +210,7 @@ namespace labrador
 		// second submit a no-op; this is the whole of what that costs.
 		bool frame_submitted = false;
 
-		// SHARED BY EVERY VIEW, because nothing writes to any of them once they
-		// are made. The index buffer is the same two triangles per sprite for
-		// every sprite there will ever be, uploaded once at device creation.
-		VkDescriptorSetLayout set_layout = VK_NULL_HANDLE;
-		VkPipelineLayout pipeline_layout = VK_NULL_HANDLE;
-		VkPipeline pipeline = VK_NULL_HANDLE;
-		VkSampler point_sampler = VK_NULL_HANDLE;
-		VkSampler linear_sampler = VK_NULL_HANDLE;
-		VulkanBuffer indices;
+		VulkanPipelines pipelines;
 
 		const RenderResources* resources = nullptr;
 		labrador::DeviceNotify* notify = nullptr;
@@ -233,22 +226,17 @@ namespace labrador
 		std::array<PostValues, post_effect_count> post_values{};
 
 		MaterialTable materials;
-		std::vector<VkPipeline> material_pipelines;
 
-		// The post frame's layout: b0, t0, s0 and s1 at bindings 0, 1, 5 and
-		// 6 (docs/effects.md#6.3), and one pipeline per material, made with
-		// the device whether or not a chain is set.
-		VkDescriptorSetLayout post_set_layout = VK_NULL_HANDLE;
-		VkPipelineLayout post_pipeline_layout = VK_NULL_HANDLE;
-		VkPipeline post_identity_pipeline = VK_NULL_HANDLE;
-		VkPipeline post_crt_pipeline = VK_NULL_HANDLE;
-
-		VkSampler sampler(TextureFilter filter) const;
-
-		// The post stage's layouts and pipelines; part of
-		// create_device_dependent_resources.
-		void create_post_resources();
-		VkPipeline create_post_pipeline(const MaterialSource& source);
+		// Helpers used by submit() to record game-target views and spans of
+		// default-target views without duplicating pass/transition logic.
+		void record_game_target_view(VkCommandBuffer commands, int view_index,
+			size_t& transform_slot, size_t& vertex_base);
+		void record_default_views(VkCommandBuffer commands,
+			const VkExtent2D& extent, int first, int last, bool to_scene,
+			size_t& transform_slot, size_t& vertex_base);
+		void record_range(VkCommandBuffer commands, const VkExtent2D& extent,
+			int first, int last, bool to_scene, size_t& transform_slot,
+			size_t& vertex_base);
 
 		// Views [first, last) into whichever pass is open, in order.
 		// `transform_slot` and `vertex_base` carry on from the views before

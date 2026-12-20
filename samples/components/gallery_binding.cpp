@@ -1,12 +1,9 @@
-#include "samples/components/gallery_state.h"
+#include "samples/components/gallery_binding.h"
 #include "samples/components/binding_label.h"
-
-#include "engine/input/gamepads.h"
-#include "engine/input/keyboard.h"
-#include "engine/render/render_resources.h"
 
 #include <string>
 #include <string_view>
+#include <utility>
 
 using namespace labrador;
 
@@ -43,26 +40,60 @@ namespace components
 		}
 	}
 
-	void GalleryState::refresh_binding_value()
+	GalleryBindingController::GalleryBindingController(StatusChanged on_status,
+		StatusChanged on_binding_label) :
+		on_status_(std::move(on_status)),
+		on_binding_label_(std::move(on_binding_label))
 	{
-		const Keyboard& keyboard = *this->app_->keyboard();
-		const RenderResources& resources = *this->app_->render_resources();
-		const FontHandle font = resources.resolve_sprite_font("jetbrains_mono_bold_16");
+	}
+
+	void GalleryBindingController::attach(BindingRow* row, UiText* status,
+		UiText* label_info, UiText* animation_help, FontHandle font)
+	{
+		this->row_ = row;
+		this->status_ = status;
+		this->label_info_ = label_info;
+		this->animation_help_ = animation_help;
+		this->font_ = font;
+	}
+
+	bool GalleryBindingController::capturing() const
+	{
+		return this->row_ != nullptr && this->row_->capturing();
+	}
+
+	Key GalleryBindingController::key(GalleryAction action) const
+	{
+		return this->bindings_.key(action);
+	}
+
+	void GalleryBindingController::refresh_if_needed(const Keyboard& keyboard,
+		const RenderResources& resources)
+	{
+		if (this->label_revision_ != keyboard.label_revision())
+		{
+			this->refresh(keyboard, resources);
+		}
+	}
+
+	void GalleryBindingController::refresh(const Keyboard& keyboard,
+		const RenderResources& resources)
+	{
 		const auto display = [&](GalleryAction action)
 			{
-				const Key key = this->bindings_.key(action);
-				return binding_key_label(keyboard.label(key), key_name(key), resources,
-					font, 120.0f);
+				const Key bound = this->bindings_.key(action);
+				return binding_key_label(keyboard.label(bound), key_name(bound),
+					resources, this->font_, 120.0f);
 			};
-		const BindingKeyLabel selected = display(this->binding_action_);
-		this->binding_->set_value(action_title(this->binding_action_) + L": " +
+		const BindingKeyLabel selected = display(this->action_);
+		this->row_->set_value(action_title(this->action_) + L": " +
 			selected.text);
 		const std::wstring info = L"Label: " + selected.text + L" / token " +
-			key_token(this->bindings_.key(this->binding_action_)) + L" (" +
+			key_token(this->bindings_.key(this->action_)) + L" (" +
 			label_source(selected.source) + L")";
-		if (this->binding_label_info_->text() != info)
+		if (this->label_info_->text() != info)
 		{
-			this->binding_label_info_->set_text(info);
+			this->label_info_->set_text(info);
 			if (this->on_binding_label_)
 			{
 				this->on_binding_label_(info);
@@ -70,120 +101,126 @@ namespace components
 		}
 		if (this->animation_help_ != nullptr)
 		{
-			this->animation_help_->set_text(L"Restart: " + display(GalleryAction::restart_previews).text +
-				L" / pad X; difficulty reset: " + display(GalleryAction::reset_difficulty).text);
+			this->animation_help_->set_text(
+				L"Restart: " + display(GalleryAction::restart_previews).text +
+				L" / pad X; difficulty reset: " +
+				display(GalleryAction::reset_difficulty).text);
 		}
-		this->binding_label_revision_ = keyboard.label_revision();
+		this->label_revision_ = keyboard.label_revision();
 	}
 
-	void GalleryState::set_binding_status(const std::wstring& text)
+	void GalleryBindingController::set_status(const std::wstring& text)
 	{
-		this->binding_status_->set_text(text);
+		this->status_->set_text(text);
 		if (this->on_status_)
 		{
 			this->on_status_(text);
 		}
 	}
 
-	void GalleryState::begin_binding_capture()
+	bool GalleryBindingController::begin_capture()
 	{
-		if (this->binding_->capturing())
+		if (this->row_ == nullptr || this->row_->capturing())
 		{
-			return;
+			return false;
 		}
-		this->cancel_name_edit();
-		this->binding_->begin_capture();
-		this->pointer_.cancel();
-		this->pressed_row_ = nullptr;
-		this->dragging_ = nullptr;
-		this->repeat_.start_held(Direction::none);
-		this->set_binding_status(L"Binding capture: release held keys; Esc/B cancels.");
+		this->row_->begin_capture();
+		this->set_status(L"Binding capture: release held keys; Esc/B cancels.");
+		return true;
 	}
 
-	void GalleryState::cancel_binding_capture(const std::wstring& reason)
+	bool GalleryBindingController::cancel_capture(const Keyboard& keyboard,
+		const RenderResources& resources, const std::wstring& reason)
 	{
-		if (!this->binding_->capturing())
+		if (this->row_ == nullptr || !this->row_->capturing())
 		{
-			return;
+			return false;
 		}
-		this->binding_->cancel_capture();
-		this->refresh_binding_value();
-		this->repeat_.start_held(this->held_direction());
-		this->set_binding_status(reason);
+		this->row_->cancel_capture();
+		this->refresh(keyboard, resources);
+		this->set_status(reason);
+		return true;
 	}
 
-	bool GalleryState::adjust_binding_selection(Direction direction)
+	bool GalleryBindingController::adjust_selection(Direction direction,
+		const Keyboard& keyboard, const RenderResources& resources)
 	{
-		if (this->binding_->capturing() ||
+		if (this->row_->capturing() ||
 			(direction != Direction::left && direction != Direction::right))
 		{
 			return false;
 		}
-		this->binding_action_ = this->binding_action_ == GalleryAction::restart_previews
+		this->action_ = this->action_ == GalleryAction::restart_previews
 			? GalleryAction::reset_difficulty : GalleryAction::restart_previews;
-		this->refresh_binding_value();
-		this->set_binding_status(L"Binding action: " + action_token(this->binding_action_));
+		this->refresh(keyboard, resources);
+		this->set_status(L"Binding action: " + action_token(this->action_));
 		return true;
 	}
 
-	bool GalleryState::update_binding_input()
+	BindingUpdateResult GalleryBindingController::update_input(
+		const Keyboard& keyboard, const Gamepads& pads,
+		const RenderResources& resources, bool row_focused)
 	{
-		const Keyboard& keyboard = *this->app_->keyboard();
-		const Gamepads& pads = *this->app_->gamepads();
-		if (!this->binding_->capturing())
+		BindingUpdateResult outcome;
+		if (!this->row_->capturing())
 		{
-			if (this->focus_.focused(0) == this->binding_ && keyboard.pressed(Key::backspace))
+			if (row_focused && keyboard.pressed(Key::backspace))
 			{
 				this->bindings_.reset();
-				this->refresh_binding_value();
-				this->set_binding_status(L"Bindings reset: restart_previews=r, reset_difficulty=d.");
-				return true;
+				this->refresh(keyboard, resources);
+				this->set_status(L"Bindings reset: restart_previews=r, reset_difficulty=d.");
+				outcome.handled = true;
 			}
-			return false;
+			return outcome;
 		}
 
+		outcome.handled = true;
 		if (keyboard.pressed(Key::escape) || pads.pressed(0, GamepadButton::b))
 		{
-			this->cancel_binding_capture(L"Binding capture cancelled.");
-			return true;
+			outcome.ended_capture = this->cancel_capture(keyboard, resources,
+				L"Binding capture cancelled.");
+			return outcome;
 		}
 		// A can open this keyboard-only row too. Keep its initial neutral
 		// keyboard snapshot unarmed until that opener has been released.
-		if (keyboard.state().focused && this->binding_->waiting_for_release() &&
+		if (keyboard.state().focused && this->row_->waiting_for_release() &&
 			pads.held(0, GamepadButton::a))
 		{
-			return true;
+			return outcome;
 		}
-		const CaptureStep step = this->binding_->update_capture(keyboard.state(), keyboard.previous_state());
+		const CaptureStep step = this->row_->update_capture(keyboard.state(),
+			keyboard.previous_state());
 		if (step.kind == CaptureKind::focus_lost)
 		{
-			this->repeat_.start_held(Direction::none);
-			this->set_binding_status(L"Binding capture cancelled: focus lost.");
+			outcome.lost_focus = true;
+			this->set_status(L"Binding capture cancelled: focus lost.");
 		}
 		else if (step.kind == CaptureKind::multiple)
 		{
-			this->set_binding_status(L"Binding rejected: press one key, then release all keys.");
+			this->set_status(L"Binding rejected: press one key, then release all keys.");
 		}
 		else if (step.kind == CaptureKind::key)
 		{
-			const BindingResult result = this->bindings_.try_bind(this->binding_action_, step.key);
+			const BindingResult result = this->bindings_.try_bind(this->action_,
+				step.key);
 			if (result == BindingResult::changed || result == BindingResult::unchanged)
 			{
-				this->refresh_binding_value();
-				this->binding_->cancel_capture();
-				this->repeat_.start_held(this->held_direction());
-				this->set_binding_status(L"Binding saved: " + action_token(this->binding_action_) +
+				this->refresh(keyboard, resources);
+				this->row_->cancel_capture();
+				outcome.ended_capture = true;
+				this->set_status(L"Binding saved: " + action_token(this->action_) +
 					L"=" + key_token(step.key));
 			}
 			else if (result == BindingResult::duplicate)
 			{
-				this->set_binding_status(L"Binding rejected: duplicate " + key_token(step.key) + L"; choose another key.");
+				this->set_status(L"Binding rejected: duplicate " + key_token(step.key) +
+					L"; choose another key.");
 			}
 			else
 			{
-				this->set_binding_status(L"Binding rejected: protected key; use a letter or number.");
+				this->set_status(L"Binding rejected: protected key; use a letter or number.");
 			}
 		}
-		return true;
+		return outcome;
 	}
 }

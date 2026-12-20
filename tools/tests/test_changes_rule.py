@@ -31,7 +31,8 @@ class RuleTests(unittest.TestCase):
                      "cmake/embed_material.cmake", "cmake/add_game.cmake",
                      "cmake/check_engine_includes.cmake",
                      "cmake/native_release_ipo.cmake", "cmake/sanitizers.cmake",
-                     "engine/app/web/window_dependencies.js"):
+                     "engine/app/web/window_dependencies.js",
+                     "engine/audio/webaudio/audio_library.js"):
             with self.subTest(path=path):
                 self.assertTrue(checker.is_rule_path(path))
         for path in ("engine/core/example.cpp", "engine/render/SEAM.md", "samples/minimal/main.h",

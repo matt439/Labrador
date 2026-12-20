@@ -5,6 +5,8 @@
 #include "engine/app/win32/key_labels.h"
 #include "engine/app/win32/pointer_input.h"
 #include "engine/app/win32/system_command.h"
+#include "engine/app/win32/window_cursor.h"
+#include "engine/app/win32/window_geometry.h"
 #include "engine/render/text_encoding.h"
 
 #include <Windows.h>
@@ -45,32 +47,6 @@ namespace labrador
 					std::to_string(error) + ").");
 			}
 			return icon;
-}
-
-		HCURSOR system_cursor(CursorShape shape)
-		{
-			LPCWSTR resource = nullptr;
-			switch (shape)
-			{
-			case CursorShape::arrow: resource = IDC_ARROW; break;
-			case CursorShape::hand: resource = IDC_HAND; break;
-			case CursorShape::text: resource = IDC_IBEAM; break;
-			case CursorShape::crosshair: resource = IDC_CROSS; break;
-			case CursorShape::move: resource = IDC_SIZEALL; break;
-			case CursorShape::not_allowed: resource = IDC_NO; break;
-			}
-			if (resource == nullptr)
-			{
-				throw std::invalid_argument("Window cursor shape is invalid.");
-			}
-			// LoadCursor's predefined handles are shared system resources.
-			// They are borrowed for this window and must not be destroyed.
-			HCURSOR const cursor = LoadCursorW(nullptr, resource);
-			if (cursor == nullptr)
-			{
-				throw std::runtime_error("Could not load the requested system cursor shape.");
-			}
-			return cursor;
 		}
 
 		// The thumb buttons ride in the high word. There is no ceiling on how
@@ -125,120 +101,6 @@ namespace labrador
 			}
 		}
 
-		// The outer window size that leaves `client_size` pixels to draw into
-		// under `style`/`ex_style` at `dpi`. Every Win32 call that sizes a
-		// window takes the outer rect and every resolution this engine is
-		// asked for is client area, so this conversion sits between the two -
-		// without it a windowed 1280x720 would deliver about 1264x681,
-		// silently, at every preset.
-		//
-		// The DPI is frame_dpi's, below.
-		Vector2I outer_size_for_client(
-			const Vector2I& client_size, DWORD style, DWORD ex_style,
-			UINT dpi)
-		{
-			RECT rect = { 0, 0, static_cast<LONG>(client_size.x),
-				static_cast<LONG>(client_size.y) };
-
-			// FALSE: no menu bar. This engine's window never has one, and a menu
-			// would change the answer by its height.
-			if (AdjustWindowRectExForDpi(&rect, style, FALSE, ex_style, dpi) == 0)
-			{
-				// Nothing to fall back to but the request. A style this call cannot
-				// account for costs the game its frame's worth of pixels, which is
-				// where it started.
-				return client_size;
-			}
-
-			return Vector2I(static_cast<int>(rect.right - rect.left),
-				static_cast<int>(rect.bottom - rect.top));
-		}
-
-		// Whether the window is per-monitor aware v2, the one awareness under
-		// which the system draws its frame at the monitor's scale and asks
-		// before resizing it for a DPI change.
-		bool is_per_monitor_v2(HWND window)
-		{
-			return AreDpiAwarenessContextsEqual(
-				GetWindowDpiAwarenessContext(window),
-				DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) != FALSE;
-		}
-
-		// THE DPI THE FRAME IS DRAWN AT. Under per-monitor awareness v2 that is
-		// the window's own, the scale of the monitor it is on, so a frame
-		// measured at any other scale leaves the client off the size asked
-		// for. Under every other awareness, per-monitor v1 included, the
-		// system does not scale the frame and it is drawn at the system DPI,
-		// which is also what an unaware or system-aware window reports as its
-		// own.
-		UINT frame_dpi(HWND window)
-		{
-			return is_per_monitor_v2(window)
-				? GetDpiForWindow(window) : GetDpiForSystem();
-		}
-
-		// The rect of the monitor the window is on, or nearest to, in screen
-		// pixels: what a borderless full-screen window covers. A window that is
-		// shown is maximised to it by ShowWindow; one that is hidden is sized to
-		// it here, because ShowWindow cannot size without showing.
-		RECT monitor_rect(HWND handle)
-		{
-			MONITORINFO info = {};
-			info.cbSize = sizeof(MONITORINFO);
-			if (GetMonitorInfoW(MonitorFromWindow(handle,
-				MONITOR_DEFAULTTONEAREST), &info) == 0)
-			{
-				throw std::runtime_error(
-					"Could not read the size of the window's monitor.");
-			}
-			return info.rcMonitor;
-		}
-
-		int launcher_show_command()
-		{
-			STARTUPINFOW startup = {};
-			startup.cb = sizeof(STARTUPINFOW);
-			GetStartupInfoW(&startup);
-			return (startup.dwFlags & STARTF_USESHOWWINDOW) != 0 ?
-				startup.wShowWindow : SW_SHOWDEFAULT;
-		}
-
-		// Establish maximized geometry without a show. Keep the ordinary
-		// placement so a subsequent restore returns to the requested size.
-		void prepare_maximized(HWND handle)
-		{
-			MONITORINFO monitor = {};
-			monitor.cbSize = sizeof(MONITORINFO);
-			WINDOWPLACEMENT placement = {};
-			placement.length = sizeof(WINDOWPLACEMENT);
-			if (GetMonitorInfoW(MonitorFromWindow(handle,
-				MONITOR_DEFAULTTONEAREST), &monitor) == FALSE ||
-				GetWindowPlacement(handle, &placement) == FALSE)
-			{
-				throw std::runtime_error("Could not prepare maximized window placement.");
-			}
-			const UINT dpi = frame_dpi(handle);
-			const int border_x = GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) +
-				GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
-			const int border_y = GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) +
-				GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
-			SetWindowLongPtrW(handle, GWL_STYLE,
-				GetWindowLongPtrW(handle, GWL_STYLE) | WS_MAXIMIZE);
-			if (SetWindowPos(handle, nullptr, monitor.rcWork.left - border_x,
-				monitor.rcWork.top - border_y,
-				monitor.rcWork.right - monitor.rcWork.left + 2 * border_x,
-				monitor.rcWork.bottom - monitor.rcWork.top + 2 * border_y,
-				SWP_NOACTIVATE | SWP_NOZORDER | SWP_FRAMECHANGED) == FALSE)
-			{
-				throw std::runtime_error("Could not size the hidden maximized window.");
-			}
-			placement.showCmd = SW_HIDE;
-			if (SetWindowPlacement(handle, &placement) == FALSE)
-			{
-				throw std::runtime_error("Could not retain the window's restore placement.");
-			}
-		}
-
 		// WM_PAINT with nothing to draw: validating the update region is what
 		// stops Windows sending the message again.
 		LRESULT paint_nothing(HWND window, UINT message, WPARAM w_param,
@@ -260,52 +122,6 @@ namespace labrador
 				return TRUE;
 			}
 			return DefWindowProc(window, message, w_param, l_param);
-		}
-
-		// WM_GETDPISCALEDSIZE: the outer size at the new DPI that keeps the
-		// client's pixels. window_proc gives the reason.
-		LRESULT dpi_scaled_size(HWND window, WPARAM w_param, LPARAM l_param)
-		{
-			if (!l_param || IsIconic(window))
-			{
-				return FALSE;
-			}
-
-			RECT client = {};
-			if (GetClientRect(window, &client) == FALSE)
-			{
-				return FALSE;
-			}
-			const Vector2I outer = outer_size_for_client(
-				Vector2I(client.right - client.left,
-					client.bottom - client.top),
-				static_cast<DWORD>(GetWindowLongPtrW(window, GWL_STYLE)),
-				static_cast<DWORD>(GetWindowLongPtrW(window, GWL_EXSTYLE)),
-				LOWORD(w_param));
-			SIZE* const size = reinterpret_cast<SIZE*>(l_param);
-			size->cx = outer.x;
-			size->cy = outer.y;
-			return TRUE;
-		}
-
-		// WM_DPICHANGED: apply the suggested rect under per-monitor v2 only.
-		// window_proc gives the reason.
-		LRESULT dpi_changed(HWND window, UINT message, WPARAM w_param,
-			LPARAM l_param)
-		{
-			if (!is_per_monitor_v2(window))
-			{
-				return DefWindowProc(window, message, w_param, l_param);
-			}
-			if (l_param)
-			{
-				const RECT* const suggested = reinterpret_cast<const RECT*>(l_param);
-				SetWindowPos(window, nullptr, suggested->left, suggested->top,
-					suggested->right - suggested->left,
-					suggested->bottom - suggested->top,
-					SWP_NOZORDER | SWP_NOACTIVATE);
-			}
-			return 0;
 		}
 
 		// The longest the loop sleeps in one wait, whatever its owner
@@ -350,13 +166,8 @@ namespace labrador
 		void wait_while_minimized(std::chrono::nanoseconds wait) const;
 
 		// Clips the pointer to the client area when it should be confined
-		// now, and releases a clip this window made when it should not
-		// (Window::set_cursor_confined).
+		// now, and releases a clip this window made when it should not.
 		void update_cursor_clip(HWND window);
-
-		// Shows the pointer's current visibility at once if it is over the
-		// client area, rather than at the next WM_SETCURSOR.
-		void apply_cursor_shape(HWND window) const;
 
 		// outer_size_for_client, for the style the window is wearing right now.
 		Vector2I outer_size(
@@ -418,16 +229,10 @@ namespace labrador
 		HKL key_labels_layout = nullptr;
 		int show_command = SW_SHOWDEFAULT;
 
-		// The pointer. `active` is the last WM_ACTIVATEAPP, and `clipping` is
-		// whether the clip in force is this window's, so that releasing it
-		// never releases another program's.
+		// The pointer. `active` is the last WM_ACTIVATEAPP; `cursor` owns
+		// visibility, shape and confinement clipping.
 		bool active = false;
-		bool cursor_hidden = false;
-		bool cursor_confined = false;
-		std::optional<CursorShape> cursor_shape;
-		// Borrowed shared system handle; the OS owns it through window teardown.
-		HCURSOR cursor = nullptr;
-		bool clipping = false;
+		Win32WindowCursor cursor;
 
 		ModifierSides held_modifiers;
 		int min_width = 0;
@@ -485,9 +290,6 @@ namespace labrador
 		notify(window_notify),
 		show_on_frame(defer_show && options.visible),
 		show_command(launcher_show_command()),
-		cursor_hidden(!options.cursor_visible),
-		cursor_confined(options.cursor_confined),
-		cursor_shape(options.cursor_shape),
 		min_width(options.min_window_width),
 		min_height(options.min_window_height),
 		class_name(options.window_class_name)
@@ -498,7 +300,8 @@ namespace labrador
 		}
 
 		Window::validate_cursor_shape(options.cursor_shape);
-		this->cursor = system_cursor(options.cursor_shape.value_or(CursorShape::arrow));
+		this->cursor.init(options.cursor_visible, options.cursor_confined,
+			options.cursor_shape);
 		WNDCLASSEXW window_class = {};
 		window_class.cbSize = sizeof(WNDCLASSEXW);
 		window_class.style = CS_HREDRAW | CS_VREDRAW;
@@ -687,11 +490,7 @@ namespace labrador
 		// A clip outlives the window that made it: it is the system's, and
 		// left in place it would hold the pointer in a rectangle that is no
 		// longer anything.
-		if (this->clipping)
-		{
-			ClipCursor(nullptr);
-			this->clipping = false;
-		}
+		this->cursor.release_clip();
 	}
 
 	void Window::Impl::fail(HWND /*window*/)
@@ -1022,8 +821,7 @@ namespace labrador
 		{
 			return;
 		}
-		this->impl_->cursor_hidden = !visible;
-		this->impl_->apply_cursor_shape(this->impl_->handle);
+		this->impl_->cursor.set_visible(this->impl_->handle, visible);
 	}
 
 	void Window::set_cursor_shape(std::optional<CursorShape> shape) const
@@ -1033,15 +831,12 @@ namespace labrador
 			return;
 		}
 		Window::validate_cursor_shape(shape);
-		HCURSOR const cursor = system_cursor(shape.value_or(CursorShape::arrow));
-		this->impl_->cursor_shape = shape;
-		this->impl_->cursor = cursor;
-		this->impl_->apply_cursor_shape(this->impl_->handle);
+		this->impl_->cursor.set_shape(this->impl_->handle, shape);
 	}
 
 	std::optional<CursorShape> Window::cursor_shape() const
 	{
-		return this->impl_->cursor_shape;
+		return this->impl_->cursor.shape();
 	}
 
 	void Window::set_cursor_confined(bool confined) const
@@ -1050,66 +845,21 @@ namespace labrador
 		{
 			return;
 		}
-		this->impl_->cursor_confined = confined;
-		this->impl_->update_cursor_clip(this->impl_->handle);
+		this->impl_->cursor.set_confined(this->impl_->handle, confined,
+			this->impl_->active, this->impl_->minimized,
+			this->impl_->in_sizemove);
 	}
 
 	void Window::Impl::update_cursor_clip(HWND window)
 	{
-		const bool wanted = this->cursor_confined && this->active &&
-			!this->minimized && !this->in_sizemove &&
-			IsWindowVisible(window) != FALSE;
-
-		if (wanted)
-		{
-			// The client rect in screen pixels. ClipCursor takes the right and
-			// bottom edges as exclusive, as GetClientRect gives them.
-			RECT client = {};
-			if (GetClientRect(window, &client) == FALSE)
-			{
-				if (this->clipping)
-				{
-					ClipCursor(nullptr);
-					this->clipping = false;
-				}
-				return;
-			}
-			MapWindowPoints(window, nullptr,
-				reinterpret_cast<POINT*>(&client), 2);
-			if (ClipCursor(&client) != FALSE)
-			{
-				this->clipping = true;
-			}
-		}
-		else if (this->clipping)
-		{
-			ClipCursor(nullptr);
-			this->clipping = false;
-		}
-	}
-
-	void Window::Impl::apply_cursor_shape(HWND window) const
-	{
-		POINT point;
-		if (GetCursorPos(&point) == FALSE || WindowFromPoint(point) != window)
-		{
-			return;
-		}
-		if (SendMessageW(window, WM_NCHITTEST, 0,
-			MAKELPARAM(point.x, point.y)) != HTCLIENT)
-		{
-			return;
-		}
-		SetCursor(this->cursor_hidden ? nullptr : this->cursor);
+		this->cursor.update_clip(window, this->active, this->minimized,
+			this->in_sizemove);
 	}
 
 	Vector2I Window::Impl::outer_size(
 		const Vector2I& client_size) const
 	{
-		return outer_size_for_client(client_size,
-			static_cast<DWORD>(GetWindowLongPtrW(this->handle, GWL_STYLE)),
-			static_cast<DWORD>(GetWindowLongPtrW(this->handle, GWL_EXSTYLE)),
-			frame_dpi(this->handle));
+		return outer_size_for_window(this->handle, client_size);
 	}
 
 	void Window::Impl::update_suspension()
@@ -1367,12 +1117,7 @@ namespace labrador
 	LRESULT Window::Impl::on_cursor_message(HWND window, UINT message,
 		WPARAM w_param, LPARAM l_param)
 	{
-		if (LOWORD(l_param) == HTCLIENT)
-		{
-			SetCursor(this->cursor_hidden ? nullptr : this->cursor);
-			return TRUE;
-		}
-		return DefWindowProc(window, message, w_param, l_param);
+		return this->cursor.on_set_cursor(window, message, w_param, l_param);
 	}
 
 	// NO DOUBLE-CLICK MESSAGES ARRIVE, and that is deliberate rather than
@@ -1537,11 +1282,7 @@ namespace labrador
 		// posted then. For close() and for the user's own X it is set, and
 		// this is the quit the pump is waiting for.
 		case WM_DESTROY:
-			if (this->clipping)
-			{
-				ClipCursor(nullptr);
-				this->clipping = false;
-			}
+			this->cursor.release_clip();
 			PostQuitMessage(0);
 			break;
 

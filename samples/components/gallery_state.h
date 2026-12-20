@@ -10,7 +10,8 @@
 
 #include "samples/components/animation_preview.h"
 #include "samples/components/binding_row.h"
-#include "samples/components/gallery_bindings.h"
+#include "samples/components/gallery_binding.h"
+#include "samples/components/gallery_text.h"
 #include "samples/components/option_row.h"
 #include "samples/components/pointer_capture.h"
 #include "samples/components/slider.h"
@@ -75,14 +76,8 @@ namespace components
 		void update_cursor();
 		void begin_name_edit();
 		void cancel_name_edit();
-		void update_name_edit();
-		void set_name_status(const std::wstring& text);
 		void begin_binding_capture();
 		void cancel_binding_capture(const std::wstring& reason);
-		void refresh_binding_value();
-		void set_binding_status(const std::wstring& text);
-		bool adjust_binding_selection(labrador::Direction direction);
-		bool update_binding_input();
 
 		// The world point under a client pixel, through the camera the page
 		// draws with.
@@ -112,16 +107,13 @@ namespace components
 		labrador::UiText* status_ = nullptr;
 		labrador::UiText* animation_help_ = nullptr;
 		BindingRow* binding_ = nullptr;
-		labrador::UiText* binding_status_ = nullptr;
-		labrador::UiText* binding_label_info_ = nullptr;
-		uint64_t binding_label_revision_ = 0;
-		GalleryBindings bindings_;
-		GalleryAction binding_action_ = GalleryAction::restart_previews;
 		TextField* name_ = nullptr;
-		labrador::UiText* name_status_ = nullptr;
+		GalleryNameEditor name_editor_;
+		GalleryBindingController binding_controller_;
 
 		// A completed click/tap closes the gallery. Name and Binding have separate actions.
 		labrador::UiText* quit_ = nullptr;
+		bool quit_requested_ = false;
 		// A separate page entry, outside the settings focus order.
 		labrador::UiText* touch_entry_ = nullptr;
 		bool touch_requested_ = false;
@@ -141,7 +133,5 @@ namespace components
 		Slider* dragging_ = nullptr;
 
 		StatusChanged on_status_;
-		// Optional receipt of the separate selected-label information line.
-		StatusChanged on_binding_label_;
 	};
 }

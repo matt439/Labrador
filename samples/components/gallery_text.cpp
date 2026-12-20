@@ -1,66 +1,79 @@
-#include "samples/components/gallery_state.h"
+#include "samples/components/gallery_text.h"
 
-#include "engine/input/gamepads.h"
-#include "engine/input/keyboard.h"
 #include "engine/render/text_encoding.h"
 
 #include <string>
 #include <tuple>
+#include <utility>
 
 using namespace labrador;
 
 namespace components
 {
-	void GalleryState::begin_name_edit()
+	GalleryNameEditor::GalleryNameEditor(StatusChanged on_status) :
+		on_status_(std::move(on_status))
 	{
-		this->cancel_binding_capture(L"Binding capture cancelled: another row.");
-		if (this->name_->begin_edit())
+	}
+
+	void GalleryNameEditor::attach(TextField* field, UiText* status)
+	{
+		this->field_ = field;
+		this->status_ = status;
+	}
+
+	bool GalleryNameEditor::editing() const
+	{
+		return this->field_ != nullptr && this->field_->editing();
+	}
+
+	void GalleryNameEditor::begin()
+	{
+		if (this->field_ != nullptr && this->field_->begin_edit())
 		{
-			this->set_name_status(L"Name editing: " + widen(this->name_->draft()));
+			this->set_status(L"Name editing: " + widen(this->field_->draft()));
 		}
 	}
 
-	void GalleryState::cancel_name_edit()
+	bool GalleryNameEditor::cancel()
 	{
-		if (this->name_ != nullptr && this->name_->cancel())
+		if (this->field_ != nullptr && this->field_->cancel())
 		{
-			this->set_name_status(L"Name kept: " + widen(this->name_->value()));
-			this->repeat_.start_held(this->held_direction());
+			this->set_status(L"Name kept: " + widen(this->field_->value()));
+			return true;
 		}
+		return false;
 	}
 
-	void GalleryState::set_name_status(const std::wstring& text)
+	void GalleryNameEditor::set_status(const std::wstring& text)
 	{
-		if (this->name_status_->text() == text)
+		if (this->status_->text() == text)
 		{
 			return;
 		}
-		this->name_status_->set_text(text);
+		this->status_->set_text(text);
 		if (this->on_status_)
 		{
 			this->on_status_(text);
 		}
 	}
 
-	void GalleryState::update_name_edit()
+	bool GalleryNameEditor::update(const Keyboard& keyboard,
+		const Gamepads& pads, bool field_focused)
 	{
-		const Keyboard& keyboard = *this->app_->keyboard();
-		const Gamepads& pads = *this->app_->gamepads();
-		if (!keyboard.focused() || this->focus_.focused(0) != this->name_ ||
+		if (!keyboard.focused() || !field_focused ||
 			keyboard.pressed(Key::escape) || pads.pressed(0, GamepadButton::b))
 		{
-			this->cancel_name_edit();
-			return;
+			return this->cancel();
 		}
 		// Commands and typed text are separate snapshots. Cancellation wins;
 		// Backspace wins the remaining bucket, without claiming event ordering.
 		if (keyboard.pressed(Key::backspace))
 		{
-			if (this->name_->backspace())
+			if (this->field_->backspace())
 			{
-				this->set_name_status(L"Name editing: " + widen(this->name_->draft()));
+				this->set_status(L"Name editing: " + widen(this->field_->draft()));
 			}
-			return;
+			return false;
 		}
 		std::string typed;
 		for (char byte : keyboard.typed())
@@ -73,38 +86,38 @@ namespace components
 				typed.push_back(byte);
 			}
 		}
-		const TextEdit result = this->name_->append(typed);
+		const TextEdit result = this->field_->append(typed);
 		switch (result)
 		{
 		case TextEdit::accepted:
-			this->set_name_status(L"Name editing: " + widen(this->name_->draft()));
+			this->set_status(L"Name editing: " + widen(this->field_->draft()));
 			break;
 		case TextEdit::unchanged:
 			break;
 		case TextEdit::invalid_utf8:
-			this->set_name_status(L"Name: invalid UTF-8");
-			return;
+			this->set_status(L"Name: invalid UTF-8");
+			return false;
 		case TextEdit::unsupported_character:
-			this->set_name_status(L"Name: single-line BMP only");
-			return;
+			this->set_status(L"Name: single-line BMP only");
+			return false;
 		case TextEdit::missing_glyph:
-			this->set_name_status(L"Name: missing font glyph");
-			return;
+			this->set_status(L"Name: missing font glyph");
+			return false;
 		case TextEdit::length_limit:
-			this->set_name_status(L"Name: 12 chars maximum");
-			return;
+			this->set_status(L"Name: 12 chars maximum");
+			return false;
 		case TextEdit::width_limit:
-			this->set_name_status(L"Name: field is full");
-			return;
+			this->set_status(L"Name: field is full");
+			return false;
 		case TextEdit::inactive:
-			return;
+			return false;
 		}
 		if (keyboard.pressed(Key::enter) || pads.pressed(0, GamepadButton::a))
 		{
-			std::ignore = this->name_->confirm();
-			this->set_name_status(L"Name saved: " + widen(this->name_->value()));
-			this->repeat_.start_held(this->held_direction());
+			std::ignore = this->field_->confirm();
+			this->set_status(L"Name saved: " + widen(this->field_->value()));
+			return true;
 		}
+		return false;
 	}
-
 }

@@ -28,6 +28,7 @@ from pathlib import Path
 TOOLS_DIR = Path(__file__).resolve().parent
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
+import deterministic_zip  # noqa: E402
 import git_local  # noqa: E402
 
 TOP_DIR = "labrador-samples-windows-x64"
@@ -263,23 +264,7 @@ def write_deterministic_zip(
     zip_time: tuple[int, int, int, int, int, int],
 ) -> tuple[str, int]:
     """Write entries to output_path deterministically and return (sha256_hex, size_bytes)."""
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = output_path.with_name(f"{output_path.name}.tmp")
-    try:
-        with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-            for arc_name in sorted(entries.keys()):
-                value = entries[arc_name]
-                data = value if isinstance(value, bytes) else value.read_bytes()
-                info = zipfile.ZipInfo(filename=arc_name, date_time=zip_time)
-                info.create_system = 3
-                info.compress_type = zipfile.ZIP_DEFLATED
-                info.external_attr = 0o100644 << 16
-                archive.writestr(info, data)
-        tmp_path.replace(output_path)
-    except BaseException:
-        if tmp_path.exists():
-            tmp_path.unlink()
-        raise
+    deterministic_zip.write_deterministic_zip(entries, output_path, zip_time)
     digest = hashlib.sha256(output_path.read_bytes()).hexdigest()
     size = output_path.stat().st_size
     return digest, size

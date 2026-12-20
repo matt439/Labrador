@@ -25,6 +25,9 @@ if(LABRADOR_WINDOW_BACKEND STREQUAL "win32")
         pointer_input_tests.cpp
         startup_info_tests.cpp
         system_command_tests.cpp
+        window_cursor_tests.cpp
+        window_display_tests.cpp
+        window_input_tests.cpp
         window_tests.cpp
         win32/display_info_tests.cpp
 

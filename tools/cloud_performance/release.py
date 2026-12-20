@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from .. import git_local
+from .. import deterministic_zip, git_local
 from .common import RELEASE_SCOPE, SCHEMA_VERSION, canonical, digest, safe_relative
 
 RELEVANT_ROOTS = {
@@ -90,9 +90,7 @@ def _metadata(path: Path) -> dict[str, Any]:
 
 def _write_entry(archive: zipfile.ZipFile, name: str, data: bytes) -> None:
     safe_relative(name, field="archive member")
-    info = zipfile.ZipInfo(name, FIXED_ZIP_TIME)
-    info.compress_type = zipfile.ZIP_DEFLATED
-    info.external_attr = (stat.S_IFREG | 0o644) << 16
+    info = deterministic_zip.make_zip_info(name, FIXED_ZIP_TIME, mode=stat.S_IFREG | 0o644)
     archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 
 

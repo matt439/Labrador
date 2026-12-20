@@ -292,6 +292,7 @@ namespace labrador
 		int reported_height = 0;
 
 		std::vector<std::unique_ptr<DrawList::View>> views;
+		std::vector<GLuint> cleared_targets;
 		int view_count = 0;
 
 		GLuint program = 0;
@@ -357,6 +358,10 @@ namespace labrador
 		// zeroes every handle. Called by ~Impl() before destroying context and
 		// by create_device() on partial startup failure.
 		void release_gl_resources();
+
+		// Post-stage setup and teardown helpers implemented in post_stage.cpp.
+		void create_post_programs();
+		void release_post_resources(bool context_ready);
 
 		// Token for textures created on the currently active context.
 		std::shared_ptr<GlContextToken> current_context_token() const;

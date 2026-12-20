@@ -46,6 +46,7 @@ review's and the release audit's.
 | `cmake/add_game.cmake` | Defines the optional `labrador_add_game` helper for consumer game targets. |
 | `cmake/check_engine_includes.cmake` | Enforces the engine include wall on top-level Labrador builds. |
 | `engine/app/web/window_dependencies.js` | Declares the browser window's private JavaScript/native link dependencies. |
+| `engine/audio/webaudio/audio_library.js` | Implements the browser Web Audio backend's JavaScript runtime library. |
 
 This inventory follows the root's includes, `engine/` subdirectories and
 consumer build commands, including the optional material route. It does not

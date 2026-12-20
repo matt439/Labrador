@@ -18,6 +18,7 @@ import xml.etree.ElementTree as ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import git_local  # noqa: E402
+import strict_json  # noqa: E402
 
 
 class VerificationError(ValueError):
@@ -38,13 +39,7 @@ def cmake_boolean(value) -> bool:
     raise VerificationError(f"unsupported DISABLED value: {value!r}")
 
 
-def unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise VerificationError(f"duplicate JSON key: {key}")
-        result[key] = value
-    return result
+unique_object = strict_json.make_unique_object_hook(VerificationError)
 
 
 def registration_inventory(text: str, configuration: dict, *, selected_browser: bool) -> list[dict]:

@@ -30,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import assemble  # noqa: E402
+import deterministic_zip  # noqa: E402  (tools/, which assemble puts on the path)
 import git_local  # noqa: E402  (tools/, which assemble puts on the path)
 
 TOP = "mygame"
@@ -131,11 +132,7 @@ def readme(engine: Path, release: str | None) -> bytes:
 
 
 def entry(name: str, when: tuple[int, int, int, int, int, int]) -> zipfile.ZipInfo:
-    info = zipfile.ZipInfo(name, date_time=when)
-    info.create_system = 3
-    info.external_attr = 0o100644 << 16
-    info.compress_type = zipfile.ZIP_DEFLATED
-    return info
+    return deterministic_zip.make_zip_info(name, when)
 
 
 def starter_files(engine: Path, release: str | None) -> dict[str, bytes | Path]:
@@ -156,14 +153,7 @@ def starter_files(engine: Path, release: str | None) -> dict[str, bytes | Path]:
 
 
 def write_zip(destination: Path, entries: dict[str, bytes | Path], when: tuple[int, int, int, int, int, int]) -> None:
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    partial = destination.with_name(destination.name + ".partial")
-    with zipfile.ZipFile(partial, "w") as archive:
-        for name in sorted(entries):
-            content = entries[name]
-            data = content.read_bytes() if isinstance(content, Path) else content
-            archive.writestr(entry(f"{TOP}/{name}", when), data, compresslevel=9)
-    partial.replace(destination)
+    deterministic_zip.write_deterministic_zip(entries, destination, when, prefix=f"{TOP}/")
 
 
 def main() -> int:

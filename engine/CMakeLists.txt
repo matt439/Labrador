@@ -13,6 +13,7 @@ add_library(LabradorEngine STATIC
     app/window.cpp
     assets/asset_manifest_loader.cpp
     assets/json.cpp
+    assets/json_writer.cpp
     assets/resource_loader.cpp
     assets/sound_bank_loader.cpp
     assets/sprite_sheet_loader.cpp
@@ -134,7 +135,10 @@ endif()
 
 if(LABRADOR_WINDOW_BACKEND STREQUAL "web")
     target_sources(LabradorEngine PRIVATE
+        app/web/canvas_cursor.cpp
+        app/web/canvas_metrics.cpp
         app/web/dom_events.cpp
+        app/web/fullscreen_controller.cpp
         app/web/motion_preference.cpp
         app/web/window.cpp
     )
@@ -156,6 +160,8 @@ elseif(LABRADOR_WINDOW_BACKEND STREQUAL "win32")
         app/win32/pointer_input.cpp
         app/win32/system_command.cpp
         app/win32/window.cpp
+        app/win32/window_cursor.cpp
+        app/win32/window_geometry.cpp
     )
 elseif(LABRADOR_WINDOW_BACKEND STREQUAL "sdl3")
     target_sources(LabradorEngine PRIVATE
@@ -220,8 +226,11 @@ labrador_apply_d3d_software_test(LabradorEngine)
 if(LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
     target_sources(LabradorEngine PRIVATE
         render/d3d11/device_resources.cpp
+        render/d3d11/draw_list.cpp
+        render/d3d11/post_stage.cpp
         render/d3d11/render_resources.cpp
         render/d3d11/renderer.cpp
+        render/d3d11/sprite_pipeline.cpp
         render/d3d11/texture_factory.cpp
     )
     target_link_libraries(LabradorEngine PUBLIC d3d11 dxgi dxguid)
@@ -268,6 +277,7 @@ if(LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
         "${CMAKE_CURRENT_SOURCE_DIR}/render/post_frame.hlsli")
 elseif(LABRADOR_RENDER_BACKEND STREQUAL "gl")
     target_sources(LabradorEngine PRIVATE
+        render/gl/post_stage.cpp
         render/gl/render_resources.cpp
         render/gl/renderer.cpp
         render/gl/texture_factory.cpp
@@ -320,6 +330,7 @@ elseif(LABRADOR_RENDER_BACKEND STREQUAL "gl")
 elseif(LABRADOR_RENDER_BACKEND STREQUAL "vulkan")
     target_sources(LabradorEngine PRIVATE
         render/vulkan/device_resources.cpp
+        render/vulkan/pipelines.cpp
         render/vulkan/render_resources.cpp
         render/vulkan/renderer.cpp
         render/vulkan/texture_factory.cpp
@@ -449,6 +460,12 @@ elseif(LABRADOR_AUDIO_BACKEND STREQUAL "webaudio")
     target_sources(LabradorEngine PRIVATE
         audio/webaudio/audio_device.cpp
     )
+    set(labrador_audio_library
+        "${CMAKE_CURRENT_SOURCE_DIR}/audio/webaudio/audio_library.js")
+    target_link_options(LabradorEngine INTERFACE
+        "--js-library=${labrador_audio_library}")
+    set_property(TARGET LabradorEngine APPEND PROPERTY INTERFACE_LINK_DEPENDS
+        "${labrador_audio_library}")
 elseif(LABRADOR_AUDIO_BACKEND STREQUAL "null")
     target_sources(LabradorEngine PRIVATE
         audio/null/audio_device.cpp
