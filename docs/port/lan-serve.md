@@ -13,7 +13,7 @@ does not match, the session records what it was called.
 
 Build the page as usual, for example the development page for LineSweeper
 or the minimal sample under `wasm-release`. A fresh standalone build can
-get the [GL material tools](../verification.md#gl-and-webgl-material-tools)
+get the [GL material tools](../verification/README.md#gl-and-webgl-material-tools)
 from vcpkg.
 
 ```text

@@ -84,7 +84,7 @@ a change that departs from it, with the reason.
   behavioural tests when introducing a public primitive. Benchmarks assert
   complexity class rather than wall-clock duration.
 - List each new `.cpp` in its owning CMake target. Keep warning checks intact.
-  [Source enumeration](docs/source-enumeration.md) ·
+  [Source enumeration](docs/ops/source-enumeration.md) ·
   [Compiler settings](cmake/settings.cmake)
 
 ## Build and test
@@ -145,23 +145,23 @@ For render, audio, input, app, collision or scene, run
 paths with `--path`. The plan includes the applicable suites, tracks and
 manual obligations. `--preflight` inspects prerequisites. `--execute` runs
 the mixed build, device and browser sweep with the authorization it needs.
-The [verification guide](docs/verification.md) owns the matrix and execution
+The [verification guide](docs/verification/README.md) owns the matrix and execution
 contract. Record what actually ran and what still needs qualification.
 
 - For render changes check all four backends. GL changes also need a wasm
   preset. Vulkan changes also need the review's shell-visible
   synchronization procedure with `validate_sync`.
   [Vulkan review](docs/review/vulkan/README.md)
-- Use [the release qualification procedure](docs/verification.md#release-and-real-driver-qualification)
+- Use [the release qualification procedure](docs/verification/README.md#release-and-real-driver-qualification)
   and the contributor checklist for `ci_gap_report.py` on release candidates
   and applicable PRs. CI's WARP, llvmpipe and SwiftShader provide software
-  coverage. Real-driver tests and [weekly software coverage](docs/verification-weekly.md)
+  coverage. Real-driver tests and [weekly software coverage](docs/verification/weekly.md)
   have separate claims. Ordinary Direct3D Release refuses known software
-  adapters. [Direct3D software-test policy](docs/render-software-tests.md)
+  adapters. [Direct3D software-test policy](docs/verification/render-software-tests.md)
 - Null configurations record draw/audio calls and cover scene fan-out.
   Rasterizing pixel and native sample smoke checks create a hidden graphics
   device. The native SDL3 audio smoke needs an output endpoint.
-  [Verification obligations](docs/verification.md#reading-the-remaining-obligations) ·
+  [Verification obligations](docs/verification/README.md#reading-the-remaining-obligations) ·
   [Audio sample and listening checks](samples/audio/README.md)
 - Keep browser `Application` static because `run()` unwinds the stack
   before the first browser frame. A pad press alone leaves Web Audio locked.
@@ -193,7 +193,7 @@ quote a changed excerpt or declaration. Publish each new public header or
 explicitly exclude it in
 [website/src/lib/published.ts](website/src/lib/published.ts). Published
 versions are append-only. [Website guide](website/README.md) ·
-[Documentation sources](docs/website-inventory.md)
+[Documentation sources](docs/website/inventory.md)
 
 [docs/product/](docs/product/README.md) is the dated product record. Its
 BACKLOG is maintained as work changes. [The review index](docs/review/INDEX.md)

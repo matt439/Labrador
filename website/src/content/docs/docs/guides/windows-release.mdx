@@ -122,7 +122,7 @@ recipe. They are absent from the `v0.3.0` starter. To use the new runtime method
 template code, first follow [Move a starter project to a newer Labrador](/docs/guides/starter-update/)
 or [Move your engine pin](/docs/guides/move-pin/) with an engine containing the additions.
 Updating the engine alone does not replace your copied `game` files; the
-<RepoLink path="docs/window-icons.md">icon recipe</RepoLink> names the three pieces to take
+<RepoLink path="docs/features/window-icons.md">icon recipe</RepoLink> names the three pieces to take
 together and their placement.
 
 With your icon saved as `C:\dev\mygame\game\app.ico`, configure the Release choice explicitly:
@@ -328,7 +328,7 @@ Maintainer software tests explicitly configure
 `-DLABRADOR_D3D_SOFTWARE_TEST=ON`. This forces WARP even when hardware is
 available and labels the actual device as software; it is not an ordinary
 starter default or physical-GPU qualification. The
-<RepoLink path="docs/render-software-tests.md">software-test contract</RepoLink>
+<RepoLink path="docs/verification/render-software-tests.md">software-test contract</RepoLink>
 owns separate default-refusal and software pixel/installed-game checks.
 
 **For machines that refuse it, ship a second program.** Build the `x64-release-gl` preset above

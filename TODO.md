@@ -20,8 +20,8 @@ public launch).
 ## November 16 Later batches
 
 [BACKLOG.md](docs/product/BACKLOG.md#later) owns the order and acceptance.
-The [November 17 handoff](docs/2026-11-17-overnight-handoff.md#completed-isolated-scopes-awaiting-integration)
-identifies the source of the retained changes. The
+The November 17 handoff (`docs/2026-11-17-overnight-handoff.md`, *archived at
+tag `archive/evidence-2026`*) identifies the source of the retained changes. The
 [November 20 verification](docs/verification/2026-11-20-todo-integration.md)
 records the integration. The [v0.4.0 record](docs/verification/releases/v0.4.0.md)
 identifies what shipped.
@@ -29,7 +29,7 @@ identifies what shipped.
 | id | status | pri | size | item |
 |---|---|---|---|---|
 | `OCA-108` | BLOCKED | should | L | Qualify the landed SDL3 pad backend (`engine/input/sdl3/`) with a real non-Xbox pad once one is available. [Scope](docs/product/BACKLOG.md#oca-108). |
-| `SM-92` | WAITING | should | M | Weekly (2026-12-14) and sanitizer (2026-12-16) workflows qualified on reviewed pins; retain a hosted run of the optional starter browser recipe. [Qualification](docs/action-runtime-updates.md#hosted-qualification-2026-11-20). |
+| `SM-92` | WAITING | should | M | Weekly (2026-12-14) and sanitizer (2026-12-16) workflows qualified on reviewed pins; retain a hosted run of the optional starter browser recipe. [Qualification](docs/ops/action-runtime-updates.md#hosted-qualification-2026-11-20). |
 | `OCA-119` | BLOCKED | could | S | Record actual Escape behaviour from a trusted key in a headed browser. [Attempt](docs/port/2026-11-17-browser-escape-attempt.md). [Scope](docs/product/BACKLOG.md#oca-119). |
 | `SM-97` | BLOCKED | could | M | Run the integrated pilot on a Mac with Xcode, safaridriver and an available iPhone Simulator. [Pilot](docs/port/ios-simulator-pilot.md). |
 
@@ -44,7 +44,7 @@ identifies what shipped.
 
 ## Website and the hosted demo
 
-**Owner:** [website/README.md](website/README.md) and [docs/website-plan.md](docs/website-plan.md); the hosted demo in [docs/port/web.md](docs/port/web.md) section 7 and [docs/port/web-to-be-tested.md](docs/port/web-to-be-tested.md).
+**Owner:** [website/README.md](website/README.md) and [docs/website/plan.md](docs/website/plan.md); the hosted demo in [docs/port/web.md](docs/port/web.md) section 7 and [docs/port/web-to-be-tested.md](docs/port/web-to-be-tested.md).
 
 | id | status | pri | size | item |
 |---|---|---|---|---|
@@ -86,7 +86,7 @@ identifies what shipped.
 | id | status | pri | size | item |
 |---|---|---|---|---|
 | `REV#8` | BLOCKED | could | S | In the attended audio session, observe actual endpoint disappearance/reappearance and retained-bank playback recovery; policy tests stay separate. [Scope](docs/review/INDEX.md#remaining-verification-and-hardware). |
-| `REV#3` | BLOCKED | could | M | Record real monitor/topology-change recovery, including D3D11's same-size factory-refresh case, in the display session. [Scope](docs/review/d3d12/STATUS.md). |
+| `REV#3` | BLOCKED | could | M | Record real monitor/topology-change recovery, including D3D11's same-size factory-refresh case, in the display session. [Scope](docs/review/INDEX.md#d3d12-tracking). |
 | `REV#12` | BLOCKED | could | M | The 2026-09-26 review's manual checks: real device removal, interactive minimise, restore and drag, physical keyboard layouts and device changes, real sleep and wake. Needs a person at the machine. |
 | `REV#5` | DEFERRED | could | S | Whether the Vulkan surface-format fallback, a fixed `compositeAlpha` and an unapplied `preTransform` are defects (Vulkan review 6.2). Live only on Android; reopens with that port. |
 | `REV#9` | DEFERRED | could | M | LineSweeper input recording, replay and file versioning wait for a game that needs them. SM-78 supplies the scripted pad source. [Review](docs/review/INDEX.md#remaining-verification-and-hardware). |
@@ -118,18 +118,18 @@ the owner record rather than as closed rows here.
 
 ## New feature proposals
 
-**Owner:** [Feature candidates](docs/feature-candidates.md), with current-code
+**Owner:** [Feature candidates](docs/features/feature-candidates.md), with current-code
 evidence, bounded scope and proposed acceptance. Every current selection call
 is settled. The remaining rows here are deferred with named triggers; accepted
 implementation scopes are stories in the batches above.
 
 | id | status | pri | size | item |
 |---|---|---|---|---|
-| `IDEA#9` | DEFERRED | could | S | Until a second client needs contact begin/end edges and their lifetime contract; the current sample transition stays local. [Decision](docs/feature-candidates.md). |
-| `IDEA#12` | DEFERRED | could | M | Until a client supplies a nonuniform or exported animation needing a wider schema; keep the uniform-strip tool bounded. [Decision](docs/feature-candidates.md). |
-| `IDEA#14` | DEFERRED | could | S | Until an unfocused-but-visible cost measurement or client need justifies a render cap; vsync and minimised sleeping do not settle it. [Decision](docs/feature-candidates.md). |
-| `IDEA#18` | DEFERRED | could | XS | Until a selected game or guide needs left/right panes; retain today's top/bottom layout. [Decision](docs/feature-candidates.md#idea18-a-side-by-side-two-player-layout). |
-| `IDEA#19` | DEFERRED | could | XS | Clipping (`DrawList::set_clip_rect`) landed separately; rectangle intersection and shortest-arc helpers wait for a caller. No easing prerequisite. [Decision](docs/feature-candidates.md). |
+| `IDEA#9` | DEFERRED | could | S | Until a second client needs contact begin/end edges and their lifetime contract; the current sample transition stays local. [Decision](docs/features/feature-candidates.md). |
+| `IDEA#12` | DEFERRED | could | M | Until a client supplies a nonuniform or exported animation needing a wider schema; keep the uniform-strip tool bounded. [Decision](docs/features/feature-candidates.md). |
+| `IDEA#14` | DEFERRED | could | S | Until an unfocused-but-visible cost measurement or client need justifies a render cap; vsync and minimised sleeping do not settle it. [Decision](docs/features/feature-candidates.md). |
+| `IDEA#18` | DEFERRED | could | XS | Until a selected game or guide needs left/right panes; retain today's top/bottom layout. [Decision](docs/features/feature-candidates.md#idea18-a-side-by-side-two-player-layout). |
+| `IDEA#19` | DEFERRED | could | XS | Clipping (`DrawList::set_clip_rect`) landed separately; rectangle intersection and shortest-arc helpers wait for a caller. No easing prerequisite. [Decision](docs/features/feature-candidates.md). |
 
 ## Review of 2026-11-10
 
@@ -192,9 +192,9 @@ A new row for one of these gets its section back.
 | Game-authored post materials | [OCA-84](docs/product/BACKLOG.md#oca-84) and [effects.md §16](docs/effects.md#16-game-material-implementation-amendment) | a regression or another shader-authoring requirement |
 | The rest of Next (X1 to X28) | [BACKLOG.md, Next](docs/product/BACKLOG.md#next) | a new story selected for this horizon |
 | Content, text and sample examples (L21 to L23, L26, L35) | [BACKLOG.md, Later](docs/product/BACKLOG.md#later) | a new text, content or sample-example story reaching the front |
-| Code hygiene (L36 to L54) | [Code hygiene](docs/code-hygiene.md) and [BACKLOG.md, Later](docs/product/BACKLOG.md#later) | a new bounded repair or review story reaching the front |
+| Code hygiene (L36 to L54) | [Code hygiene](docs/hygiene/code-hygiene.md) and [BACKLOG.md, Later](docs/product/BACKLOG.md#later) | a new bounded repair or review story reaching the front |
 | The rest of Later (L1 to L35) | [BACKLOG.md, Later](docs/product/BACKLOG.md#later) | a new story selected for these batches |
-| CI (`CI#`) | [.github/workflows/ci.yml](.github/workflows/ci.yml), [docs/dependency-updates.md](docs/dependency-updates.md) | a new CI check or job; a new required job or matrix entry needs the owner to update branch protection |
+| CI (`CI#`) | [.github/workflows/ci.yml](.github/workflows/ci.yml), [docs/ops/dependency-updates.md](docs/ops/dependency-updates.md) | a new CI check or job; a new required job or matrix entry needs the owner to update branch protection |
 | Won't this time | [BACKLOG.md](docs/product/BACKLOG.md#wont-this-time) | a re-plan of the backlog with its reason recorded there |
 | web.md's milestones M1, M2, M5, M6 and its decisions | [docs/port/web.md](docs/port/web.md) sections 8 and 9, and [docs/port/web-as-built.md](docs/port/web-as-built.md) for what each measured | a regression, or a change the port meets that a decision must settle |
 | macOS | `CMakePresets.json` (`macos-*`), `.github/workflows/desktop-portable.yml` | a regression or a Vulkan/Metal backend story |
@@ -202,8 +202,8 @@ A new row for one of these gets its section back.
 | The EC2 performance lane | [tools/cloud_performance/README.md](tools/cloud_performance/README.md) | a new declared reference run, or a regression question |
 | round-2 plan, the RTCD list, the first review, backend-equivalence | `docs/review/round-2/PLAN.md`, `docs/review/rtcd/`, `docs/review/IMPLEMENTED.md` (archived at tag `archive/reviews-2026`; see [review index](docs/review/INDEX.md)) | nothing: all landed or superseded; the game-side rows live in ColourWars |
 | The 2026-09-26 review's numbered findings and hardening candidates | [docs/review/2026-09-26/STATUS.md](docs/review/2026-09-26/STATUS.md) and [the review index](docs/review/INDEX.md#hardening-verification) | nothing: all 23 implemented and four hardening candidates addressed; `REV#12` remains |
-| Beginner guides (`GUIDE#1` to `GUIDE#13`) | [Beginner guides](docs/beginner-guides.md) | a new procedure a beginner cannot follow, or a page that stops matching the starter |
-| The historical repository split, file-length tripwire and survey decisions | [docs/repo-split.md](docs/repo-split.md), [docs/file-length-audit.md](docs/file-length-audit.md), [docs/survey/2026-08-26-status.md](docs/survey/2026-08-26-status.md) | nothing: original work and StateContext's keep verdict stand |
+| Beginner guides (`GUIDE#1` to `GUIDE#13`) | [Beginner guides](docs/website/beginner-guides.md) | a new procedure a beginner cannot follow, or a page that stops matching the starter |
+| The historical repository split, file-length tripwire and survey decisions | `docs/repo-split.md` *(archived at tag `archive/evidence-2026`)*, [docs/hygiene/file-length-audit.md](docs/hygiene/file-length-audit.md), [docs/survey/2026-08-26-status.md](docs/survey/2026-08-26-status.md) | nothing: original work and StateContext's keep verdict stand |
 | Work audit of 2026-11-12 | [docs/review/2026-11-12-work-audit/STATUS.md](docs/review/2026-11-12-work-audit/STATUS.md) | a Safari CI regression or new audit item (`REV#152` remains tracked under `SM-97`) |
 
 ---
@@ -220,15 +220,15 @@ Rules for writing it: read them before editing a row, not before picking one.
 4. **A new story is a line in BACKLOG.md before it is a row here**, added by amending a horizon there (STORIES.md is the record of 2026-10-13 and is not edited). Work with no story gets a prefixed id owned by its document:
    - `CI#`: [.github/workflows/ci.yml](.github/workflows/ci.yml), or the document the row names.
    - `WEB#`: [docs/port/web-to-be-tested.md](docs/port/web-to-be-tested.md) and [docs/port/web.md](docs/port/web.md).
-   - `SITE#`: the website page or plan the row names, under [website/](website/) or [docs/website-plan.md](docs/website-plan.md).
+   - `SITE#`: the website page or plan the row names, under [website/](website/) or [docs/website/plan.md](docs/website/plan.md).
    - `PERF#`: [docs/performance/](docs/performance/).
    - `REV#`: the review under [docs/review/](docs/review/) the row names.
    - `PORT#`: [docs/port/android.md](docs/port/android.md).
    - `DOC#`: the record the row names.
    - `#NNN`: the public Labrador issue number for a pending response in the [client report ledger](docs/review/colourwars-reports/README.md).
    - `GAP#`: [the engine comparison of 2026-10-27](docs/survey/2026-10-27.md).
-   - `IDEA#`: [Feature candidates](docs/feature-candidates.md), selected into BACKLOG.md before implementation.
-   - `GUIDE#`: [Beginner guides](docs/beginner-guides.md).
+   - `IDEA#`: [Feature candidates](docs/features/feature-candidates.md), selected into BACKLOG.md before implementation.
+   - `GUIDE#`: [Beginner guides](docs/website/beginner-guides.md).
 5. **NOW changes only when its items finish or the owner reorders them.**
 
 **`id`:** a stable handle, not an order. A story's id where one owns the item (`OCA-03`), else a prefixed one from rule 4; a retired id is never reused. Other ids an item covers are named in its clause.

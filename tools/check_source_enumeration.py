@@ -2,7 +2,7 @@
 
 Reads tracked .cpp files under engine/, tests/, samples/ and bench/, and
 explicit source declarations in tracked CMakeLists.txt files. Conditions are
-not evaluated: all backend/platform branches count. See docs/source-enumeration.md
+not evaluated: all backend/platform branches count. See docs/ops/source-enumeration.md
 for the deliberately limited CMake syntax and what this check cannot prove.
 """
 

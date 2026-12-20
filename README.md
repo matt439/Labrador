@@ -18,7 +18,7 @@ Emscripten). MIT-licensed.
 <img src="website/src/assets/captures/linesweeper-play.png" width="1280" height="720" alt="LineSweeper: a scripted October 2026 frame with a yellow square above a multicoloured block stack, beside hold and next-piece slots and a score of 4694.">
 
 *LineSweeper: a scripted 1280×720 D3D11 Release frame from the
-[reviewed capture set](docs/website-plan.md), made with
+[reviewed capture set](docs/website/plan.md), made with
 [LineSweeperCapture](tools/linesweeper_capture/README.md).*
 
 ## What a game looks like
@@ -140,7 +140,7 @@ phones are outside verified support today
 [web port](docs/port/web.md), [Android plan](docs/port/android.md)).
 Ordinary Direct3D Release builds refuse known software adapters;
 `LABRADOR_D3D_SOFTWARE_TEST=ON` explicitly enables Microsoft WARP for software
-CI ([Direct3D software-test policy](docs/render-software-tests.md)). Debug
+CI ([Direct3D software-test policy](docs/verification/render-software-tests.md)). Debug
 retains WARP fallback.
 
 Why each backend exists is in [ARCHITECTURE](docs/design/ARCHITECTURE.md),

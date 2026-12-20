@@ -730,10 +730,10 @@ tools (E2):
    SDK and no CI install step. Open: whether both exist at that baseline;
    SPIR-V in the release dxc; reachability under the Emscripten triplet;
    whether the consumer manifest copies `"host": true`
-   (`docs/dependency-updates.md:73-79`).
+   (`docs/ops/dependency-updates.md:73-79`).
 2. **The Vulkan SDK on GL and wasm builds:** simplest for the engine
    (`compile_shaders.cmake:94-99`), but a large install for every starter
-   browser user against the near-beginner floor (`docs/beginner-guides.md:3-11`),
+   browser user against the near-beginner floor (`docs/website/beginner-guides.md:3-11`),
    and a copy of the `windows` job's SDK install step
    (`.github/workflows/ci.yml:393-431`) in the `wasm`, `wasm-null` and
    `wasm-consumer` jobs, which have none today.
@@ -1522,10 +1522,10 @@ it. **None is made in advance.**
 | `TODO.md:130`, BACKLOG.md | GAP#3 re-pointed here; new rows per E15; stories before work (`TODO.md:124`) | the owner's yes |
 | PHILOSOPHY, UI section's components paragraph, and T1 | Whether a tuned look ships in the engine before clients copy it unchanged (E3) | P2, under E3 (a) or (d) |
 | `docs/port/web.md` | "`compile_shaders.cmake` is never reached on `gl`" (`docs/port/web.md:539`) and the WebGL2 shader-path decisions around it | P6 under E19 (a); P2 under (c) |
-| `docs/verification.md` | The planner contract `tools/verify_changes.py` implements: the new entries and GL page acceptance | P1 |
+| `docs/verification/README.md` | The planner contract `tools/verify_changes.py` implements: the new entries and GL page acceptance | P1 |
 | `engine/app/application.cpp` restore comment; `engine/app/APPLICATION.md` | What `on_device_restored` re-adds, under E6 (a); APPLICATION.md states no restore order today, so it gains one only if the restore gains a step worth stating there | P4 |
 | The starter: `website/src/walkthrough/vcpkg.json`, `CMakePresets.json`, `root-CMakeLists.txt`; `tools/consumer_check/README.md`; `starter_zip.py` and `rename_check.py` expectations | Host ports and the generated-root property. A starter that writes no material needs no host tools under E19 (a); under P6 a wasm starter that writes one does | P6 (P2 under E19 (c)) |
-| **Not amended** | `docs/survey/2026-10-27.md`, `docs/survey/2026-11-10.md`, `docs/2026-11-04-decision-recommendations.md`, `docs/feature-candidates.md`: dated records, cited as the trigger having fired | - |
+| **Not amended** | `docs/survey/2026-10-27.md`, `docs/survey/2026-11-10.md`, `docs/2026-11-04-decision-recommendations.md`, `docs/features/feature-candidates.md`: dated records, cited as the trigger having fired | - |
 
 ---
 

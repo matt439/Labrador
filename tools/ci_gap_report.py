@@ -7,7 +7,7 @@ no toolchain: run it from a shell where vcvars (and emsdk_env for wasm-debug)
 are already set. With wasm-debug selected it refuses to start while MSYSTEM
 is set. It records the commit, the working-tree state and the device each
 preset's RenderPixelTests says it drew on; the person running it adds the
-driver version. docs/verification.md owns the procedure.
+driver version. docs/verification/README.md owns the procedure.
 """
 
 from __future__ import annotations

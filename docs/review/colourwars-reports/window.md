@@ -827,7 +827,7 @@ rasteriser. [OCA-87](../../product/BACKLOG.md#oca-87) remains open for that work
 
 ### Native qualification, 2026-11-17
 
-[The dated record](window-19/2026-11-17/README.md) contains eight inspected
+The dated record (`window-19/2026-11-17/README.md`, *archived at tag `archive/evidence-2026`*) contains eight inspected
 client-only visible-window images, eight engine redraws, lifecycle/device logs
 and build/source hashes for `5cff44b9`. Direct3D 11, Direct3D 12, GL and Vulkan
 each drew the sample windowed at 1280 by 720 and full screen at 2560 by 1440 on

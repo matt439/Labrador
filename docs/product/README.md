@@ -13,7 +13,7 @@ amended in `PHILOSOPHY.md`, not here.
 | [JOURNEYS.md](JOURNEYS.md) | Twenty-one journeys, step by step, with what happens today; and a literal run of Get Started | No |
 | [GAP-REGISTER.md](GAP-REGISTER.md) | 149 gaps (34 major, 115 minor) in twelve epics, each with evidence, a scope check and the stories that close it | No |
 | [STORIES.md](STORIES.md) | 163 user stories with Given/When/Then acceptance criteria, sizes and the trade-offs that bear on them | No |
-| [BACKLOG.md](BACKLOG.md) | The stories in four horizons (Now, Next, Later, Won't this time) with exit criteria, commit batches, owner decisions and risks | **Yes**: tick a box in the commit that closes the story |
+| [BACKLOG.md](BACKLOG.md) | The live owner decisions and open/blocked/waiting/deferred stories across horizons; completed `v0.1.0`–`v0.5.0` story write-ups are archived at tag `archive/evidence-2026` | **Yes**: tick a box in the commit that closes the story |
 
 Everything except `BACKLOG.md` is a dated record, like `docs/review/`: it was
 taken against `master` at `0977112` on 2026-10-13 and is read as of that date.

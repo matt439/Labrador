@@ -11,7 +11,7 @@ same bytes.
 
 The tool does not drive the running sample by posting key messages. That was
 tried, and the input stopped registering partway through a run
-(`docs/website-inventory.md`, *Media*). It is also
+(`docs/website/inventory.md`, *Media*). It is also
 the wrong dependency: what a posted key does depends on which frames the window
 had the keyboard. The sample's rules are a library that links nothing
 (`samples/linesweeper/README.md`, *The rules are a static library that links

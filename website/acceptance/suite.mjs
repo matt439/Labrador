@@ -1,5 +1,5 @@
 // The acceptance checks for the documentation-version selector, the release
-// index and the arrival notice (docs/website-versioning.md, "Release index
+// index and the arrival notice (docs/website/versioning.md, "Release index
 // and selector"), run in a real browser through W3C WebDriver against the
 // three-release fixture that acceptance/fixture.mjs builds.
 //

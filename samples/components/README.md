@@ -273,7 +273,7 @@ command. No image tool or Python is required to build the checked-in content.
 To author only the JSON for a uniform grid, use
 [`tools/grid_sheet.py`](../../tools/grid_sheet.py), with explicit image/grid
 dimensions, named cells and horizontal strips. The
-[grid-sheet instructions](../../docs/grid-sheets.md) reproduce this sample's
+[grid-sheet instructions](../../docs/features/grid-sheets.md) reproduce this sample's
 two strips without regenerating its artwork or changing the runtime schema.
 
 The [Sprites and text guide](https://labradorengine.com/docs/guides/sprites-and-text/#sprites-from-a-sheet)
@@ -399,7 +399,7 @@ touch is not a touchscreen: a real phone's tap is an open check.
 
 `ComponentsTextPageTests` separately checks desktop Name editing through real
 canvas key/focus events, including save/cancel, missing-glyph and length refusal,
-outside presses and focus loss. The [2026-11-17 desktop record](../../docs/verification/desktop-text-field/2026-11-17/README.md)
+outside presses and focus loss. The 2026-11-17 desktop record (`docs/verification/desktop-text-field/2026-11-17/README.md`, *archived at tag `archive/evidence-2026`*)
 retains native/browser appearance images, commands and font/input limits.
 
 `ComponentsRebindingPageTests` checks capture through real canvas keyboard and
