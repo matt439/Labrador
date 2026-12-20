@@ -1,10 +1,11 @@
-// Build the two-release fixture that the website acceptance suite runs against.
-// A private clone of the checkout's HEAD is tagged twice: v0.3.0, then v0.4.0
-// with one extra guide that v0.3.0 lacks. Each tag is built and packed by the
-// release commands themselves, a fixture manifest lists both with one erratum,
-// and a development build assembles them from a local asset cache. The result
-// exercises the version selector, the release index and the arrival notice
-// with real snapshots, without a network or a published release.
+// Build the three-release fixture that the website acceptance suite runs against.
+// A private clone of the checkout's HEAD is tagged three times: v0.3.0, then
+// v0.4.0 with one extra guide that v0.3.0 lacks, then v0.5.0 keeping that guide.
+// Each tag is built and packed by the release commands themselves, a fixture
+// manifest lists all three with one erratum, and a development build assembles
+// them from a local asset cache. The result exercises the version selector, the
+// release index and the arrival notice with real snapshots, without a network
+// or a published release.
 //
 // Everything is written under the output directory: the clone (repo/), the
 // asset cache (assets/) and one log per step (logs/). The caller's checkout is
@@ -21,19 +22,19 @@ import { EMPTY_MANIFEST, canonicalize } from '../scripts/published-versions.mjs'
 import { describeError } from '../scripts/snapshot-source.mjs';
 import { isInside } from './server.mjs';
 
-export const FIXTURE_TAGS = ['v0.3.0', 'v0.4.0'];
+export const FIXTURE_TAGS = ['v0.3.0', 'v0.4.0', 'v0.5.0'];
 export const FIXTURE_ONLY_PATH = '/docs/guides/fixture-only/';
 export const FIXTURE_ONLY_HEADING = 'a-heading-to-switch-from';
 
 const FIXTURE_ONLY_FILE = 'website/src/content/docs/docs/guides/fixture-only.mdx';
 const FIXTURE_ONLY_PAGE = `---
 title: Fixture-only guide
-description: A page that exists in the acceptance fixture's v0.4.0 and Development but not in its v0.3.0, for checking the version selector.
+description: A page that exists in the acceptance fixture's v0.4.0, v0.5.0 and Development but not in its v0.3.0, for checking the version selector.
 ---
 
 This page exists only in the website acceptance fixture, which
 \`website/acceptance/fixture.mjs\` builds; it is never part of a real release.
-It is present in the fixture's \`v0.4.0\` and in Development and absent from
+It is present in the fixture's \`v0.4.0\`, \`v0.5.0\` and in Development and absent from
 its \`v0.3.0\`, so the acceptance suite can check what the version selector
 does with a page that one version lacks.
 
@@ -44,7 +45,7 @@ erratum for \`v0.3.0\` that links here, so the release index shows one too.
 
 ## A heading to switch from
 
-Switching between Development and \`v0.4.0\` from this heading should keep
+Switching between Development and \`v0.5.0\` from this heading should keep
 both the page and this heading's anchor.
 `;
 
@@ -170,6 +171,7 @@ export function buildFixture({
 	mkdirSync(path.dirname(page), { recursive: true });
 	writeFileSync(page, FIXTURE_ONLY_PAGE);
 	release('v0.4.0', 'Acceptance fixture: version 0.4.0 with one extra guide');
+	release('v0.5.0', 'Acceptance fixture: version 0.5.0');
 
 	const manifest = {
 		schemaVersion: 1,
@@ -185,7 +187,7 @@ export function buildFixture({
 	npm('build', 'run build', childEnvironment({ LABRADOR_SNAPSHOT_CACHE: assets }));
 
 	const dist = path.join(website, 'dist');
-	for (const required of ['versions/index.json', 'versions/v0.3.0/index.html', 'versions/v0.4.0/index.html']) {
+	for (const required of ['versions/index.json', ...FIXTURE_TAGS.map((tag) => `versions/${tag}/index.html`)]) {
 		if (!existsSync(path.join(dist, required))) throw new Error(`fixture: expected dist/${required} after the build, found nothing.`);
 	}
 	log(`fixture: built ${dist}`);
