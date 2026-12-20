@@ -64,7 +64,7 @@ matrix, required context, permission, trigger or schedule is selected by
 this Action update. The sanitizer and weekly source are prerequisites from
 their own owners, not new settings changes made here.
 
-`tools/check_action_selectors.py` is a compiler-free, network-free source
+`tools/checks/check_action_selectors.py` is a compiler-free, network-free source
 check. It rejects refs outside the reviewed inventory, mutable version tags,
 unreviewed sub-actions and missing/changed migration guards. It also checks
 optional starter recipes and repository-owned local Action paths. Its

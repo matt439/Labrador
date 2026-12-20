@@ -199,7 +199,7 @@ jobs:
         run: |
           call "%VCVARS%"
           if errorlevel 1 exit /b %errorlevel%
-          python tools/check_ctest_inventory.py --configuration wasm-debug --build-dir out/build/wasm-debug
+          python tools/checks/check_ctest_inventory.py --configuration wasm-debug --build-dir out/build/wasm-debug
       - name: Build Firefox job supervisor
         uses: ./.github/actions/firefox-job
       - name: Run every registered test with browser and device evidence

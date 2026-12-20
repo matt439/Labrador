@@ -1,6 +1,6 @@
 # Generating a grid sprite sheet
 
-`tools/grid_sheet.py` writes the existing sprite-sheet JSON from explicit
+`tools/dev/grid_sheet.py` writes the existing sprite-sheet JSON from explicit
 image dimensions and a uniform grid. It uses Python's standard library only;
 Python 3.10 or newer runs the command. It opens no image,
 changes no pixels and installs nothing. The image still has to be supplied

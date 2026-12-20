@@ -1,4 +1,4 @@
-# Build tools/firefox_job.cpp and export LABRADOR_FIREFOX_JOB_HELPER on Windows.
+# Build tools/ci/firefox_job.cpp and export LABRADOR_FIREFOX_JOB_HELPER on Windows.
 name: Build Firefox job supervisor
 description: Compile the Windows Job Object supervisor helper for Firefox browser tests.
 

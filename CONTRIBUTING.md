@@ -90,7 +90,7 @@ gh label create declined --color b60205 --description "Request declined; the clo
    `not consumer-visible` in its message. CHANGES.md's opening paragraph
    defines the term and its rule says what an entry holds: for a source break,
    the old spelling, the new one and the sample diff that migrates it. The
-   lint job fails a commit that has neither (`tools/check_changes_rule.py`);
+   lint job fails a commit that has neither (`tools/checks/check_changes_rule.py`);
    whether the entry or the declaration is right is review's to check before
    merging, because nothing else does.
    [The rule](CHANGES.md#the-rule) owns the build-input inventory and the
@@ -167,7 +167,7 @@ LineSweeper include walls with their offline layer fixtures, tracked C++ source
 enumeration, offline source-revision fixtures, the whitespace check, the flash-definition, pacing-analysis
 and bundle-verification tests, and the Python tooling suite, after the
 per-commit golden-review and CHANGES.md checks every change gets.
-`python tools/lint_local.py --base origin/master` runs that whole job locally,
+`python tools/checks/lint_local.py --base origin/master` runs that whole job locally,
 in `ci.yml`'s order, and stops at the first failure; its offline test fails
 when the job's step names, order or commands differ from the script's, but
 not when this paragraph's list does.
@@ -214,7 +214,7 @@ builds and tests the SDL3 GL/null presets on Linux (`ubuntu-latest`) and macOS
 (`macos-latest`). It is also non-required and outside the required PR contexts.
 
 **A merge is tested once, by its pull request.** On a push to `master`, both
-workflows run [tools/ci_tested_tree.py](tools/ci_tested_tree.py) first. When
+workflows run [tools/ci/ci_tested_tree.py](tools/ci/ci_tested_tree.py) first. When
 a pull request merged into `master` has the pushed tree at its head, that head
 contains the `master` the push replaced, and the workflow's newest run on it
 succeeded, the push run builds nothing and says which pull request passed the
@@ -313,7 +313,7 @@ cut once PHILOSOPHY's settle criterion has run.
    `git log --format="%h %s" --name-status --no-renames vPREV..origin/master`,
    where `vPREV` is the newest tag. Use [the CHANGES.md rule](CHANGES.md#the-rule)
    to find commits that need an entry or a `not consumer-visible` declaration.
-   `python tools/check_changes_rule.py --base vPREV --head origin/master`
+   `python tools/checks/check_changes_rule.py --base vPREV --head origin/master`
    flags missing entries or declarations under that rule. Read the commits
    to confirm that each classification is correct and check source files for
    behaviour changes a game would see. Give an unclassified commit an entry
@@ -329,7 +329,7 @@ cut once PHILOSOPHY's settle criterion has run.
    lacks one, found with `git log -S` on the entry's text.
 
    **Check it** with
-   `python tools/release_check.py --release vX.Y.Z --base vPREV --head <rev>`,
+   `python tools/release/release_check.py --release vX.Y.Z --base vPREV --head <rev>`,
    on the pull request's head and again on the `master` commit in step 3. It
    reads local Git objects and runs compiler-free CMake version fixtures in a
    temporary directory, and fails naming each mismatch: the
@@ -364,7 +364,7 @@ cut once PHILOSOPHY's settle criterion has run.
    `git show <sha>:vcpkg.json` names the version about to be tagged.
 
    **Then run what CI cannot, on that commit, on a real GPU:** check it out
-   and run `python tools/ci_gap_report.py --execute` from a cmd shell with
+   and run `python tools/ci/ci_gap_report.py --execute` from a cmd shell with
    vcvars and emsdk_env, as
    [the procedure](docs/verification/README.md#release-and-real-driver-qualification) says.
    Every preset passes before the commit is tagged. This is where a fault
@@ -382,7 +382,7 @@ cut once PHILOSOPHY's settle criterion has run.
    Publish it with `gh release edit vX.Y.Z --draft=false` only after the
    starter ZIP and the documentation asset below are uploaded: an immutable
    release takes no asset after publication.
-   `python tools/release_check.py --release vX.Y.Z --base vPREV --head <sha> --notes > <notes>`
+   `python tools/release/release_check.py --release vX.Y.Z --base vPREV --head <sha> --notes > <notes>`
    writes the notes once every check passes, quoting PHILOSOPHY and
    SECURITY.md as they stand at `<sha>`; read them before using them. The
    notes hold:
@@ -565,7 +565,7 @@ what somebody saw or whether their judgment was sound.
 From the repository root, check every introduced commit in a local range:
 
 ```text
-python tools/check_golden_reviews.py --base BASE_SHA --head HEAD
+python tools/checks/check_golden_reviews.py --base BASE_SHA --head HEAD
 ```
 
 Replace `BASE_SHA` with the actual comparison commit. Each commit is compared
@@ -575,7 +575,7 @@ with `git rebase origin/master`, never by merging `master` into it: a merge
 commit fails CI's `lint` job. To inspect just one commit:
 
 ```text
-python tools/check_golden_reviews.py --commit HEAD
+python tools/checks/check_golden_reviews.py --commit HEAD
 ```
 
 That second form does not check ancestors. The existing CI lint job uses full
@@ -587,13 +587,13 @@ return exit 1; incomplete history or unsupported scope returns exit 2.
 Git must support `--no-lazy-fetch`; an older Git fails before reading objects.
 The checker disables implicit promisor fetches and replacement refs, and
 ignores ambient `GIT_*` variables and global or system configuration
-(`tools/git_local.py`), so its results describe available local objects and
+(`tools/lib/git_local.py`), so its results describe available local objects and
 their actual commit messages.
 
 ## Before opening a pull request
 
 For changes in render, audio, input, app, collision or scene, review the matrix
-with `python tools/verify_changes.py --area <area>`, or
+with `python tools/verify/verify_changes.py --area <area>`, or
 select `engine/` paths with `--path`. The [verification contract](docs/verification/README.md) explains its JSON
 output, optional read-only tooling/cache preflight and explicit `--execute`
 sweep. Execution includes device and browser tests, stops at the first failure,
@@ -608,7 +608,7 @@ qualifications separately from a printed plan or fake-command test result.
   CI builds all of them, but it is slower than finding out first.
 - A green pull request needs no local test run. CI runs every test on
   every backend, the Direct3D, GL and Vulkan device tests on software rasterisers.
-  Qualification outside required PR CI is `python tools/ci_gap_report.py --execute`:
+  Qualification outside required PR CI is `python tools/ci/ci_gap_report.py --execute`:
   Direct3D, GL and Vulkan device tests on a real driver, the three additional native
   Release presets and `wasm-debug`. Weekly software results do not qualify a
   later candidate or replace real-driver evidence. The sweep runs before a release is tagged (step 3 of *Cutting a

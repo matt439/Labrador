@@ -7,7 +7,7 @@ guide shows a reader: every file the install puts there, and nothing else.
 This fails, naming each one, if a listed file is missing or a file the list
 does not name is present. Windows paths ignore case, so the comparison does.
 It also reads the installed game's embedded manifest and fails unless it
-declares PerMonitorV2 first (tools/check_dpi_manifest.py), the declaration
+declares PerMonitorV2 first (tools/checks/check_dpi_manifest.py), the declaration
 the project's dpi_aware.manifest makes.
 
 Optional --icon-resource NAME also checks that exact named RT_GROUP_ICON,
@@ -22,7 +22,7 @@ import struct
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "checks"))
 import check_dpi_manifest  # noqa: E402
 
 LIST = Path("website/src/walkthrough/release-files.txt")

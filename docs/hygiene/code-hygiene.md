@@ -597,9 +597,9 @@ least two judges agreed it beat keeping the file.
 The other twenty readings were also keep and are not tabulated:
 `engine/app/web/window.cpp`, `engine/render/gl/renderer.cpp`,
 `engine/app/application.cpp`/`.h`, `engine/collision/narrow_phase.cpp`,
-D3D11's and D3D12's `device_resources.cpp`, `samples/components/gallery_state.cpp`,
+D3D11's and D3D12's `device_resources.cpp`, `samples/components/gallery/gallery_state.cpp`,
 `tools/flash_check/flash_check.mjs`, `tests/web/run_page.mjs`,
-`tools/tests/test_cloud_performance_analysis.py`,
+`tools/tests/cloud_performance/test_cloud_performance_analysis.py`,
 `samples/linesweeper/README.md`, and the test files for LineSweeper's view,
 shape intersection, Ericson math, narrow phase, JSON, fonts, sprite pixels
 and audio-resource failure. Each split is mechanical movement in its own
@@ -682,5 +682,5 @@ this commit records the mechanical responsibility cuts that replaced them:
 - `website/acceptance/suite.mjs`: extracted `proxy.mjs` and `context.mjs`
   (`C278`).
 - `tools/`: split `tools/cloud_performance/analysis.py` into `statistics.py`,
-  `evidence.py`, and `local.py`, and shared `tools/deterministic_zip.py` and
-  `tools/strict_json.py` across callers (`C378`).
+  `evidence.py`, and `local.py`, and shared `tools/lib/deterministic_zip.py` and
+  `tools/lib/strict_json.py` across callers (`C378`).

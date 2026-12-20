@@ -53,6 +53,10 @@ def windows_short_path(path: Path) -> Path:
 def load_tool(relative: str) -> ModuleType:
     """The script at a repository-relative path, imported under its file name."""
     path = (REPOSITORY / relative).resolve()
+    for subdir in ("lib", "checks", "verify", "ci", "release", "dev"):
+        entry = str(REPOSITORY / "tools" / subdir)
+        if entry not in sys.path:
+            sys.path.insert(0, entry)
     existing = sys.modules.get(path.stem)
     if existing is not None and getattr(existing, "__file__", None) \
             and Path(existing.__file__).resolve() == path:

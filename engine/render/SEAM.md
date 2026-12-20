@@ -464,7 +464,7 @@ gets a device there unaided (via WARP): a runner has no GPU, OpenGL falls back
 to GDI 1.1 and Vulkan has no in-box fallback at all. CI supplies a software
 rasteriser for each of the other two — Mesa's llvmpipe for `gl`, Chrome's
 SwiftShader for `vulkan` — and fails the job if the pixel tests drew on anything
-else. Neither is a driver, so a real one still runs both before a release (`tools/ci_gap_report.py`).
+else. Neither is a driver, so a real one still runs both before a release (`tools/ci/ci_gap_report.py`).
 
 Two terms sit outside the images, both stated where they are decided:
 `Harness::end_not_comparable` holds the frames with no image — three resize

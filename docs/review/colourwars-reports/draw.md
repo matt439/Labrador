@@ -68,7 +68,7 @@ its words, box and colour, does not hold. `UiText` is `UiWidget` (through
 `bounds()` is `text_bounds()` either way (`engine/ui/widget.cpp:283-290`). It
 is deliberately not `final` (`engine/ui/widget.h:128-142`). `Scene::add` takes
 any `GameObject` (`engine/scene/scene.h:125`), and the components gallery adds
-`UiText` straight to a `Scene` today (`samples/components/gallery_state.cpp:66-76`).
+`UiText` straight to a `Scene` today (`samples/components/gallery/gallery_state.cpp:66-76`).
 
 The report does find a real trap. `Colour::make_transparent` zeroes alpha only
 (`engine/render/colour.h:77`, `engine/render/colour.cpp:159-162`). The blend is

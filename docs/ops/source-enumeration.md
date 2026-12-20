@@ -1,10 +1,10 @@
 # Checking C++ source enumeration
 
-`python tools/check_source_enumeration.py` reads this checkout's tracked files
+`python tools/checks/check_source_enumeration.py` reads this checkout's tracked files
 and working-tree CMake lists without configuring, compiling or contacting the
 network. `--repo <checkout-or-subdirectory>` selects another local checkout;
 Git resolves its root before paths are listed. It runs in CI's
-existing `lint` job and in `tools/lint_local.py`, including documentation-only
+existing `lint` job and in `tools/checks/lint_local.py`, including documentation-only
 changes. It adds no build job or ctest entry.
 
 Every tracked `.cpp` below `engine/`, `tests/`, `samples/` and `bench/` must have

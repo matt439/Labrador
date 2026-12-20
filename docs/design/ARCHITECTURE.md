@@ -271,15 +271,21 @@ being load-bearing.
 │                           hardware frame-cadence executable outside it
 ├── tools/                  development operations outside the product targets
 │   ├── browser_debug/      extension setup for browser debugging sessions
+│   ├── checks/             CI and local lint checkers (lint_local.py, check_*.py)
+│   ├── ci/                 CI download, retry, gap/failure reporting, master_watch
 │   ├── cloud_performance/  frozen EC2 reference measurement lane
 │   ├── consumer_check/     starter ZIP, FetchContent and installed-game checks
+│   ├── dev/                standalone utilities (build_cost, grid_sheet, lan_serve)
 │   ├── flash_check/        WCAG flash analysis over captured frames
 │   ├── ios_simulator/      iOS Simulator pilot driver
+│   ├── lib/                shared helpers (git_local, strict_json, deterministic_zip)
 │   ├── linesweeper_capture/ exact, repeatable images of the sample, for
 │   │                       the website: a scripted match through the rules,
 │   │                       drawn on a device and read back
+│   ├── release/            release check, counters, rebuild and samples packager
 │   ├── save_check/         save-recovery checks and browser reload drivers
-│   ├── tests/              offline Python unit tests for tools/
+│   ├── tests/              offline Python unit tests grouped by domain subpackage
+│   ├── verify/             change planner, verification runner, ASan & D3D checks
 │   ├── web_bundle/         a browser sample's bundle, for a host site
 │   └── web_pacing/         browser frame-pacing instrumentation and analysis
 ├── external/               third-party source: rapidjson. SDL3, lodepng, stb

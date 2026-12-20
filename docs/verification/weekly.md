@@ -43,7 +43,7 @@ contention; it does not guarantee that the workflows cannot overlap.
 
 Hosted software results establish neither physical-GPU equivalence nor
 listening, real-pad, phone or display-pacing acceptance. The eight selections in
-`tools/ci_gap_report.py` include real-driver Direct3D 11 Debug and Release,
+`tools/ci/ci_gap_report.py` include real-driver Direct3D 11 Debug and Release,
 real-driver GL/Vulkan Debug, the three additional native Release suites and
 the full Debug browser suite. A scheduled run of an earlier commit cannot
 qualify a later release candidate. The
@@ -70,8 +70,8 @@ software-device setup, the twenty required contexts and ASan separation.
 ordinary required CI, independently of this weekly coverage.
 
 ```text
-python -m unittest tools.tests.test_weekly_configurations tools.tests.test_required_checks tools.tests.test_check_ctest_inventory tools.tests.test_ci_gap_report
-python tools/ci_gap_report.py
+python -m unittest tools.tests.test_weekly_configurations tools.tests.ci.test_required_checks tools.tests.test_check_ctest_inventory tools.tests.test_ci_gap_report
+python tools/ci/ci_gap_report.py
 ```
 
 On 2026-11-17, the 39 focused workflow, required-context, inventory and gap
@@ -114,5 +114,5 @@ v18.12.1 / MSVC toolset `14.52.37025`).
 | [`weekly browser (wasm-debug)`](https://github.com/matt439/Labrador/actions/runs/49205954310/job/151374244512) | 52/52 | Emscripten 6.0.12; Chrome 158.0.8127.108 (`ANGLE` / `SwiftShader Device (Subzero)`); Firefox 161.0.1 (`ANGLE` / `Microsoft Basic Render Driver` WARP) | Primary hits: `vcpkg-wasm-...`, `emsdk-6.0.12-Windows`; restore-key hit `ccache-wasm-debug-weekly-gl-47742434020-1`, saved `ccache-wasm-debug-weekly-gl-49205954310-1` | 1m31s / 1m08s / 6m14s / 6m20s (CTest 377.74s) / 15m26s |
 
 This closes `SM-89`. Hosted software execution still does not replace local
-real-driver release qualification (`tools/ci_gap_report.py`) or physical-device
+real-driver release qualification (`tools/ci/ci_gap_report.py`) or physical-device
 acceptance.

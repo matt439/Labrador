@@ -146,7 +146,7 @@ passing the golden set is the qualification.
 **Vulkan:** change VULKAN_SDK_VERSION and its independently checked official
 VULKAN_SDK_SHA256 together. Review the constructed versioned Windows-X64 URL,
 download and installer result, header/library discovery and shader compilation.
-The workflow uses [ci_download.py](../../tools/ci_download.py); digest checking and
+The workflow uses [ci_download.py](../../tools/ci/ci_download.py); digest checking and
 installation remain outside its bounded retry. Authentication, transport and
 filesystem denials are terminal. Do not remove checksum/failure checks to make
 a new download pass.

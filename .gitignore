@@ -5,7 +5,7 @@
 # inputs, not build output, so they are tracked like any other source.
 
 # CMake's out-of-source build trees (CMakePresets.json's binaryDir), and the
-# logs tools/verify_changes.py and tools/ci_gap_report.py write beneath them.
+# logs tools/verify/verify_changes.py and tools/ci/ci_gap_report.py write beneath them.
 out/
 
 # Visual Studio's Open Folder databases and per-user settings.

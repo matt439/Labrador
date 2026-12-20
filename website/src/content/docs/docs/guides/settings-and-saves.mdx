@@ -25,7 +25,7 @@ For version migration, retained previous files and explicit retry after a failur
 ## Apply settings to the running game
 
 A setting's stored value and the platform's current state can differ. The
-<RepoLink path="samples/components/gallery_state.cpp">components gallery</RepoLink>
+<RepoLink path="samples/components/gallery/gallery_state.cpp">components gallery</RepoLink>
 requests only **Windowed** or **Full screen**: Windows full screen is already a
 borderless window, so there is no separate third mode.
 
@@ -35,7 +35,7 @@ The row's callback calls `Application::set_fullscreen`. Initialization then
 seeds the row from `fullscreen()`:
 
 <SourceFile
-	path="samples/components/gallery_state.cpp"
+	path="samples/components/gallery/gallery_state.cpp"
 	from="const std::vector<std::wstring> window_modes = {"
 	to="full_screen_choice : windowed_choice);"
 />
@@ -49,7 +49,7 @@ and the player can leave full screen externally. The status line therefore
 describes a request. The gallery reads the current report every tick:
 
 <SourceFile
-	path="samples/components/gallery_state.cpp"
+	path="samples/components/gallery/gallery_state.cpp"
 	from="void GalleryState::update(float dt)"
 	to="full_screen_choice : windowed_choice);"
 />

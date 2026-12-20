@@ -450,9 +450,9 @@ cd /d C:\dev\mygame
 
    ```text title="Output"
    game\components\option_row_tests.cpp:3:#include "samples/components/option_row.h"
-   game\components\option_row_tests.cpp:4:#include "samples/components/test_content.h"
+   game\components\option_row_tests.cpp:4:#include "samples/components/tests/test_content.h"
    game\components\slider_tests.cpp:3:#include "samples/components/slider.h"
-   game\components\slider_tests.cpp:4:#include "samples/components/test_content.h"
+   game\components\slider_tests.cpp:4:#include "samples/components/tests/test_content.h"
    ```
 
    Open each file with `notepad game\components\option_row_tests.cpp` and
@@ -589,7 +589,7 @@ to your component-test target. Its in-memory font fixture needs no device or ass
 
 The gallery constructs the field with its loaded font and resource table:
 
-<SourceFile path="samples/components/gallery_state.cpp"
+<SourceFile path="samples/components/gallery/gallery_state.cpp"
   from={'this->name_ = this->scene_->add(std::make_unique<TextField>("name",'}
   to={'Vector2F(900.0f, 500.0f), 960.0f, font_name, resources));'} />
 
@@ -597,7 +597,7 @@ It stores UTF-8, shows an end caret while editing and converts to the existing w
 text with `widen` when an edit changes the display. The page reads `Keyboard::typed()` and
 decides when to call `begin_edit`, `append`, `backspace`, `confirm` and `cancel`; the component
 does not poll devices or decide bindings. The gallery's
-<RepoLink path="samples/components/gallery_text.cpp">input wiring</RepoLink> gives those keys
+<RepoLink path="samples/components/gallery/gallery_text.cpp">input wiring</RepoLink> gives those keys
 priority over its normal menu actions, ignores the opening input snapshot, and cancels on
 state deactivation, observed keyboard-focus loss or an outside press. It also drops pending
 pointer completion when a keyboard command ends an edit.
@@ -636,7 +636,7 @@ in the browser build the game sees them, but the browser acts on them too. Tab m
 keyboard off the game, so the keys after it stop arriving, and F5 reloads the page. The
 components sample's own screen also repeats a held key and takes the gamepad's d-pad; its
 `GalleryState::update` in
-<RepoLink path="samples/components/gallery_state.cpp">`samples/components/gallery_state.cpp`</RepoLink>
+<RepoLink path="samples/components/gallery/gallery_state.cpp">`samples/components/gallery/gallery_state.cpp`</RepoLink>
 shows how.
 
 **Their look.** The colours are at the top of your copies, which is what they are there for. In

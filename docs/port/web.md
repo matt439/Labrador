@@ -693,7 +693,7 @@ From this checkout's root, compare the host's committed bundle record with
 the existing local Labrador `refs/heads/master`:
 
 ```text
-python tools/check_demo_lag.py --host-repository C:/Projects/PersonalWebsite
+python tools/checks/check_demo_lag.py --host-repository C:/Projects/PersonalWebsite
 ```
 
 Supply the path to the host checkout on the current machine. The command

@@ -141,7 +141,7 @@ to their owners.
 Match local checks to the change using
 [the contributor checklist](CONTRIBUTING.md#before-opening-a-pull-request).
 For render, audio, input, app, collision or scene, run
-`python tools/verify_changes.py --area <area>` or select changed engine
+`python tools/verify/verify_changes.py --area <area>` or select changed engine
 paths with `--path`. The plan includes the applicable suites, tracks and
 manual obligations. `--preflight` inspects prerequisites. `--execute` runs
 the mixed build, device and browser sweep with the authorization it needs.
@@ -180,7 +180,7 @@ contract. Record what actually ran and what still needs qualification.
   ZIP, installed game and opt-in material fixtures. Standalone builds
   exercise different paths.
 
-Run `python tools/lint_local.py --base origin/master` for the CI lint
+Run `python tools/checks/lint_local.py --base origin/master` for the CI lint
 sequence. `--list` prints its exact commands. For documentation-only changes
 on a PR, CI runs lint and the website gate while build jobs report without
 building. [CI procedure](CONTRIBUTING.md#the-procedure)

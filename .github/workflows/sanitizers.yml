@@ -50,12 +50,12 @@ jobs:
         run: |
           call "%VCVARS%"
           if errorlevel 1 exit /b %errorlevel%
-          python tools/check_ctest_inventory.py --configuration x64-debug-null-asan --build-dir out/build/x64-debug-null-asan
+          python tools/checks/check_ctest_inventory.py --configuration x64-debug-null-asan --build-dir out/build/x64-debug-null-asan
       - name: Verify source and dependency instrumentation
         run: |
           call "%VCVARS%"
           if errorlevel 1 exit /b %errorlevel%
-          python tools/asan_receipt.py --build-dir out/build/x64-debug-null-asan
+          python tools/verify/asan_receipt.py --build-dir out/build/x64-debug-null-asan
       - name: Run the full configured suite and detection probe
         run: |
           call "%VCVARS%"

@@ -38,7 +38,7 @@
 // toolchain of its own (cmake/compile_shaders.cmake), and no in-box software
 // rasteriser the way Direct3D has WARP. CI runs RenderPixelTests on the
 // SwiftShader ICD Chrome carries, which is a software device and not a real
-// driver; tools/ci_gap_report.py covers the real-driver run.
+// driver; tools/ci/ci_gap_report.py covers the real-driver run.
 //
 // WHAT THIS BACKEND ANSWERS THAT THE OTHER BACKENDS DO NOT. Every other
 // backend learns about a resize from the window and from nowhere else;

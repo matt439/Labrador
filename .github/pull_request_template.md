@@ -10,7 +10,7 @@ before each release. If you ran it - expected when this changes golden
 images, welcome when it changes engine/render/ or engine/app/ - paste the
 output of
 
-    python tools/ci_gap_report.py --execute
+    python tools/ci/ci_gap_report.py --execute
 
 run on the PR's head from a shell with vcvars (and emsdk_env for wasm-debug,
 whose inventory list needs a Chromium and a Firefox).

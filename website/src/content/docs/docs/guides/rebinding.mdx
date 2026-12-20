@@ -51,13 +51,13 @@ Its tests can be copied into an engine-linked test target too.
 default keys and allowed/protected set for your own screen. A duplicate is refused instead of
 moving another action:
 
-<SourceFile path="samples/components/gallery_bindings.cpp" from="BindingResult GalleryBindings::try_bind(" to="return BindingResult::changed;" />
+<SourceFile path="samples/components/gallery/gallery_bindings.cpp" from="BindingResult GalleryBindings::try_bind(" to="return BindingResult::changed;" />
 
 The page asks its keyboard whether the assigned position was pressed. It owns how that action
 changes the game; the row never polls a device or interprets typed characters as physical keys.
 The gallery's wiring is in
-<RepoLink path="samples/components/gallery_binding.cpp">`gallery_binding.cpp`</RepoLink> and
-<RepoLink path="samples/components/gallery_state.cpp">`gallery_state.cpp`</RepoLink>.
+<RepoLink path="samples/components/gallery/gallery_binding.cpp">`gallery_binding.cpp`</RepoLink> and
+<RepoLink path="samples/components/gallery/gallery_state.cpp">`gallery_state.cpp`</RepoLink>.
 
 ## Capture without losing the menu
 

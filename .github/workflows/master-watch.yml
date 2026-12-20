@@ -1,4 +1,4 @@
-# What happens when a run on master ends: tools/master_watch.py reruns a failed
+# What happens when a run on master ends: tools/ci/master_watch.py reruns a failed
 # run's failed jobs once, opens or updates an issue if they fail again, and
 # closes that issue when master is green again.
 #
@@ -42,4 +42,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: python3 tools/master_watch.py
+        run: python3 tools/ci/master_watch.py

@@ -354,7 +354,7 @@ from a first frame:
 ```
 
 For an evenly spaced grid, the standard-library Python command
-<RepoLink path="tools/grid_sheet.py">`grid_sheet.py`</RepoLink> writes this existing format from
+<RepoLink path="tools/dev/grid_sheet.py">`grid_sheet.py`</RepoLink> writes this existing format from
 the image size, grid columns/rows and named cells. The
 [animation guide's generation command](/docs/guides/your-animation/#generate-the-grid-definition)
 creates its lamp definition without calculating source rectangles. The tool shipped in `v0.4.0`
@@ -420,7 +420,7 @@ keeps elapsed time, looping, one-shot completion and restart in game code. The
 gallery resolves a named sheet and strip together, once at initialization:
 
 <SourceFile
-	path="samples/components/gallery_state.cpp"
+	path="samples/components/gallery/gallery_state.cpp"
 	from="const RenderResources::SheetStrip loop_strip ="
 	to="this->once_preview_.emplace(*resources, once_strip);"
 />

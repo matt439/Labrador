@@ -17,7 +17,7 @@ runs:
         if (Test-Path $installer) {
           Write-Output "Using the cached installer."
         } else {
-          python tools/ci_download.py --url "$uri" --output "$installer"
+          python tools/ci/ci_download.py --url "$uri" --output "$installer"
           if ($LASTEXITCODE -ne 0) {
             throw "The Vulkan SDK download failed with exit code $LASTEXITCODE."
           }

@@ -271,7 +271,7 @@ are MIT-licensed; keep `animation_preview.LICENSE.txt` when copying them.
 command. No image tool or Python is required to build the checked-in content.
 
 To author only the JSON for a uniform grid, use
-[`tools/grid_sheet.py`](../../tools/grid_sheet.py), with explicit image/grid
+[`tools/dev/grid_sheet.py`](../../tools/dev/grid_sheet.py), with explicit image/grid
 dimensions, named cells and horizontal strips. The
 [grid-sheet instructions](../../docs/features/grid-sheets.md) reproduce this sample's
 two strips without regenerating its artwork or changing the runtime schema.

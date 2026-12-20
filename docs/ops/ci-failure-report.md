@@ -1,6 +1,6 @@
 # A manual CI observation report
 
-`tools/ci_failure_report.py` reads GitHub Actions metadata and groups observed
+`tools/ci/ci_failure_report.py` reads GitHub Actions metadata and groups observed
 non-passing steps by workflow, source repository, `head_branch`, event, attempt,
 job and step. It is a maintainer command, not a workflow or a polling service.
 It uses GitHub CLI's existing authentication and explicitly issues `GET`

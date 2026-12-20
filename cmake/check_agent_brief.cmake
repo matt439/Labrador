@@ -10,7 +10,7 @@
 #
 # The brief's preset table is a second copy of another kind: it states how many
 # ctest entries each preset pair registers, and tests/ctest_inventory.json is
-# the list CI holds each of its configurations to, and tools/ci_gap_report.py
+# the list CI holds each of its configurations to, and tools/ci/ci_gap_report.py
 # each preset CI never builds. A count written by hand beside a machine source
 # drifts the first time an entry is added, so the counts are derived from the
 # inventory here, and a difference names the row, the stated count and the

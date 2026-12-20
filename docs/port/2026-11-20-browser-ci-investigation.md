@@ -12,7 +12,7 @@ The two recurring browser failure classes were Firefox context setup before navi
 The original run creation window was November 16 at 12:00 UTC inclusive to November 20 at 03:30 UTC exclusive. It includes the v0.4.0 release and the final November 20 integration checks. The all-attempt API read returned 19 build CI runs and 24 attempts in 49 GETs with zero errors or reported data gaps. All 13 failed browser job logs were inspected. Returned wasm jobs comprised 15 passes, five failures, three skips and one cancellation. Safari comprised seven passes, eight failures, eight skips and one cancellation. Each attempt contributes its returned jobs, including partial reruns. To repeat the read from the repository root:
 
 ```text
-python tools/ci_failure_report.py --repository matt439/Labrador --since 2026-11-16T12:00:00Z --until 2026-11-20T03:30:00Z --attempts all --workflow-path .github/workflows/ci.yml --max-runs 150 --max-requests 350 --format json
+python tools/ci/ci_failure_report.py --repository matt439/Labrador --since 2026-11-16T12:00:00Z --until 2026-11-20T03:30:00Z --attempts all --workflow-path .github/workflows/ci.yml --max-runs 150 --max-requests 350 --format json
 ```
 
 ## Firefox context setup
