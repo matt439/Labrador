@@ -279,6 +279,7 @@ if(LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
         "${CMAKE_CURRENT_SOURCE_DIR}/render/post_frame.hlsli")
 elseif(LABRADOR_RENDER_BACKEND STREQUAL "gl")
     target_sources(LabradorEngine PRIVATE
+        render/gl/draw_list.cpp
         render/gl/post_stage.cpp
         render/gl/render_resources.cpp
         render/gl/renderer.cpp
@@ -332,10 +333,14 @@ elseif(LABRADOR_RENDER_BACKEND STREQUAL "gl")
 elseif(LABRADOR_RENDER_BACKEND STREQUAL "vulkan")
     target_sources(LabradorEngine PRIVATE
         render/vulkan/device_resources.cpp
+        render/vulkan/device_setup.cpp
+        render/vulkan/draw_list.cpp
         render/vulkan/pipelines.cpp
+        render/vulkan/post_stage.cpp
         render/vulkan/render_resources.cpp
         render/vulkan/renderer.cpp
         render/vulkan/texture_factory.cpp
+        render/vulkan/vulkan_device.cpp
     )
 
     # THE ONLY BACKEND WHOSE DEPENDENCY IS NOT ALREADY ON THE MACHINE, and
