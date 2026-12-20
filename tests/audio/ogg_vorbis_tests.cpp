@@ -54,7 +54,7 @@ TEST_CASE("OggVorbisStream decodes stereo 48 kHz tone.ogg incrementally and rewi
 	CHECK(rms > 0.04);
 
 	// Rewind reproduces the exact initial frames.
-	stream.rewind();
+	CHECK(stream.rewind());
 	std::vector<float> second_chunk(first_chunk.size(), 0.0f);
 	const int re_read = stream.read_interleaved_stereo_float(
 		second_chunk.data(), static_cast<int>(first_chunk.size() / 2u));
@@ -76,6 +76,10 @@ TEST_CASE("OggVorbisStream rejects missing and corrupt files with named exceptio
 	}
 	CHECK_THROWS_AS(
 		OggVorbisStream::open_file(bad_path.generic_string()),
+		std::runtime_error);
+	CHECK_THROWS_AS(
+		OggVorbisStream::open_file(
+			std::filesystem::temp_directory_path().generic_string()),
 		std::runtime_error);
 	std::error_code ec;
 	std::filesystem::remove(bad_path, ec);

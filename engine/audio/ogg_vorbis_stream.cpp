@@ -5,8 +5,11 @@
 #define STB_VORBIS_HEADER_ONLY
 #include <stb_vorbis.c>
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <limits>
+#include <new>
 #include <stdexcept>
 #include <string>
 
@@ -14,9 +17,8 @@ namespace labrador::detail
 {
 	namespace
 	{
-		FILE* open_binary_file(const std::string& utf8_path)
+		FILE* open_binary_file(const std::filesystem::path& native)
 		{
-			const std::filesystem::path native = path_from_utf8(utf8_path);
 #ifdef _WIN32
 			FILE* file = nullptr;
 			if (_wfopen_s(&file, native.c_str(), L"rb") != 0)
@@ -48,12 +50,14 @@ namespace labrador::detail
 		decoder_(other.decoder_),
 		file_(other.file_),
 		channels_(other.channels_),
-		sample_rate_(other.sample_rate_)
+		sample_rate_(other.sample_rate_),
+		last_error_(other.last_error_)
 	{
 		other.decoder_ = nullptr;
 		other.file_ = nullptr;
 		other.channels_ = 0;
 		other.sample_rate_ = 0;
+		other.last_error_ = 0;
 	}
 
 	OggVorbisStream& OggVorbisStream::operator=(
@@ -66,10 +70,12 @@ namespace labrador::detail
 			this->file_ = other.file_;
 			this->channels_ = other.channels_;
 			this->sample_rate_ = other.sample_rate_;
+			this->last_error_ = other.last_error_;
 			other.decoder_ = nullptr;
 			other.file_ = nullptr;
 			other.channels_ = 0;
 			other.sample_rate_ = 0;
+			other.last_error_ = 0;
 		}
 		return *this;
 	}
@@ -88,21 +94,46 @@ namespace labrador::detail
 		}
 		this->channels_ = 0;
 		this->sample_rate_ = 0;
+		this->last_error_ = 0;
 	}
 
 	OggVorbisStream OggVorbisStream::open_file(const std::string& path)
 	{
 		const std::filesystem::path native = path_from_utf8(path);
-		if (!std::filesystem::exists(native))
+
+		std::error_code dir_error;
+		if (std::filesystem::is_directory(native, dir_error))
 		{
+			throw std::runtime_error(
+				"Ogg Vorbis path '" + path + "' is a directory.");
+		}
+
+		FILE* file = open_binary_file(native);
+		if (file == nullptr)
+		{
+			std::error_code exists_error;
+			const bool exists = std::filesystem::exists(native, exists_error);
+			if (exists || exists_error)
+			{
+				throw std::runtime_error("Could not open Ogg Vorbis file " +
+					path + (exists_error ? ": " + exists_error.message() : "."));
+			}
 			throw std::out_of_range("No Ogg Vorbis file at " + path + ".");
 		}
 
-		FILE* file = open_binary_file(path);
-		if (file == nullptr)
+		std::error_code size_error;
+		const std::uintmax_t file_size =
+			std::filesystem::file_size(native, size_error);
+		const std::uintmax_t max_stb_size = static_cast<std::uintmax_t>(
+			std::min<long long>(
+				static_cast<long long>((std::numeric_limits<long>::max)()),
+				static_cast<long long>((std::numeric_limits<int>::max)())));
+		if (size_error || file_size > max_stb_size)
 		{
+			std::fclose(file);
 			throw std::runtime_error(
-				"Could not open Ogg Vorbis file " + path + ".");
+				"Ogg Vorbis file '" + path + "' size is invalid or exceeds "
+				"supported streaming limits.");
 		}
 
 		int error = VORBIS__no_error;
@@ -110,6 +141,10 @@ namespace labrador::detail
 		if (decoder == nullptr)
 		{
 			std::fclose(file);
+			if (error == VORBIS_outofmem)
+			{
+				throw std::bad_alloc();
+			}
 			throw std::runtime_error(
 				"Could not decode Ogg Vorbis file '" + path +
 				"' (stb_vorbis error " + std::to_string(error) + ").");
@@ -139,22 +174,15 @@ namespace labrador::detail
 			static_cast<int>(info.sample_rate));
 	}
 
-	void OggVorbisStream::rewind()
+	bool OggVorbisStream::rewind()
 	{
-		if (this->decoder_ != nullptr)
+		if (this->decoder_ == nullptr)
 		{
-			static_cast<void>(stb_vorbis_seek_start(
-				static_cast<stb_vorbis*>(this->decoder_)));
+			return false;
 		}
-	}
-
-	void OggVorbisStream::seek_frame(unsigned int frame)
-	{
-		if (this->decoder_ != nullptr)
-		{
-			static_cast<void>(stb_vorbis_seek_frame(
-				static_cast<stb_vorbis*>(this->decoder_), frame));
-		}
+		this->last_error_ = VORBIS__no_error;
+		return stb_vorbis_seek_start(
+			static_cast<stb_vorbis*>(this->decoder_)) != 0;
 	}
 
 	int OggVorbisStream::read_interleaved_stereo_float(float* out_stereo,
@@ -165,8 +193,40 @@ namespace labrador::detail
 		{
 			return 0;
 		}
-		return stb_vorbis_get_samples_float_interleaved(
-			static_cast<stb_vorbis*>(this->decoder_), 2, out_stereo,
-			max_frames * 2);
+
+		const int safe_frames = std::min(max_frames,
+			(std::numeric_limits<int>::max)() / 2);
+		stb_vorbis* const vorbis = static_cast<stb_vorbis*>(this->decoder_);
+		int frames = 0;
+		if (this->channels_ == 1)
+		{
+			frames = stb_vorbis_get_samples_float_interleaved(
+				vorbis, 1, out_stereo, safe_frames);
+			for (int i = frames - 1; i >= 0; --i)
+			{
+				const float sample = out_stereo[i];
+				out_stereo[2 * i] = sample;
+				out_stereo[2 * i + 1] = sample;
+			}
+		}
+		else
+		{
+			frames = stb_vorbis_get_samples_float_interleaved(
+				vorbis, 2, out_stereo, safe_frames * 2);
+		}
+
+		if (frames == 0)
+		{
+			this->last_error_ = stb_vorbis_get_error(vorbis);
+			if (this->last_error_ == VORBIS_outofmem)
+			{
+				throw std::bad_alloc();
+			}
+		}
+		else
+		{
+			this->last_error_ = VORBIS__no_error;
+		}
+		return frames;
 	}
 }

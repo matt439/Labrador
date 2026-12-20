@@ -50,6 +50,17 @@ namespace labrador::detail
 		return static_cast<int>(this->banks_.size()) - 1;
 	}
 
+	void SoftwareMixer::reserve_voice()
+	{
+		if (this->voices_.size() >=
+			static_cast<std::size_t>(std::numeric_limits<int>::max()))
+		{
+			throw std::length_error(
+				"Audio mixer voice table exceeds the handle index range.");
+		}
+		this->voices_.reserve(this->voices_.size() + 1u);
+	}
+
 	int SoftwareMixer::add_voice(int bank_index, int wave_index)
 	{
 		Voice voice;
@@ -168,15 +179,50 @@ namespace labrador::detail
 		return this->voices_[static_cast<std::size_t>(voice_index)].looping;
 	}
 
+	void SoftwareMixer::reserve_stream()
+	{
+		if (this->streams_.size() >=
+			static_cast<std::size_t>(std::numeric_limits<int>::max()))
+		{
+			throw std::length_error(
+				"Audio mixer stream table exceeds the handle index range.");
+		}
+		this->streams_.reserve(this->streams_.size() + 1u);
+	}
+
 	int SoftwareMixer::add_stream(int ring_capacity_frames)
+	{
+		const int capacity = std::max(1, ring_capacity_frames);
+		std::vector<float> ring(
+			static_cast<std::size_t>(capacity) *
+			static_cast<std::size_t>(mixer_channels), 0.0f);
+		return this->add_stream_with_ring(std::move(ring), capacity);
+	}
+
+	int SoftwareMixer::add_stream_with_ring(std::vector<float> ring,
+		int ring_capacity_frames)
 	{
 		StreamSlot slot;
 		slot.capacity_frames = std::max(1, ring_capacity_frames);
-		slot.ring.assign(
-			static_cast<std::size_t>(slot.capacity_frames) *
-			static_cast<std::size_t>(mixer_channels), 0.0f);
+		slot.ring = std::move(ring);
 		this->streams_.push_back(std::move(slot));
 		return static_cast<int>(this->streams_.size()) - 1;
+	}
+
+	void SoftwareMixer::close_stream(int stream_index)
+	{
+		StreamSlot& slot =
+			this->streams_[static_cast<std::size_t>(stream_index)];
+		slot.state = SoundState::stopped;
+		slot.looping = false;
+		slot.eof_reached = false;
+		slot.closed = true;
+		slot.read_pos = 0;
+		slot.buffered_frames = 0;
+		slot.capacity_frames = 0;
+		slot.generation++;
+		slot.ring.clear();
+		slot.ring.shrink_to_fit();
 	}
 
 	void SoftwareMixer::play_stream(int stream_index, bool loop, float volume)
@@ -292,7 +338,7 @@ namespace labrador::detail
 			slot.buffered_frames += to_write;
 		}
 
-		if (reached_eof && !slot.looping)
+		if (reached_eof)
 		{
 			slot.eof_reached = true;
 			if (slot.buffered_frames == 0)
@@ -335,6 +381,10 @@ namespace labrador::detail
 		}
 		for (StreamSlot& slot : this->streams_)
 		{
+			if (slot.closed)
+			{
+				continue;
+			}
 			slot.state = SoundState::stopped;
 			slot.looping = false;
 			slot.eof_reached = false;
@@ -401,7 +451,7 @@ namespace labrador::detail
 
 		for (StreamSlot& slot : this->streams_)
 		{
-			if (slot.state != SoundState::playing)
+			if (slot.closed || slot.state != SoundState::playing)
 			{
 				continue;
 			}
@@ -431,8 +481,10 @@ namespace labrador::detail
 
 		for (std::size_t i = 0; i < total_samples; ++i)
 		{
-			interleaved_stereo[i] =
-				std::clamp(interleaved_stereo[i], -1.0f, 1.0f);
+			const float sample = interleaved_stereo[i];
+			interleaved_stereo[i] = std::isfinite(sample)
+				? std::clamp(sample, -1.0f, 1.0f)
+				: 0.0f;
 		}
 	}
 
@@ -447,13 +499,27 @@ namespace labrador::detail
 			return;
 		}
 
+		const float safe_volume = std::isfinite(volume)
+			? std::clamp(volume, 0.0f, 1.0f) : 0.0f;
+		const float safe_pitch = std::isfinite(pitch)
+			? std::clamp(pitch, -10.0f, 10.0f) : 0.0f;
+		const float safe_pan = std::isfinite(pan)
+			? std::clamp(pan, -1.0f, 1.0f) : 0.0f;
+
 		const double step =
 			(static_cast<double>(wave.sample_rate) /
 				static_cast<double>(mixer_sample_rate)) *
-			std::exp2(static_cast<double>(pitch));
-		const float left_gain = volume * std::clamp(1.0f - pan, 0.0f, 1.0f);
-		const float right_gain = volume * std::clamp(1.0f + pan, 0.0f, 1.0f);
+			std::exp2(static_cast<double>(safe_pitch));
+		if (!std::isfinite(cursor) || !std::isfinite(step) || !(step > 0.0))
+		{
+			finished = true;
+			return;
+		}
+
+		const float left_gain = safe_volume * std::clamp(1.0f - safe_pan, 0.0f, 1.0f);
+		const float right_gain = safe_volume * std::clamp(1.0f + safe_pan, 0.0f, 1.0f);
 		const bool has_loop = looping && wave.loop_end > wave.loop_start;
+		const double loop_start_d = static_cast<double>(wave.loop_start);
 		const double loop_length =
 			static_cast<double>(wave.loop_end - wave.loop_start);
 		const double frame_limit = static_cast<double>(wave.frame_count);
@@ -463,9 +529,10 @@ namespace labrador::detail
 		{
 			if (has_loop)
 			{
-				while (cursor >= loop_end_d)
+				if (cursor >= loop_end_d)
 				{
-					cursor -= loop_length;
+					cursor = loop_start_d +
+						std::fmod(cursor - loop_start_d, loop_length);
 				}
 			}
 			else if (cursor >= frame_limit)

@@ -43,6 +43,7 @@ namespace labrador
 		{
 			SoundState state = SoundState::stopped;
 			bool looping = false;
+			bool closed = false;
 			float volume = 1.0f;
 		};
 
@@ -65,7 +66,14 @@ namespace labrador
 				throw std::out_of_range(
 					"AudioDevice stream handle is out of range.");
 			}
-			return this->streams[static_cast<size_t>(handle.index())];
+			StreamRecord& record =
+				this->streams[static_cast<size_t>(handle.index())];
+			if (record.closed)
+			{
+				throw std::out_of_range(
+					"AudioDevice stream handle has been closed.");
+			}
+			return record;
 		}
 
 		void record(const RecordedSound& call)
@@ -307,6 +315,21 @@ namespace labrador
 		const int index = static_cast<int>(this->impl_->streams.size());
 		this->impl_->streams.push_back(Impl::StreamRecord{});
 		return StreamHandle(index);
+	}
+
+	void AudioDevice::close_music_stream(StreamHandle stream) const
+	{
+		if (!stream.valid() ||
+			static_cast<size_t>(stream.index()) >= this->impl_->streams.size())
+		{
+			throw std::out_of_range(
+				"AudioDevice stream handle is out of range.");
+		}
+		Impl::StreamRecord& record =
+			this->impl_->streams[static_cast<size_t>(stream.index())];
+		record.state = SoundState::stopped;
+		record.looping = false;
+		record.closed = true;
 	}
 
 	void AudioDevice::play_stream(StreamHandle stream, bool loop,

@@ -26,12 +26,39 @@ namespace labrador
 		device_(device),
 		stream_(stream)
 	{
+		if (device == nullptr)
+		{
+			throw std::invalid_argument(
+				"MusicStream requires a non-null AudioDevice.");
+		}
+		if (!stream.valid())
+		{
+			throw std::out_of_range(
+				"MusicStream requires a valid StreamHandle.");
+		}
+	}
+
+	MusicStream::MusicStream(SilentTag) noexcept
+	{
+	}
+
+	MusicStream::~MusicStream() noexcept
+	{
+		if (this->audible())
+		{
+			try
+			{
+				this->device_->close_music_stream(this->stream_);
+			}
+			catch (...)
+			{
+			}
+		}
 	}
 
 	std::unique_ptr<MusicStream> MusicStream::silent()
 	{
-		return std::unique_ptr<MusicStream>(
-			new MusicStream(nullptr, AudioDevice::StreamHandle()));
+		return std::unique_ptr<MusicStream>(new MusicStream(SilentTag{}));
 	}
 
 	bool MusicStream::audible() const
