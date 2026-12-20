@@ -183,7 +183,7 @@ def step(command: Sequence[str], project: Path) -> None:
 
 def build(project: Path, name: str) -> list[str]:
     """Step 5 without the game's window: configure, build, list the tests, check, run them."""
-    retry = Path(__file__).resolve().parents[1] / "ci_build_retry.py"
+    retry = Path(__file__).resolve().parents[1] / "ci" / "ci_build_retry.py"
     step(["cmake", "--preset", PRESET], project)
     step([sys.executable, str(retry), "cmake", "--build", "--preset", PRESET], project)
     folder = project / "out" / "build" / PRESET
