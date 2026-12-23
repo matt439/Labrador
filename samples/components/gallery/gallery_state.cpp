@@ -1,4 +1,5 @@
 #include "samples/components/gallery/gallery_state.h"
+#include "samples/components/gallery/gallery_pad.h"
 #include "samples/components/nine_slice.h"
 #include "samples/components/gallery/touch_demo_state.h"
 
@@ -31,18 +32,6 @@ namespace components
 	namespace
 	{
 		const std::string font_name = "jetbrains_mono_bold_16";
-
-		bool any_pad_pressed(const Gamepads& pads, GamepadButton button)
-		{
-			for (int slot = 0; slot < Gamepads::max_count; ++slot)
-			{
-				if (pads.pressed(slot, button))
-				{
-					return true;
-				}
-			}
-			return false;
-		}
 
 		// The screen is laid out in this rectangle and fitted into whatever
 		// the window is, so a resize scales it rather than moving the rows.

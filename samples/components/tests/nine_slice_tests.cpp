@@ -8,6 +8,7 @@
 #include "engine/render/renderer.h"
 
 #include <array>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 
@@ -142,6 +143,24 @@ TEST_CASE("borders that do not fit, and impossible sizes, are refused")
 
 	// Borders that exactly fill the source are a frame with no middle.
 	CHECK_NOTHROW(nine_slice(frame, SliceBorder{ 8, 8, 8, 8 }, somewhere));
+}
+
+TEST_CASE("huge finite scales stay finite when corners shrink to fit")
+{
+	const std::array<SlicePiece, 9> pieces = nine_slice(
+		RectangleI(0, 0, 200, 200),
+		SliceBorder{ 100, 100, 100, 100 },
+		RectangleF(0.0f, 0.0f, 100.0f, 100.0f),
+		1.0e37f);
+	for (const SlicePiece& piece : pieces)
+	{
+		CHECK(std::isfinite(piece.destination.x));
+		CHECK(std::isfinite(piece.destination.y));
+		CHECK(std::isfinite(piece.destination.width));
+		CHECK(std::isfinite(piece.destination.height));
+	}
+	check_rectangle(pieces[0].destination, 0.0f, 0.0f, 50.0f, 50.0f);
+	check_rectangle(pieces[8].destination, 50.0f, 50.0f, 50.0f, 50.0f);
 }
 
 TEST_CASE("a NineSlice keeps its pieces in step with its rectangle")

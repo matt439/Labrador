@@ -70,7 +70,7 @@ endif()
 # Widget/timing cases use in-memory content. Reader cases use the delivered
 # DDS/JSON. Null recorder cases use no window; the native-null gallery cases
 # use a hidden window, with neither an Application loop nor an API device.
-find_package(doctest CONFIG REQUIRED)
+labrador_find_package(doctest)
 add_executable(ComponentsTests
     tests/animation_preview_tests.cpp
     tests/animation_preview_content_tests.cpp

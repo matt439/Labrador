@@ -22,22 +22,24 @@ namespace components
 		Cuts destination_cuts(float start, float length, int first_border,
 			int second_border, float scale)
 		{
-			float first = static_cast<float>(first_border) * scale;
-			float second = static_cast<float>(second_border) * scale;
+			double first = static_cast<double>(first_border) * static_cast<double>(scale);
+			double second = static_cast<double>(second_border) * static_cast<double>(scale);
 
 			// Squeezed: both corners shrink by one factor until they meet.
-			const float borders = first + second;
-			if (borders > length && borders > 0.0f)
+			const double span = static_cast<double>(length);
+			const double borders = first + second;
+			if (borders > span && borders > 0.0)
 			{
-				const float shrink = length / borders;
+				const double shrink = span / borders;
 				first *= shrink;
-				second = length - first;
+				second = span - first;
 			}
 
+			const double origin = static_cast<double>(start);
 			Cuts cuts;
 			cuts.edge[0] = start;
-			cuts.edge[1] = start + first;
-			cuts.edge[2] = start + length - second;
+			cuts.edge[1] = static_cast<float>(origin + first);
+			cuts.edge[2] = static_cast<float>(origin + span - second);
 			cuts.edge[3] = start + length;
 			return cuts;
 		}

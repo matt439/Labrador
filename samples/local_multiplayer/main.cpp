@@ -41,7 +41,11 @@ namespace
 				if (arguments[2].empty()) throw std::invalid_argument("Capture path must not be empty");
 				capture_path = arguments[2];
 #ifndef LOCAL_MULTIPLAYER_CAPTURE
+#if !defined(_WIN32)
+				throw std::invalid_argument("Pixel capture is only supported on Windows");
+#else
 				throw std::invalid_argument("The null renderer cannot capture pixels");
+#endif
 #endif
 			}
 			else if (!arguments.empty() && !(smoke_test && arguments.size() == 1))

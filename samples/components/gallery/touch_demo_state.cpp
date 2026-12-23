@@ -1,4 +1,5 @@
 #include "samples/components/gallery/touch_demo_state.h"
+#include "samples/components/gallery/gallery_pad.h"
 
 #include "engine/core/state_context.h"
 #include "engine/input/keyboard.h"
@@ -155,9 +156,8 @@ namespace components
 
 	void TouchDemoState::update(float /*dt*/)
 	{
-		this->update_cursor();
 		const Keyboard& keyboard = *this->app_->keyboard();
-		if (keyboard.pressed(Key::escape) || this->app_->gamepads()->pressed(0, GamepadButton::b))
+		if (keyboard.pressed(Key::escape) || any_pad_pressed(*this->app_->gamepads(), GamepadButton::b))
 		{
 			this->leave();
 			return;
@@ -177,6 +177,7 @@ namespace components
 		}
 		if (this->wait_for_clear_)
 		{
+			this->update_cursor();
 			if (touch.points().empty() && !mouse.held(MouseButton::left))
 			{
 				this->wait_for_clear_ = false;

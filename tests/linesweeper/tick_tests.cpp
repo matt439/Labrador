@@ -368,6 +368,23 @@ namespace
 			CHECK(world.current.kind == Kind::none);
 		}
 
+		SUBCASE("hold block out: the incoming piece cannot spawn")
+		{
+			World world;
+			world.current = Piece{ Kind::i, 0, linesweeper::spawn_x, linesweeper::spawn_y };
+			world.hold_kind = static_cast<std::uint8_t>(Kind::j);
+			world.hold_available = 1;
+			world.cells[static_cast<std::size_t>(
+				linesweeper::cell_index(linesweeper::spawn_x, linesweeper::spawn_y))] =
+				static_cast<std::uint8_t>(Kind::o);
+
+			linesweeper::tick(world, linesweeper::button_hold);
+
+			CHECK(world.topped_out == 1);
+			CHECK(world.hold_kind == static_cast<std::uint8_t>(Kind::i));
+			CHECK(world.current.kind == Kind::none);
+		}
+
 		SUBCASE("lock out: the piece comes to rest where nobody can see it")
 		{
 			World world;

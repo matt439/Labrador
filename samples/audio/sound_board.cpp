@@ -33,7 +33,13 @@ namespace audio
 
 	SoundBoard::~SoundBoard()
 	{
-		this->stop_loop();
+		try
+		{
+			this->stop_loop();
+		}
+		catch (...)
+		{
+		}
 	}
 
 	void SoundBoard::play_ping() const

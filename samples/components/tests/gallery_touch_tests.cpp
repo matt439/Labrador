@@ -447,6 +447,16 @@ TEST_CASE("touch-demo Escape and the existing pad-B binding return without closi
 		demo.pads().set_state(0, pad);
 		demo.step();
 	}
+	SUBCASE("scripted pad B in slot 2")
+	{
+		GamepadState pad;
+		pad.connected = true;
+		demo.pads().set_state(2, pad);
+		demo.step();
+		pad.buttons = gamepad_button_bit(GamepadButton::b);
+		demo.pads().set_state(2, pad);
+		demo.step();
+	}
 	CHECK(demo.depth() == 1);
 	CHECK(demo.app().window() != nullptr);
 }

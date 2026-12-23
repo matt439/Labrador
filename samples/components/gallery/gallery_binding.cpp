@@ -1,5 +1,6 @@
 #include "samples/components/gallery/gallery_binding.h"
 #include "samples/components/binding_label.h"
+#include "samples/components/gallery/gallery_pad.h"
 
 #include <string>
 #include <string_view>
@@ -175,7 +176,7 @@ namespace components
 		}
 
 		outcome.handled = true;
-		if (keyboard.pressed(Key::escape) || pads.pressed(0, GamepadButton::b))
+		if (keyboard.pressed(Key::escape) || any_pad_pressed(pads, GamepadButton::b))
 		{
 			outcome.ended_capture = this->cancel_capture(keyboard, resources,
 				L"Binding capture cancelled.");
@@ -184,7 +185,7 @@ namespace components
 		// A can open this keyboard-only row too. Keep its initial neutral
 		// keyboard snapshot unarmed until that opener has been released.
 		if (keyboard.state().focused && this->row_->waiting_for_release() &&
-			pads.held(0, GamepadButton::a))
+			any_pad_held(pads, GamepadButton::a))
 		{
 			return outcome;
 		}
