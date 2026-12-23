@@ -14,9 +14,11 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace
@@ -31,6 +33,19 @@ namespace
 		std::string result(static_cast<std::size_t>(count), '\0');
 		WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, result.data(), count, nullptr, nullptr);
 		result.pop_back();
+		return result;
+	}
+
+	std::wstring utf8_to_wide(const std::string& text)
+	{
+		if (text.empty()) return {};
+		const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+			text.data(), static_cast<int>(text.size()), nullptr, 0);
+		if (count <= 0) throw std::runtime_error("Cannot decode a UTF-8 PDB path.");
+		std::wstring result(static_cast<std::size_t>(count), L'\0');
+		if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+			text.data(), static_cast<int>(text.size()), result.data(), count) != count)
+			throw std::runtime_error("Cannot decode a UTF-8 PDB path.");
 		return result;
 	}
 
@@ -225,10 +240,10 @@ namespace
 	public:
 		explicit Symbols(const std::filesystem::path& path)
 		{
-			library_ = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+			library_.reset(LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32));
 			if (!library_) fail_windows("LoadLibraryExW(DbgHelp)");
 			std::array<wchar_t, 32768> loaded{};
-			const DWORD count = GetModuleFileNameW(library_, loaded.data(), static_cast<DWORD>(loaded.size()));
+			const DWORD count = GetModuleFileNameW(library_.get(), loaded.data(), static_cast<DWORD>(loaded.size()));
 			require(count > 0 && count < loaded.size(), "Cannot identify loaded DbgHelp.");
 			std::cout << "dbghelp=" << utf8(std::wstring(loaded.data(), count)) << '\n';
 		}
@@ -237,11 +252,10 @@ namespace
 		~Symbols()
 		{
 			if (process_ && cleanup_) cleanup_(process_);
-			if (library_) FreeLibrary(library_);
 		}
 		template<typename Function> Function function(const char* name) const
 		{
-			const FARPROC address = GetProcAddress(library_, name);
+			const FARPROC address = GetProcAddress(library_.get(), name);
 			if (!address) fail_windows(name);
 			return std::bit_cast<Function>(address);
 		}
@@ -258,7 +272,11 @@ namespace
 			process_ = process;
 		}
 	private:
-		HMODULE library_ = nullptr;
+		struct FreeLibraryDeleter
+		{
+			void operator()(HMODULE module) const noexcept { FreeLibrary(module); }
+		};
+		std::unique_ptr<std::remove_pointer_t<HMODULE>, FreeLibraryDeleter> library_;
 		HANDLE process_ = nullptr;
 		decltype(&SymCleanup) cleanup_ = nullptr;
 	};
@@ -418,8 +436,9 @@ namespace
 	int run(const Options& options)
 	{
 		const PdbIdentity expected = image_identity(options.exe);
-		require(_stricmp(std::filesystem::path(expected.recorded_path).filename().string().c_str(),
-			options.pdb.filename().string().c_str()) == 0, "Keep the PDB's recorded basename when relocating it.");
+		const std::filesystem::path recorded(utf8_to_wide(expected.recorded_path));
+		require(_wcsicmp(recorded.filename().c_str(),
+			options.pdb.filename().c_str()) == 0, "Keep the PDB's recorded basename when relocating it.");
 		const std::array<BYTE, 32> source_hash = sha256(options.source);
 		for (const std::filesystem::path* path : { &options.exe, &options.pdb, &options.source })
 		{

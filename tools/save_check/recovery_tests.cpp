@@ -67,10 +67,13 @@ namespace
 		{
 #if defined(__EMSCRIPTEN__)
 			this->parent_ = ".";
-			const unsigned long process = static_cast<unsigned long>(::getpid());
 #else
 			this->parent_ = std::filesystem::weakly_canonical(std::filesystem::temp_directory_path());
+#endif
+#if defined(_WIN32)
 			const unsigned long process = GetCurrentProcessId();
+#else
+			const unsigned long process = static_cast<unsigned long>(::getpid());
 #endif
 			const std::string stamp = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
 			for (int attempt = 0; attempt < 100; ++attempt)

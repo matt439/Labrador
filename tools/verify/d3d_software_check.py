@@ -99,7 +99,7 @@ def check(mode: str, executable: Path, report: Path, timeout: float = 120,
         command = [str(executable), *arguments]
         working_directory = Path.cwd() if mode == "installed" else executable.parent
         result = subprocess.run(command, cwd=working_directory, capture_output=True,
-                                text=True, timeout=timeout)
+                                text=True, encoding="utf-8", errors="replace", timeout=timeout)
         output = result.stdout + result.stderr
         print(output, end="")
         receipt = {"mode": mode, "command": command, "cwd": str(working_directory),

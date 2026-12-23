@@ -693,6 +693,16 @@ class PlanTests(unittest.TestCase):
             if original_module is not None:
                 sys.modules["verification_runner"] = original_module
 
+    def test_relative_emsdk_node_matching_cached_emulator_reports_no_mismatch(self):
+        plan = self.plan(areas=["render"])
+        environment, tools, browser = self.checkout.fake_tooling()
+        self.checkout.write_caches(plan, environment, browser)
+        tools["node"] = environment["EMSDK_NODE"]
+        environment["EMSDK_NODE"] = "node"
+        checks = self.checkout.inspect(plan, environment, tools)
+        mismatches = [entry for entry in checks if entry["id"].endswith(":Node-selection")]
+        self.assertEqual(mismatches, [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -275,15 +275,19 @@ class PixelBound {
 // it cannot brighten and darken at once, and what it shows is light moving
 // across it rather than the field changing.
 class ConcurrentCount {
-	constructor(width, height, field, edge) {
+	constructor(width, height, field, edge, first = 0) {
+		const never = first - edge - 1;
+		if (!Number.isInteger(edge) || edge < 1 || !Number.isInteger(first) || never < -0x80000000) {
+			throw new RangeError(`ConcurrentCount frame=${first}, edge=${edge} exceeds Int32 sentinel range.`);
+		}
 		this.edgeFrames = edge;
 		const pixels = width * height;
 		this.threshold = AREA_FRACTION * field.width * field.height;
 		this.area = field.width * field.height;
 		this.sums = new FieldSums(width, height, field);
 		const positions = this.sums.columns * this.sums.rows;
-		this.lastRise = new Int32Array(pixels).fill(-FRAMES_PER_SECOND);
-		this.lastFall = new Int32Array(pixels).fill(-FRAMES_PER_SECOND);
+		this.lastRise = new Int32Array(pixels).fill(never);
+		this.lastFall = new Int32Array(pixels).fill(never);
 		this.direction = new Int8Array(positions);
 		this.events = new Int32Array(positions * EVENT_RING).fill(-FRAMES_PER_SECOND);
 		this.next = new Uint8Array(positions);
@@ -351,10 +355,10 @@ class ConcurrentCount {
 // One measure - luminance or the red value - followed through every frame
 // and counted both ways.
 class Measure {
-	constructor(width, height, field, edge, tracker) {
+	constructor(width, height, field, edge, tracker, first = 0) {
 		this.tracker = tracker;
 		this.bound = new PixelBound(width, height, field);
-		this.concurrent = new ConcurrentCount(width, height, field, edge);
+		this.concurrent = new ConcurrentCount(width, height, field, edge, first);
 		this.boundWorst = { transitions: 0, frame: null };
 		this.singlePixel = { transitions: 0, frame: null };
 	}
@@ -416,9 +420,9 @@ export class FlashAnalyser {
 		this.luminance = new Float64Array(pixels);
 		this.redness = new Float64Array(pixels);
 		this.general = new Measure(width, height, field, edge, new TransitionTracker(
-			pixels, GENERAL_STEP, false, (darker) => darker < GENERAL_DARKER_BELOW));
+			pixels, GENERAL_STEP, false, (darker) => darker < GENERAL_DARKER_BELOW), first);
 		this.red = new Measure(width, height, field, edge, new TransitionTracker(
-			pixels, RED_STEP, true, () => true));
+			pixels, RED_STEP, true, () => true), first);
 	}
 
 	addFrame(rgb) {

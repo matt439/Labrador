@@ -20,11 +20,14 @@
 param(
     [Parameter(Mandatory = $true)] [string] $Exe,
     [ValidateSet('Left', 'Right', 'Up', 'Down', 'Enter', 'Space', 'Escape')] [string] $Key = 'Right',
-    [int] $HoldMilliseconds = 500,
+    [ValidateRange(1, 60000)] [int] $HoldMilliseconds = 500,
     [string] $OutDirectory = 'out\input-drive'
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not [Environment]::Is64BitProcess) {
+    throw 'hold_key.ps1 requires 64-bit PowerShell.'
+}
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
 using System;
