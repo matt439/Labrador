@@ -286,13 +286,16 @@ def verify_zip_smoke_tests(zip_path: Path) -> None:
                 cwd=extract_root,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=60,
                 check=False,
             )
             if completed.returncode != 0:
+                detail = completed.stderr.strip() or completed.stdout.strip()
                 raise RuntimeError(
                     f"{folder}/{exe_name} --smoke-test exited with {completed.returncode}: "
-                    f"{completed.stderr.strip()}"
+                    f"{detail}"
                 )
             print(f"  PASS: {folder}/{exe_name} --smoke-test (exit 0)")
 

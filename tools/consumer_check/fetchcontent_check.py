@@ -253,6 +253,8 @@ def run_step(command: list[str], cwd: Path, *, capture: bool = False) -> str:
         command,
         cwd=cwd,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         capture_output=capture,
         check=False,
     )

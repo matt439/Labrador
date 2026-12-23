@@ -186,6 +186,18 @@ class BuildCostTests(unittest.TestCase):
                                        "--target", "Tests", "--cache-context", "unknown"]), 2)
             run.assert_not_called()
 
+    def test_summary_handles_empty_cmake_version_and_compare_rejects_json_flag(self):
+        import contextlib, io
+        report = cost.analyze(log(), database(), "", context())
+        report["context"]["tools"]["cmake"] = {"version": ""}
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            cost.print_summary(report)
+        self.assertIn("CMake: unrecorded", output.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
+            cost.main(["compare", "a", "b", "--json"])
+        self.assertEqual(raised.exception.code, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

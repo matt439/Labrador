@@ -519,12 +519,14 @@ def inspect_environment(plan: dict, *, environment: dict[str, str] | None = None
         if cached_selection and not cached_node:
             add(name + ":cached-Emscripten-Node", ids, "cache", "missing",
                 f"Cached emulator command {cached_selection!r} was not found on PATH; cache left unchanged.")
-        node = environment.get("EMSDK_NODE", "") or cached_node
-        if node and not (PureWindowsPath(node).is_absolute() or PurePosixPath(node).is_absolute()):
-            node = find(node) or ""
+        raw_env_node = environment.get("EMSDK_NODE", "")
+        env_node = raw_env_node
+        if env_node and not (PureWindowsPath(env_node).is_absolute() or PurePosixPath(env_node).is_absolute()):
+            env_node = find(env_node) or ""
+        node = env_node if raw_env_node else cached_node
         file_check(name + ":selected-Emscripten-Node", ids, node or None)
-        if (cached_node and environment.get("EMSDK_NODE")
-                and normalized_path(cached_node, windows) != normalized_path(environment["EMSDK_NODE"], windows)):
+        if (cached_node and env_node
+                and normalized_path(cached_node, windows) != normalized_path(env_node, windows)):
             add(name + ":Node-selection", ids, "cache", "mismatch",
                 "Cached emulator and EMSDK_NODE disagree; neither is activated or changed.")
         browser = configuration["browser_override"] or values.get("LABRADOR_TEST_BROWSER", "")

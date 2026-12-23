@@ -24,11 +24,15 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     options = parser.parse_args()
     output = options.out.resolve()
+    if output.exists() and not output.is_dir():
+        parser.error("--out must be a directory, not an existing file")
     if output.exists() and any(output.iterdir()):
         parser.error("--out must be absent or empty; existing files are not replaced")
 
     with urllib.request.urlopen(download_url, timeout=60) as response:
         data = response.read(32 * 1024 * 1024 + 1)
+    if len(data) > 32 * 1024 * 1024:
+        raise SystemExit("The downloaded bundle exceeds the 32 MiB size limit; nothing was extracted.")
     digest = hashlib.sha256(data).hexdigest()
     if digest != qualified_sha256:
         raise SystemExit(

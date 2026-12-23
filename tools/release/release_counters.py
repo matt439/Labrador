@@ -92,7 +92,7 @@ def gh_api(endpoint: str, *, paginate: bool = False, runner=None):
     environment.pop("GH_DEBUG", None)
     try:
         result = (runner or subprocess.run)(command, capture_output=True, text=True,
-                    encoding="utf-8", env=environment, timeout=30, check=False)
+                    encoding="utf-8", errors="replace", env=environment, timeout=30, check=False)
     except subprocess.TimeoutExpired as error:
         raise FetchError("request_timeout") from error
     except OSError as error:

@@ -353,7 +353,7 @@ def print_summary(report: dict, top: int = 10) -> None:
     print(f"Configuration: {configuration.get('CMAKE_BUILD_TYPE', 'unrecorded')}; renderer: {configuration.get('LABRADOR_RENDER_BACKEND', 'unrecorded')}; audio: {configuration.get('LABRADOR_AUDIO_BACKEND', 'unrecorded')}")
     tools = context.get("tools", {})
     print(f"Compiler identity: {json.dumps(tools.get('compiler', {}), sort_keys=True)}")
-    print(f"Ninja: {tools.get('ninja', {}).get('version', 'unrecorded')}; CMake: {tools.get('cmake', {}).get('version', 'unrecorded').splitlines()[0]}")
+    print(f"Ninja: {tools.get('ninja', {}).get('version', 'unrecorded')}; CMake: {(tools.get('cmake', {}).get('version') or 'unrecorded').splitlines()[0]}")
     print(f"Build argv: {json.dumps(context.get('command'))}")
     print(f"Whole cmake build wall: {context.get('build_wall_seconds', 'unrecorded')} s; exit: {context.get('exit_code', 'unrecorded')}")
     print(f"Compiler invocation edges: {len(report['compilations'])}; summed elapsed: {report['compiler_invocation_edge_elapsed_ms_sum']} ms; CPU: unmeasured")
@@ -392,7 +392,8 @@ def main(argv=None) -> int:
         command.add_argument("capture", type=Path)
         if name == "compare":
             command.add_argument("baseline", type=Path)
-        command.add_argument("--json", action="store_true")
+        else:
+            command.add_argument("--json", action="store_true")
     arguments = parser.parse_args(argv)
     try:
         if arguments.action == "record":

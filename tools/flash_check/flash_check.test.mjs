@@ -213,6 +213,18 @@ test('zero-dimension analysis field and truncated PNG chunks are refused', () =>
 	assert.throws(() => readPngBytes(png([chunk('IHDR', Buffer.alloc(5))])), /invalid IHDR chunk length/);
 });
 
+test('edge spans longer than sixty frames do not fabricate untouched pixel transitions', () => {
+	const analyser = new FlashAnalyser(4, 4, { width: 4, height: 4 }, { first: 0, edge: 65 });
+	const dark = new Uint8Array(4 * 4 * 3);
+	const oneBright = new Uint8Array(dark);
+	oneBright.set(WHITE, 0);
+	analyser.addFrame(dark);
+	analyser.addFrame(oneBright);
+	const result = analyser.result();
+	assert.equal(result.general.transitions, 0);
+	assert.equal(result.general.widestRise.fraction, 1 / 16);
+});
+
 // A PNG chunk; the reader does not check its CRC, so it is left zero.
 function chunk(type, body) {
 	const header = Buffer.alloc(8);
