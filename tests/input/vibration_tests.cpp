@@ -55,7 +55,7 @@ namespace
 		}
 	};
 
-	using Output = VibrationOutput<RecordingTransport>;
+	using Output = detail::VibrationOutput<RecordingTransport>;
 
 	// The first slot with no pad in it, or -1 when all of them have one. A
 	// machine running the tests may have a pad plugged in, so a case that

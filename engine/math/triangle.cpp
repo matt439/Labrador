@@ -5,9 +5,7 @@
 #include "engine/math/inflate.h"
 
 #include <array>
-#include <cmath>
 #include <stdexcept>
-#include <span>
 
 namespace labrador
 {

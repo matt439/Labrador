@@ -131,8 +131,8 @@ namespace labrador
 	{
 		struct WebContextToken final : GlContextToken
 		{
-			WebContextToken(EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx, bool* lost_flag) :
-				handle(ctx), lost(lost_flag)
+			WebContextToken(EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context, bool* lost_flag) :
+				handle(context), lost(lost_flag)
 			{
 			}
 

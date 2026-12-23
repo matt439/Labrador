@@ -2,19 +2,21 @@
 
 #include "engine/core/file_path.h"
 
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <fcntl.h>
+#include <unistd.h>
+#endif
+
 #include <algorithm>
+#if !defined(_WIN32)
+#include <cerrno>
+#endif
 #include <limits>
 #include <stdexcept>
 #include <string>
 #include <system_error>
-
-#if defined(_WIN32)
-#include <windows.h>
-#else
-#include <cerrno>
-#include <fcntl.h>
-#include <unistd.h>
-#endif
 
 namespace save_example::detail
 {

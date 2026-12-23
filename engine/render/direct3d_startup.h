@@ -3,6 +3,8 @@
 #include "engine/render/device_unavailable.h"
 #include "engine/render/throw_if_failed.h"
 
+#include <string>
+
 namespace labrador
 {
 	// Used only for Direct3D device creation (or an explicit WARP request).

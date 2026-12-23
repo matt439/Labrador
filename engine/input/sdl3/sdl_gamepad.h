@@ -3,7 +3,6 @@
 #include "engine/input/gamepad.h"
 #include "engine/input/gamepads.h"
 
-#include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_joystick.h>
 #include <SDL3/SDL_stdinc.h>
 

@@ -38,7 +38,7 @@ namespace
 	// A texture big enough that a source rectangle inside it gives texture
 	// coordinates worth reading: 16 texels means a quarter is 0.25 exactly, so
 	// nothing below is comparing against a repeating fraction.
-	const Vector2F TEXTURE(16.0f, 16.0f);
+	const Vector2F texture_size(16.0f, 16.0f);
 
 	// The whole of a 16x16 texture, for the cases that are not about the
 	// source rectangle.
@@ -60,7 +60,7 @@ namespace
 TEST_CASE("CONTRACT: the corners are the destination's, in the fixed order")
 {
 	SpriteVertex corners[4];
-	build_sprite_quad(RectangleF(5.0f, 7.0f, 10.0f, 20.0f), whole(), TEXTURE,
+	build_sprite_quad(RectangleF(5.0f, 7.0f, 10.0f, 20.0f), whole(), texture_size,
 		Colour::white, 0.0f, Vector2F::zero, SpriteFlip::none, corners);
 
 	// Top left, top right, bottom left, bottom right - which is what the
@@ -80,7 +80,7 @@ TEST_CASE("CONTRACT: the source rectangle is in texels and texel (0,0) is top le
 {
 	SpriteVertex corners[4];
 	build_sprite_quad(RectangleF(0.0f, 0.0f, 8.0f, 8.0f),
-		RectangleI(4, 8, 4, 4), TEXTURE, Colour::white, 0.0f, Vector2F::zero,
+		RectangleI(4, 8, 4, 4), texture_size, Colour::white, 0.0f, Vector2F::zero,
 		SpriteFlip::none, corners);
 
 	// A source of (4,8) size 4x4 out of a 16x16 texture is the quarter starting
@@ -99,14 +99,14 @@ TEST_CASE("CONTRACT: a flip mirrors the texture and leaves the rectangle alone")
 	const RectangleI source(0, 0, 8, 8);
 
 	SpriteVertex plain[4];
-	build_sprite_quad(destination, source, TEXTURE, Colour::white, 0.0f,
+	build_sprite_quad(destination, source, texture_size, Colour::white, 0.0f,
 		Vector2F::zero, SpriteFlip::none, plain);
 
 	SpriteVertex flipped[4];
 
 	SUBCASE("horizontal swaps the left and right coordinates")
 	{
-		build_sprite_quad(destination, source, TEXTURE, Colour::white, 0.0f,
+		build_sprite_quad(destination, source, texture_size, Colour::white, 0.0f,
 			Vector2F::zero, SpriteFlip::horizontal, flipped);
 
 		// THE POSITIONS DO NOT MOVE. Mirroring by negating the destination size
@@ -126,7 +126,7 @@ TEST_CASE("CONTRACT: a flip mirrors the texture and leaves the rectangle alone")
 
 	SUBCASE("vertical swaps the top and bottom coordinates")
 	{
-		build_sprite_quad(destination, source, TEXTURE, Colour::white, 0.0f,
+		build_sprite_quad(destination, source, texture_size, Colour::white, 0.0f,
 			Vector2F::zero, SpriteFlip::vertical, flipped);
 
 		CHECK(flipped[0].texcoord.x == doctest::Approx(plain[0].texcoord.x));
@@ -135,7 +135,7 @@ TEST_CASE("CONTRACT: a flip mirrors the texture and leaves the rectangle alone")
 
 	SUBCASE("both is the diagonally opposite corner")
 	{
-		build_sprite_quad(destination, source, TEXTURE, Colour::white, 0.0f,
+		build_sprite_quad(destination, source, texture_size, Colour::white, 0.0f,
 			Vector2F::zero, SpriteFlip::both, flipped);
 
 		CHECK(flipped[0].texcoord.x == doctest::Approx(plain[3].texcoord.x));
@@ -146,7 +146,7 @@ TEST_CASE("CONTRACT: a flip mirrors the texture and leaves the rectangle alone")
 TEST_CASE("CONTRACT: each destination edge truncates, and the size follows")
 {
 	SpriteVertex corners[4];
-	build_sprite_quad(RectangleF(10.9f, 0.0f, 8.5f, 4.0f), whole(), TEXTURE,
+	build_sprite_quad(RectangleF(10.9f, 0.0f, 8.5f, 4.0f), whole(), texture_size,
 		Colour::white, 0.0f, Vector2F::zero, SpriteFlip::none, corners);
 
 	// THE EDGES TRUNCATE, NOT THE POSITION AND THE SIZE, and this rectangle is
@@ -182,7 +182,7 @@ TEST_CASE("CONTRACT: rotation turns about the position, clockwise on screen")
 	SpriteVertex corners[4];
 	const float quarter_turn = labrador::pi_over_2;
 
-	build_sprite_quad(RectangleF(0.0f, 0.0f, 10.0f, 4.0f), whole(), TEXTURE,
+	build_sprite_quad(RectangleF(0.0f, 0.0f, 10.0f, 4.0f), whole(), texture_size,
 		Colour::white, quarter_turn, Vector2F::zero, SpriteFlip::none,
 		corners);
 
@@ -209,7 +209,7 @@ TEST_CASE("CONTRACT: the tint is on every corner, unchanged")
 	SpriteVertex corners[4];
 	const Colour tint(0.25f, 0.5f, 0.75f, 0.5f);
 
-	build_sprite_quad(RectangleF(0.0f, 0.0f, 4.0f, 4.0f), whole(), TEXTURE,
+	build_sprite_quad(RectangleF(0.0f, 0.0f, 4.0f, 4.0f), whole(), texture_size,
 		tint, 0.0f, Vector2F::zero, SpriteFlip::none, corners);
 
 	// Flat, not interpolated. A tint that varied across the quad would be a
@@ -227,7 +227,7 @@ TEST_CASE("CONTRACT: the scaled form keeps its fraction, and scales the source")
 {
 	SpriteVertex corners[4];
 	build_scaled_quad(Vector2F(1.5f, 2.5f), 2.0f, RectangleI(0, 0, 3, 4),
-		TEXTURE, Colour::white, 0.0f, Vector2F::zero, corners);
+		texture_size, Colour::white, 0.0f, Vector2F::zero, corners);
 
 	// NO TRUNCATION, WHICH IS THE WHOLE DIFFERENCE FROM THE FORM ABOVE. Text is
 	// laid out through this: a pen advance is fractional in most fonts, and
@@ -245,7 +245,7 @@ TEST_CASE("a source rectangle with no area does not divide by nothing")
 {
 	SpriteVertex corners[4];
 	build_scaled_quad(Vector2F(4.0f, 4.0f), 1.0f, RectangleI(0, 0, 0, 0),
-		TEXTURE, Colour::white, 0.0f, Vector2F(1.0f, 1.0f), corners);
+		texture_size, Colour::white, 0.0f, Vector2F(1.0f, 1.0f), corners);
 
 	// The origin is divided by the source size to become a fraction of the
 	// destination, so a zero-area source is a division by nothing. It draws
@@ -280,10 +280,10 @@ TEST_CASE("CONTRACT: a glyph's bearing lowers it, and scales with the text")
 	// Same pen, same everything, one bearing apart. So the difference between
 	// the two is the bearing and can be nothing else.
 	build_glyph_quad(Vector2F(100.0f, 200.0f), 3.0f, bearing(0.0f),
-		Vector2F(10.0f, 20.0f), TEXTURE, Colour::white, 0.0f, Vector2F::zero,
+		Vector2F(10.0f, 20.0f), texture_size, Colour::white, 0.0f, Vector2F::zero,
 		flush);
 	build_glyph_quad(Vector2F(100.0f, 200.0f), 3.0f, bearing(5.0f),
-		Vector2F(10.0f, 20.0f), TEXTURE, Colour::white, 0.0f, Vector2F::zero,
+		Vector2F(10.0f, 20.0f), texture_size, Colour::white, 0.0f, Vector2F::zero,
 		dropped);
 
 	// A BEARING IS IN UNSCALED SOURCE TEXELS LIKE EVERY OTHER ORIGIN TERM, so
@@ -306,7 +306,7 @@ TEST_CASE("CONTRACT: the pen places the glyph and the cell rides with it")
 {
 	SpriteVertex corners[4];
 	build_glyph_quad(Vector2F(100.0f, 200.0f), 3.0f, bearing(5.0f),
-		Vector2F(10.0f, 20.0f), TEXTURE, Colour::white, 0.0f, Vector2F::zero,
+		Vector2F(10.0f, 20.0f), texture_size, Colour::white, 0.0f, Vector2F::zero,
 		corners);
 
 	// The pen and the bearing are both scaled: x is 100 + 10*3, y is
@@ -328,10 +328,10 @@ TEST_CASE("CONTRACT: the caller's origin is the string's, in unscaled texels")
 	SpriteVertex shifted[4];
 
 	build_glyph_quad(Vector2F(100.0f, 200.0f), 3.0f, bearing(5.0f),
-		Vector2F(10.0f, 20.0f), TEXTURE, Colour::white, 0.0f, Vector2F::zero,
+		Vector2F(10.0f, 20.0f), texture_size, Colour::white, 0.0f, Vector2F::zero,
 		at_zero);
 	build_glyph_quad(Vector2F(100.0f, 200.0f), 3.0f, bearing(5.0f),
-		Vector2F(10.0f, 20.0f), TEXTURE, Colour::white, 0.0f,
+		Vector2F(10.0f, 20.0f), texture_size, Colour::white, 0.0f,
 		Vector2F(2.0f, 3.0f), shifted);
 
 	// An origin moves the string against its position, so it subtracts - and
@@ -351,7 +351,7 @@ TEST_CASE("CONTRACT: a rotated line turns about the string, not each glyph")
 	const float quarter_turn = labrador::pi_over_2;
 
 	build_glyph_quad(Vector2F(100.0f, 200.0f), 2.0f, bearing(0.0f),
-		Vector2F(10.0f, 0.0f), TEXTURE, Colour::white, quarter_turn,
+		Vector2F(10.0f, 0.0f), texture_size, Colour::white, quarter_turn,
 		Vector2F::zero, corners);
 
 	// Ten texels along the pen at a scale of two is twenty pixels, and a
@@ -424,7 +424,7 @@ TEST_CASE("BOUNDS: without an origin or a turn, the box is the truncated rectang
 {
 	// The unturned case, truncated: x=10.9 draws from 10.
 	SpriteVertex corners[4];
-	build_sprite_quad(RectangleF(10.9f, 5.0f, 8.0f, 8.0f), whole(), TEXTURE,
+	build_sprite_quad(RectangleF(10.9f, 5.0f, 8.0f, 8.0f), whole(), texture_size,
 		Colour::white, 0.0f, Vector2F::zero, SpriteFlip::none, corners);
 	const RectangleF box = box_around(corners);
 
@@ -456,7 +456,7 @@ TEST_CASE("BOUNDS: the box is the box around the corners, for every combination"
 			for (float turn : turns)
 			{
 				SpriteVertex corners[4];
-				build_sprite_quad(destination, RectangleI(0, 0, 8, 8), TEXTURE,
+				build_sprite_quad(destination, RectangleI(0, 0, 8, 8), texture_size,
 					Colour::white, turn, origin, SpriteFlip::both, corners);
 
 				const float left = std::trunc(destination.left());
@@ -500,7 +500,7 @@ TEST_CASE("BOUNDS: a string's box turns about its position, scaled")
 		Vector2F(14.0f, 8.0f), quarter_turn, Vector2F(2.0f, 1.0f));
 	SpriteVertex corners[4];
 	build_glyph_quad(Vector2F(100.0f, 200.0f), 2.0f, bearing(0.0f),
-		Vector2F(10.0f, 0.0f), TEXTURE, Colour::white, quarter_turn,
+		Vector2F(10.0f, 0.0f), texture_size, Colour::white, quarter_turn,
 		Vector2F(2.0f, 1.0f), corners);
 	for (int i = 0; i < 4; i++)
 	{

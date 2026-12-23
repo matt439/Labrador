@@ -1,12 +1,13 @@
 #include <doctest/doctest.h>
-#include <stdexcept>
-#include <vector>
 
 #include "engine/render/resolution_manager.h"
 #include "engine/render/screen_layout.h"
 #include "engine/render/viewport_manager.h"
 #include "engine/math/rectanglef.h"
 #include "engine/math/vector2i.h"
+
+#include <stdexcept>
+#include <vector>
 
 using labrador::ResolutionManager;
 using labrador::ScreenLayout;

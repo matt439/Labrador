@@ -3,6 +3,7 @@
 #include "engine/core/handle.h"
 #include "engine/core/name_index.h"
 
+#include <cstddef>
 #include <optional>
 #include <stdexcept>
 #include <string>

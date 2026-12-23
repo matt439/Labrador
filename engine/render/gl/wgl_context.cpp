@@ -159,7 +159,7 @@ namespace labrador
 	{
 		struct WglContextToken final : GlContextToken
 		{
-			explicit WglContextToken(HGLRC ctx) : gl_context(ctx) {}
+			explicit WglContextToken(HGLRC context) : gl_context(context) {}
 
 			bool is_current() const noexcept override
 			{

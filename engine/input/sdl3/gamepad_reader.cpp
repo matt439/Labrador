@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <memory>
 #include <span>
 #include <string>
@@ -226,7 +227,7 @@ namespace labrador
 		SdlGamepadSlots slot_ids = {};
 		SdlGamepadHandles handles;
 		GamepadState states[Gamepads::max_count];
-		VibrationOutput<SdlVibration> vibration{
+		detail::VibrationOutput<SdlVibration> vibration{
 			SdlVibration{ &this->handles } };
 	};
 
@@ -286,7 +287,7 @@ namespace labrador
 			return;
 		}
 
-		const double now = vibration_clock_seconds();
+		const double now = detail::vibration_clock_seconds();
 		if (!this->impl_->subsystem.ok)
 		{
 			for (int slot = 0; slot < Gamepads::max_count; ++slot)
@@ -413,7 +414,7 @@ namespace labrador
 
 		check_vibration(vibration);
 		return this->impl_->vibration.start(slot, vibration,
-			vibration_clock_seconds());
+			detail::vibration_clock_seconds());
 	}
 
 	void GamepadReader::stop_vibration(int slot)

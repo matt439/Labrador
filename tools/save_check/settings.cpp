@@ -1,4 +1,11 @@
 // The settings-and-saves guide's JSON writer. It owns no engine resources.
+#if defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#elif defined(_WIN32)
+#include <windows.h>
+#include <shlobj.h>
+#endif
+
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -6,13 +13,6 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
-
-#if defined(__EMSCRIPTEN__)
-#include <emscripten.h>
-#elif defined(_WIN32)
-#include <windows.h>
-#include <shlobj.h>
-#endif
 
 std::filesystem::path settings_directory()
 {
