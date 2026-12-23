@@ -4,6 +4,8 @@
 #include "tests/ui/stub_widget.h"
 
 #include <memory>
+#include <stdexcept>
+#include <vector>
 
 using labrador::Direction;
 using labrador::FocusGroup;
@@ -448,18 +450,38 @@ TEST_CASE("an action survives rebuilding its focus group")
 TEST_CASE("vector growth during activation preserves mutable action state")
 {
 	StubWidget original(0.0f, 0.0f, 100.0f, 50.0f);
-	StubWidget added(0.0f, 100.0f, 100.0f, 50.0f);
+	std::vector<std::unique_ptr<StubWidget>> added;
+	added.reserve(64);
+	for (int i = 0; i < 64; i++)
+	{
+		added.push_back(std::make_unique<StubWidget>(0.0f, 100.0f + static_cast<float>(i), 100.0f, 50.0f));
+	}
 	FocusGroup group;
 	int observed = 0;
 	group.add(&original, [&, count = 0]() mutable
 		{
-			for (int i = 0; i < 64; i++) { group.add(&added); }
+			if (count == 0)
+			{
+				for (const std::unique_ptr<StubWidget>& widget : added)
+				{
+					group.add(widget.get());
+				}
+			}
 			observed = ++count;
 		});
 	CHECK(group.activate(0) == Activation::ran);
 	CHECK(observed == 1);
 	CHECK(group.activate(0) == Activation::ran);
 	CHECK(observed == 2);
+}
+
+TEST_CASE("FocusGroup::add rejects duplicate widget pointers")
+{
+	StubWidget widget(0.0f, 0.0f, 100.0f, 50.0f);
+	FocusGroup group;
+	group.add(&widget);
+	CHECK_THROWS_AS(group.add(&widget), std::invalid_argument);
+	CHECK(group.size() == 1);
 }
 
 TEST_CASE("copying a button retains independent mutable action state")
