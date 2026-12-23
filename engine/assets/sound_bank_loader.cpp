@@ -107,6 +107,11 @@ namespace labrador
 		AudioDevice::WaveBankHandle wave_bank,
 		const SoundBankDefinition& definition)
 	{
+		if (device == nullptr)
+		{
+			throw std::invalid_argument(
+				"build_sound_bank requires a non-null AudioDevice.");
+		}
 		Registry<SoundBank::SoundEffect> effects("SoundEffect");
 
 		for (const SoundBankDefinition::Effect& effect : definition.effects)

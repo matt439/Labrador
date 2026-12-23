@@ -80,12 +80,20 @@ namespace labrador
 			throw std::invalid_argument("read_json_file - null path");
 		}
 
+		const std::filesystem::path native = path_from_utf8(path);
+		std::error_code status_error;
+		if (std::filesystem::is_directory(native, status_error))
+		{
+			throw std::runtime_error(
+				std::string("read_json_file - '") + path + "' is a directory");
+		}
+
 		// A path, not a narrow string, so the UTF-8 name reaches the platform
 		// as UTF-8 wherever narrow is not already that - wide on Windows.
 		// Not read_file_bytes: a missing document is a runtime_error here,
 		// caught with the parse and shape errors every loader reports, where
 		// read_file_bytes answers out_of_range for a name nobody produced.
-		std::ifstream file(path_from_utf8(path), std::ios::binary);
+		std::ifstream file(native, std::ios::binary);
 		if (!file)
 		{
 			throw std::runtime_error(
@@ -100,7 +108,7 @@ namespace labrador
 		{
 			text.append(chunk.data(), static_cast<size_t>(file.gcount()));
 		}
-		if (file.bad())
+		if (file.bad() || !file.eof())
 		{
 			throw std::runtime_error(
 				std::string("read_json_file - read error in '") + path + "'");
@@ -150,6 +158,10 @@ namespace labrador
 
 	JsonValue JsonValue::child(const char* key) const
 	{
+		if (key == nullptr)
+		{
+			throw std::invalid_argument("JsonValue: null key");
+		}
 		const rapidjson::Value& value = value_of(this->value_);
 		if (!value.IsObject())
 		{
@@ -238,6 +250,10 @@ namespace labrador
 
 	bool JsonValue::has(const char* key) const
 	{
+		if (key == nullptr)
+		{
+			throw std::invalid_argument("JsonValue: null key");
+		}
 		const rapidjson::Value& value = value_of(this->value_);
 		if (!value.IsObject())
 		{

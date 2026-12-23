@@ -147,3 +147,9 @@ TEST_CASE("animation strip cache queries reject indices outside the strip")
 	CHECK_THROWS_AS(strip.frame_rect((std::numeric_limits<int>::max)()),
 		std::out_of_range);
 }
+
+TEST_CASE("animation strip constructor rejects negative frame_count")
+{
+	CHECK_THROWS_AS(AnimationStrip(RectangleI(0, 0, 16, 16), -1, 0.1f, false),
+		std::invalid_argument);
+}

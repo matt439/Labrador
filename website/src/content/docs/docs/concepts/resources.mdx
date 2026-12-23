@@ -28,7 +28,7 @@ Each name is a file in the group's directory, with an extension that depends on 
 | --- | --- | --- |
 | `texture` | `name.dds` or `name.png` | An image. |
 | `font` | `name.spritefont` | A font, as a pre-rendered glyph atlas. |
-| `truetype_font` | `name.ttf` or `name.otf` (plus JSON options) | A TrueType/OpenType font baked at load time via `stb_truetype` (since `v0.5.0`). |
+| `truetype_font` | `name.ttf` or `name.otf` (plus JSON options) | A TrueType-outline `.ttf`/`.otf` font baked at load time via `stb_truetype` (CFF `OTTO` fonts are rejected; since `v0.5.0`). |
 | `sprite_sheet` | `name.dds` or `name.png`, and `name.json` | A texture plus named frames and animations cut from it. |
 | `sound_bank` | `name.xwb` and `name.json` | A bank of sounds, and the names of the sounds in it. |
 | `wave` | `name.wav` | One PCM WAV, loaded as a bank, wave and retained effect with that name. |

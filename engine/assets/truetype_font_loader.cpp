@@ -17,10 +17,10 @@ namespace labrador
 		char32_t parse_codepoint_integer(const JsonValue& value)
 		{
 			const int raw = value.as_integer();
-			if (raw < 0 || raw > 0xFFFF)
+			if (raw < 0 || raw > 0xFFFF || (raw >= 0xD800 && raw <= 0xDFFF))
 			{
 				throw std::runtime_error(value.where() +
-					" must be an integer code point in [0, 65535].");
+					" must be a BMP Unicode scalar value in [0, 65535] (excluding surrogates).");
 			}
 			return static_cast<char32_t>(raw);
 		}
@@ -116,6 +116,11 @@ namespace labrador
 					throw std::runtime_error(pair.where() +
 						" must satisfy first <= last.");
 				}
+				if (first <= 0xDFFFu && last >= 0xD800u)
+				{
+					throw std::runtime_error(pair.where() +
+						" must not overlap UTF-16 surrogates [0xD800, 0xDFFF].");
+				}
 				definition.options.ranges.push_back(CodepointRange{ first, last });
 			}
 		}
@@ -166,8 +171,19 @@ namespace labrador
 			}
 			else
 			{
+				std::string stand_in_text;
+				try
+				{
+					stand_in_text = root.string("stand_in");
+				}
+				catch (const std::runtime_error&)
+				{
+					throw std::runtime_error(root.where() +
+						" 'stand_in' must be an integer code point in [0, 65535] "
+						"or a single-character UTF-8 string.");
+				}
 				const std::vector<char32_t> decoded = decode_strict_bmp_utf8(
-					root.string("stand_in"), root.where() + " 'stand_in'");
+					stand_in_text, root.where() + " 'stand_in'");
 				if (decoded.size() != 1)
 				{
 					throw std::runtime_error(root.where() +
@@ -176,6 +192,14 @@ namespace labrador
 				}
 				definition.options.stand_in = decoded[0];
 			}
+		}
+
+		if (definition.options.ranges.empty() &&
+			definition.options.extra_codepoints.empty() &&
+			definition.options.stand_in == 0u)
+		{
+			throw std::runtime_error(root.where() +
+				" must request at least one code point.");
 		}
 
 		return definition;

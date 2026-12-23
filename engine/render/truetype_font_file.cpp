@@ -92,9 +92,14 @@ namespace labrador
 			}
 
 			const uint32_t sfnt_version = read_u32_be(bytes, font_offset);
+			if (sfnt_version == sfnt_tag('O', 'T', 'T', 'O'))
+			{
+				throw std::runtime_error(
+					"TrueType font '" + label +
+					"' uses unsupported CFF/OpenType outlines (TrueType loca/glyf required).");
+			}
 			if (sfnt_version != 0x00010000u &&
 				sfnt_version != sfnt_tag('t', 'r', 'u', 'e') &&
-				sfnt_version != sfnt_tag('O', 'T', 'T', 'O') &&
 				sfnt_version != sfnt_tag('t', 'y', 'p', '1'))
 			{
 				throw std::runtime_error(
@@ -117,6 +122,15 @@ namespace labrador
 			SfntTable hmtx;
 			SfntTable loca;
 			SfntTable glyf;
+			const auto assign_unique = [&label](SfntTable& slot, const SfntTable& table)
+			{
+				if (slot.present)
+				{
+					throw std::runtime_error(
+						"TrueType font '" + label + "' has duplicate required SFNT tables.");
+				}
+				slot = table;
+			};
 			for (size_t i = 0; i < num_tables; ++i)
 			{
 				const size_t rec = font_offset + 12u + i * 16u;
@@ -129,20 +143,21 @@ namespace labrador
 						"TrueType font '" + label + "' table extends past end of file.");
 				}
 				const SfntTable table{ offset, length, true };
-				if (tag == sfnt_tag('h', 'e', 'a', 'd')) { head = table; }
-				else if (tag == sfnt_tag('h', 'h', 'e', 'a')) { hhea = table; }
-				else if (tag == sfnt_tag('m', 'a', 'x', 'p')) { maxp = table; }
-				else if (tag == sfnt_tag('c', 'm', 'a', 'p')) { cmap = table; }
-				else if (tag == sfnt_tag('h', 'm', 't', 'x')) { hmtx = table; }
-				else if (tag == sfnt_tag('l', 'o', 'c', 'a')) { loca = table; }
-				else if (tag == sfnt_tag('g', 'l', 'y', 'f')) { glyf = table; }
+				if (tag == sfnt_tag('h', 'e', 'a', 'd')) { assign_unique(head, table); }
+				else if (tag == sfnt_tag('h', 'h', 'e', 'a')) { assign_unique(hhea, table); }
+				else if (tag == sfnt_tag('m', 'a', 'x', 'p')) { assign_unique(maxp, table); }
+				else if (tag == sfnt_tag('c', 'm', 'a', 'p')) { assign_unique(cmap, table); }
+				else if (tag == sfnt_tag('h', 'm', 't', 'x')) { assign_unique(hmtx, table); }
+				else if (tag == sfnt_tag('l', 'o', 'c', 'a')) { assign_unique(loca, table); }
+				else if (tag == sfnt_tag('g', 'l', 'y', 'f')) { assign_unique(glyf, table); }
 			}
 
 			if (!head.present || head.length < 54u ||
 				!hhea.present || hhea.length < 36u ||
 				!maxp.present || maxp.length < 6u ||
 				!cmap.present || cmap.length < 4u ||
-				!hmtx.present)
+				!hmtx.present ||
+				!loca.present || !glyf.present)
 			{
 				throw std::runtime_error(
 					"TrueType font '" + label + "' is missing required SFNT tables.");
@@ -172,13 +187,7 @@ namespace labrador
 					"TrueType font '" + label + "' hmtx table is truncated.");
 			}
 
-			if (loca.present || glyf.present)
 			{
-				if (!loca.present || !glyf.present)
-				{
-					throw std::runtime_error(
-						"TrueType font '" + label + "' is missing loca or glyf table.");
-				}
 				const size_t entry_size = index_to_loc_format == 0u ? 2u : 4u;
 				const size_t min_loca =
 					(static_cast<size_t>(num_glyphs) + 1u) * entry_size;
@@ -198,6 +207,12 @@ namespace labrador
 					{
 						throw std::runtime_error(
 							"TrueType font '" + label + "' has out-of-bounds loca offsets.");
+					}
+					// Non-empty glyf entries require the 10-byte glyph header read by stbtt_GetGlyphBox.
+					if (g > 0u && glyph_offset > previous && glyph_offset - previous < 10u)
+					{
+						throw std::runtime_error(
+							"TrueType font '" + label + "' has a truncated glyph header.");
 					}
 					previous = glyph_offset;
 				}
@@ -220,13 +235,87 @@ namespace labrador
 				}
 				const size_t abs_sub = cmap.offset + sub_offset;
 				const uint16_t format = read_u16_be(bytes, abs_sub);
-				if (format == 0u || format == 2u || format == 4u || format == 6u)
+				if (format == 0u)
 				{
 					const uint16_t sub_length = read_u16_be(bytes, abs_sub + 2u);
-					if (sub_length < 6u || !range_in_bounds(sub_offset, sub_length, cmap.length))
+					if (sub_length < 262u || !range_in_bounds(sub_offset, sub_length, cmap.length))
 					{
 						throw std::runtime_error(
-							"TrueType font '" + label + "' cmap subtable is truncated.");
+							"TrueType font '" + label + "' cmap format 0 subtable is truncated.");
+					}
+				}
+				else if (format == 2u)
+				{
+					throw std::runtime_error(
+						"TrueType font '" + label + "' uses unsupported cmap format 2.");
+				}
+				else if (format == 4u)
+				{
+					const uint16_t sub_length = read_u16_be(bytes, abs_sub + 2u);
+					if (sub_length < 14u || !range_in_bounds(sub_offset, sub_length, cmap.length))
+					{
+						throw std::runtime_error(
+							"TrueType font '" + label + "' cmap format 4 subtable is truncated.");
+					}
+					const uint16_t seg_count_x2 = read_u16_be(bytes, abs_sub + 6u);
+					const uint16_t search_range = read_u16_be(bytes, abs_sub + 8u);
+					const uint16_t range_shift = read_u16_be(bytes, abs_sub + 12u);
+					if (seg_count_x2 < 2u || (seg_count_x2 % 2u) != 0u ||
+						search_range < 2u || (search_range % 2u) != 0u ||
+						search_range > seg_count_x2 ||
+						(range_shift % 2u) != 0u || range_shift > seg_count_x2)
+					{
+						throw std::runtime_error(
+							"TrueType font '" + label + "' cmap format 4 header is invalid.");
+					}
+					const size_t seg_count = seg_count_x2 / 2u;
+					const size_t min_fmt4 = 16u + seg_count * 8u;
+					if (sub_length < min_fmt4)
+					{
+						throw std::runtime_error(
+							"TrueType font '" + label + "' cmap format 4 segment tables are truncated.");
+					}
+					const size_t end_base = abs_sub + 14u;
+					const size_t start_base = end_base + seg_count * 2u + 2u;
+					const size_t range_base = start_base + seg_count * 4u;
+					const size_t range_base_in_sub = 16u + seg_count * 6u;
+					for (size_t s = 0; s < seg_count; ++s)
+					{
+						const uint16_t end_code = read_u16_be(bytes, end_base + s * 2u);
+						const uint16_t start_code = read_u16_be(bytes, start_base + s * 2u);
+						const uint16_t id_range_offset = read_u16_be(bytes, range_base + s * 2u);
+						if (start_code > end_code || (id_range_offset % 2u) != 0u)
+						{
+							throw std::runtime_error(
+								"TrueType font '" + label + "' cmap format 4 segment is invalid.");
+						}
+						if (id_range_offset != 0u)
+						{
+							const uint64_t glyph_array_offset =
+								static_cast<uint64_t>(range_base_in_sub) + s * 2u + id_range_offset;
+							const uint64_t span_bytes =
+								(static_cast<uint64_t>(end_code) - start_code + 1u) * 2u;
+							if (!range_in_bounds(glyph_array_offset, span_bytes, sub_length))
+							{
+								throw std::runtime_error(
+									"TrueType font '" + label + "' cmap format 4 idRangeOffset is out of bounds.");
+							}
+						}
+					}
+				}
+				else if (format == 6u)
+				{
+					const uint16_t sub_length = read_u16_be(bytes, abs_sub + 2u);
+					if (sub_length < 10u || !range_in_bounds(sub_offset, sub_length, cmap.length))
+					{
+						throw std::runtime_error(
+							"TrueType font '" + label + "' cmap format 6 subtable is truncated.");
+					}
+					const uint16_t entry_count = read_u16_be(bytes, abs_sub + 8u);
+					if (!range_in_bounds(10u, static_cast<uint64_t>(entry_count) * 2u, sub_length))
+					{
+						throw std::runtime_error(
+							"TrueType font '" + label + "' cmap format 6 glyph array is truncated.");
 					}
 				}
 				else if (format == 12u || format == 13u)
@@ -391,6 +480,12 @@ namespace labrador
 		{
 			const int glyph_index = stbtt_FindGlyphIndex(&info,
 				static_cast<int>(codepoint));
+			if (glyph_index < 0 || glyph_index >= info.numGlyphs)
+			{
+				throw std::runtime_error(
+					"TrueType font '" + label +
+					"' mapped a code point to an out-of-range glyph index.");
+			}
 			if (glyph_index == 0)
 			{
 				continue;

@@ -1,6 +1,7 @@
 #include "engine/core/byte_reader.h"
 #include "engine/core/file_path.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -52,9 +53,10 @@ namespace labrador
 		this->require(count);
 		const std::vector<unsigned char>::const_iterator first =
 			this->bytes_.begin() + static_cast<std::ptrdiff_t>(this->at_);
-		this->at_ += count;
-		return std::vector<unsigned char>(first,
+		std::vector<unsigned char> result(first,
 			first + static_cast<std::ptrdiff_t>(count));
+		this->at_ += count;
+		return result;
 	}
 
 	void ByteReader::skip(size_t count)
@@ -108,8 +110,12 @@ namespace labrador
 		{
 			throw std::runtime_error("Could not measure " + path + ".");
 		}
-		if (static_cast<std::uintmax_t>(size) >
-			static_cast<std::uintmax_t>((std::numeric_limits<size_t>::max)()))
+		const std::uintmax_t max_bytes = std::min<std::uintmax_t>({
+			static_cast<std::uintmax_t>((std::numeric_limits<size_t>::max)()),
+			static_cast<std::uintmax_t>((std::numeric_limits<std::streamsize>::max)()),
+			static_cast<std::uintmax_t>(std::vector<unsigned char>().max_size())
+		});
+		if (static_cast<std::uintmax_t>(size) > max_bytes)
 		{
 			throw std::runtime_error(path + " holds " + std::to_string(size) +
 				" bytes, more than this build can address.");

@@ -17,7 +17,7 @@ namespace labrador
 		char32_t last = 0;
 	};
 
-	// Options controlling load-time TrueType (.ttf / .otf) atlas baking.
+	// Options controlling load-time TrueType-outline (.ttf / .otf) atlas baking.
 	//
 	// The resulting SpriteFontFile carries a premultiplied RGBA8 atlas
 	// (coverage replicated to R=G=B=A) and glyph metrics calibrated to
@@ -33,7 +33,8 @@ namespace labrador
 		int max_atlas_side = 4096;
 	};
 
-	// Bakes an in-memory TrueType or OpenType font into a SpriteFontFile.
+	// Bakes an in-memory TrueType-outline (.ttf / .otf) font into a
+	// SpriteFontFile. CFF-based OpenType (OTTO) fonts are rejected.
 	//
 	// Throws std::invalid_argument for invalid options (non-finite or
 	// non-positive pixel_height, pixel_height > 512, padding < 1,
@@ -46,8 +47,8 @@ namespace labrador
 		const TrueTypeFontOptions& options,
 		std::string_view source_label = "memory");
 
-	// Reads the TrueType or OpenType font at UTF-8 `path` and bakes it into a
-	// SpriteFontFile.
+	// Reads the TrueType-outline (.ttf / .otf) font at UTF-8 `path` and bakes
+	// it into a SpriteFontFile. CFF-based OpenType (OTTO) fonts are rejected.
 	//
 	// Throws std::out_of_range naming `path` if the file does not exist,
 	// std::invalid_argument for invalid options, and std::runtime_error naming

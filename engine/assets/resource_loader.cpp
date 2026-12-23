@@ -353,7 +353,23 @@ namespace labrador
 			return;
 		}
 
-		this->audio_resources_->add_music(name,
-			std::make_unique<MusicStream>(this->audio_device_, stream));
+		struct StreamGuard
+		{
+			AudioDevice* device = nullptr;
+			AudioDevice::StreamHandle handle{};
+			bool active = true;
+			~StreamGuard()
+			{
+				if (this->active)
+				{
+					this->device->close_music_stream(this->handle);
+				}
+			}
+		};
+		StreamGuard guard{ this->audio_device_, stream, true };
+		std::unique_ptr<MusicStream> music =
+			std::make_unique<MusicStream>(this->audio_device_, stream);
+		guard.active = false;
+		this->audio_resources_->add_music(name, std::move(music));
 	}
 }

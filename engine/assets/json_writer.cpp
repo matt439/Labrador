@@ -7,12 +7,14 @@
 #include <rapidjson/writer.h>
 
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <limits>
 #include <memory>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -71,7 +73,7 @@ namespace labrador
 			}
 		}
 
-		void require_value_slot(const char* caller)
+		void check_value_slot(const char* caller) const
 		{
 			if (this->finished)
 			{
@@ -85,16 +87,23 @@ namespace labrador
 					throw std::logic_error(std::string("JsonWriter::") + caller +
 						" - document already has a root value.");
 				}
-				this->root_written = true;
 				return;
 			}
-			if (this->stack.back() == Container::object)
+			if (this->stack.back() == Container::object && !this->has_key)
 			{
-				if (!this->has_key)
-				{
-					throw std::logic_error(std::string("JsonWriter::") + caller +
-						" - expected key() before writing an object member value.");
-				}
+				throw std::logic_error(std::string("JsonWriter::") + caller +
+					" - expected key() before writing an object member value.");
+			}
+		}
+
+		void commit_value_slot() noexcept
+		{
+			if (this->stack.empty())
+			{
+				this->root_written = true;
+			}
+			else if (this->stack.back() == Container::object)
+			{
 				this->has_key = false;
 			}
 		}
@@ -118,10 +127,11 @@ namespace labrador
 
 	void JsonWriter::begin_object()
 	{
-		this->impl_->require_value_slot("begin_object");
+		this->impl_->check_value_slot("begin_object");
 		this->impl_->stack.reserve(this->impl_->stack.size() + 1);
 		this->impl_->dispatch_write("begin_object",
 			[](auto& w) { return w.StartObject(); });
+		this->impl_->commit_value_slot();
 		this->impl_->stack.push_back(Impl::Container::object);
 	}
 
@@ -141,10 +151,11 @@ namespace labrador
 
 	void JsonWriter::begin_array()
 	{
-		this->impl_->require_value_slot("begin_array");
+		this->impl_->check_value_slot("begin_array");
 		this->impl_->stack.reserve(this->impl_->stack.size() + 1);
 		this->impl_->dispatch_write("begin_array",
 			[](auto& w) { return w.StartArray(); });
+		this->impl_->commit_value_slot();
 		this->impl_->stack.push_back(Impl::Container::array);
 	}
 
@@ -185,31 +196,34 @@ namespace labrador
 
 	void JsonWriter::string(std::string_view value)
 	{
-		this->impl_->require_value_slot("string");
 		if (value.size() > std::numeric_limits<rapidjson::SizeType>::max())
 		{
 			throw std::length_error(
 				"JsonWriter::string - string exceeds RapidJSON maximum length.");
 		}
+		this->impl_->check_value_slot("string");
 		const char* data = value.empty() ? "" : value.data();
 		const rapidjson::SizeType length =
 			static_cast<rapidjson::SizeType>(value.size());
 		this->impl_->dispatch_write("string",
 			[data, length](auto& w) { return w.String(data, length); });
+		this->impl_->commit_value_slot();
 	}
 
 	void JsonWriter::integer(std::int64_t value)
 	{
-		this->impl_->require_value_slot("integer");
+		this->impl_->check_value_slot("integer");
 		this->impl_->dispatch_write("integer",
 			[value](auto& w) { return w.Int64(value); });
+		this->impl_->commit_value_slot();
 	}
 
 	void JsonWriter::uinteger(std::uint64_t value)
 	{
-		this->impl_->require_value_slot("uinteger");
+		this->impl_->check_value_slot("uinteger");
 		this->impl_->dispatch_write("uinteger",
 			[value](auto& w) { return w.Uint64(value); });
+		this->impl_->commit_value_slot();
 	}
 
 	void JsonWriter::number(double value)
@@ -219,23 +233,26 @@ namespace labrador
 			throw std::invalid_argument(
 				"JsonWriter::number - JSON numbers must be finite.");
 		}
-		this->impl_->require_value_slot("number");
+		this->impl_->check_value_slot("number");
 		this->impl_->dispatch_write("number",
 			[value](auto& w) { return w.Double(value); });
+		this->impl_->commit_value_slot();
 	}
 
 	void JsonWriter::boolean(bool value)
 	{
-		this->impl_->require_value_slot("boolean");
+		this->impl_->check_value_slot("boolean");
 		this->impl_->dispatch_write("boolean",
 			[value](auto& w) { return w.Bool(value); });
+		this->impl_->commit_value_slot();
 	}
 
 	void JsonWriter::null_value()
 	{
-		this->impl_->require_value_slot("null_value");
+		this->impl_->check_value_slot("null_value");
 		this->impl_->dispatch_write("null_value",
 			[](auto& w) { return w.Null(); });
+		this->impl_->commit_value_slot();
 	}
 
 	std::string JsonWriter::finish()
@@ -284,12 +301,29 @@ namespace labrador
 
 		// Write to a sibling temporary file and rename into place so a failed
 		// or interrupted write never leaves a truncated target file behind.
+		// Include a per-process 64-bit random hex salt so concurrent processes
+		// writing the same target path do not collide on `.tmp.0`.
+		static const std::string process_salt = []()
+		{
+			std::random_device device;
+			std::uint64_t value = (static_cast<std::uint64_t>(device()) << 32) ^
+				static_cast<std::uint64_t>(device());
+			value ^= static_cast<std::uint64_t>(
+				std::chrono::steady_clock::now().time_since_epoch().count());
+			static constexpr char hex[] = "0123456789abcdef";
+			std::string text(16, '0');
+			for (size_t i = 0; i < 16; ++i)
+			{
+				text[15 - i] = hex[(value >> (i * 4)) & 0xFu];
+			}
+			return text;
+		}();
 		static std::atomic<std::uint64_t> temp_counter{ 0 };
 		const std::uint64_t token =
 			temp_counter.fetch_add(1, std::memory_order_relaxed);
 		const std::filesystem::path temp = parent / (
 			target.filename().native() +
-			path_from_utf8(".tmp." + std::to_string(token)).native());
+			path_from_utf8(".tmp." + process_salt + "." + std::to_string(token)).native());
 
 		struct TempGuard
 		{

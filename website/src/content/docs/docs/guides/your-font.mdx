@@ -10,8 +10,8 @@ import RepoLink from '~/components/RepoLink.astro';
 import SourceFile from '~/components/SourceFile.astro';
 
 The engine draws text from a **font atlas**: either a pre-rendered `.spritefont` file (used by
-this walkthrough) or, since `v0.5.0`, a `.ttf`/`.otf` font loaded directly via the `truetype_font`
-manifest kind (`stb_truetype`). A `.spritefont` holds a picture of every letter the game can draw,
+this walkthrough) or, since `v0.5.0`, a TrueType-outline `.ttf`/`.otf` font loaded directly via the `truetype_font`
+manifest kind (`stb_truetype`; CFF `OTTO` OpenType fonts are rejected). A `.spritefont` holds a picture of every letter the game can draw,
 at one size, made from a font installed on Windows. The starter has
 one, JetBrains Mono Bold at 16 points, holding the 95 printable English letters, digits and
 punctuation. This page makes two more from the same font: a 32-point one for a title, and a

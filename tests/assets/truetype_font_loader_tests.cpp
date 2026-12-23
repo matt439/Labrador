@@ -132,6 +132,30 @@ TEST_CASE("read_truetype_font_definition propagates out-of-range integer stand_i
 		read_truetype_font_definition(temp.dir_string(), "bad_utf8"),
 		doctest::Contains("ill-formed UTF-8"),
 		std::runtime_error);
+
+	temp.write_file("empty_ranges.json", R"({"pixel_height":20,"ranges":[]})");
+	CHECK_THROWS_WITH_AS(
+		read_truetype_font_definition(temp.dir_string(), "empty_ranges"),
+		doctest::Contains("at least one code point"),
+		std::runtime_error);
+
+	temp.write_file("surrogate_range.json", R"({"pixel_height":20,"ranges":[[55290,57350]]})");
+	CHECK_THROWS_WITH_AS(
+		read_truetype_font_definition(temp.dir_string(), "surrogate_range"),
+		doctest::Contains("surrogates"),
+		std::runtime_error);
+
+	temp.write_file("surrogate_endpoint.json", R"({"pixel_height":20,"ranges":[[55296,55296]]})");
+	CHECK_THROWS_WITH_AS(
+		read_truetype_font_definition(temp.dir_string(), "surrogate_endpoint"),
+		doctest::Contains("surrogates"),
+		std::runtime_error);
+
+	temp.write_file("bad_standin_type.json", R"({"pixel_height":20,"stand_in":true})");
+	CHECK_THROWS_WITH_AS(
+		read_truetype_font_definition(temp.dir_string(), "bad_standin_type"),
+		doctest::Contains("integer code point in [0, 65535] or a single-character UTF-8 string"),
+		std::runtime_error);
 }
 
 #ifdef LABRADOR_TEST_NULL_RENDER

@@ -62,7 +62,8 @@ namespace labrador
 		bool boolean(const char* key) const;
 
 		// True if `key` is present, whatever its type, so callers can check a
-		// field a file is allowed to leave out. Throws unless this is an object.
+		// field a file is allowed to leave out. Throws std::invalid_argument
+		// for a null `key` and std::runtime_error unless this is an object.
 		bool has(const char* key) const;
 
 		// Copies this object's member names in stored order, including duplicate
