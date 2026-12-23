@@ -30,7 +30,8 @@ namespace
 
 		std::string dir_string() const
 		{
-			std::string directory = this->path.generic_string();
+			const std::u8string utf8 = this->path.generic_u8string();
+			std::string directory(reinterpret_cast<const char*>(utf8.data()), utf8.size());
 			if (!directory.empty() && directory.back() != '/')
 			{
 				directory.push_back('/');
@@ -171,9 +172,9 @@ TEST_CASE("ResourceLoader loads truetype_font manifest entries and reloads them 
 		"pixel_height": 20
 	})");
 
+	RenderResources resources;
 	Renderer renderer;
 	renderer.create_device(nullptr, 320, 240, 1);
-	RenderResources resources;
 	renderer.set_resources(&resources);
 
 	ResourceLoader loader(&resources, &renderer, nullptr, nullptr);

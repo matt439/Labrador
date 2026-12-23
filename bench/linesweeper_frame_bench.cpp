@@ -468,19 +468,26 @@ namespace
 		ComApartment()
 		{
 			const HRESULT result = CoInitializeEx(nullptr, COINITBASE_MULTITHREADED);
-			if (FAILED(result))
+			if (FAILED(result) && result != RPC_E_CHANGED_MODE)
 			{
 				throw std::runtime_error("CoInitializeEx failed.");
 			}
+			this->owns_apartment_ = SUCCEEDED(result);
 		}
 
 		~ComApartment()
 		{
-			CoUninitialize();
+			if (this->owns_apartment_)
+			{
+				CoUninitialize();
+			}
 		}
 
 		ComApartment(const ComApartment&) = delete;
 		ComApartment& operator=(const ComApartment&) = delete;
+
+	private:
+		bool owns_apartment_ = false;
 	};
 }
 

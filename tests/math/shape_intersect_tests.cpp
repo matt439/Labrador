@@ -10,7 +10,7 @@
 #include "engine/math/triangle.h"
 #include "engine/math/vector2f.h"
 
-#include <cfloat>
+#include <cmath>
 #include <limits>
 
 using namespace labrador;
@@ -128,12 +128,13 @@ TEST_SUITE("ShapeIntersect")
 		CHECK(rectangle_triangle_intersect(a, t));
 
 		// a is inside t
-		t = Triangle(Point2F(-2.0f, -2.0f), Point2F(12.0f, -2.0f), Point2F(-2.0f, 12.0f));
+		t = Triangle(Point2F(-2.0f, -2.0f), Point2F(24.0f, -2.0f), Point2F(-2.0f, 24.0f));
 		CHECK(rectangle_triangle_intersect(a, t));
 
 		// a and t are just touching
-		t = Triangle(Point2F(10.0f - FLT_EPSILON, 10.0f), Point2F(20.0f, 10.0f),
-			Point2F(10.0f - FLT_EPSILON, 20.0f));
+		const float inside = std::nextafter(10.0f, 0.0f);
+		t = Triangle(Point2F(inside, 10.0f), Point2F(20.0f, 10.0f),
+			Point2F(inside, 20.0f));
 		CHECK(rectangle_triangle_intersect(a, t));
 
 		// a and t are just not touching. FLT_EPSILON is no gap at 10: the
@@ -249,7 +250,7 @@ TEST_SUITE("ShapeIntersect")
 		CHECK(rectangle_rotated_rectangle_intersect(r, rr));
 
 		// rotated rectangle is inside rectangle
-		r = RectangleF(-2.0f, -2.0f, 20.0f, 20.0f);
+		r = RectangleF(-20.0f, -20.0f, 40.0f, 40.0f);
 		CHECK(rectangle_rotated_rectangle_intersect(r, rr));
 
 		Vector2F v = Vector2F::direction_down_right * 10.0f;
@@ -310,7 +311,7 @@ TEST_SUITE("ShapeIntersect")
 		CHECK(p == Point2F(2.0f, 2.0f));
 
 		// a is inside t
-		t = Triangle(Point2F(-2.0f, -2.0f), Point2F(12.0f, -2.0f), Point2F(-2.0f, 12.0f));
+		t = Triangle(Point2F(-20.0f, -20.0f), Point2F(40.0f, -20.0f), Point2F(-20.0f, 40.0f));
 		CHECK(circle_triangle_intersect(a, t, p));
 		CHECK(p == Point2F(0.0f, 0.0f));
 
@@ -341,7 +342,7 @@ TEST_SUITE("ShapeIntersect")
 		CHECK(circle_quad_intersect(a, q));
 
 		// a is inside q
-		q = Quad(RectangleF(-2.0f, -2.0f, 20.0f, 20.0f));
+		q = Quad(RectangleF(-20.0f, -20.0f, 40.0f, 40.0f));
 		CHECK(circle_quad_intersect(a, q));
 
 		// a and q are just touching
@@ -391,7 +392,7 @@ TEST_SUITE("ShapeIntersect")
 		CHECK(p == Point2F(500.0f, 500.0f));
 
 		// s is inside c
-		s = Segment(Point2F(2.0f, 2.0f), Point2F(8.0f, 8.0f));
+		s = Segment(Point2F(2.0f, 2.0f), Point2F(4.0f, 4.0f));
 		CHECK(circle_segment_intersect(c, s, p));
 		CHECK(p == Point2F(2.0f, 2.0f));
 
@@ -542,7 +543,7 @@ TEST_SUITE("ShapeIntersect")
 		CHECK(triangles_intersect(a, b));
 
 		// a is inside b
-		b = Triangle(Point2F(-2.0f, -2.0f), Point2F(12.0f, -2.0f), Point2F(-2.0f, 12.0f));
+		b = Triangle(Point2F(-2.0f, -2.0f), Point2F(16.0f, -2.0f), Point2F(-2.0f, 16.0f));
 		CHECK(triangles_intersect(a, b));
 
 		// a and b are just touching
@@ -592,7 +593,7 @@ TEST_SUITE("ShapeIntersect")
 		CHECK_FALSE(triangle_segment_intersect(a, s));
 
 		// s is inside a
-		s = Segment(Point2F(2.0f, 2.0f), Point2F(8.0f, 8.0f));
+		s = Segment(Point2F(2.0f, 2.0f), Point2F(4.0f, 4.0f));
 		CHECK(triangle_segment_intersect(a, s));
 
 		// a is inside s

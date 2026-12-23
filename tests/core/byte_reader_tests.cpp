@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include "engine/core/byte_reader.h"
+#include "engine/core/file_path.h"
 
 #include "tests/scratch_file.h"
 
@@ -278,9 +279,10 @@ TEST_SUITE("ByteReaderTests")
 
 	TEST_CASE("a missing file is out_of_range naming the path")
 	{
-		const std::string path = (std::filesystem::temp_directory_path() /
-			"labrador_byte_reader_no_such_file.bin").string();
-		REQUIRE_FALSE(std::filesystem::exists(path));
+		const std::filesystem::path native = std::filesystem::temp_directory_path() /
+			(labrador_tests::next_scratch_prefix() + "no_such_file.bin");
+		const std::string path = labrador::path_to_utf8(native);
+		REQUIRE_FALSE(std::filesystem::exists(native));
 
 		try
 		{
@@ -296,8 +298,9 @@ TEST_SUITE("ByteReaderTests")
 
 	TEST_CASE("a path that exists but is not a readable file is runtime_error, not missing")
 	{
-		const std::string path = std::filesystem::temp_directory_path().string();
-		REQUIRE(std::filesystem::is_directory(path));
+		const std::filesystem::path native = std::filesystem::temp_directory_path();
+		const std::string path = labrador::path_to_utf8(native);
+		REQUIRE(std::filesystem::is_directory(native));
 
 		bool threw_runtime_error = false;
 		try
@@ -322,10 +325,18 @@ TEST_SUITE("ByteReaderTests")
 	{
 		const labrador_tests::ScratchFile file("locked-file.bin",
 			std::vector<unsigned char>{ 0x01 });
-		const std::filesystem::path native(file.path());
-		const HANDLE lock = CreateFileW(native.c_str(), GENERIC_READ, 0,
-			nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-		REQUIRE(lock != INVALID_HANDLE_VALUE);
+		const std::filesystem::path native = labrador::path_from_utf8(file.path());
+		struct HandleGuard
+		{
+			HANDLE handle = INVALID_HANDLE_VALUE;
+			~HandleGuard()
+			{
+				if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle);
+			}
+		};
+		const HandleGuard lock{ CreateFileW(native.c_str(), GENERIC_READ, 0,
+			nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr) };
+		REQUIRE(lock.handle != INVALID_HANDLE_VALUE);
 
 		bool threw_runtime_error = false;
 		try
@@ -334,7 +345,6 @@ TEST_SUITE("ByteReaderTests")
 		}
 		catch (const std::out_of_range&)
 		{
-			CloseHandle(lock);
 			FAIL("a locked file is there; it is not a missing name");
 		}
 		catch (const std::runtime_error& error)
@@ -343,7 +353,6 @@ TEST_SUITE("ByteReaderTests")
 			const std::string message = error.what();
 			CHECK(message.find(file.path()) != std::string::npos);
 		}
-		CloseHandle(lock);
 		CHECK(threw_runtime_error);
 	}
 #endif

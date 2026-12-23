@@ -45,6 +45,21 @@ TEST_CASE("ASan allocation probes count C and C++ requests and preserve refused 
 	std::free(allocated);
 	CHECK(raw.hook_conflict);
 	CHECK(labrador_tests::asan_allocation_hooks() == labrador_tests::AsanAllocationHooks{});
+
+	labrador_tests::AllocationSample single_shot;
+	single_shot.single_shot = true;
+	single_shot.refused_attempt = 1;
+	void* single_allocated = nullptr;
+	{
+		labrador_tests::AllocationScope scope(single_shot);
+		single_allocated = std::malloc(73);
+	}
+	REQUIRE(single_allocated != nullptr);
+	std::free(single_allocated);
+	CHECK(single_shot.attempts == 1);
+	CHECK(single_shot.refused == 1);
+	CHECK(single_shot.hook_conflict);
+	CHECK(labrador_tests::asan_allocation_hooks() == labrador_tests::AsanAllocationHooks{});
 }
 
 TEST_CASE("ASan test allocation replacement supports aligned arrays and nothrow forms")

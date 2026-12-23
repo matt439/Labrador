@@ -15,7 +15,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from tools.tests.tool_fixtures import load_tool
+from tools.tests.tool_fixtures import isolate_repository, isolated_git_environment, load_tool
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 
@@ -58,11 +58,10 @@ FIXTURE = {
 }
 
 
-def git(tree: Path, *arguments: str, **environment: str) -> None:
+def git(tree: Path, *arguments: str, env: dict[str, str], **environment: str) -> None:
     subprocess.run(
-        ["git", "-C", str(tree), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.com",
-         "-c", "core.autocrlf=false", *arguments],
-        check=True, capture_output=True, env={**os.environ, **environment},
+        ["git", "-C", str(tree), *arguments],
+        check=True, capture_output=True, env={**env, **environment},
     )
 
 
@@ -76,10 +75,13 @@ class StarterZipTests(unittest.TestCase):
         for name, content in FIXTURE.items():
             (self.engine / name).parent.mkdir(parents=True, exist_ok=True)
             (self.engine / name).write_bytes(content)
-        git(self.engine, "init", "--quiet")
-        git(self.engine, "add", ".")
+        self.git_env, hooks = isolated_git_environment(self.root, "Fixture")
+        git(self.engine, "init", "--quiet", env=self.git_env)
+        isolate_repository(lambda *args: git(self.engine, *args, env=self.git_env), hooks)
+        git(self.engine, "add", ".", env=self.git_env)
         when = f"@{COMMIT_SECONDS} +0000"
-        git(self.engine, "commit", "--quiet", "-m", "fixture", GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when)
+        git(self.engine, "commit", "--quiet", "-m", "fixture", env=self.git_env,
+            GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when)
         # Ignored, so neither the engine copy nor the ZIP holds it.
         (self.engine / "out").mkdir()
         (self.engine / "out/build.log").write_bytes(b"ignored\n")
@@ -216,7 +218,7 @@ class StarterZipTests(unittest.TestCase):
     def test_release_must_be_the_tagged_clean_tree_at_its_version(self):
         with self.assertRaisesRegex(SystemExit, "no tag"):
             starter_zip.check_release(self.engine, "v0.3.0")
-        git(self.engine, "tag", "v0.3.0")
+        git(self.engine, "tag", "v0.3.0", env=self.git_env)
         starter_zip.check_release(self.engine, "v0.3.0")
         with self.assertRaisesRegex(SystemExit, "version-string"):
             starter_zip.check_release(self.engine, "v0.4.0")
@@ -227,7 +229,7 @@ class StarterZipTests(unittest.TestCase):
             starter_zip.check_release(self.engine, "v0.3.0")
 
     def test_command_line_names_the_zip_by_release(self):
-        git(self.engine, "tag", "v0.3.0")
+        git(self.engine, "tag", "v0.3.0", env=self.git_env)
         script = REPOSITORY / "tools/consumer_check/starter_zip.py"
         output = self.root / "assets"
         result = subprocess.run(
@@ -302,7 +304,9 @@ class StarterGitignoreTests(unittest.TestCase):
             project = Path(name)
             target = assemble.PLACED["gitignore.txt"]
             shutil.copyfile(REPOSITORY / assemble.WALKTHROUGH / "gitignore.txt", project / target)
-            git(project, "init", "--quiet")
+            git_env, hooks = isolated_git_environment(project, "Fixture")
+            git(project, "init", "--quiet", env=git_env)
+            isolate_repository(lambda *args: git(project, *args, env=git_env), hooks)
             ignored = ["out/build/x64-debug/game/MyGame.exe", ".vs/slnx.sqlite", ".vs/mygame/v18/.wsuo"]
             kept = ["game/main.cpp", "game/states/hello_state.cpp", "CMakePresets.json", "vcpkg.json",
                     "labrador.vsconfig", "external/labrador/engine/core/state.h", ".github/workflows/ci.yml", ".gitignore"]

@@ -1,6 +1,8 @@
 #include <doctest/doctest.h>
 #include "bench/linesweeper_frame_result.h"
 
+#include "tests/scratch_file.h"
+
 #include <rapidjson/document.h>
 
 #include <Windows.h>
@@ -37,9 +39,7 @@ namespace
 	std::filesystem::path temporary_result()
 	{
 		return std::filesystem::temp_directory_path() /
-			("labrador-frame-result-" + std::to_string(GetCurrentProcessId()) +
-				"-" + std::to_string(std::chrono::steady_clock::now()
-					.time_since_epoch().count()) + ".json");
+			(labrador_tests::next_scratch_prefix() + "frame-result.json");
 	}
 
 	class RemoveResult final

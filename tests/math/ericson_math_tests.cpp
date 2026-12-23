@@ -45,12 +45,14 @@ TEST_SUITE("EricsonMath")
 		CHECK(closest == Point2F(5.0f, 10.0f));
 
 		// p is just inside a
-		p = Point2F(10.0f - FLT_EPSILON, 10.0f - FLT_EPSILON);
+		const float inside = std::nextafter(10.0f, 0.0f);
+		p = Point2F(inside, inside);
 		closest_pt_point_AABB(p, a, closest);
 		CHECK(closest == p);
 
 		// p is just outside a
-		p = Point2F(10.0f + FLT_EPSILON, 10.0f + FLT_EPSILON);
+		const float outside = std::nextafter(10.0f, 20.0f);
+		p = Point2F(outside, outside);
 		closest_pt_point_AABB(p, a, closest);
 		CHECK(closest == Point2F(10.0f, 10.0f));
 	}

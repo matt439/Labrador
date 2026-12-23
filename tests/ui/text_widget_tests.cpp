@@ -90,3 +90,21 @@ TEST_CASE("a UiText constructed hidden draws nothing and still has its box")
 	CHECK(harness.sprites_drawn(text) == 0);
 	CHECK(text.bounds() == RectangleF(0.0f, 0.0f, 20.0f, 20.0f));
 }
+
+TEST_CASE("a UiContainer draws its visible children and skips hidden ones")
+{
+	Harness harness;
+	UiText first("first", L"A", "font", Vector2F(0.0f, 0.0f),
+		&harness.resources(), Colour::white);
+	UiText second("second", L"B", "font", Vector2F(20.0f, 0.0f),
+		&harness.resources(), Colour::white);
+	UiContainer container("row");
+	container.add_child(&first);
+	container.add_child(&second);
+
+	CHECK(harness.sprites_drawn(container) == 2);
+	first.set_hidden(true);
+	CHECK(harness.sprites_drawn(container) == 1);
+	second.set_hidden(true);
+	CHECK(harness.sprites_drawn(container) == 0);
+}

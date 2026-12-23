@@ -1,12 +1,11 @@
 #include <doctest/doctest.h>
 #include "tools/linesweeper_capture/capture_script.h"
 
-#include <chrono>
+#include "tests/scratch_file.h"
+
 #include <filesystem>
-#include <fstream>
 #include <stdexcept>
 #include <string>
-#include <system_error>
 #include <vector>
 
 // The capture tool's script reader. Its refusals are what a person editing a
@@ -18,31 +17,17 @@ namespace
 	{
 	public:
 		explicit ScriptFile(const std::string& text) :
-			path_(std::filesystem::temp_directory_path() /
-				("labrador-capture-script-" + std::to_string(
-					std::chrono::steady_clock::now().time_since_epoch().count()) +
-					".txt"))
+			file_("capture-script.txt", text)
 		{
-			std::ofstream file(this->path_);
-			file << text;
 		}
-
-		~ScriptFile()
-		{
-			std::error_code ignored;
-			std::filesystem::remove(this->path_, ignored);
-		}
-
-		ScriptFile(const ScriptFile&) = delete;
-		ScriptFile& operator=(const ScriptFile&) = delete;
 
 		const std::filesystem::path& path() const
 		{
-			return this->path_;
+			return this->file_.native_path();
 		}
 
 	private:
-		std::filesystem::path path_;
+		labrador_tests::ScratchFile file_;
 	};
 }
 

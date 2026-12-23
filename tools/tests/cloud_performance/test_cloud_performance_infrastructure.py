@@ -30,7 +30,7 @@ class InfrastructureTests(unittest.TestCase):
                         shutil.which("powershell"), "-NoProfile", "-NonInteractive", "-File",
                         str(Path(__file__).resolve().parents[1] / "worker_failure_fixture.ps1"),
                         "-FixtureRoot", str(root), "-WorkerSource",
-                        str(Path(__file__).parents[2] / "cloud_performance" / "worker.ps1"),
+                        str(Path(__file__).resolve().parents[2] / "cloud_performance" / "worker.ps1"),
                     ]
                     if wrong_identity:
                         commands.append("-WrongIdentity")
@@ -82,7 +82,7 @@ class InfrastructureTests(unittest.TestCase):
         self.assertTrue(cli._missing_instance(error))
 
     def test_worker_uses_single_backslash_path_normalization(self):
-        worker = (Path(__file__).parents[2] / "cloud_performance" / "worker.ps1").read_text()
+        worker = (Path(__file__).resolve().parents[2] / "cloud_performance" / "worker.ps1").read_text()
 
         self.assertIn(r".TrimStart('\').Replace('\', '/')", worker)
         self.assertIn(r"$Relative.Replace('/', '\')", worker)

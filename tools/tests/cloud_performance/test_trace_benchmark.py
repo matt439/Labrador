@@ -69,7 +69,7 @@ class Fixture {
 ''', encoding="utf-8")
         subprocess.run([str(cls.compiler), "/nologo", "/r:System.Web.Extensions.dll",
                         f"/out:{cls.fixture}", str(source)], check=True, capture_output=True)
-        cls.script = Path(__file__).parents[2] / "cloud_performance/trace_benchmark.ps1"
+        cls.script = Path(__file__).resolve().parents[2] / "cloud_performance/trace_benchmark.ps1"
 
     @classmethod
     def tearDownClass(cls):
