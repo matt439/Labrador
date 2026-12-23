@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 
+from tools.tests.tool_fixtures import load_tool
+
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools"))
-import package_windows_samples as packager  # noqa: E402
+packager = load_tool("tools/release/package_windows_samples.py")
 
 
 def _make_fake_build_dir(build_dir: Path) -> None:

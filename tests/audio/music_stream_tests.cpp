@@ -145,42 +145,73 @@ TEST_CASE("MusicStream constructor validates arguments and close_music_stream en
 	grouped_stream->stop();
 #ifdef LABRADOR_TEST_NULL_AUDIO
 	const std::vector<RecordedSound>& calls = recorded_sounds(device);
-	bool saw_zero_clamp = false;
-	bool saw_inf_clamp = false;
-	bool saw_group_half = false;
-	bool saw_ungroup_restore = false;
+	std::vector<RecordedSound> stream_calls;
 	for (const RecordedSound& call : calls)
 	{
-		if (call.stream == handle2 && call.call == SoundCall::play_stream &&
-			call.volume == doctest::Approx(0.0f))
+		if (call.stream == handle2)
 		{
-			saw_zero_clamp = true;
-		}
-		if (call.stream == handle2 && call.call == SoundCall::set_stream_volume)
-		{
-			if (call.volume == doctest::Approx(1.0f))
-			{
-				saw_inf_clamp = true;
-				saw_ungroup_restore = true;
-			}
-			else if (call.volume == doctest::Approx(0.5f))
-			{
-				saw_group_half = true;
-			}
+			stream_calls.push_back(call);
 		}
 	}
-	CHECK(saw_zero_clamp);
-	CHECK(saw_inf_clamp);
-	CHECK(saw_group_half);
-	CHECK(saw_ungroup_restore);
+	int play_idx = -1;
+	int inf_idx = -1;
+	int half_idx = -1;
+	int pause_idx = -1;
+	int ungroup_idx = -1;
+	int stop_idx = -1;
+	for (int index = 0; index < static_cast<int>(stream_calls.size()); ++index)
+	{
+		const RecordedSound& call = stream_calls[static_cast<std::size_t>(index)];
+		if (play_idx < 0 && call.call == SoundCall::play_stream &&
+			call.volume == doctest::Approx(0.0f))
+		{
+			play_idx = index;
+		}
+		else if (play_idx >= 0 && inf_idx < 0 &&
+			call.call == SoundCall::set_stream_volume &&
+			call.volume == doctest::Approx(1.0f))
+		{
+			inf_idx = index;
+		}
+		else if (inf_idx >= 0 && half_idx < 0 &&
+			call.call == SoundCall::set_stream_volume &&
+			call.volume == doctest::Approx(0.5f))
+		{
+			half_idx = index;
+		}
+		else if (half_idx >= 0 && pause_idx < 0 &&
+			call.call == SoundCall::pause_stream)
+		{
+			pause_idx = index;
+		}
+		else if (pause_idx >= 0 && ungroup_idx < 0 &&
+			call.call == SoundCall::set_stream_volume &&
+			call.volume == doctest::Approx(1.0f))
+		{
+			ungroup_idx = index;
+		}
+		else if (ungroup_idx >= 0 && stop_idx < 0 &&
+			call.call == SoundCall::stop_stream)
+		{
+			stop_idx = index;
+		}
+	}
+	CHECK(play_idx >= 0);
+	CHECK(inf_idx > play_idx);
+	CHECK(half_idx > inf_idx);
+	CHECK(pause_idx > half_idx);
+	CHECK(ungroup_idx > pause_idx);
+	CHECK(stop_idx > ungroup_idx);
 #endif
 	CHECK_THROWS_AS(device.close_music_stream(AudioDevice::StreamHandle()),
 		std::out_of_range);
 
+	const AudioDevice::StreamHandle owned_handle =
+		device.open_music_stream("./content/tone.ogg");
 	{
-		MusicStream owned(&device, handle);
+		MusicStream owned(&device, owned_handle);
 		CHECK(owned.audible());
 	}
-	CHECK_THROWS_AS(std::ignore = device.stream_state(handle), std::out_of_range);
-	CHECK_NOTHROW(device.close_music_stream(handle));
+	CHECK_THROWS_AS(std::ignore = device.stream_state(owned_handle), std::out_of_range);
+	CHECK_NOTHROW(device.close_music_stream(owned_handle));
 }

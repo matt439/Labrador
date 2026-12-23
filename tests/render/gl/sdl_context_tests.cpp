@@ -18,13 +18,20 @@ TEST_CASE("SDL3 GL context rejects null and non-OpenGL windows with invalid_argu
 		std::invalid_argument);
 
 	REQUIRE(SDL_InitSubSystem(SDL_INIT_VIDEO));
+	struct VideoGuard
+	{
+		~VideoGuard() { SDL_QuitSubSystem(SDL_INIT_VIDEO); }
+	} video_guard;
 	SDL_Window* plain = SDL_CreateWindow("non-gl test", 64, 64,
 		SDL_WINDOW_HIDDEN);
+	struct WindowGuard
+	{
+		SDL_Window* window = nullptr;
+		~WindowGuard() { if (window != nullptr) SDL_DestroyWindow(window); }
+	} window_guard{ plain };
 	REQUIRE(plain != nullptr);
 	CHECK_THROWS_AS(renderer.create_device(plain, 64, 64, 1),
 		std::invalid_argument);
-	SDL_DestroyWindow(plain);
-	SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
 TEST_CASE("SDL3 GL context reports present mode and tracks set_vsync transitions")

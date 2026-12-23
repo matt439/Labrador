@@ -143,7 +143,6 @@ TEST_CASE("scripted suspension discards output and reconnects without a button e
 
 TEST_CASE("scripted readers transfer one borrow and stop the move destination")
 {
-	GamepadReader shipping;
 	ScriptedGamepadSource first;
 	ScriptedGamepadSource second;
 	first.set_state(0, connected_pad());

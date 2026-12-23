@@ -272,13 +272,26 @@ TEST_SUITE("CollisionQueriesTests")
 	TEST_CASE("segment casts return finite hits or nullopt for extreme finite magnitudes")
 	{
 		const Circle circle(Point2F::zero, 10.0f);
+		const std::optional<ShapeHit> well_conditioned = segment_cast_shape(
+			Point2F(-1.0e6f, 0.0f), Point2F(1.0e6f, 0.0f), circle);
+		REQUIRE(well_conditioned.has_value());
+		CHECK(well_conditioned->fraction >= 0.0f);
+		CHECK(well_conditioned->fraction <= 1.0f);
+		CHECK(std::isfinite(well_conditioned->point.x));
+		CHECK(std::isfinite(well_conditioned->point.y));
+		CHECK(std::isfinite(well_conditioned->normal.x));
+		CHECK(std::isfinite(well_conditioned->normal.y));
+
 		const std::optional<ShapeHit> circle_hit = segment_cast_shape(
 			Point2F(-1.0e20f, 0.0f), Point2F(1.0e20f, 0.0f), circle);
 		if (circle_hit.has_value())
 		{
-			CHECK(std::isfinite(circle_hit->fraction));
+			CHECK(circle_hit->fraction >= 0.0f);
+			CHECK(circle_hit->fraction <= 1.0f);
 			CHECK(std::isfinite(circle_hit->point.x));
 			CHECK(std::isfinite(circle_hit->point.y));
+			CHECK(std::isfinite(circle_hit->normal.x));
+			CHECK(std::isfinite(circle_hit->normal.y));
 		}
 
 		const RectangleF rect(10.0f, 10.0f, 20.0f, 20.0f);
@@ -286,9 +299,12 @@ TEST_SUITE("CollisionQueriesTests")
 			Point2F(-1.0e38f, 20.0f), Point2F(1.0e38f, 20.0f), rect);
 		if (rect_hit.has_value())
 		{
-			CHECK(std::isfinite(rect_hit->fraction));
+			CHECK(rect_hit->fraction >= 0.0f);
+			CHECK(rect_hit->fraction <= 1.0f);
 			CHECK(std::isfinite(rect_hit->point.x));
 			CHECK(std::isfinite(rect_hit->point.y));
+			CHECK(std::isfinite(rect_hit->normal.x));
+			CHECK(std::isfinite(rect_hit->normal.y));
 		}
 
 		const Triangle tri(Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f), Point2F(0.0f, 10.0f));
@@ -296,9 +312,12 @@ TEST_SUITE("CollisionQueriesTests")
 			Point2F(-1.0e25f, 2.0f), Point2F(1.0e25f, 2.0f), tri);
 		if (tri_hit.has_value())
 		{
-			CHECK(std::isfinite(tri_hit->fraction));
+			CHECK(tri_hit->fraction >= 0.0f);
+			CHECK(tri_hit->fraction <= 1.0f);
 			CHECK(std::isfinite(tri_hit->point.x));
 			CHECK(std::isfinite(tri_hit->point.y));
+			CHECK(std::isfinite(tri_hit->normal.x));
+			CHECK(std::isfinite(tri_hit->normal.y));
 		}
 	}
 

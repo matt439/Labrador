@@ -77,25 +77,28 @@ namespace labrador_tests
 		~ScratchFile()
 		{
 			std::error_code ignored;
-			std::filesystem::remove(this->path_, ignored);
+			std::filesystem::remove(this->native_path_, ignored);
 		}
 
 		ScratchFile(const ScratchFile&) = delete;
 		ScratchFile& operator=(const ScratchFile&) = delete;
 
 		const std::string& path() const { return this->path_; }
+		const std::filesystem::path& native_path() const { return this->native_path_; }
 
 	private:
 		void write(const std::string& name, const char* data, size_t size)
 		{
-			this->path_ = (std::filesystem::temp_directory_path() /
-				(next_scratch_prefix() + name)).string();
+			this->native_path_ = std::filesystem::temp_directory_path() /
+				(next_scratch_prefix() + name);
+			const std::u8string utf8 = this->native_path_.u8string();
+			this->path_.assign(reinterpret_cast<const char*>(utf8.data()), utf8.size());
 
-			std::ofstream file(this->path_, std::ios::binary);
+			std::ofstream file(this->native_path_, std::ios::binary);
 			if (!file.good())
 			{
 				std::error_code ignored;
-				std::filesystem::remove(this->path_, ignored);
+				std::filesystem::remove(this->native_path_, ignored);
 				FAIL("could not open scratch file: ", this->path_);
 			}
 			if (size != 0)
@@ -107,11 +110,12 @@ namespace labrador_tests
 			{
 				file.close();
 				std::error_code ignored;
-				std::filesystem::remove(this->path_, ignored);
+				std::filesystem::remove(this->native_path_, ignored);
 				FAIL("could not write scratch file: ", this->path_);
 			}
 		}
 
+		std::filesystem::path native_path_;
 		std::string path_;
 	};
 

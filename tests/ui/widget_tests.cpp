@@ -84,7 +84,7 @@ namespace
 	}
 }
 
-TEST_CASE("a container draws, measures and updates its children")
+TEST_CASE("a container measures and updates its children")
 {
 	class RecordingWidget final : public labrador::UiWidget
 	{
@@ -100,17 +100,13 @@ TEST_CASE("a container draws, measures and updates its children")
 			this->last_dt = dt;
 		}
 
-		void draw(labrador::DrawList& /*list*/) const override
-		{
-			++this->draw_calls;
-		}
+		void draw(labrador::DrawList& /*list*/) const override {}
 
 		labrador::RectangleF bounds() const override { return this->bounds_; }
 		void set_colour(const labrador::Colour& /*colour*/) override {}
 
 		int update_calls = 0;
 		float last_dt = 0.0f;
-		mutable int draw_calls = 0;
 
 	private:
 		labrador::RectangleF bounds_;

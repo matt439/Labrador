@@ -258,15 +258,16 @@ namespace labrador_tests
 
 	inline void observe_asan_malloc(size_t bytes) noexcept
 	{
-		if (active_sample == nullptr || active_sample->single_shot)
+		if (active_sample == nullptr)
 		{
 			return;
 		}
+		AllocationSample& sample = *active_sample;
 		if (!observe_asan_new(bytes))
 		{
 			// Allocation already succeeded. Refusing a raw C allocation is
 			// unsupported; flag it so the test cannot trust this failpoint.
-			active_sample->hook_conflict = true;
+			sample.hook_conflict = true;
 		}
 	}
 

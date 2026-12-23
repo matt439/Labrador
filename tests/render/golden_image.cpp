@@ -328,7 +328,7 @@ namespace
 	bool dumping()
 	{
 #if defined(_WIN32)
-		return GetEnvironmentVariableW(L"LABRADOR_GOLDEN_DUMP", nullptr, 0) != 0;
+		return GetEnvironmentVariableW(L"LABRADOR_GOLDEN_DUMP", nullptr, 0) > 1;
 #elif defined(__EMSCRIPTEN__)
 		return false;
 #else
@@ -403,7 +403,7 @@ namespace
 bool golden::through_post_stage()
 {
 #if defined(_WIN32)
-	return GetEnvironmentVariableW(L"LABRADOR_THROUGH_POST", nullptr, 0) != 0;
+	return GetEnvironmentVariableW(L"LABRADOR_THROUGH_POST", nullptr, 0) > 1;
 #elif defined(__EMSCRIPTEN__)
 	// A page has no environment: run_page.mjs --query through_post.
 	return emscripten_run_script_int(
@@ -601,6 +601,15 @@ TEST_CASE("a golden frame that cannot be written says why")
 	const std::filesystem::path blocker =
 		std::filesystem::temp_directory_path() /
 		("labrador_golden_write_blocker_" + process);
+	struct BlockerGuard
+	{
+		const std::filesystem::path& path;
+		~BlockerGuard()
+		{
+			std::error_code ignored;
+			std::filesystem::remove_all(path, ignored);
+		}
+	} cleanup{ blocker };
 	std::error_code removed;
 	std::filesystem::remove_all(blocker, removed);
 	{
@@ -612,6 +621,4 @@ TEST_CASE("a golden frame that cannot be written says why")
 	CHECK_FALSE(write_png(blocker / "frame.png", 1, 1,
 		std::vector<unsigned char>(4, 255), error));
 	CHECK(error.find(blocker.string()) != std::string::npos);
-
-	std::filesystem::remove_all(blocker, removed);
 }

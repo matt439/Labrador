@@ -184,10 +184,37 @@ TEST_SUITE("SdlGamepadTests")
 	TEST_CASE("SDL3 GamepadReader observes a virtual gamepad across connect, suspend, resume, rumble, and detach")
 	{
 		const bool had_gamepad = (SDL_WasInit(SDL_INIT_GAMEPAD) & SDL_INIT_GAMEPAD) != 0u;
-		if (!had_gamepad && !SDL_InitSubSystem(SDL_INIT_GAMEPAD))
+		if (!had_gamepad)
 		{
-			return;
+			REQUIRE(SDL_InitSubSystem(SDL_INIT_GAMEPAD));
 		}
+		struct CleanupVirtualPad
+		{
+			SDL_JoystickID id = 0;
+			bool quit_subsystem = false;
+			void detach()
+			{
+				if (id != 0)
+				{
+					SDL_DetachVirtualJoystick(id);
+					id = 0;
+				}
+			}
+			~CleanupVirtualPad()
+			{
+				detach();
+				if (quit_subsystem) { SDL_QuitSubSystem(SDL_INIT_GAMEPAD); }
+			}
+		} cleanup{ 0, !had_gamepad };
+
+		GamepadReader reader;
+		reader.sample();
+		bool already_connected[Gamepads::max_count] = {};
+		for (int index = 0; index < Gamepads::max_count; ++index)
+		{
+			already_connected[index] = reader.read(index).connected;
+		}
+
 		int rumble_calls = 0;
 		SDL_VirtualJoystickDesc desc;
 		SDL_INIT_INTERFACE(&desc);
@@ -201,45 +228,31 @@ TEST_SUITE("SdlGamepadTests")
 			++(*static_cast<int*>(userdata));
 			return true;
 		};
-		const SDL_JoystickID virtual_id = SDL_AttachVirtualJoystick(&desc);
-		if (virtual_id == 0)
-		{
-			if (!had_gamepad) { SDL_QuitSubSystem(SDL_INIT_GAMEPAD); }
-			return;
-		}
-		struct CleanupVirtualPad
-		{
-			SDL_JoystickID id = 0;
-			bool quit_subsystem = false;
-			~CleanupVirtualPad()
-			{
-				if (id != 0) { SDL_DetachVirtualJoystick(id); }
-				if (quit_subsystem) { SDL_QuitSubSystem(SDL_INIT_GAMEPAD); }
-			}
-		} cleanup{ virtual_id, !had_gamepad };
+		cleanup.id = SDL_AttachVirtualJoystick(&desc);
+		REQUIRE(cleanup.id != 0);
 
-		GamepadReader reader;
 		reader.sample();
 		int slot = -1;
 		for (int index = 0; index < Gamepads::max_count; ++index)
 		{
-			if (reader.read(index).connected)
+			if (reader.read(index).connected && !already_connected[index])
 			{
 				slot = index;
 				break;
 			}
 		}
-		if (slot >= 0)
-		{
-			CHECK(reader.vibrate(slot, Vibration{ 0.5f, 0.25f, 0.1f }));
-			CHECK(rumble_calls >= 1);
-			reader.suspend();
-			reader.sample();
-			CHECK_FALSE(reader.read(slot).connected);
-			reader.resume();
-			reader.sample();
-			CHECK(reader.read(slot).connected);
-			reader.stop_vibration(slot);
-		}
+		REQUIRE(slot >= 0);
+		CHECK(reader.vibrate(slot, Vibration{ 0.5f, 0.25f, 0.1f }));
+		CHECK(rumble_calls >= 1);
+		reader.suspend();
+		reader.sample();
+		CHECK_FALSE(reader.read(slot).connected);
+		reader.resume();
+		reader.sample();
+		CHECK(reader.read(slot).connected);
+		reader.stop_vibration(slot);
+		cleanup.detach();
+		reader.sample();
+		CHECK_FALSE(reader.read(slot).connected);
 	}
 }

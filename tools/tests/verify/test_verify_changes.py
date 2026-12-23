@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -655,11 +656,15 @@ class PlanTests(unittest.TestCase):
                 self.assertIn("absolute path", errors)
 
     def test_execute_resolves_sibling_verification_runner_without_tools_on_sys_path(self):
-        tools_dir = str((REPOSITORY / "tools").resolve())
+        excluded = {
+            os.path.normcase(str((REPOSITORY / "tools").resolve())),
+            os.path.normcase(str((REPOSITORY / "tools/verify").resolve())),
+        }
         original_path = list(sys.path)
         original_module = sys.modules.pop("verification_runner", None)
         try:
-            sys.path = [entry for entry in sys.path if entry != tools_dir]
+            sys.path = [entry for entry in sys.path
+                        if os.path.normcase(str(Path(entry or ".").resolve())) not in excluded]
             def fake_run(argv, *args, **kwargs):
                 del args, kwargs
                 if argv and argv[0] == "git":
