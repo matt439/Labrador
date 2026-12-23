@@ -49,11 +49,11 @@ namespace labrador
 		// pad the lowest free slot and hold that slot until disconnect.
 		GamepadState read(int slot) const;
 
-		// The game went into the background or came back: on Windows the
-		// window lost the foreground or was minimised, and in a browser the
-		// page was hidden. Not the keyboard leaving a canvas, which a player
-		// on a pad never asked for (Application says how the two are told
-		// apart). Every sample() taken while suspended answers disconnected
+		// The game went into the background or came back: on desktop the
+		// window lost the foreground or was minimised (win32 and sdl3), and in
+		// a browser the page was hidden. Not the keyboard leaving a canvas,
+		// which a player on a pad never asked for (Application says how the two
+		// are told apart). Every sample() taken while suspended answers disconnected
 		// for every slot, whatever the pad API would say, so a button held
 		// down while the game is in the background is not waiting to be
 		// delivered as input the moment it comes back. The first sample()

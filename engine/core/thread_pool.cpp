@@ -258,7 +258,8 @@ namespace labrador
 #else
 	// Portable C++20 worker pool for Linux and macOS: persistent threads
 	// reusing a vector of task slots across waits so warmed frames allocate
-	// nothing, matching the Win32 pool's lifetime and exception semantics.
+	// nothing for callables that fit std::function's small-object storage,
+	// matching the Win32 pool's lifetime and exception semantics.
 	class ThreadPool::Impl
 	{
 	public:

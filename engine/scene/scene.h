@@ -234,7 +234,9 @@ namespace labrador
 		// projectile that leaves the level is ordinary - it missed - so this is
 		// retirement and not an error. An object the game cannot afford to lose
 		// this way says so by ignoring set_for_deletion(), which is the default
-		// for anything that is part of the fixed geometry.
+		// for anything that is part of the fixed geometry. Throws
+		// std::invalid_argument if `bounds` has any non-finite field or
+		// overflowed right()/bottom().
 		void set_bounds(const RectangleF& bounds);
 		const std::optional<RectangleF>& bounds() const;
 

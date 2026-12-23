@@ -7,10 +7,10 @@
 
 namespace labrador
 {
-	// Fed, not read, as the keyboard is: a touch reaches a Win32
-	// program as WM_POINTER messages in a window's queue and a page as pointer
-	// events on its canvas, so the flow is app -> input and nothing in this
-	// file knows a window exists.
+	// Fed, not read, as the keyboard is: a touch reaches a Win32 window as
+	// WM_POINTER messages, an SDL3 desktop window as SDL touch events
+	// (engine/app/sdl3/), and a page as pointer events on its canvas, so the
+	// flow is app -> input and nothing in this file knows a window exists.
 	//
 	// SEVERAL POINTS AT ONCE, which is the one way this device is not the
 	// mouse. A mouse has one position and a fixed set of buttons, so a bit per
@@ -133,9 +133,9 @@ namespace labrador
 		// THE FEEDING SIDE, public for the reasons Mouse's is: `input` may not
 		// name a class in `app` to friend it, and a test double or a replay
 		// source feeds it with no window. The ids
-		// these take are the PLATFORM'S - a Win32 pointer id or a DOM
-		// pointerId - and are mapped to the engine's ids here, which is where
-		// the reuse TouchPoint::id describes is absorbed.
+		// these take are the PLATFORM'S - a Win32 pointer id, an SDL3 finger
+		// id, or a DOM pointerId - and are mapped to the engine's ids here,
+		// which is where the reuse TouchPoint::id describes is absorbed.
 		//
 		// A point down and up again between two polls IS SEEN, for one frame,
 		// pressed on that frame and released on the next. That is unlike a

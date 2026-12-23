@@ -238,7 +238,7 @@ namespace labrador
 		// IT DOES NOT MAKE THE QUERIES BELOW REDUNDANT. Those are what a caller
 		// wants - its extent, line breaks and glyph coverage - and
 		// measure_text is a pinned term of the pixel contract
-		// (tests/render/pixel_tests.cpp). This is what the engine's own draw path
+		// (tests/render/text_pixel_tests.cpp). This is what the engine's own draw path
 		// wants, because a glyph walk needs the Font itself.
 		const Font* font(FontHandle font) const;
 
@@ -268,7 +268,8 @@ namespace labrador
 			float width) const;
 
 		// Whether `font` has a glyph for every character in `text`, and where the
-		// first character it has none for is - wstring_view::npos when there is
+		// first character it has none for is - wstring_view::npos for the wide
+		// overload, or string_view::npos for the UTF-8 overload, when there is
 		// none.
 		//
 		// ASKED OF THE ATLAS, NOT OF WHAT WOULD HAPPEN. The loader installs a
@@ -284,10 +285,11 @@ namespace labrador
 		// content loads, rather than shown as question marks when a player reaches
 		// the screen that draws it.
 		//
-		// Per UTF-16 unit, so a character outside the basic plane is two and
-		// reports at the first of them - which is where a caller pointing at the
-		// problem wants to point anyway, and is how the font will treat it when it
-		// draws.
+		// For the wide overload, indices are per UTF-16 code unit (so a
+		// character outside the basic plane is two units on Windows and reports
+		// at the first). The UTF-8 overload decodes whole char32_t code points
+		// directly and returns the starting byte offset of the unrenderable
+		// code point (matching engine/render/font.h).
 		//
 		// A LINE FEED IS NOT AN UNRENDERABLE CHARACTER. U+000A and U+000D lay text
 		// out rather than appearing in it, no atlas holds a glyph for either, and

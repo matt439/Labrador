@@ -29,9 +29,11 @@ namespace labrador
 	// scene holds that must stop drawing while keeping its words, its box and
 	// its colour is a UiText (engine/ui/widget.h), whose set_hidden skips the
 	// draw and leaves bounds() alone. For a label whose box may go empty,
-	// set_text(L"") is the supported way to hide it; it re-measures on every
-	// call, so a caller that would do it every frame gates it on a change, as
-	// LineSweeper's play state does. Naming UiText here is a pointer and not a
+	// set_text(L"") is the supported way to hide it; set_text(const
+	// std::wstring&) skips re-measuring when the text is unchanged, whereas
+	// set_text(std::string_view) widens UTF-8 before comparing, so a caller
+	// updating from UTF-8 every frame still benefits from gating it on a
+	// change. Naming UiText here is a pointer and not a
 	// dependency: engine/render does not include engine/ui.
 	class Label final : public GameObject, public Text
 	{

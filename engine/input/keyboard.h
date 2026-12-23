@@ -87,7 +87,8 @@ namespace labrador
 
 		// The ISO extra position between left Shift and Z, independent of its
 		// printed character: IntlBackslash in a browser, non-extended set-1
-		// scan 0x56 (the OEM extra key) on Win32.
+		// scan 0x56 (the OEM extra key) on Win32, and SDL_SCANCODE_NONUSBACKSLASH
+		// on SDL3.
 		international_backslash,
 
 		// Exclusive bound, not a key.
