@@ -222,6 +222,12 @@ TEST_CASE("user_save_directory rejects invalid app names and creates a writable 
 	CHECK_THROWS_AS(labrador::user_save_directory("a/b"), std::invalid_argument);
 	CHECK_THROWS_AS(labrador::user_save_directory("a\\b"), std::invalid_argument);
 	CHECK_THROWS_AS(labrador::user_save_directory("a:b"), std::invalid_argument);
+	CHECK_THROWS_AS(labrador::user_save_directory("a<b"), std::invalid_argument);
+	CHECK_THROWS_AS(labrador::user_save_directory("a>b"), std::invalid_argument);
+	CHECK_THROWS_AS(labrador::user_save_directory("a\"b"), std::invalid_argument);
+	CHECK_THROWS_AS(labrador::user_save_directory("a|b"), std::invalid_argument);
+	CHECK_THROWS_AS(labrador::user_save_directory("a?b"), std::invalid_argument);
+	CHECK_THROWS_AS(labrador::user_save_directory("a*b"), std::invalid_argument);
 	CHECK_THROWS_AS(labrador::user_save_directory(std::string_view("a\0b", 3)),
 		std::invalid_argument);
 	CHECK_THROWS_AS(labrador::user_save_directory("a\x7f" "b"), std::invalid_argument);

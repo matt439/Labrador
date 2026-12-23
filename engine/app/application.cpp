@@ -127,29 +127,33 @@ namespace labrador
 
 	void Application::initialize()
 	{
-		if (this->initialized_)
+		if (this->initialized_ || this->initialize_attempted_)
 		{
 			throw std::logic_error(
-				"Application::initialize() was called more than once.");
+				"Application::initialize() may only be called once.");
 		}
+		this->initialize_attempted_ = true;
 		// Initialize the COM apartment on Windows for callers and platform
 		// libraries that expect one; a browser build has no counterpart. If
 		// the calling thread already joined an apartment (e.g., STA via SDL3
 		// or shell dialogs), tolerate RPC_E_CHANGED_MODE without taking
 		// ownership of it (do not call CoUninitialize on destruction).
 #if defined(_WIN32)
-		const HRESULT hr = CoInitializeEx(nullptr, COINITBASE_MULTITHREADED);
-		if (hr == RPC_E_CHANGED_MODE)
+		if (!this->com_apartment_.initialized)
 		{
-			this->com_apartment_.initialized = false;
-		}
-		else if (FAILED(hr))
-		{
-			throw std::runtime_error("CoInitializeEx failed.");
-		}
-		else
-		{
-			this->com_apartment_.initialized = true;
+			const HRESULT hr = CoInitializeEx(nullptr, COINITBASE_MULTITHREADED);
+			if (hr == RPC_E_CHANGED_MODE)
+			{
+				this->com_apartment_.initialized = false;
+			}
+			else if (FAILED(hr))
+			{
+				throw std::runtime_error("CoInitializeEx failed.");
+			}
+			else
+			{
+				this->com_apartment_.initialized = true;
+			}
 		}
 #endif
 
@@ -199,6 +203,9 @@ namespace labrador
 		if (!this->shown_)
 		{
 			this->audio_device_->suspend();
+		}
+		if (!(this->foreground_ && this->shown_))
+		{
 			this->gamepad_reader_->suspend();
 		}
 

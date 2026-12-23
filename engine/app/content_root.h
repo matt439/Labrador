@@ -54,16 +54,19 @@ namespace labrador
 	// it is: there is nothing to anchor to.
 	AssetManifest anchored_to_source(AssetManifest manifest);
 
-	// Returns a writable per-user save directory for `app_name`, creating it
-	// if it does not yet exist. All path strings are UTF-8.
+	// Returns a writable per-user save directory for `app_name` with a
+	// trailing path separator, creating it if it does not yet exist. All path
+	// strings are UTF-8.
 	//
-	// - Windows: %LOCALAPPDATA%/<app_name>
-	// - Linux: $XDG_DATA_HOME/<app_name> or $HOME/.local/share/<app_name>
-	// - macOS: $HOME/Library/Application Support/<app_name>
-	// - WebAssembly: /save/<app_name> in browser builds (temp dir under Node)
+	// - Windows: %LOCALAPPDATA%\<app_name>\
+	// - Linux: $XDG_DATA_HOME/<app_name>/ or $HOME/.local/share/<app_name>/
+	// - macOS: $HOME/Library/Application Support/<app_name>/
+	// - WebAssembly: /save/<app_name>/ in browser builds (temp dir under Node)
 	//
-	// Throws std::invalid_argument if `app_name` is empty, ".", "..", or
-	// contains a path separator, colon, NUL, or control character.
+	// Throws std::invalid_argument if `app_name` is empty, ".", "..", ends
+	// with a space or dot, is a reserved Windows device name (CON, PRN, AUX,
+	// NUL, COM1-9, LPT1-9, with or without an extension), or contains a path
+	// separator, `<`, `>`, `:`, `"`, `|`, `?`, `*`, NUL, or control character.
 	std::string user_save_directory(std::string_view app_name);
 
 	// Flushes pending browser save writes when an IDBFS mount exists at /save.

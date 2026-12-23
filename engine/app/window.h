@@ -217,13 +217,14 @@ namespace labrador
 		int min_window_height = 200;
 
 		// Optional named icon resource in the process executable, not a file
-		// path or a resource in the engine's module. On Windows a requested name
-		// must be nonempty, contain no NUL and load successfully, or construction
-		// throws std::invalid_argument for an empty/NUL name or std::runtime_error
-		// naming a failed lookup. Unset looks for IDI_ICON and permits its absence.
-		// Both class icon fields borrow the shared LoadIconW handle for the
-		// process lifetime; the Window does not destroy it. Ignored in a browser,
-		// whose host page owns its favicon.
+		// path or a resource in the engine's module. On Windows (both Win32
+		// and SDL3 window backends) a requested name must be nonempty, contain
+		// no NUL and load successfully, or construction throws
+		// std::invalid_argument for an empty/NUL name or std::runtime_error
+		// naming a failed lookup. Unset looks for IDI_ICON and permits its
+		// absence. Handles are shared from LoadIconW for the process lifetime;
+		// the Window does not destroy them. On Linux, macOS (SDL3), and
+		// browser builds the name is validated (on SDL3) and otherwise ignored.
 		std::optional<std::wstring> window_icon_resource = std::nullopt;
 
 		// No explicit choice keeps the native arrow or the page's existing
