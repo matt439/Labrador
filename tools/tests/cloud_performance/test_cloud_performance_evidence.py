@@ -2,25 +2,17 @@
 
 from __future__ import annotations
 
-import contextlib
 import copy
-import hashlib
-import io
 import json
-import sys
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest import mock
 
-from tools.cloud_performance import __main__ as cli
-from tools.cloud_performance import analysis, infrastructure
-from tools.cloud_performance.common import canonical, validate_config
-from tools.tests.cloud_performance.cloud_performance_fixtures import config, phase_summary, write_json
+from tools.cloud_performance import analysis
+from tools.cloud_performance.evidence import _validate_result, _validate_window_display
+from tools.tests.cloud_performance.cloud_performance_fixtures import write_json
 from tools.tests.cloud_performance.analysis_fixtures import (
     AnalysisTestBase,
-    evidence_manifest,
     refresh_terminal_manifest,
     window_display,
     without_window_display,
@@ -29,12 +21,12 @@ from tools.tests.cloud_performance.analysis_fixtures import (
 
 class WindowDisplayMetadataTests(unittest.TestCase):
     def test_optional_metadata_accepts_legacy_unknown_partial_and_integer_boundaries(self):
-        analysis._validate_window_display({})
+        _validate_window_display({})
         for refresh, monitor in ((None, None), (None, r"\\.\DISPLAY1"),
                                  (2, "monitor"), (59, "monitor"), (2_147_483_647, "monitor")):
             document = {"window_display": window_display(refresh, monitor)}
             before = copy.deepcopy(document)
-            analysis._validate_window_display(document)
+            _validate_window_display(document)
             self.assertEqual(document, before)
 
     def test_invalid_metadata_and_implicit_unknowns_are_refused(self):
@@ -59,7 +51,7 @@ class WindowDisplayMetadataTests(unittest.TestCase):
                 invalid.append(item)
         for item in invalid:
             with self.subTest(item=item), self.assertRaisesRegex((ValueError, TypeError), "window_display"):
-                analysis._validate_window_display({"window_display": item})
+                _validate_window_display({"window_display": item})
 
 
 
@@ -165,11 +157,11 @@ class AnalysisEvidenceTests(AnalysisTestBase):
                     result["build"]["render_backend"] = name
                     result["render_device"].update(dict(zip(analysis.PRESENTATION_FIELDS, policy)))
                     backend = document["workload"]["backends"][0] | {"name": name}
-                    phases = analysis._validate_result(result, backend, document)
+                    phases = _validate_result(result, backend, document)
                     self.assertEqual(len(phases["pacing_wait_ns"]), 100)
                     result["render_device"]["reported_swap_interval"] = 0
                     with self.assertRaisesRegex(ValueError, "presentation policy"):
-                        analysis._validate_result(result, backend, document)
+                        _validate_result(result, backend, document)
 
     def test_legacy_and_recorded_policies_cannot_be_mixed_in_one_run(self):
         with tempfile.TemporaryDirectory() as temporary:

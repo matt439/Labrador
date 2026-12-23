@@ -16,7 +16,6 @@ from unittest import mock
 
 from tools.tests.tool_fixtures import isolate_repository, isolated_git_environment, load_tool
 
-REPOSITORY = Path(__file__).resolve().parents[3]
 checker = load_tool("tools/checks/check_demo_lag.py")
 
 

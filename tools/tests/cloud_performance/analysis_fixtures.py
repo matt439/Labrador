@@ -1,14 +1,12 @@
-"""Offline cloud performance analysis tests."""
+"""Shared fixtures for offline cloud performance analysis tests."""
 
 from __future__ import annotations
 
 import contextlib
-import copy
 import hashlib
 import io
 import json
 import sys
-import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -128,9 +126,6 @@ class AnalysisTestBase(unittest.TestCase):
             "release_sha256": document["bundle"]["release_sha256"],
             "config_sha256": config_sha, "worker_sha256": worker_sha,
             "template_sha256": template_sha,
-        })
-        write_json(root / "output" / "success.json", shared | {
-            "status": "success", "completed_utc": completed,
         })
         samples = []
         for ordinal in range(document["workload"]["sample_frames"]):

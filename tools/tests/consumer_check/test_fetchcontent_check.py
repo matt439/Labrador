@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+from tools.tests.tool_fixtures import load_tool
+
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools" / "consumer_check"))
-import fetchcontent_check  # noqa: E402
+fetchcontent_check = load_tool("tools/consumer_check/fetchcontent_check.py")
 
 
 class FetchContentCheckTests(unittest.TestCase):

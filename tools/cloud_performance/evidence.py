@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,8 +28,6 @@ from .statistics import (
     PRESENTATION_FIELDS,
     _diagnostics,
     _json,
-    _percentile,
-    _presentation_lock,
     _repetition_ranges,
     _summary,
     _target_frame_ns,

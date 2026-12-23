@@ -47,10 +47,13 @@ import sys
 import tempfile
 from typing import TextIO
 
-for _tools_dir in ("lib", "checks", "verify"):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / _tools_dir))
+for _tools_dir in ("lib", "checks"):
+    _path = str(Path(__file__).resolve().parents[1] / _tools_dir)
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 import check_changes_rule as changes_rule  # noqa: E402
 import check_golden_reviews as golden  # noqa: E402
+import git_local  # noqa: E402
 
 CheckError = golden.CheckError
 
@@ -340,15 +343,15 @@ def show(location: Path, head: str, path: str) -> str:
 
 
 def tag_commit(location: Path, name: str) -> str | None:
-    result = golden.git_local.git(location, "rev-parse", "--verify", "--quiet", "--end-of-options",
-                                  f"refs/tags/{name}^{{commit}}", accepted=(0, 1), error=CheckError)
+    result = git_local.git(location, "rev-parse", "--verify", "--quiet", "--end-of-options",
+                           f"refs/tags/{name}^{{commit}}", accepted=(0, 1), error=CheckError)
     value = result.stdout.decode("ascii").strip()
     return value or None
 
 
 def contains(location: Path, ancestor: str, head: str) -> bool:
-    result = golden.git_local.git(location, "merge-base", "--is-ancestor", ancestor, head,
-                                  accepted=(0, 1), error=CheckError)
+    result = git_local.git(location, "merge-base", "--is-ancestor", ancestor, head,
+                           accepted=(0, 1), error=CheckError)
     return result.returncode == 0
 
 
@@ -373,8 +376,8 @@ def check_minimal(location: Path, readme: str, head: str) -> list[str]:
             hint = f"; `git log -S` finds {found}" if found else ""
             failures.append(f"{MINIMAL_README}'s change-list entry {date} ({summary}) has no commit id{hint} (step 2)")
             continue
-        result = golden.git_local.git(location, "rev-parse", "--verify", "--quiet", "--end-of-options",
-                                      f"{commit}^{{commit}}", accepted=(0, 1), error=CheckError)
+        result = git_local.git(location, "rev-parse", "--verify", "--quiet", "--end-of-options",
+                               f"{commit}^{{commit}}", accepted=(0, 1), error=CheckError)
         resolved = result.stdout.decode("ascii").strip()
         if not resolved or not contains(location, resolved, head):
             failures.append(f"{MINIMAL_README}'s change-list entry {date}, `{commit}`, names no commit the head contains")

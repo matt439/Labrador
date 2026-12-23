@@ -17,7 +17,7 @@ export function nearestRank(values, quantile) {
 	return sorted[Math.ceil(quantile * sorted.length) - 1];
 }
 
-function summary(values) {
+export function summary(values) {
 	if (values.length === 0) return { count: 0, p50_ms: null, p99_ms: null, max_ms: null };
 	return {
 		count: values.length,

@@ -8,7 +8,6 @@
 #include "tests/scratch_file.h"
 
 #include <filesystem>
-#include <fstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>

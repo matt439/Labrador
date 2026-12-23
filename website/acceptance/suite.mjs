@@ -51,7 +51,6 @@ import { desktopLayout, keyboard, keyboardSwitching, phoneLayout } from './check
 import { absentPage, accessibilityScan, notFound, noticeAnnounceable, sharedPage, staticMarkup } from './checks-pages.mjs';
 import { indexLoading, indexUnavailable, releaseIndex, searchPerVersion, searchSubmission } from './checks-search.mjs';
 
-export { startIndexProxy };
 
 export const CHECKS = [
 	{ id: 1, name: 'shared page and heading', run: sharedPage },

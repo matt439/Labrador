@@ -33,7 +33,6 @@ import git_local  # noqa: E402
 
 TOP_DIR = "labrador-samples-windows-x64"
 TAG_RE = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
-EARLIEST_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
 SAMPLES: tuple[tuple[str, str, str], ...] = (
     ("minimal", "MinimalSample.exe", "Starter template: moving label, confirm screen, keyboard/gamepad/touch."),
@@ -89,7 +88,7 @@ def commit_zip_time(engine: Path) -> tuple[int, int, int, int, int, int]:
     """Return HEAD committer UTC timestamp for deterministic ZIP entries."""
     try:
         seconds = int(git_local.git(engine, "log", "-1", "--format=%ct", text=True).stdout.strip())
-        return max(EARLIEST_ZIP_TIME, tuple(time.gmtime(seconds)[:6]))
+        return max(deterministic_zip.DEFAULT_ZIP_TIME, tuple(time.gmtime(seconds)[:6]))
     except (git_local.GitError, ValueError):
         return (2026, 1, 1, 0, 0, 0)
 

@@ -5,7 +5,6 @@
 #include "engine/math/vector2f.h"
 #include "engine/render/colour.h"
 #include "engine/render/renderer.h"
-#include "engine/render/resource_factory.h"
 #include "tests/render/pixel_test_harness.h"
 
 #include <string>

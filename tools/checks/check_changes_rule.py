@@ -21,8 +21,9 @@ from pathlib import Path
 import re
 import sys
 
-for _tools_dir in ("lib", "checks", "verify"):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / _tools_dir))
+_TOOLS_CHECKS = str(Path(__file__).resolve().parents[1] / "checks")
+if _TOOLS_CHECKS not in sys.path:
+    sys.path.insert(0, _TOOLS_CHECKS)
 import check_golden_reviews as golden  # noqa: E402
 
 ORIGINAL_RULE_PATHS = ("engine/CMakeLists.txt", "cmake/settings.cmake", "vcpkg.json")

@@ -2,7 +2,6 @@
 
 #include "engine/render/device_unavailable.h"
 #include "engine/render/gl/gl_functions.h"
-#include "engine/render/render_resources.h"
 #include "engine/render/renderer.h"
 #include "tests/render/test_window.h"
 #include "tests/render/win32/import_hook.h"
@@ -212,7 +211,6 @@ TEST_CASE("WGL startup capability refusals have the renderer-unavailable categor
 		Case{ Failure::pixel_channels, "a0" } })
 	{
 		render_tests::TestWindow window(64, 64);
-		labrador::RenderResources resources;
 		labrador::Renderer renderer;
 		Probe probe{ test.failure };
 		const ProbeScope scope(probe);
@@ -236,7 +234,6 @@ TEST_CASE("WGL startup state and unrelated native failures remain ordinary error
 		Failure::set_pixel_format, Failure::make_current })
 	{
 		render_tests::TestWindow window(64, 64);
-		labrador::RenderResources resources;
 		labrador::Renderer renderer;
 		Probe probe{ failure };
 		const ProbeScope scope(probe);
@@ -262,7 +259,6 @@ TEST_CASE("WGL startup state and unrelated native failures remain ordinary error
 TEST_CASE("missing WGL swap control during later reconfiguration stays an ordinary error")
 {
 	render_tests::TestWindow window(64, 64);
-	labrador::RenderResources resources;
 	labrador::Renderer renderer;
 	renderer.create_device(window.handle(), 64, 64, 1);
 	Probe probe{ Failure::swap_extension };

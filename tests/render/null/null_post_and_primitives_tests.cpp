@@ -1,9 +1,7 @@
 #include <doctest/doctest.h>
 
-#include "engine/core/name_table.h"
 #include "engine/math/rectanglef.h"
 #include "engine/math/vector2f.h"
-#include "engine/render/animation_strip.h"
 #include "engine/render/camera.h"
 #include "engine/render/colour.h"
 #include "engine/render/font.h"
@@ -13,16 +11,12 @@
 #include "engine/render/renderer.h"
 #include "engine/render/resource_factory.h"
 #include "engine/render/sprite.h"
-#include "engine/render/sprite_frame.h"
-#include "engine/render/sprite_sheet.h"
 #include "engine/render/viewport.h"
 #include "tests/render/null/null_test_harness.h"
 
-#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <tuple>
-#include <utility>
 #include <vector>
 
 using namespace labrador;

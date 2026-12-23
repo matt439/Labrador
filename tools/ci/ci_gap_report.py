@@ -21,8 +21,10 @@ import subprocess
 import sys
 import uuid
 
-for _tools_dir in ("lib", "checks", "verify"):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / _tools_dir))
+for _tools_dir in ("checks", "verify"):
+    _path = str(Path(__file__).resolve().parents[1] / _tools_dir)
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 import check_ctest_inventory  # noqa: E402
 import verification_runner  # noqa: E402
 

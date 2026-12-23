@@ -25,21 +25,22 @@ import json
 import re
 import sys
 import time
-import zipfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+_TOOLS_LIB = Path(__file__).resolve().parents[1] / "lib"
+_SCRIPT_DIR = Path(__file__).resolve().parent
+for _directory in (_TOOLS_LIB, _SCRIPT_DIR):
+    if str(_directory) not in sys.path:
+        sys.path.insert(0, str(_directory))
 import assemble  # noqa: E402
-import deterministic_zip  # noqa: E402  (tools/, which assemble puts on the path)
-import git_local  # noqa: E402  (tools/, which assemble puts on the path)
+import deterministic_zip  # noqa: E402
+import git_local  # noqa: E402
 
 TOP = "mygame"
 SITE = "https://labradorengine.com"
 # The development site's Get Started, which moves on with master.
 GET_STARTED = f"{SITE}/docs/get-started/"
 TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
-# The earliest time a ZIP entry can hold.
-EARLIEST = (1980, 1, 1, 0, 0, 0)
 
 
 def release_get_started(tag: str) -> str:
@@ -54,7 +55,7 @@ def git(engine: Path, *arguments: str) -> str:
 def commit_time(engine: Path) -> tuple[int, int, int, int, int, int]:
     """The committer time of the tree's HEAD, in UTC, as a ZIP entry holds it."""
     seconds = int(git(engine, "log", "-1", "--format=%ct"))
-    return max(EARLIEST, tuple(time.gmtime(seconds)[:6]))
+    return max(deterministic_zip.DEFAULT_ZIP_TIME, tuple(time.gmtime(seconds)[:6]))
 
 
 def version_string(engine: Path) -> str:
@@ -129,10 +130,6 @@ def readme(engine: Path, release: str | None) -> bytes:
         "game folder is yours to change.",
     ]
     return ("\r\n".join(lines) + "\r\n").encode("ascii")
-
-
-def entry(name: str, when: tuple[int, int, int, int, int, int]) -> zipfile.ZipInfo:
-    return deterministic_zip.make_zip_info(name, when)
 
 
 def starter_files(engine: Path, release: str | None) -> dict[str, bytes | Path]:

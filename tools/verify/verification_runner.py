@@ -16,8 +16,9 @@ import sys
 import uuid
 import xml.etree.ElementTree as ElementTree
 
-for _tools_dir in ("lib", "checks", "verify"):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / _tools_dir))
+_TOOLS_LIB = str(Path(__file__).resolve().parents[1] / "lib")
+if _TOOLS_LIB not in sys.path:
+    sys.path.insert(0, _TOOLS_LIB)
 import git_local  # noqa: E402
 import strict_json  # noqa: E402
 
