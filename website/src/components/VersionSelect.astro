@@ -65,6 +65,8 @@ const label = RELEASE_SOURCE?.tag ?? 'Development';
 		const indexItem = list.lastElementChild!;
 		let versions: Promise<Version[]> | undefined;
 		let loaded: Version[] | undefined;
+		let requestId = 0;
+		let statusItem: HTMLLIElement | undefined;
 
 		function load(): Promise<Version[]> {
 			versions ??= fetch(INDEX_URL, { cache: 'no-cache' })
@@ -100,18 +102,27 @@ const label = RELEASE_SOURCE?.tag ?? 'Development';
 
 		async function open(): Promise<void> {
 			if (loaded) return render();
-			const status = document.createElement('li');
-			status.className = 'status';
-			status.textContent = 'Checking versions…';
+			const activeRequest = ++requestId;
+			if (!statusItem) {
+				statusItem = document.createElement('li');
+				statusItem.className = 'status';
+				statusItem.textContent = 'Checking versions…';
+				list.prepend(statusItem);
+			}
 			list.setAttribute('aria-busy', 'true');
-			list.prepend(status);
 			try {
 				await load();
+				if (activeRequest !== requestId) return;
+				statusItem = undefined;
 				render();
 			} catch {
-				status.remove();
+				if (activeRequest !== requestId) return;
+				statusItem?.remove();
+				statusItem = undefined;
 			} finally {
-				list.removeAttribute('aria-busy');
+				if (activeRequest === requestId) {
+					list.removeAttribute('aria-busy');
+				}
 			}
 		}
 
