@@ -132,6 +132,11 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-23 — Stop Web Audio pump_stream spin when a stream chunk cannot be scheduled
+
+**Silent behaviour change.**
+- Web Audio `audio_stream_library.js` `stream_push()` now reports whether a chunk was scheduled, and `AudioDevice::Impl::pump_stream()` breaks out of its refill loop when a chunk cannot be scheduled (such as a non-finite `AudioBuffer.duration` or `AudioContext.currentTime`) so `AudioDevice::update()` cannot spin indefinitely on a looping stream.
+
 ### 2026-12-23 — Harden audio streaming, decoder invariants, and wave-bank contracts (T10)
 
 **Silent behaviour changes and minor internal contract tightening.**
