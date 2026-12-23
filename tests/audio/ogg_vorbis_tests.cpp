@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include "engine/audio/ogg_vorbis_stream.h"
+#include "engine/core/byte_reader.h"
 #include "tests/scratch_file.h"
 
 #include <cmath>
@@ -91,4 +92,55 @@ TEST_CASE("OggVorbisStream rejects missing and corrupt files with named exceptio
 		OggVorbisStream::open_file(
 			std::filesystem::temp_directory_path().generic_string()),
 		std::runtime_error);
+}
+
+TEST_CASE("OggVorbisStream loops cleanly on EOF and preserves mid-stream errors without looping")
+{
+	OggVorbisStream clean = OggVorbisStream::open_file("./content/tone.ogg");
+	constexpr int chunk_frames = 4096;
+	std::vector<float> buffer(static_cast<std::size_t>(chunk_frames) * 2u, 0.0f);
+	int total = 0;
+	for (int i = 0; i < 8; ++i)
+	{
+		const int got = clean.read_looping_stereo_float(
+			buffer.data(), chunk_frames, true);
+		REQUIRE(got > 0);
+		total += got;
+	}
+	CHECK(total > 18000);
+	CHECK(clean.last_error() == 0);
+
+	std::vector<unsigned char> damaged =
+		labrador::read_file_bytes("./content/tone.ogg");
+	REQUIRE(damaged.size() > 4000u);
+	// Clear PAGEFLAG_last_page on the final Ogg page and append non-Ogg bytes
+	// so open_file succeeds and decoding hits VORBIS_missing_capture_pattern.
+	size_t last_page = 0;
+	for (size_t i = 0; i + 5 < damaged.size(); ++i)
+	{
+		if (damaged[i] == 'O' && damaged[i + 1] == 'g' &&
+			damaged[i + 2] == 'g' && damaged[i + 3] == 'S')
+		{
+			last_page = i;
+		}
+	}
+	REQUIRE(last_page > 0u);
+	damaged[last_page + 5u] = static_cast<unsigned char>(
+		damaged[last_page + 5u] & ~0x04u);
+	damaged.insert(damaged.end(), 32u, static_cast<unsigned char>('X'));
+	const labrador_tests::ScratchFile truncated("truncated_vorbis.ogg", damaged);
+	OggVorbisStream corrupt = OggVorbisStream::open_file(truncated.path());
+	int saw_eof = 0;
+	for (int i = 0; i < 16; ++i)
+	{
+		const int got = corrupt.read_looping_stereo_float(
+			buffer.data(), chunk_frames, true);
+		if (got == 0)
+		{
+			saw_eof = 1;
+			break;
+		}
+	}
+	CHECK(saw_eof == 1);
+	CHECK(corrupt.last_error() != 0);
 }

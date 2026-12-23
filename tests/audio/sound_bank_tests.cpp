@@ -206,3 +206,16 @@ TEST_CASE("a bank no AudioResources holds has no groups to put a sound in")
 		doctest::Contains("belongs to no AudioResources"), std::logic_error);
 	CHECK_NOTHROW(bank->play_wave(wave, 0.5f));
 }
+
+TEST_CASE("SoundBank constructor rejects null device and invalid wave bank handle")
+{
+	CHECK_THROWS_AS(
+		SoundBank(nullptr, AudioDevice::WaveBankHandle(0),
+			Registry<SoundBank::SoundEffect>("SoundEffect")),
+		std::invalid_argument);
+	AudioDevice device;
+	CHECK_THROWS_AS(
+		SoundBank(&device, AudioDevice::WaveBankHandle(),
+			Registry<SoundBank::SoundEffect>("SoundEffect")),
+		std::out_of_range);
+}

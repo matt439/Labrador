@@ -73,6 +73,8 @@ namespace labrador
 		// `device` is borrowed and must outlive the bank. It is the same
 		// bargain RenderResources makes with the renderer, and the shell
 		// declares them in the order that keeps it (application.h).
+		// Throws std::invalid_argument if `device` is null and
+		// std::out_of_range if `wave_bank` is invalid.
 		SoundBank(const AudioDevice* device,
 			AudioDevice::WaveBankHandle wave_bank,
 			Registry<SoundEffect> effects);
@@ -184,6 +186,8 @@ namespace labrador
 
 	private:
 		friend class AudioResources;
+		struct SilentTag {};
+		explicit SoundBank(SilentTag) noexcept;
 
 		// Borrowed, and null for a silent bank - which is what audible() reads.
 		const AudioDevice* device_ = nullptr;

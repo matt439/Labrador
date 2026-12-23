@@ -223,20 +223,25 @@ namespace labrador
 				return;
 			}
 
-			if (this->stream_interleaved.empty())
+			const size_t mono_samples = static_cast<size_t>(stream_chunk_frames);
+			const size_t stereo_samples = mono_samples * 2u;
+			if (this->stream_interleaved.size() < stereo_samples ||
+				this->stream_left.size() < mono_samples ||
+				this->stream_right.size() < mono_samples)
 			{
-				this->stream_interleaved.resize(
-					static_cast<size_t>(stream_chunk_frames) * 2u, 0.0f);
-				this->stream_left.resize(static_cast<size_t>(stream_chunk_frames), 0.0f);
-				this->stream_right.resize(static_cast<size_t>(stream_chunk_frames), 0.0f);
+				std::vector<float> interleaved(stereo_samples, 0.0f);
+				std::vector<float> left(mono_samples, 0.0f);
+				std::vector<float> right(mono_samples, 0.0f);
+				this->stream_interleaved = std::move(interleaved);
+				this->stream_left = std::move(left);
+				this->stream_right = std::move(right);
 			}
 
 			while (labrador_audio_stream_needs_frames(this->device, index) != 0)
 			{
-				bool rewound = false;
 				const int got = entry.decoder.read_looping_stereo_float(
 					this->stream_interleaved.data(), stream_chunk_frames,
-					entry.looping, rewound);
+					entry.looping);
 				const bool reached_eof = (got == 0);
 				for (int i = 0; i < got; ++i)
 				{

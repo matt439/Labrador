@@ -17,6 +17,8 @@ extern "C"
 	void test_remove_fake_web_audio();
 	void test_send_key(int escape);
 	void test_advance_clock(double seconds);
+	void test_finish_ended_sources();
+	void test_set_nan_buffer_duration(int enabled);
 	int test_source_count();
 	double test_source_value(int source, int which);
 	int test_non_finite_levels();

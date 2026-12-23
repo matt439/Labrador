@@ -2,6 +2,7 @@
 
 #include "engine/core/byte_reader.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -268,6 +269,10 @@ namespace labrador
 						"; that is " +
 						std::to_string(channels * bytes_per_sample) + ".");
 				}
+				if (data_length == 0)
+				{
+					throw std::runtime_error(label + " contains no audio frames.");
+				}
 				if (data_length % static_cast<uint32_t>(block_align) != 0)
 				{
 					throw std::runtime_error(label + " holds " +
@@ -351,27 +356,33 @@ namespace labrador
 
 			wave.encoding = WaveEncoding::adpcm;
 			const size_t blocks = data_length / full_align;
+			if (blocks == 0)
+			{
+				throw std::runtime_error(label + " contains no audio frames.");
+			}
 			const uint64_t channel_count = static_cast<uint64_t>(channels);
 			const uint64_t max_samples =
 				static_cast<uint64_t>(max_bank_decoded_pcm_bytes / sizeof(int16_t));
-			if (blocks > 0 && (blocks > max_samples / channel_count ||
-				samples_per_block_64 > max_samples / (static_cast<uint64_t>(blocks) * channel_count)))
+			const uint64_t total_frames_64 =
+				static_cast<uint64_t>(blocks) * samples_per_block_64;
+			const uint64_t trimmed_frames_64 =
+				(duration > 0 && static_cast<uint64_t>(duration) < total_frames_64)
+				? static_cast<uint64_t>(duration)
+				: total_frames_64;
+			const uint64_t blocks_to_decode_64 =
+				(trimmed_frames_64 - 1u) / samples_per_block_64 + 1u;
+			if (blocks_to_decode_64 > max_samples / channel_count ||
+				samples_per_block_64 > max_samples / (blocks_to_decode_64 * channel_count))
 			{
 				throw std::runtime_error(label + " exceeds the decoded wave bank "
 					"memory budget (" + std::to_string(max_bank_decoded_pcm_bytes) +
 					" bytes).");
 			}
+			const size_t blocks_to_decode =
+				static_cast<size_t>(blocks_to_decode_64);
 			const size_t decoded_samples =
-				blocks * samples_per_block * static_cast<size_t>(channels);
-			const size_t trimmed_frames =
-				(duration > 0 && static_cast<uint64_t>(duration) <
-					static_cast<uint64_t>(blocks) * samples_per_block_64)
-				? static_cast<size_t>(duration)
-				: blocks * samples_per_block;
-			const size_t decoded_bytes =
-				decoded_samples * sizeof(int16_t);
-			const size_t retained_bytes =
-				trimmed_frames * static_cast<size_t>(channels) * sizeof(int16_t);
+				blocks_to_decode * samples_per_block * static_cast<size_t>(channels);
+			const size_t decoded_bytes = decoded_samples * sizeof(int16_t);
 			if (decoded_bytes > max_bank_decoded_pcm_bytes - bank_decoded_bytes)
 			{
 				throw std::runtime_error(label + " exceeds the decoded wave bank "
@@ -379,21 +390,34 @@ namespace labrador
 					" bytes).");
 			}
 			wave.samples.reserve(decoded_samples);
-			for (size_t b = 0; b < blocks; b++)
+			for (size_t b = 0; b < blocks_to_decode; b++)
 			{
 				decode_adpcm_block(data + b * full_align, full_align, channels,
 					label, b, wave.samples);
 			}
 
-			// The last block is padded to a whole block, and the entry's
-			// duration says where the sound actually ends. A duration of zero
-			// or one longer than the blocks hold says nothing usable, and the
-			// blocks are then the whole wave.
-			const size_t frames = wave.frames();
-			if (duration > 0 && duration < frames)
+			// The last decoded block is padded to a whole block, and the
+			// entry's duration says where the sound actually ends. A duration
+			// of zero or one longer than the blocks hold says nothing usable,
+			// and the blocks are then the whole wave.
+			const size_t trimmed_frames = static_cast<size_t>(trimmed_frames_64);
+			if (trimmed_frames < wave.frames())
 			{
-				wave.samples.resize(static_cast<size_t>(duration) *
-					static_cast<size_t>(channels));
+				const size_t trimmed_samples =
+					trimmed_frames * static_cast<size_t>(channels);
+				std::vector<int16_t>(wave.samples.begin(),
+					wave.samples.begin() +
+						static_cast<std::ptrdiff_t>(trimmed_samples))
+					.swap(wave.samples);
+			}
+			const size_t retained_bytes =
+				std::max(wave.samples.size(), wave.samples.capacity()) *
+				sizeof(int16_t);
+			if (retained_bytes > max_bank_decoded_pcm_bytes - bank_decoded_bytes)
+			{
+				throw std::runtime_error(label + " exceeds the decoded wave bank "
+					"memory budget (" + std::to_string(max_bank_decoded_pcm_bytes) +
+					" bytes).");
 			}
 			bank_decoded_bytes += retained_bytes;
 		}

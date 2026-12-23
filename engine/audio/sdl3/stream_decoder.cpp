@@ -2,12 +2,40 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <utility>
 
 namespace labrador::detail
 {
 	std::size_t StreamDecoder::carry_frames() const noexcept
 	{
 		return this->source_carry.size() / 2u;
+	}
+
+	void StreamDecoder::initialize(OggVorbisStream stream, int ring_frames)
+	{
+		this->source_rate = stream.sample_rate();
+		this->decoder = std::move(stream);
+		this->reset_stream_state();
+		this->ensure_scratch();
+		if (ring_frames > 0)
+		{
+			this->output_scratch.reserve(
+				static_cast<std::size_t>(ring_frames) * 2u);
+		}
+		if (this->source_rate != mixer_sample_rate)
+		{
+			this->source_carry.reserve(
+				static_cast<std::size_t>(chunk_frames) * 4u);
+		}
+	}
+
+	void StreamDecoder::ensure_scratch()
+	{
+		const std::size_t required = static_cast<std::size_t>(chunk_frames) * 2u;
+		if (this->decoded_scratch.size() < required)
+		{
+			this->decoded_scratch.resize(required, 0.0f);
+		}
 	}
 
 	void StreamDecoder::reset_stream_state() noexcept
@@ -31,14 +59,14 @@ namespace labrador::detail
 
 	void StreamDecoder::refill_source_carry(bool looping)
 	{
+		this->ensure_scratch();
 		while (this->carry_frames() < static_cast<std::size_t>(chunk_frames) &&
 			!this->source_eof)
 		{
 			const int want = chunk_frames -
 				static_cast<int>(this->carry_frames());
-			bool rewound = false;
 			const int got = this->decoder.read_looping_stereo_float(
-				this->decoded_scratch.data(), want, looping, rewound);
+				this->decoded_scratch.data(), want, looping);
 			if (got == 0)
 			{
 				this->source_eof = true;
@@ -53,6 +81,7 @@ namespace labrador::detail
 
 	int StreamDecoder::decode_frames(int writable, bool looping)
 	{
+		this->ensure_scratch();
 		this->output_scratch.clear();
 		int produced = 0;
 		const double ratio = static_cast<double>(this->source_rate) /
@@ -64,10 +93,8 @@ namespace labrador::detail
 			{
 				const int want_out =
 					std::min(writable - produced, chunk_frames);
-				bool rewound = false;
 				const int got = this->decoder.read_looping_stereo_float(
-					this->decoded_scratch.data(), want_out, looping,
-					rewound);
+					this->decoded_scratch.data(), want_out, looping);
 				if (got == 0)
 				{
 					this->eof_reached = true;

@@ -231,13 +231,12 @@ namespace labrador::detail
 	}
 
 	int OggVorbisStream::read_looping_stereo_float(float* out_stereo,
-		int max_frames, bool looping, bool& rewound)
+		int max_frames, bool looping)
 	{
-		rewound = false;
 		int frames = this->read_interleaved_stereo_float(out_stereo, max_frames);
-		if (frames == 0 && looping && this->rewind())
+		if (frames == 0 && this->last_error_ == VORBIS__no_error &&
+			looping && this->rewind())
 		{
-			rewound = true;
 			frames = this->read_interleaved_stereo_float(out_stereo, max_frames);
 		}
 		return frames;

@@ -34,48 +34,51 @@ namespace labrador
 		}
 
 		detail::MixerBank build_mixer_bank(WaveBankData& data,
-			std::vector<std::string>& names)
+			std::vector<std::string>& names,
+			const std::string* source_path = nullptr)
 		{
 			detail::MixerBank bank;
 			bank.waves.reserve(data.waves.size());
 			names.reserve(data.waves.size());
 			for (WaveData& wave : data.waves)
 			{
-				if (wave.channels != 1 && wave.channels != 2)
-				{
-					throw std::invalid_argument(
-						"AudioDevice: wave '" + wave.name +
-						"' must have 1 or 2 channels.");
-				}
-				if (wave.sample_rate <= 0)
-				{
-					throw std::invalid_argument(
-						"AudioDevice: wave '" + wave.name +
-						"' must have a positive sample rate.");
-				}
 				const std::size_t channel_count =
 					static_cast<std::size_t>(wave.channels);
-				if (wave.samples.empty() || wave.samples.size() % channel_count != 0)
+				const std::size_t frames = channel_count > 0
+					? wave.samples.size() / channel_count : 0u;
+				if (source_path != nullptr)
 				{
-					throw std::invalid_argument(
-						"AudioDevice: wave '" + wave.name +
-						"' must contain nonempty whole interleaved frames.");
-				}
-				const std::size_t frames = wave.samples.size() / channel_count;
-				if (!detail::portable_pcm_size_fits(wave.samples.size(), frames))
-				{
-					throw std::invalid_argument(
-						"AudioDevice: wave '" + wave.name +
-						"' exceeds portable PCM limits.");
-				}
-				if (wave.loop_length > 0 &&
-					(static_cast<std::size_t>(wave.loop_start) >= frames ||
-						static_cast<std::size_t>(wave.loop_length) >
-							frames - static_cast<std::size_t>(wave.loop_start)))
-				{
-					throw std::invalid_argument(
-						"AudioDevice: wave '" + wave.name +
-						"' loop region is outside the wave.");
+					const std::string prefix = *source_path + ": wave '" +
+						wave.name + "' ";
+					if (wave.channels != 1 && wave.channels != 2)
+					{
+						throw std::runtime_error(
+							prefix + "must have 1 or 2 channels.");
+					}
+					if (wave.sample_rate <= 0)
+					{
+						throw std::runtime_error(
+							prefix + "must have a positive sample rate.");
+					}
+					if (wave.samples.empty() ||
+						wave.samples.size() % channel_count != 0)
+					{
+						throw std::runtime_error(
+							prefix + "must contain nonempty whole interleaved frames.");
+					}
+					if (!detail::portable_pcm_size_fits(wave.samples.size(), frames))
+					{
+						throw std::runtime_error(
+							prefix + "exceeds portable PCM limits.");
+					}
+					if (wave.loop_length > 0 &&
+						(static_cast<std::size_t>(wave.loop_start) >= frames ||
+							static_cast<std::size_t>(wave.loop_length) >
+								frames - static_cast<std::size_t>(wave.loop_start)))
+					{
+						throw std::runtime_error(
+							prefix + "loop region is outside the wave.");
+					}
 				}
 
 				detail::MixerWave entry;
@@ -311,7 +314,7 @@ namespace labrador
 		WaveBankData decoded = detail::open_validated_xwb(path, wave_names);
 
 		std::vector<std::string> names;
-		detail::MixerBank bank = build_mixer_bank(decoded, names);
+		detail::MixerBank bank = build_mixer_bank(decoded, names, &path);
 
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		this->impl_->tables.reserve_bank();
@@ -437,17 +440,7 @@ namespace labrador
 			detail::OggVorbisStream::open_file(path);
 		std::unique_ptr<detail::StreamDecoder> entry =
 			std::make_unique<detail::StreamDecoder>();
-		entry->source_rate = decoded.sample_rate();
-		entry->decoder = std::move(decoded);
-		entry->decoded_scratch.resize(
-			static_cast<std::size_t>(detail::StreamDecoder::chunk_frames) * 2u, 0.0f);
-		entry->output_scratch.reserve(
-			static_cast<std::size_t>(Impl::stream_ring_frames) * 2u);
-		if (entry->source_rate != detail::mixer_sample_rate)
-		{
-			entry->source_carry.reserve(
-				static_cast<std::size_t>(detail::StreamDecoder::chunk_frames) * 4u);
-		}
+		entry->initialize(std::move(decoded), Impl::stream_ring_frames);
 		// Preallocate and zero-fill the ring outside the audio-thread mutex.
 		std::vector<float> ring(
 			static_cast<std::size_t>(Impl::stream_ring_frames) *
@@ -480,30 +473,40 @@ namespace labrador
 		float volume) const
 	{
 		bool started_fresh = false;
-		std::uint64_t generation = 0;
 		{
 			const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 			this->impl_->check_stream(stream);
 			started_fresh =
 				this->impl_->mixer.stream_state(stream.index()) ==
 					SoundState::stopped;
+			if (!started_fresh)
+			{
+				this->impl_->mixer.play_stream(stream.index(), loop, volume);
+				return;
+			}
+		}
+
+		// Rewind before transitioning the mixer slot to playing so a rewind
+		// failure leaves the stream stopped instead of wedged without EOF.
+		detail::StreamDecoder& entry =
+			*this->impl_->stream_decoders[
+				static_cast<std::size_t>(stream.index())];
+		entry.reset_stream_state();
+		if (!entry.decoder.rewind())
+		{
+			entry.eof_reached = true;
+			entry.source_eof = true;
+			return;
+		}
+
+		std::uint64_t generation = 0;
+		{
+			const std::lock_guard<std::mutex> lock(this->impl_->mutex);
+			this->impl_->check_stream(stream);
 			this->impl_->mixer.play_stream(stream.index(), loop, volume);
 			generation = this->impl_->mixer.stream_generation(stream.index());
 		}
-
-		if (started_fresh)
-		{
-			detail::StreamDecoder& entry =
-				*this->impl_->stream_decoders[
-					static_cast<std::size_t>(stream.index())];
-			entry.reset_stream_state();
-			if (!entry.decoder.rewind())
-			{
-				entry.eof_reached = true;
-				entry.source_eof = true;
-			}
-			this->impl_->refill_stream(stream.index(), generation);
-		}
+		this->impl_->refill_stream(stream.index(), generation);
 	}
 
 	void AudioDevice::stop_stream(StreamHandle stream) const

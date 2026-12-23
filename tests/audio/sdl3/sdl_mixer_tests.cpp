@@ -3,6 +3,7 @@
 #include "engine/audio/audio_device.h"
 #include "engine/audio/sdl3/device_recovery.h"
 #include "engine/audio/sdl3/mixer.h"
+#include "engine/audio/sdl3/stream_decoder.h"
 #include "engine/audio/wave_data.h"
 
 #include <chrono>
@@ -540,4 +541,68 @@ TEST_CASE("SDL3 SoftwareMixer sanitizes NaN streams, wraps extreme pitch, and st
 	mixer.close_stream(stream);
 	CHECK(mixer.stream_state(stream) == SoundState::stopped);
 	CHECK(mixer.stream_writable_frames(stream) == 0);
+}
+
+TEST_CASE("SDL3 StreamDecoder owns scratch sizing and resamples 24, 44.1, and 96 kHz streams")
+{
+	// Bare StreamDecoder with default-empty decoded_scratch still decodes safely.
+	detail::StreamDecoder bare;
+	bare.decoder = detail::OggVorbisStream::open_file("./content/tone.ogg");
+	bare.source_rate = bare.decoder.sample_rate();
+	const int bare_frames = bare.decode_frames(1024, false);
+	CHECK(bare_frames == 1024);
+	CHECK(bare.decoded_scratch.size() >=
+		static_cast<std::size_t>(detail::StreamDecoder::chunk_frames) * 2u);
+
+	struct RateCase
+	{
+		const char* path;
+		int rate;
+	};
+	const RateCase cases[] = {
+		{ "./content/tone_24k.ogg", 24000 },
+		{ "./content/tone_44k.ogg", 44100 },
+		{ "./content/tone_96k.ogg", 96000 },
+	};
+	for (const RateCase& entry : cases)
+	{
+		CAPTURE(entry.path);
+		detail::OggVorbisStream stream =
+			detail::OggVorbisStream::open_file(entry.path);
+		REQUIRE(stream.sample_rate() == entry.rate);
+
+		detail::StreamDecoder decoder;
+		decoder.initialize(std::move(stream), 24000);
+		int total = 0;
+		double energy = 0.0;
+		while (!decoder.eof_reached && total < 60000)
+		{
+			const int got = decoder.decode_frames(2048, false);
+			REQUIRE(got == static_cast<int>(decoder.output_scratch.size() / 2u));
+			for (const float sample : decoder.output_scratch)
+			{
+				CHECK(std::isfinite(sample));
+				energy += static_cast<double>(sample) * static_cast<double>(sample);
+			}
+			total += got;
+		}
+		CHECK(decoder.eof_reached);
+		// 0.35 s at 48 kHz output rate is ~16800 frames regardless of source rate.
+		CHECK(total >= 15000);
+		CHECK(total <= 18500);
+		CHECK(std::sqrt(energy / static_cast<double>(total * 2)) > 0.03);
+
+		// Looping decode stays non-empty across chunk boundaries and source wrap.
+		decoder.reset_stream_state();
+		REQUIRE(decoder.decoder.rewind());
+		int looped = 0;
+		for (int i = 0; i < 12; ++i)
+		{
+			const int got = decoder.decode_frames(2048, true);
+			REQUIRE(got == 2048);
+			looped += got;
+		}
+		CHECK(looped == 12 * 2048);
+		CHECK_FALSE(decoder.eof_reached);
+	}
 }
