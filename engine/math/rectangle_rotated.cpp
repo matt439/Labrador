@@ -24,16 +24,74 @@ namespace labrador
 			return are_equal(Vector2F::dot(a, b), 0.0f, default_epsilon);
 		}
 
-		// Written as the rejection, so that a NaN extent, which fails every
-		// comparison, is not mistaken for a positive one.
+		// Written as the rejection, so that NaN and +inf extents are refused.
 		bool not_positive(float half_width)
 		{
-			return !(half_width > 0.0f);
+			return !std::isfinite(half_width) || !(half_width > 0.0f);
 		}
 
 		bool any_not_positive(const Vector2F& half_extents)
 		{
 			return not_positive(half_extents.x) || not_positive(half_extents.y);
+		}
+
+		bool corners_and_edges_finite(const std::array<Point2F, 4>& points)
+		{
+			for (const Point2F& point : points)
+			{
+				if (!std::isfinite(point.x) || !std::isfinite(point.y))
+				{
+					return false;
+				}
+			}
+			for (size_t i = 0; i < 4; i++)
+			{
+				if (!std::isfinite((points[(i + 1) % 4] - points[i]).length()))
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		bool points_are_valid(const std::array<Point2F, 4>& points)
+		{
+			if (!corners_and_edges_finite(points))
+			{
+				return false;
+			}
+
+			Vector2F directions[4];
+			float lengths[4];
+			for (size_t i = 0; i < 4; i++)
+			{
+				const Vector2F edge = points[(i + 1) % 4] - points[i];
+				lengths[i] = edge.length();
+				if (!std::isfinite(lengths[i]) || !(lengths[i] > 0.0f))
+				{
+					return false;
+				}
+				directions[i] = Vector2F(edge.x / lengths[i], edge.y / lengths[i]);
+			}
+
+			for (size_t i = 0; i < 4; i++)
+			{
+				if (!are_equal(Vector2F::dot(directions[i], directions[(i + 1) % 4]),
+					0.0f, default_epsilon))
+				{
+					return false;
+				}
+			}
+
+			if (std::fabs(lengths[0] - lengths[2]) >
+					default_epsilon * std::max(1.0f, lengths[0]) ||
+				std::fabs(lengths[1] - lengths[3]) >
+					default_epsilon * std::max(1.0f, lengths[1]))
+			{
+				return false;
+			}
+
+			return true;
 		}
 	}
 
@@ -88,10 +146,19 @@ namespace labrador
 	}
 	void RectangleRotated::offset(const Vector2F& amount)
 	{
-		this->center_ += amount;
-
-		this->points_ = this->calculate_points();
-
+		const Point2F candidate_center = this->center_ + amount;
+		if (!std::isfinite(candidate_center.x) || !std::isfinite(candidate_center.y))
+		{
+			throw std::invalid_argument("Center is not valid");
+		}
+		const std::array<Point2F, 4> candidate_points = this->calculate_points(
+			candidate_center, this->x_axis_, this->y_axis_, this->half_extents_);
+		if (!corners_and_edges_finite(candidate_points))
+		{
+			throw std::invalid_argument("Center is not valid");
+		}
+		this->center_ = candidate_center;
+		this->points_ = candidate_points;
 	}
 	Point2F RectangleRotated::center() const
 	{
@@ -109,15 +176,21 @@ namespace labrador
 	}
 	void RectangleRotated::inflate(float amount)
 	{
-		// Reject nonpositive extents before changing the defining values or cache.
+		// Reject nonpositive or non-finite extents before changing the defining values or cache.
 		const Vector2F inflated = this->half_extents_ + Vector2F(amount, amount);
 		if (any_not_positive(inflated))
 		{
 			throw std::invalid_argument("Half widths are not valid");
 		}
+		const std::array<Point2F, 4> candidate_points = this->calculate_points(
+			this->center_, this->x_axis_, this->y_axis_, inflated);
+		if (!corners_and_edges_finite(candidate_points))
+		{
+			throw std::invalid_argument("Half widths are not valid");
+		}
 
 		this->half_extents_ = inflated;
-		this->points_ = this->calculate_points();
+		this->points_ = candidate_points;
 	}
 
 	Vector2F RectangleRotated::x_axis() const
@@ -168,9 +241,18 @@ namespace labrador
 	}
 	void RectangleRotated::set_center(const Point2F& center)
 	{
+		if (!std::isfinite(center.x) || !std::isfinite(center.y))
+		{
+			throw std::invalid_argument("Center is not valid");
+		}
+		const std::array<Point2F, 4> candidate_points = this->calculate_points(
+			center, this->x_axis_, this->y_axis_, this->half_extents_);
+		if (!corners_and_edges_finite(candidate_points))
+		{
+			throw std::invalid_argument("Center is not valid");
+		}
 		this->center_ = center;
-
-		this->points_ = this->calculate_points();
+		this->points_ = candidate_points;
 	}
 	// Validate candidates before committing them so rejection preserves both
 	// the defining members and the corner cache.
@@ -186,10 +268,16 @@ namespace labrador
 		{
 			throw std::invalid_argument("Axes are not valid");
 		}
+		const std::array<Point2F, 4> candidate_points = this->calculate_points(
+			this->center_, new_x, new_y, this->half_extents_);
+		if (!corners_and_edges_finite(candidate_points))
+		{
+			throw std::invalid_argument("Axes are not valid");
+		}
 
 		this->x_axis_ = new_x;
 		this->y_axis_ = new_y;
-		this->points_ = this->calculate_points();
+		this->points_ = candidate_points;
 	}
 	void RectangleRotated::set_x_axis(const Vector2F& x_axis)
 	{
@@ -200,9 +288,15 @@ namespace labrador
 		{
 			throw std::invalid_argument("Axes are not valid");
 		}
+		const std::array<Point2F, 4> candidate_points = this->calculate_points(
+			this->center_, candidate, this->y_axis_, this->half_extents_);
+		if (!corners_and_edges_finite(candidate_points))
+		{
+			throw std::invalid_argument("Axes are not valid");
+		}
 
 		this->x_axis_ = candidate;
-		this->points_ = this->calculate_points();
+		this->points_ = candidate_points;
 	}
 	void RectangleRotated::set_y_axis(const Vector2F& y_axis)
 	{
@@ -213,9 +307,15 @@ namespace labrador
 		{
 			throw std::invalid_argument("Axes are not valid");
 		}
+		const std::array<Point2F, 4> candidate_points = this->calculate_points(
+			this->center_, this->x_axis_, candidate, this->half_extents_);
+		if (!corners_and_edges_finite(candidate_points))
+		{
+			throw std::invalid_argument("Axes are not valid");
+		}
 
 		this->y_axis_ = candidate;
-		this->points_ = this->calculate_points();
+		this->points_ = candidate_points;
 	}
 	void RectangleRotated::set_half_extents(const Vector2F& half_extents)
 	{
@@ -223,9 +323,15 @@ namespace labrador
 		{
 			throw std::invalid_argument("Half widths are not valid");
 		}
+		const std::array<Point2F, 4> candidate_points = this->calculate_points(
+			this->center_, this->x_axis_, this->y_axis_, half_extents);
+		if (!corners_and_edges_finite(candidate_points))
+		{
+			throw std::invalid_argument("Half widths are not valid");
+		}
 
 		this->half_extents_ = half_extents;
-		this->points_ = this->calculate_points();
+		this->points_ = candidate_points;
 	}
 	void RectangleRotated::set_half_x_width(float half_x_width)
 	{
@@ -233,9 +339,16 @@ namespace labrador
 		{
 			throw std::invalid_argument("Half widths are not valid");
 		}
+		const Vector2F candidate_extents(half_x_width, this->half_extents_.y);
+		const std::array<Point2F, 4> candidate_points = this->calculate_points(
+			this->center_, this->x_axis_, this->y_axis_, candidate_extents);
+		if (!corners_and_edges_finite(candidate_points))
+		{
+			throw std::invalid_argument("Half widths are not valid");
+		}
 
 		this->half_extents_.x = half_x_width;
-		this->points_ = this->calculate_points();
+		this->points_ = candidate_points;
 	}
 	void RectangleRotated::set_half_y_width(float half_y_width)
 	{
@@ -243,9 +356,16 @@ namespace labrador
 		{
 			throw std::invalid_argument("Half widths are not valid");
 		}
+		const Vector2F candidate_extents(this->half_extents_.x, half_y_width);
+		const std::array<Point2F, 4> candidate_points = this->calculate_points(
+			this->center_, this->x_axis_, this->y_axis_, candidate_extents);
+		if (!corners_and_edges_finite(candidate_points))
+		{
+			throw std::invalid_argument("Half widths are not valid");
+		}
 
 		this->half_extents_.y = half_y_width;
-		this->points_ = this->calculate_points();
+		this->points_ = candidate_points;
 	}
 	Point2F RectangleRotated::point_0() const
 	{
@@ -360,47 +480,7 @@ namespace labrador
 	}
 	bool RectangleRotated::edges_valid() const
 	{
-		const std::array<Segment, 4> edges = this->edges();
-
-		// Reuse each edge's length for its unit direction and opposite-edge
-		// comparison. edges() returns fixed storage for the four edges.
-		Vector2F directions[4];
-		float lengths[4];
-		for (size_t i = 0; i < 4; i++)
-		{
-			const Vector2F edge = edges[i].direction();
-			lengths[i] = edge.length();
-
-			// Preserve normalized()'s zero-vector result without dividing by zero.
-			// Perpendicularity below does not reject a zero direction: its dot
-			// product with a finite adjacent direction is zero.
-			directions[i] = lengths[i] == 0.0f
-				? Vector2F::zero
-				: Vector2F(edge.x / lengths[i], edge.y / lengths[i]);
-		}
-
-		// Unit-direction dot products test perpendicularity independently of
-		// edge length; raw-edge products scale with rectangle size squared.
-		for (size_t i = 0; i < 4; i++)
-		{
-			if (!are_equal(Vector2F::dot(directions[i], directions[(i + 1) % 4]),
-				0.0f, default_epsilon))
-			{
-				return false;
-			}
-		}
-
-		// Opposite edges must match in length, to a tolerance that scales with
-		// the edges themselves for the same reason.
-		if (std::fabs(lengths[0] - lengths[2]) >
-				default_epsilon * std::max(1.0f, lengths[0]) ||
-			std::fabs(lengths[1] - lengths[3]) >
-				default_epsilon * std::max(1.0f, lengths[1]))
-		{
-			return false;
-		}
-
-		return true;
+		return points_are_valid(this->points_);
 	}
 
 }

@@ -132,6 +132,17 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-23 — Harden math numerical stability, shape validity, and collision query invariants (T3)
+
+**Silent behaviour changes (math and collision edge cases).**
+- `test_2D_segment_segment`, `closest_pt_point_triangle`, `test_segment_convex_polygon`, `inflate_convex_polygon`, `test_circle_circle`, `test_circle_triangle`, `circle_segment_intersect`, and `circle_point_intersect` now evaluate critical cross products, projections, barycentric terms, squared-radius checks, and mitre offsets in `double` with explicit finiteness and collinearity guards to prevent float32 catastrophic cancellation and overflow. `test_segment_convex_polygon` also rejects non-finite segment endpoints and AABB-disjoint segments upfront.
+- `test_circle_AABB` now rejects negative-width/height boxes without modifying the out-parameter `p`.
+- `RectangleRotated::set_center`, `offset`, `inflate`, `set_half_extents`, `set_half_x_width`, `set_half_y_width`, `set_axes`, `set_x_axis`, and `set_y_axis` now throw `std::invalid_argument` on non-finite centers, offsets, extents, or overflowed corners while leaving existing state unchanged; `edges_valid()` (checked by constructors and `is_valid()`) rejects non-finite or collapsed zero-length edges.
+- `Matrix3x2F::inverse()` now verifies all six output elements are finite before returning and throws `std::invalid_argument` otherwise.
+- `narrow_phase()` now computes axis projections and separation intervals in `double` with an infinity sentinel so valid finite overlaps are not dropped when the opposite separation overflows `float` or equals `FLT_MAX`.
+- `collision/queries.cpp` now rejects infinite-vertex polygons before returning on `start_inside`, checks `right()`/`bottom()` finiteness in `is_finite_rectangle()`, rejects inverted or non-finite rectangles symmetrically in `shape_intersects_rectangle()`, and skips AABB pre-filtering on non-finite bounding boxes (preserving valid large-radius `Circle` hits).
+- `BroadPhase` now excludes negative-extent boxes from `choose_cell_size()` and routes them directly into `large_` before cell-span calculation.
+
 ### 2026-12-20 — Split SDL3 window/audio helpers and extract Web Audio streaming library
 
 **Consumer build-input addition (Web Audio).**

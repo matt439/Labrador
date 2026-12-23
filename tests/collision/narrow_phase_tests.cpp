@@ -737,3 +737,28 @@ TEST_CASE("circle manifolds agree with intersects.h and are the least translatio
 	CHECK(contacts > 500);
 	CHECK(contacts < 3500);
 }
+
+TEST_CASE("narrow_phase preserves finite overlaps when the opposite separation overflows float")
+{
+	const RectangleF a(-2.0e38f, 0.0f, 3.0e38f, 10.0f);
+	const RectangleF b(0.0f, 0.0f, 2.0e38f, 10.0f);
+	const std::optional<Manifold> overlap = narrow_phase(a, b);
+	REQUIRE(overlap.has_value());
+	CHECK(overlap->penetration == doctest::Approx(10.0f));
+	CHECK(std::isfinite(overlap->penetration));
+
+	const float max_float = std::numeric_limits<float>::max();
+	const RectangleF left(-max_float, -max_float, max_float, max_float);
+	const RectangleF right(-max_float * 0.5f, -max_float * 0.5f, max_float, max_float);
+	const std::optional<Manifold> huge = narrow_phase(left, right);
+	REQUIRE(huge.has_value());
+	CHECK(std::isfinite(huge->penetration));
+	CHECK(huge->penetration > 0.0f);
+
+	const Circle giant(Point2F(0.0f, 0.0f), 1.0e38f);
+	const RectangleF unit(0.0f, 0.0f, 10.0f, 10.0f);
+	const std::optional<Manifold> circle_hit = narrow_phase(giant, unit);
+	REQUIRE(circle_hit.has_value());
+	CHECK(std::isfinite(circle_hit->penetration));
+	CHECK(circle_hit->penetration > 0.0f);
+}

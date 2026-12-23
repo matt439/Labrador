@@ -257,6 +257,14 @@ TEST_SUITE("Matrix3x2F")
 		CHECK_THROWS_AS(Matrix3x2F::scaling(
 			std::numeric_limits<float>::quiet_NaN()).inverse(),
 			std::invalid_argument);
+		// F010: non-finite translation and overflowing output elements are rejected.
+		CHECK_THROWS_AS(Matrix3x2F::translation(
+			Vector2F(std::numeric_limits<float>::quiet_NaN(), 0.0f)).inverse(),
+			std::invalid_argument);
+		CHECK_THROWS_AS(Matrix3x2F::translation(Vector2F(infinity, 0.0f)).inverse(),
+			std::invalid_argument);
+		CHECK_THROWS_AS(Matrix3x2F(1.0f, 0.0f, 0.0f, 1.0e-37f, 0.0f, 100.0f).inverse(),
+			std::invalid_argument);
 	}
 	TEST_CASE("inverse accepts a scale far below default_epsilon")
 	{

@@ -454,6 +454,27 @@ TEST_SUITE("BroadPhaseTests")
 		CHECK(same(swept, indexed));
 	}
 
+	TEST_CASE("negative-extent boxes do not shrink cell size and always join large_")
+	{
+		std::vector<std::unique_ptr<Box>> boxes;
+		boxes.push_back(std::make_unique<Box>(
+			RectangleF(0.0f, 0.0f, 40.0f, 40.0f), mover_layer, world_layer));
+		boxes.push_back(std::make_unique<Box>(
+			RectangleF(100.0f, 100.0f, 40.0f, 40.0f), world_layer, mover_layer));
+		boxes.push_back(std::make_unique<Box>(
+			RectangleF(10.0f, 10.0f, -2.0f, 10.0f), mover_layer, world_layer));
+		boxes.push_back(std::make_unique<Box>(
+			RectangleF(200.0f, 200.0f, -200.0f, 10.0f), world_layer, mover_layer));
+
+		const std::vector<CollisionObject*> objects = pointers(boxes);
+		BroadPhase broad_phase;
+		std::vector<Contact> indexed;
+		find_contacts(objects, indexed, &broad_phase);
+
+		CHECK(broad_phase.cell_size() >= 40.0f);
+		CHECK(broad_phase.large_object_count() >= 2u);
+	}
+
 	TEST_CASE("find_colliding_pairs filters by collision layer and mask")
 	{
 		std::vector<std::unique_ptr<Box>> boxes;

@@ -189,5 +189,24 @@ TEST_SUITE("RectangleRotated")
 		CHECK_THROWS_AS([&] { rr.set_half_y_width(nan); }(), std::invalid_argument);
 		CHECK_THROWS_AS([&] { rr.inflate(nan); }(), std::invalid_argument);
 		CHECK(rr.is_valid());
+
+		// F003: +inf extents, overflowed inflate, and non-finite center/offset are rejected.
+		const float inf = std::numeric_limits<float>::infinity();
+		CHECK_THROWS_AS([&] { rr.set_half_extents(Vector2F(inf, 2.0f)); }(), std::invalid_argument);
+		CHECK_THROWS_AS([&] { rr.set_half_x_width(inf); }(), std::invalid_argument);
+		CHECK_THROWS_AS([&] { rr.set_half_y_width(inf); }(), std::invalid_argument);
+		CHECK_THROWS_AS([&] { rr.inflate(std::numeric_limits<float>::max()); }(), std::invalid_argument);
+		CHECK_THROWS_AS([&] { rr.set_center(Point2F(nan, 0.0f)); }(), std::invalid_argument);
+		CHECK_THROWS_AS([&] { rr.set_center(Point2F(inf, 0.0f)); }(), std::invalid_argument);
+		CHECK_THROWS_AS([&] { rr.offset(Vector2F(nan, 0.0f)); }(), std::invalid_argument);
+		CHECK_THROWS_AS([&] { rr.offset(Vector2F(inf, 0.0f)); }(), std::invalid_argument);
+		CHECK(rr.is_valid());
+
+		// F004: collapsed zero-length edges at large world coordinates are rejected.
+		CHECK_THROWS_AS([&] {
+			RectangleRotated collapsed(Point2F(1.0e7f, 0.0f),
+				Vector2F::direction_right, Vector2F::direction_down,
+				Vector2F(0.1f, 1.0f));
+		}(), std::invalid_argument);
 	}
 }

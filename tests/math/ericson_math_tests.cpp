@@ -598,4 +598,83 @@ TEST_SUITE("EricsonMath")
 		CHECK(closest == circle.center());
 		CHECK_FALSE(test_circle_AABB(Circle(Point2F(10.0f, 10.0f), -1.0f), box));
 	}
+	TEST_CASE("segment, triangle, circle, and convex polygon predicates stay accurate at extremes")
+	{
+		// F002: tilted long-vs-short segments near an endpoint must not suffer
+		// float32 catastrophic cancellation.
+		float t = 0.0f;
+		Point2F intersection;
+		CHECK_FALSE(test_2D_segment_segment(
+			Point2F(0.0f, 0.0f), Point2F(1000.0f, 700.0f),
+			Point2F(999.98f, 700.135f), Point2F(1000.12f, 699.935f),
+			t, intersection));
+
+		// F006: collinear and large finite triangles return accurate finite points.
+		const Point2F collinear_closest = closest_pt_point_triangle(
+			Point2F(439.98691f, 142.95522f),
+			Point2F(440.50577f, 143.54544f),
+			Point2F(431.80655f, 133.64954f),
+			Point2F(423.10736f, 123.75365f));
+		CHECK(Vector2F::distance(collinear_closest, Point2F(439.98691f, 142.95522f)) < 0.01f);
+
+		const Point2F large_closest = closest_pt_point_triangle(
+			Point2F(3.0e9f, 3.0e9f),
+			Point2F(0.0f, 0.0f), Point2F(1.0e10f, 0.0f), Point2F(0.0f, 1.0e10f));
+		CHECK(std::isfinite(large_closest.x));
+		CHECK(std::isfinite(large_closest.y));
+		CHECK(large_closest.x == doctest::Approx(3.0e9f));
+		CHECK(large_closest.y == doctest::Approx(3.0e9f));
+
+		// F007: test_circle_AABB rejects negative-extent boxes without writing p.
+		const Point2F untouched(-7.0f, -8.0f);
+		Point2F closest_box = untouched;
+		CHECK_FALSE(test_circle_AABB(
+			Circle(Point2F(5.0f, 5.0f), 0.0f),
+			RectangleF(10.0f, 10.0f, -5.0f, -5.0f),
+			closest_box));
+		CHECK(closest_box == untouched);
+
+		// F008: large finite radii do not overflow to +inf <= +inf (true).
+		CHECK_FALSE(test_circle_circle(
+			Circle(Point2F(0.0f, 0.0f), 1.0e20f),
+			Circle(Point2F(1.0e30f, 0.0f), 1.0e20f)));
+		Point2F tri_closest = untouched;
+		CHECK_FALSE(test_circle_triangle(
+			Circle(Point2F(1.0e30f, 0.0f), 1.0e20f),
+			Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f), Point2F(0.0f, 10.0f),
+			tri_closest));
+
+		// F009: non-finite vertices/segments return false, large finite polygons
+		// remain exact in double, and overflowing/disjoint edge clips return false.
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		const float inf = std::numeric_limits<float>::infinity();
+		const Point2F huge_tri[3] = {
+			Point2F(0.0f, 0.0f), Point2F(1.0e20f, 0.0f), Point2F(0.0f, 1.0e20f) };
+		CHECK(test_segment_convex_polygon(
+			huge_tri, Point2F(-1.0f, -1.0f), Point2F(1.0f, 1.0f)));
+		CHECK_FALSE(test_segment_convex_polygon(
+			huge_tri, Point2F(-10.0f, -10.0f), Point2F(-1.0f, -1.0f)));
+		const Point2F small_tri[3] = {
+			Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f), Point2F(0.0f, 10.0f) };
+		const Point2F inf_tri[3] = {
+			Point2F(0.0f, 0.0f), Point2F(inf, 0.0f), Point2F(0.0f, 10.0f) };
+		const Point2F nan_tri[3] = {
+			Point2F(0.0f, 0.0f), Point2F(nan, 0.0f), Point2F(0.0f, 10.0f) };
+		CHECK_FALSE(test_segment_convex_polygon(
+			inf_tri, Point2F(-1.0f, -1.0f), Point2F(1.0f, 1.0f)));
+		CHECK_FALSE(test_segment_convex_polygon(
+			nan_tri, Point2F(-1.0f, -1.0f), Point2F(1.0f, 1.0f)));
+		CHECK_FALSE(test_segment_convex_polygon(
+			small_tri, Point2F(inf, 0.0f), Point2F(1.0f, 1.0f)));
+		CHECK_FALSE(test_segment_convex_polygon(
+			small_tri, Point2F(nan, 0.0f), Point2F(1.0f, 1.0f)));
+		CHECK_FALSE(test_segment_convex_polygon(
+			small_tri, Point2F(100.0f, -2.0e37f), Point2F(100.0f, 2.0e37f)));
+		CHECK_FALSE(test_segment_convex_polygon(
+			small_tri, Point2F(100.0f, -1.0e38f), Point2F(100.0f, 1.0e38f)));
+		CHECK_FALSE(test_segment_convex_polygon(
+			small_tri,
+			Point2F(-1.0e37f, 1.0e37f + 1.0e32f),
+			Point2F(1.0e37f, -1.0e37f + 1.0e32f)));
+	}
 }

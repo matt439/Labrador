@@ -49,93 +49,98 @@ namespace labrador
 			// test_segment_convex_polygon give. Leaving the shape alone matches the degenerate-edge
 			// policy a few lines below: still contains the original, refuses
 			// to invent geometry it cannot derive.
-			const std::span<const Point2F> outline(points,
-				static_cast<size_t>(count));
-			if (signed_area(outline) == 0.0f)
+			if (!std::isfinite(amount))
 			{
 				return;
 			}
-
-			Vector2F centre = Vector2F::zero;
 			for (int i = 0; i < count; i++)
 			{
-				centre += points[i];
+				if (!std::isfinite(points[i].x) || !std::isfinite(points[i].y))
+				{
+					return;
+				}
 			}
-			centre /= static_cast<float>(count);
 
-			// Each edge as an outward unit normal and the offset line's
-			// constant, so a vertex is a 2x2 solve rather than a construction.
-			Vector2F normals[max_points];
-			float constants[max_points];
+			// Compute signed winding directly from a fan around points[0] in
+			// double so sliver polygons at world coordinates cannot flip edge
+			// normals via a rounded absolute centroid.
+			double twice_area = 0.0;
+			const Point2F& origin = points[0];
+			for (int i = 1; i + 1 < count; i++)
+			{
+				twice_area += (static_cast<double>(points[i].x) - origin.x) *
+					(static_cast<double>(points[i + 1].y) - origin.y) -
+					(static_cast<double>(points[i].y) - origin.y) *
+					(static_cast<double>(points[i + 1].x) - origin.x);
+			}
+			if (!std::isfinite(twice_area) || twice_area == 0.0)
+			{
+				return;
+			}
+			const double orientation = twice_area > 0.0 ? 1.0 : -1.0;
+
+			struct Normal2D
+			{
+				double x = 0.0;
+				double y = 0.0;
+			};
+
+			Normal2D normals[max_points];
 			for (int i = 0; i < count; i++)
 			{
-				const Vector2F& from = points[i];
-				const Vector2F edge = points[(i + 1) % count] - from;
-
-				Vector2F normal = Vector2F(-edge.y, edge.x).normalized();
-				if (normal == Vector2F::zero)
+				const Point2F& from = points[i];
+				const Point2F& to = points[(i + 1) % count];
+				const double edge_x = static_cast<double>(to.x) - from.x;
+				const double edge_y = static_cast<double>(to.y) - from.y;
+				const double length = std::hypot(edge_x, edge_y);
+				if (!(length > 0.0) || !std::isfinite(length))
 				{
 					// A degenerate edge has no normal to offset along. Leave
 					// the polygon alone rather than invent a direction.
 					return;
 				}
 
-				if (Vector2F::dot(normal, from - centre) < 0.0f)
-				{
-					normal = -normal;
-				}
-
-				normals[i] = normal;
-				constants[i] = Vector2F::dot(from, normal) + amount;
+				normals[i] = Normal2D{
+					(edge_y * orientation) / length,
+					(-edge_x * orientation) / length
+				};
 			}
 
 			Vector2F moved[max_points];
 			for (int i = 0; i < count; i++)
 			{
 				// Vertex i is shared by the edge that ends at it and the edge
-				// that starts at it.
+				// that starts at it. Solve the mitre offset relative to
+				// points[i] to eliminate world-coordinate cancellation.
 				const int previous = (i + count - 1) % count;
 
-				const Vector2F& n0 = normals[previous];
-				const Vector2F& n1 = normals[i];
-				const float determinant = Vector2F::cross(n0, n1);
+				const Normal2D& n0 = normals[previous];
+				const Normal2D& n1 = normals[i];
+				const double determinant = n0.x * n1.y - n0.y * n1.x;
+				const double dot_normals = n0.x * n1.x + n0.y * n1.y;
+				const double offset_amount = static_cast<double>(amount);
 
-				// A near-zero determinant means the turn at this vertex is
-				// near-nothing OR near-straight-back, and those two want
-				// opposite treatment. The sign of dot(n0, n1) tells them
-				// apart; testing the determinant alone conflated them.
-				//
-				//   dot > 0: the edges run the same way, the offset lines
-				//            really are parallel and never meet, and pushing
-				//            the vertex straight out along the common normal
-				//            is the limit of the mitre. Correct.
-				//   dot < 0: a needle. The edges double back and DO meet, at
-				//            a mitre point far outside the shape. Pushing
-				//            straight out there leaves the original vertex
-				//            outside the result - the one failure this
-				//            contract exists to prevent. For the triangle
-				//            (0,0), (100, 0.001), (100, -0.001) inflated by 1
-				//            the tip belongs 100,000 units out, and the
-				//            straight push moved it 1 unit up.
-				//
-				// So solve wherever the lines actually meet, and accept that a
-				// needle produces a far mitre. Containment is the invariant
-				// the header states, and a caller who hands this a sliver gets
-				// a shape that honours it rather than a tidier one that does
-				// not. An exact zero cannot be solved at all and is
-				// unreachable here: a perfect spike encloses nothing, and the
-				// area guard at the top of this function has already returned.
-				if (determinant == 0.0f ||
-					(std::abs(determinant) < default_epsilon &&
-						Vector2F::dot(n0, n1) > 0.0f))
+				double delta_x = 0.0;
+				double delta_y = 0.0;
+				if (determinant == 0.0 ||
+					(std::abs(determinant) < default_epsilon && dot_normals > 0.0))
 				{
-					moved[i] = points[i] + n1 * amount;
-					continue;
+					delta_x = n1.x * offset_amount;
+					delta_y = n1.y * offset_amount;
+				}
+				else
+				{
+					delta_x = offset_amount * (n1.y - n0.y) / determinant;
+					delta_y = offset_amount * (n0.x - n1.x) / determinant;
 				}
 
 				moved[i] = Vector2F(
-					(constants[previous] * n1.y - constants[i] * n0.y) / determinant,
-					(constants[i] * n0.x - constants[previous] * n1.x) / determinant);
+					static_cast<float>(static_cast<double>(points[i].x) + delta_x),
+					static_cast<float>(static_cast<double>(points[i].y) + delta_y));
+				if (!std::isfinite(moved[i].x) || !std::isfinite(moved[i].y))
+				{
+					return;
+				}
 			}
 
 			for (int i = 0; i < count; i++)
