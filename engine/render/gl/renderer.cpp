@@ -1,6 +1,5 @@
 #include "engine/render/gl/backend.h"
 
-#include "engine/math/rectanglef.h"
 #include "engine/math/rectanglei.h"
 #include "engine/math/vector2f.h"
 #include "engine/math/vector2i.h"
@@ -15,7 +14,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <initializer_list>
 #include <memory>
 #include <stdexcept>
 #include <string>

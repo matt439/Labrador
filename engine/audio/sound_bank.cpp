@@ -2,10 +2,8 @@
 
 #include "engine/audio/audio_device.h"
 #include "engine/audio/wave_data_checks.h"
-#include "engine/math/scalar.h"
 
 #include <algorithm>
-#include <cmath>
 #include <memory>
 #include <stdexcept>
 #include <string>

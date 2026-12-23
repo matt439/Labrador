@@ -103,7 +103,7 @@ namespace labrador
 
 			for (const VkLayerProperties& layer : layers)
 			{
-				if (std::string(layer.layerName) == name)
+				if (std::strcmp(layer.layerName, name) == 0)
 				{
 					return true;
 				}

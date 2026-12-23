@@ -1,3 +1,4 @@
+#include "engine/input/gamepad_slots.h"
 #include "engine/input/sdl3/sdl_gamepad.h"
 #include "engine/math/vector2f.h"
 
@@ -83,33 +84,8 @@ namespace labrador
 	void assign_sdl_gamepad_slots(SdlGamepadSlots& slots,
 		std::span<const SDL_JoystickID> present)
 	{
-		for (SDL_JoystickID& occupant : slots)
-		{
-			if (occupant != no_sdl_gamepad &&
-				std::find(present.begin(), present.end(), occupant) == present.end())
-			{
-				occupant = no_sdl_gamepad;
-			}
-		}
-
-		for (const SDL_JoystickID id : present)
-		{
-			if (id == no_sdl_gamepad)
-			{
-				continue;
-			}
-			if (std::find(slots.begin(), slots.end(), id) != slots.end())
-			{
-				continue;
-			}
-			const SdlGamepadSlots::iterator free_slot =
-				std::find(slots.begin(), slots.end(), no_sdl_gamepad);
-			if (free_slot == slots.end())
-			{
-				break;
-			}
-			*free_slot = id;
-		}
+		detail::assign_stable_gamepad_slots<SDL_JoystickID, no_sdl_gamepad>(
+			slots, present);
 	}
 
 	Uint16 sdl_rumble_level(float normalized)

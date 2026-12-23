@@ -9,9 +9,7 @@
 #include <emscripten/eventloop.h>
 #include <emscripten/html5.h>
 
-#include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -35,7 +33,7 @@
 //
 // Global rather than in labrador::, because EM_JS declares a C function, and
 // prefixed for the same reason.
-EM_JS_DEPS(labrador_window, "$JSEvents,$specialHTMLTargets,$UTF8ToString,"
+EM_JS_DEPS(labrador_window, "$specialHTMLTargets,$UTF8ToString,"
 	"$getWasmTableEntry,$stringToUTF8OnStack,$stackSave,$stackRestore");
 
 EM_JS(int, labrador_adopt_canvas, (), {

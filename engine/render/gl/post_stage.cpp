@@ -59,6 +59,35 @@ namespace labrador
 			glUniform1i(glGetUniformLocation(program, "input_0_linear"), 1);
 			return program;
 		}
+
+		Renderer::Impl::MaterialProgram create_gl_material_program(
+			const char* prelude, const MaterialSource& source)
+		{
+			const std::string name(source.name);
+			const GlShaderOwner vertex(compile_gl_shader(GL_VERTEX_SHADER_,
+				{ prelude, post_vertex_shader }, "post vertex"));
+			const GlShaderOwner pixel(compile_gl_shader(GL_FRAGMENT_SHADER_,
+				{ prelude, reinterpret_cast<const char*>(source.bytes.data()) },
+				name.c_str()));
+			Renderer::Impl::MaterialProgram result;
+			result.program = link_post_program(vertex.name, pixel.name,
+				name.c_str());
+			// A driver may shorten an active array or remove it entirely. Each
+			// element is queried separately so uploading a small material's frame
+			// never overruns the linked uniform's active size.
+			const char* const uniforms[] = {
+				"post_frame[0]", "post_frame[1]", "post_frame[2]",
+				"post_frame[3]", "post_frame[4]", "post_frame[5]",
+				"post_frame[6]", "post_frame[7]", "post_frame[8]",
+				"post_frame[9]", "post_frame[10]",
+			};
+			for (std::size_t i = 0; i < result.frame_uniforms.size(); ++i)
+			{
+				result.frame_uniforms[i] = glGetUniformLocation(result.program,
+					uniforms[i]);
+			}
+			return result;
+		}
 	}
 
 	GLuint compile_gl_shader(GLenum stage,
@@ -97,35 +126,6 @@ namespace labrador
 			throw std::runtime_error(std::string("The ") + what +
 				" shaders did not link on this driver:\n" + log);
 		}
-	}
-
-	Renderer::Impl::MaterialProgram create_gl_material_program(
-		const char* prelude, const MaterialSource& source)
-	{
-		const std::string name(source.name);
-		const GlShaderOwner vertex(compile_gl_shader(GL_VERTEX_SHADER_,
-			{ prelude, post_vertex_shader }, "post vertex"));
-		const GlShaderOwner pixel(compile_gl_shader(GL_FRAGMENT_SHADER_,
-			{ prelude, reinterpret_cast<const char*>(source.bytes.data()) },
-			name.c_str()));
-		Renderer::Impl::MaterialProgram result;
-		result.program = link_post_program(vertex.name, pixel.name,
-			name.c_str());
-		// A driver may shorten an active array or remove it entirely. Each
-		// element is queried separately so uploading a small material's frame
-		// never overruns the linked uniform's active size.
-		const char* const uniforms[] = {
-			"post_frame[0]", "post_frame[1]", "post_frame[2]",
-			"post_frame[3]", "post_frame[4]", "post_frame[5]",
-			"post_frame[6]", "post_frame[7]", "post_frame[8]",
-			"post_frame[9]", "post_frame[10]",
-		};
-		for (std::size_t i = 0; i < result.frame_uniforms.size(); ++i)
-		{
-			result.frame_uniforms[i] = glGetUniformLocation(result.program,
-				uniforms[i]);
-		}
-		return result;
 	}
 
 	void Renderer::Impl::create_post_programs()

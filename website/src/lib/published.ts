@@ -316,6 +316,10 @@ export const UNPUBLISHED_HEADERS: [source: string, reason: string][] = [
 		'Ogg Vorbis streaming decoder private to the SDL3, Web Audio and null audio backends; game code plays streamed music through music_stream.h and audio_resources.h.',
 	],
 	[
+		'engine/input/gamepad_slots.h',
+		'Stable gamepad slot-assignment helper in labrador::detail shared by the SDL3 and Web input backends; game code reads slots through gamepads.h and gamepad.h.',
+	],
+	[
 		'engine/input/vibration_output.h',
 		'The lifetime rules both input backends share behind Gamepads::vibrate, private to them; the reference documents what a game calls, in gamepads.h and gamepad.h.',
 	],

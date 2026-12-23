@@ -183,9 +183,8 @@ namespace labrador
 		// What an exception that reached window_proc from a handler becomes:
 		// kept, if it is the first, and the window taken down, so the owner
 		// hears nothing more and the pump ends and rethrows it. Called from
-		// inside a catch block, with the window the message was for, which
-		// `handle` does not name yet while CreateWindowExW is running.
-		void fail(HWND window);
+		// inside a catch block.
+		void fail();
 
 		static LRESULT CALLBACK window_proc(HWND window, UINT message,
 			WPARAM w_param, LPARAM l_param);
@@ -494,7 +493,7 @@ namespace labrador
 		this->cursor.release_clip();
 	}
 
-	void Window::Impl::fail(HWND /*window*/)
+	void Window::Impl::fail()
 	{
 		if (!this->failure)
 		{
@@ -1414,7 +1413,7 @@ namespace labrador
 		}
 		catch (...)
 		{
-			self->fail(window);
+			self->fail();
 			return 0;
 		}
 	}

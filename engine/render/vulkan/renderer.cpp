@@ -1,6 +1,5 @@
 #include "engine/render/vulkan/backend.h"
 
-#include "engine/math/rectanglef.h"
 #include "engine/math/rectanglei.h"
 #include "engine/math/vector2f.h"
 #include "engine/render/renderer_checks.h"
@@ -17,7 +16,6 @@
 #include <stdexcept>
 #include <string>
 #include <tuple>
-#include <utility>
 #include <vector>
 
 namespace labrador

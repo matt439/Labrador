@@ -1,3 +1,4 @@
+#include "engine/input/gamepad_slots.h"
 #include "engine/input/web/standard_gamepad.h"
 #include "engine/math/vector2f.h"
 
@@ -59,11 +60,6 @@ namespace labrador
 			}
 			return std::clamp(static_cast<float>(raw), 0.0f, 1.0f);
 		}
-
-		bool holds(const GamepadSlots& slots, int index)
-		{
-			return std::find(slots.begin(), slots.end(), index) != slots.end();
-		}
 	}
 
 	bool is_standard_gamepad(const EmscriptenGamepadEvent& pad)
@@ -110,28 +106,6 @@ namespace labrador
 
 	void assign_gamepad_slots(GamepadSlots& slots, std::span<const int> present)
 	{
-		for (int& slot : slots)
-		{
-			if (slot != no_gamepad &&
-				std::find(present.begin(), present.end(), slot) == present.end())
-			{
-				slot = no_gamepad;
-			}
-		}
-
-		for (const int index : present)
-		{
-			if (holds(slots, index))
-			{
-				continue;
-			}
-			const GamepadSlots::iterator free_slot =
-				std::find(slots.begin(), slots.end(), no_gamepad);
-			if (free_slot == slots.end())
-			{
-				return;
-			}
-			*free_slot = index;
-		}
+		detail::assign_stable_gamepad_slots<int, no_gamepad>(slots, present);
 	}
 }

@@ -5,18 +5,15 @@
 #include "engine/audio/wave_data.h"
 #include "engine/audio/wave_data_checks.h"
 #include "engine/audio/wave_tables.h"
-#include "engine/audio/xwb_file.h"
 
 #include <SDL3/SDL_audio.h>
 #include <SDL3/SDL_init.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <mutex>
-#include <new>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -27,12 +24,6 @@ namespace labrador
 {
 	namespace
 	{
-		std::string container_path(const std::string& directory,
-			const std::string& name)
-		{
-			return directory + name + ".xwb";
-		}
-
 		detail::MixerBank build_mixer_bank(WaveBankData& data,
 			std::vector<std::string>& names,
 			const std::string* source_path = nullptr)
@@ -310,7 +301,7 @@ namespace labrador
 		const std::string& directory, const std::string& name,
 		const std::vector<std::string>& wave_names)
 	{
-		const std::string path = container_path(directory, name);
+		const std::string path = detail::container_path(directory, name);
 		WaveBankData decoded = detail::open_validated_xwb(path, wave_names);
 
 		std::vector<std::string> names;

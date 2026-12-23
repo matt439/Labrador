@@ -327,12 +327,6 @@ namespace labrador
 				throw std::runtime_error(label + " has codec tag " +
 					std::to_string(tag) + ", which this engine does not read.");
 			}
-			if (channels > 2)
-			{
-				throw std::runtime_error(label + " is MS-ADPCM in " +
-					std::to_string(channels) + " channels; this engine "
-					"decodes mono and stereo only.");
-			}
 
 			const uint64_t full_align_64 =
 				(static_cast<uint64_t>(block_align) +
