@@ -27,6 +27,10 @@ namespace labrador
 		{
 			throw std::invalid_argument("FocusGroup::add: null widget");
 		}
+		if (this->index_of(visual) >= 0)
+		{
+			throw std::invalid_argument("FocusGroup::add: duplicate widget");
+		}
 		this->buttons_.emplace_back(visual, std::move(on_activate));
 
 		if (this->buttons_.size() == 1)

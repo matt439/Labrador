@@ -122,22 +122,28 @@ namespace labrador
 
 	void StateContext::clear() noexcept
 	{
-		// QUEUED STATES FIRST. A pending push holds a state the client has
+		// QUEUED STATES FIRST, LIFO. A pending push holds a state the client has
 		// already constructed and this context has never entered - no
 		// set_context, no init - and it is the most recently built thing here,
 		// so it is the one most likely to borrow from a state still on the
-		// stack. It dies before them, not with them.
+		// stack or an earlier queued state. It dies before them, newest first.
 		//
 		// Not defensive padding: the queue is empty whenever a public call has
 		// returned, so the one way to arrive here with something in it is a
 		// drain that did not finish - an init() or an on_result that threw,
 		// carrying the exception out through update() and leaving whatever was
-		// issued behind it still waiting. A client unwinding out of main from
-		// there destroys the Application, which lands exactly here. deferring_
-		// goes back with it, so what is left is a context in its initial state
-		// rather than one stuck mid-drain.
-		this->pending_.clear();
+		// issued behind it still waiting. Deferral RAII already restores
+		// deferring_ during unwinding; resetting it here keeps clear() explicit
+		// about leaving the context in its initial state.
+		while (!this->pending_.empty())
+		{
+			this->pending_.pop_back();
+		}
 		this->deferring_ = false;
+		if (!this->activation_walk_active_)
+		{
+			this->desired_active_ = this->active_;
+		}
 
 		// TOP DOWN, AND EXPLICITLY NOT frames_.clear(), which destroys front to
 		// back - the BOTTOM state first. The stack is ordered by dependency:
@@ -154,48 +160,68 @@ namespace labrador
 
 	void StateContext::notify_activation(bool active)
 	{
+		// Record the latest requested state. If an activation walk is already
+		// running, it will finish its current top-down pass and then run a
+		// follow-up pass when desired_active_ differs from active_.
+		this->desired_active_ = active;
+		if (this->activation_walk_active_)
+		{
+			return;
+		}
+
 		// The edge. Two messages saying the same thing is one piece of news,
 		// and the second of them is not an event a state should be able to
 		// hear.
-		if (active == this->active_)
+		if (this->desired_active_ == this->active_)
 		{
 			return;
 		}
 
-		// Before the walk, so a state asking active() from inside its own
-		// callback is told what it is being told.
-		this->active_ = active;
-
-		if (this->frames_.empty())
 		{
-			// Not a special case. The window is up from initialize() and the
-			// first state does not arrive until run(), so a message can land
-			// here with nothing on the stack - and the level above is the
-			// whole of what that message meant, kept for whoever arrives next.
-			return;
-		}
-
-		// TOP DOWN: push's order reversed, which is clear()'s order too. What
-		// is on top is what the player was last looking at, so it answers
-		// first.
-		//
-		// Deferring across the whole walk, not per frame. A state that closes
-		// itself when the player looks away would otherwise resize frames_
-		// from inside the loop that is indexing it.
-		{
-			const Deferral deferral(this->deferring_);
-			for (size_t i = this->frames_.size(); i > 0; i--)
+			struct ActivationReset
 			{
-				State* state = this->frames_[i - 1].state.get();
-				if (active)
+				bool& desired;
+				const bool& active;
+				bool dismissed = false;
+				~ActivationReset()
 				{
-					state->on_activated();
+					if (!this->dismissed)
+					{
+						this->desired = this->active;
+					}
 				}
-				else
+			};
+
+			const Deferral walk(this->activation_walk_active_);
+			const Deferral deferral(this->deferring_);
+			ActivationReset reset{ this->desired_active_, this->active_ };
+
+			while (this->desired_active_ != this->active_)
+			{
+				// Before the walk, so a state asking active() from inside its
+				// own callback is told what it is being told.
+				const bool target = this->desired_active_;
+				this->active_ = target;
+
+				// TOP DOWN: push's order reversed, which is clear()'s order
+				// too. What is on top is what the player was last looking at,
+				// so it answers first. Deferring spans the whole sequence so
+				// callbacks cannot resize frames_ mid-walk.
+				for (size_t i = this->frames_.size(); i > 0; i--)
 				{
-					state->on_deactivated();
+					State* state = this->frames_[i - 1].state.get();
+					if (target)
+					{
+						state->on_activated();
+					}
+					else
+					{
+						state->on_deactivated();
+					}
 				}
 			}
+
+			reset.dismissed = true;
 		}
 
 		this->apply_pending();

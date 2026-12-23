@@ -83,7 +83,9 @@ namespace labrador
 		explicit FocusGroup(int slot_count = 1,
 			FocusStyle style = FocusStyle());
 
-		// Registers a focusable widget. Navigation follows bounds(); exact
+		// Registers a focusable widget. Each widget pointer may appear only
+		// once in a group; null or duplicate pointers throw
+		// std::invalid_argument. Navigation follows bounds(); exact
 		// geometric ties choose the earliest registered enabled candidate
 		// (navigation.h). Returns the widget back for convenience at call sites
 		// that are building it in the same expression.

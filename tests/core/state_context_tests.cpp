@@ -1098,3 +1098,46 @@ TEST_CASE("StateContext::push rejects empty callbacks and pop_frame tracks pendi
 	context.update(0.0f);
 	CHECK(context.depth() == 0);
 }
+
+TEST_CASE("re-entrant notify_activation finishes each pass before delivering the latest edge")
+{
+	std::vector<std::string> log;
+	StateContext context;
+	std::unique_ptr<RecordingState> base = std::make_unique<RecordingState>("base", &log);
+	std::unique_ptr<RecordingState> top = std::make_unique<RecordingState>("top", &log);
+	bool triggered = false;
+	top->on_deactivation([&]()
+		{
+			if (!triggered)
+			{
+				triggered = true;
+				context.notify_activation(true);
+				CHECK_FALSE(context.active());
+			}
+		});
+	context.push(std::move(base), []() {});
+	context.push(std::move(top), []() {});
+	context.notify_activation(false);
+	CHECK(context.active());
+	CHECK(ran_before(log, "top:deactivated", "base:deactivated"));
+	CHECK(ran_before(log, "base:deactivated", "top:activated"));
+	CHECK(ran_before(log, "top:activated", "base:activated"));
+}
+
+TEST_CASE("StateContext::clear destroys pending queued states LIFO")
+{
+	std::vector<std::string> log;
+	StateContext context;
+	std::unique_ptr<RecordingState> root = std::make_unique<RecordingState>("root", &log);
+	root->on_update([&]()
+		{
+			context.push(std::make_unique<RecordingState>("first_pending", &log), []() {});
+			context.push(std::make_unique<RecordingState>("second_pending", &log), []() {});
+			throw std::runtime_error("abort drain");
+		});
+	context.transition_to(std::move(root));
+	CHECK_THROWS_WITH_AS(context.update(0.0f), "abort drain", std::runtime_error);
+	context.clear();
+	CHECK(ran_before(log, "second_pending:dtor", "first_pending:dtor"));
+	CHECK(ran_before(log, "first_pending:dtor", "root:dtor"));
+}

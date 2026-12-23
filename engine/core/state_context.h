@@ -165,8 +165,10 @@ namespace labrador
 		// or the drain itself.
 		bool deferring_ = false;
 
-		// The foreground, as last reported. See notify_activation.
+		// The foreground, as last delivered and as last requested.
 		bool active_ = true;
+		bool desired_active_ = true;
+		bool activation_walk_active_ = false;
 
 		// Prevent a close handler that pumps messages from asking itself again.
 		bool close_request_active_ = false;

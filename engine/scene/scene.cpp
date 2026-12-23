@@ -191,6 +191,16 @@ namespace labrador
 			validate(object);
 		}
 
+		// Reserve destination storage before mutating deletion flags or
+		// destroying retired/removed objects so moving pending additions and
+		// rebuilding collidables_ cannot throw and leave partial mutations.
+		this->objects_.reserve(
+			this->objects_.size() + this->pending_objects_.size());
+		this->collision_objects_.reserve(
+			this->collision_objects_.size() + this->pending_collision_objects_.size());
+		this->collidables_.reserve(
+			this->collision_objects_.size() + this->pending_collision_objects_.size());
+
 		// Mark out-of-bounds objects for the same retirement pass as explicit
 		// requests. Each collision object decides whether it records the flag.
 		if (this->bounds_.has_value())
@@ -208,30 +218,21 @@ namespace labrador
 			}
 		}
 
-		// Reserve destination storage before destroying retired/removed objects so
-		// moving pending additions and rebuilding collidables_ cannot throw and
-		// leave dangling pointers or moved-from nulls.
-		this->objects_.reserve(
-			this->objects_.size() + this->pending_objects_.size());
-		this->collision_objects_.reserve(
-			this->collision_objects_.size() + this->pending_collision_objects_.size());
-		this->collidables_.reserve(
-			this->collision_objects_.size() + this->pending_collision_objects_.size());
-
 		// Keep survivors in insertion order: Scene::draw uses that order for
 		// layering, so a removal must not reorder later draws. Stable erasure
 		// preserves the pass's linear complexity.
-		std::erase_if(this->collision_objects_,
-			[this](const std::unique_ptr<CollisionObject>& object)
+		const auto retire = [this](const std::unique_ptr<CollisionObject>& object)
+		{
+			if (object->for_deletion())
 			{
-				if (object->for_deletion())
-				{
-					this->owned_.erase(
-						static_cast<const GameObject*>(object.get()));
-					return true;
-				}
-				return false;
-			});
+				this->owned_.erase(
+					static_cast<const GameObject*>(object.get()));
+				return true;
+			}
+			return false;
+		};
+		std::erase_if(this->collision_objects_, retire);
+		std::erase_if(this->pending_collision_objects_, retire);
 
 		// The removals. Sorted once so each list is one pass of binary
 		// searches, and std::erase_if so the plain objects keep the order they
@@ -267,7 +268,6 @@ namespace labrador
 		// Rebuild the sweep's borrowed pointers after the owning list changes.
 		// end_tick() is the only phase that inserts or removes those objects.
 		this->collidables_.clear();
-		this->collidables_.reserve(this->collision_objects_.size());
 		for (const std::unique_ptr<CollisionObject>& object :
 			this->collision_objects_)
 		{

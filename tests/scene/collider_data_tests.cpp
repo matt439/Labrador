@@ -126,6 +126,9 @@ TEST_CASE("already retired invalid data is discarded while valid contacts keep t
 	MutableCollider* first = scene.add(std::make_unique<MutableCollider>(RectangleF(0, 0, 10, 10)));
 	MutableCollider* second = scene.add(std::make_unique<MutableCollider>(RectangleF(2, 2, 10, 10)));
 	CHECK_NOTHROW(scene.end_tick());
+	REQUIRE(scene.collision_objects().size() == 2);
+	CHECK(scene.collision_objects()[0] == first);
+	CHECK(scene.collision_objects()[1] == second);
 	CHECK_NOTHROW(scene.resolve());
 	REQUIRE(scene.contacts().size() == 1);
 	CHECK(scene.contacts()[0].a == first);

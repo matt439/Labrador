@@ -132,6 +132,13 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-23 — Enforce scene admission, state activation, and UI focus uniqueness invariants (T4)
+
+**Silent behaviour changes and argument validation.**
+- `Scene::end_tick()` now reserves `objects_`, `collision_objects_`, and `collidables_` before running the bounds sweep, retires `for_deletion()` entries from `pending_collision_objects_` before admission (preventing unvalidated retired pending colliders from entering the live scene for a tick), and drops the redundant second `collidables_.reserve()`.
+- `StateContext::notify_activation()` now serializes re-entrant calls so each top-down pass completes before delivering a newer requested edge, and `StateContext::clear()` destroys pending queued states LIFO to match `frames_`.
+- `FocusGroup::add()` now throws `std::invalid_argument` if the same `UiWidget*` is registered more than once.
+
 ### 2026-12-23 — Harden math numerical stability, shape validity, and collision query invariants (T3)
 
 **Silent behaviour changes (math and collision edge cases).**
