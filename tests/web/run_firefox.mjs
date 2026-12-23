@@ -1,8 +1,8 @@
 // The six development sample pages, WebWindowTests' page and LineSweeper's
 // bundle page in Firefox over WebDriver BiDi, separate from Chromium's runner
 // (run_page.mjs). No geckodriver, shared profile or security flags, and no
-// browser preferences unless --software-webgl asks for its three. The root
-// CMakeLists registers each as a ctest entry when configure finds a Firefox.
+// browser preferences unless --software-webgl asks for its three.
+// cmake/web_page_tests.cmake registers each as a ctest entry when configure finds a Firefox.
 // On Windows, the observed pre-navigation context setup failures get one
 // fresh session after the owned browser and profile finish cleanup.
 // LABRADOR_FIREFOX_JOB_HELPER selects the Windows CI job-object supervisor.

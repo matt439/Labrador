@@ -5,9 +5,9 @@
 // content, packed into the module rather than copied beside an executable -
 // and two things differ, both of them the platform's. A failure has no
 // message box to go to, so it goes to stderr, which is the browser console,
-// and to the page's Module.onError if the page gave one. And the Application
-// is a static rather than a local, because in a browser run() does not
-// return (Application::run says why).
+// and to the page's Module.onError if the page gave one. And labrador::run_app()
+// keeps the Application alive statically across run()'s stack unwind
+// (engine/app/run_app.h).
 //
 // The platform's reduced-motion preference is asked once, before the match, and a
 // player who has set it gets a calmer particle field (particles.h, Motion).

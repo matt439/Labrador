@@ -25,7 +25,7 @@
 #include <vector>
 
 // What a lost WebGL2 context does to the renderer and its shell, in a real
-// browser: RenderContextLossTests, a page run by run_page.mjs beside it.
+// browser: RenderContextLossTests, a page run by tests/web/run_page.mjs.
 //
 // NOT A DOCTEST CASE, because the thing under test happens between frames. A
 // browser tells a page its context is lost, and later that it is back, by

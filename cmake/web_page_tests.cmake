@@ -36,7 +36,8 @@ macro(labrador_configure_web_tests)
 
         # AND THE ONES NODE CANNOT RUN ARE PAGES, run in a headless Chromium
         # by tests/web/run_page.mjs: the render tests' two, which need
-        # WebGL2 (the pixel page registered twice, once with S3TC hidden), and
+        # WebGL2 (the pixel page registered for standard, S3TC-hidden and
+        # through-post runs, plus context loss with and without post), and
         # the window's, which needs a DOM to deliver input to - and each
         # sample's development page, registered at the end of this file. One
         # lookup for all of them, here, because the window's page is in
@@ -60,14 +61,17 @@ macro(labrador_configure_web_tests)
         )
         if(NOT LABRADOR_TEST_BROWSER)
             message(STATUS "No Chromium found, so RenderPixelTests, "
-                "RenderPixelTestsWithoutS3tc, RenderContextLossTests, "
-                "WebWindowTests and the samples' pages are built and not "
-                "registered with ctest. Set LABRADOR_TEST_BROWSER to run them.")
+                "RenderPixelTestsWithoutS3tc, RenderPixelTestsThroughPost, "
+                "RenderContextLossTests, RenderContextLossWithPostTests, "
+                "WebWindowTests, the samples' pages and LineSweeper's "
+                "bundle/iframe/pacing pages are built and not registered with "
+                "ctest. Set LABRADOR_TEST_BROWSER to run them.")
         endif()
 
         # A FIREFOX, FOR THE SAME PAGES OVER WEBDRIVER BIDI, by
-        # tests/web/run_firefox.mjs: each sample's page, the window's
-        # and LineSweeper's bundle page, registered at the end of this file.
+        # tests/web/run_firefox.mjs: each sample's page, the window's,
+        # LineSweeper's bundle page and the three FirefoxRenderPixelTests*
+        # entries, registered at the end of this file.
         # Absent rather than skipped where configure finds none, as above.
         find_program(LABRADOR_TEST_FIREFOX
             NAMES firefox

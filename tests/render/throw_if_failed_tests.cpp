@@ -18,12 +18,12 @@ using namespace labrador;
 // each backend's add_texture_asset writes the message naming the texture and
 // the format, because it is the code that knows them. A com_exception derived from
 // std::exception rather than std::runtime_error would break the type half on
-// both Direct3D backends while leaving every one of them compiling.
+// the Direct3D 11 backend while leaving it compiling.
 //
 // throw_if_failed.h belongs in render/, beside the resource_factory.h whose
 // promise it helps keep, and not in core/. This test sits in RenderTests for
 // the same reason. It is compiled in every Windows configuration, so the
-// assertions below run in all five native ones.
+// assertions below run in all four native ones.
 //
 // A catch site cannot tell the two bases apart when it catches
 // std::exception, so the assertion is the one a compiler can make.

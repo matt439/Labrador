@@ -7,8 +7,8 @@
 // browser console, and to the page's Module.onError, because there is no
 // message box. There is no --smoke-test, because a page has no command line:
 // AudioSampleTests runs the same lifecycle against the same bank under Node in
-// this build. And the Application is a static rather than a local, because in
-// a browser run() does not return (Application::run says why).
+// this build. And labrador::run_app() keeps the Application alive statically
+// across run()'s stack unwind (engine/app/run_app.h).
 //
 // A page makes no sound before the person has pressed a key, clicked or
 // touched it, and that is the Web Audio backend's to handle rather than this

@@ -142,7 +142,7 @@ namespace labrador
 		return Colour(colour.r * scalar, colour.g * scalar, colour.b * scalar, colour.a * scalar);
 	}
 
-	// The palette. Constant-initialised, so these are 2368 bytes of .rdata and
+	// The palette. Constant-initialised, so these are 2384 bytes of .rdata and
 	// no start-up work - no hex strings parsed at load time.
 	const Colour Colour::alice_blue(0xf0, 0xf8, 0xff);
 	const Colour Colour::antique_white(0xfa, 0xeb, 0xd7);
@@ -304,9 +304,10 @@ namespace labrador
 
 		// The lookup content files index by name, defined here rather than
 		// inline in the header so no caller compiles its own copy of the
-		// comparisons. The 148 entries are the 148 named colours colour.h
-		// declares, which is why the two numbers have to match and why this
-		// one is worth counting rather than rounding.
+		// comparisons. The 148 entries are the 148 CSS named colours colour.h
+		// declares (excluding Colour::transparent), which is why the two
+		// numbers have to match and why this one is worth counting rather than
+		// rounding.
 		constexpr std::array<NamedColour, 148> named_colours =
 		{{
 			{ "ALICE_BLUE", Colour::alice_blue },

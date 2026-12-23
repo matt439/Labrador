@@ -1,7 +1,7 @@
 #pragma once
 
 // The sprite shader for this backend, transliterated from
-// engine/render/sprite.hlsl (alongside the post shaders in post_stage.cpp).
+// engine/render/sprite.hlsl (alongside the post shaders in post_shader.h).
 //
 // SIDE BY SIDE WITH engine/render/sprite.hlsl, deliberately - and that path is
 // the point of this line. The HLSL is not under engine/render/d3d11/, because

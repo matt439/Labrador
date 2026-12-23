@@ -256,11 +256,10 @@ TEST_CASE("CONTRACT: two panes splitting a fraction cover every row between them
 // share least had until then been exercised by the null backend's recording
 // tests and by nothing else. D3D11 gives each view a deferred context and binds
 // a render target and a viewport into it, then finishes and executes one
-// command list per view; D3D12 gives each view a command list and an allocator
-// per frame in flight and hands the finished lists to its queue as one array;
-// GL and Vulkan each give a view a vector of runs and replay them in view
-// order, the second into one command buffer for the whole frame. Those are not
-// four spellings of one thing, and view order, view isolation and what a view starts
+// command list per view; GL and Vulkan each give a view a vector of runs and
+// replay them in view order, the second into one command buffer for the whole
+// frame. Those are not three spellings of one thing, and view order, view
+// isolation and what a view starts
 // a frame holding are decided separately in each. What makes these worth
 // writing now rather than then is the golden set:
 // a multi-view frame is one more image, so agreeing about split-screen is
@@ -364,10 +363,10 @@ TEST_CASE("CONTRACT: a view starts every frame holding nothing")
 		0.0f, Vector2F::zero, SpriteFlip::none, 0.0f);
 	harness.end();
 
-	// The same view index, the next frame, and it sets neither. The five
+	// The same view index, the next frame, and it sets neither. The four
 	// backends reset in two places - begin_frame on gl, null and vulkan, and
-	// set_view_count's rebind on the two Direct3D ones - so this is the term
-	// that says the five arrive at the same state rather than at five
+	// set_view_count's rebind on D3D11 - so this is the term
+	// that says the four arrive at the same state rather than at four
 	// defensible ones.
 	DrawList second = harness.begin();
 	second.draw_sprite(harness.quad, Harness::white_texel(),
@@ -437,7 +436,7 @@ TEST_CASE("CONTRACT: a list reads back its camera and viewport, on a device")
 	CHECK(list.camera() == Camera::default_camera);
 	CHECK(list.viewport() == Viewport(0.0f, 0.0f, size, size));
 
-	// A fractional pane, which the Direct3D backends snap before the
+	// A fractional pane, which D3D11 snaps before the
 	// rasteriser sees it: the reader answers as given, not as snapped.
 	const Viewport pane(8.0f, 16.5f, 24.0f, 31.5f);
 	const Camera zoomed(2.0f, 4.0f, 3.0f);

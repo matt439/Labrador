@@ -149,11 +149,11 @@ jobs:
           archive: true
 
   # The version selector, release index and arrival notice, checked in real
-  # browsers against a two-release fixture (website/acceptance/, and
+  # browsers against a three-release fixture (website/acceptance/, and
   # docs/website/versioning.md's "Browser acceptance suite"). The fixture is built
-  # once from this commit: v0.3.0, then v0.4.0 with one extra guide, mounted
-  # in the development site with one erratum. It names no real release, so it
-  # needs no network beyond npm.
+  # once from this commit: v0.3.0, v0.4.0 with one extra guide, and v0.5.0,
+  # mounted in the development site with one erratum. It names no real release,
+  # so it needs no network beyond npm.
   acceptance-fixture:
     name: acceptance fixture
     needs: website

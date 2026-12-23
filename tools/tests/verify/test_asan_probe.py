@@ -85,7 +85,7 @@ class InstrumentationTests(unittest.TestCase):
                 '"C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe" '
                 'C:\\PROGRA~2\\WI3CF2~1\\10\\bin\\100261~1.0\\x64\\rc.exe '
                 '-DWIN32 -D_DEBUG /fo tests\\app\\CMakeFiles\\AppTests.dir\\window_icon_fixture.rc.res '
-                'D:\\a\\Labrador\\Labrador\\tests\\app\\window_icon_fixture.rc'
+                'D:\\a\\Labrador\\Labrador\\tests\\app\\win32\\window_icon_fixture.rc'
             ),
         }
         direct_rc = {"file": "icon.rc", "command": "rc.exe -DWIN32 /fo icon.res icon.rc"}

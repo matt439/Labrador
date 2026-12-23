@@ -67,7 +67,7 @@
 // (device_resources.h, and it is the largest decision in the port); the
 // transform reaches b0 as a uniform buffer rather than as push constants,
 // because push constants would need an annotation in the shared
-// engine/render/sprite.hlsl (renderer.cpp, create_device_dependent_resources);
+// engine/render/sprite.hlsl (pipelines.cpp);
 // a descriptor set is allocated per run from a pool the frame resets, so a
 // texture carries no descriptor state at all (renderer.cpp, submit); the
 // viewport is flipped rather than the clip space, which is the one term every
@@ -81,11 +81,11 @@ namespace labrador
 	//
 	// AND A REFERENCE TO THE DEVICE, WHICH IS THE ONE FIELD NO OTHER BACKEND'S
 	// TEXTURE HAS. render_resources.h makes it a term of the seam that a
-	// RenderResources outlives the Renderer it was filled against, and closes
+	// RenderResources outlives the Renderer it was filled against, and its
 	// closing note says a texture needs nothing of the renderer. A VkImage
 	// holds no reference to its device: it is a handle, and vkDestroyImage
 	// takes the device as an argument. So each texture holds a shared_ptr to
-	// the device wrapper below, and device_resources.h carries the argument.
+	// VulkanDevice (vulkan_device.h), and device_resources.h carries the argument.
 	//
 	// The size rides along because engine/render/sprite_geometry.h needs it
 	// every draw and this API will not answer for an image it has already made.

@@ -183,11 +183,9 @@ endif()
 # ONE IMPLEMENTATION, SELECTED HERE, AND NOT AN INTERFACE. renderer.h says why:
 # a virtual call per sprite is the frame-loop tax T8 refuses, and a compile-time
 # choice fails at link rather than at run time (T5). This is where that choice
-# is made, and it is the whole of what selecting a backend involves - three
-# translation units, at most one more for the part of the API that is not about
-# drawing (device_resources.cpp, or for gl/ one of its context files - WGL,
-# SDL3 or WebGL2 - chosen by platform and window backend below;
-# docs/port/web.md, D1), and whatever that backend needs to
+# is made, selecting the backend folder's translation units (for gl/, also
+# one context file - WGL, SDL3 or WebGL2 - chosen by platform and window
+# backend below; docs/port/web.md, D1) and whatever that backend needs to
 # build its shaders.
 #
 # Nothing outside engine/render/<backend>/ names any of the four folders, which
@@ -240,9 +238,9 @@ if(LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
 
     # Its sprite and post shaders, compiled to byte arrays this build writes
     # and the backend includes (cmake/compile_shaders.cmake). The generated
-    # headers
-    # land under engine/render/d3d11/ in the build tree, so renderer.cpp
-    # includes them from the repository root like everything else - and
+    # headers land under engine/render/d3d11/ in the build tree, so
+    # sprite_pipeline.cpp and post_stage.cpp include them from the repository
+    # root like everything else - and
     # check_engine_includes.cmake's rule about who may include a backend
     # header reads exactly the same for a generated one.
     #
@@ -430,7 +428,7 @@ endif()
 # audio was the half of that claim which was not true.
 #
 # ONE FOLDER PER BACKEND, which is the whole of what selecting one
-# involves (sdl3 uses audio_device.cpp and mixer.cpp) - an audio API is a
+# involves (sdl3 uses audio_device.cpp, mixer.cpp and stream_decoder.cpp) - an audio API is a
 # smaller surface than a graphics API, and
 # engine/audio/audio_device.h is exactly as wide as what the thing does. The
 # null backend adds recording.h beside its own, exactly as engine/render/null/
@@ -542,8 +540,7 @@ endif()
 # PRIVATE means what it says: assets/json.h hands out JsonDocument and
 # JsonValue, whose only rapidjson is a void* recovered inside json.cpp, so no
 # engine header names the parser and no client needs it to include one. A
-# client that parses files of its own asks for rapidjson on its own account -
-# which the game does, for the save file it writes.
+# client that parses files of its own asks for rapidjson on its own account.
 target_include_directories(LabradorEngine SYSTEM PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../external/rapidjson/include"
 )

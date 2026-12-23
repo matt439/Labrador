@@ -334,12 +334,12 @@ TEST_CASE("CONTRACT: a resize arriving mid-frame restarts the frame")
 	//
 	// THE WINDOW IS RESIZED TOO, AND NOT ONLY THE RENDERER TOLD, because
 	// otherwise this case would be asking one backend a different question
-	// from the other three. back_buffer_size is answered from the swap chain on the
-	// Direct3D backends, from the engine-owned target on Vulkan and from the
+	// from the other two. back_buffer_size is answered from the swap chain on
+	// D3D11, from the engine-owned target on Vulkan and from the
 	// window on the OpenGL one - SEAM.md#6 says so, and the drag-resize case
 	// above is built on the difference - so telling the renderer about a
 	// resize the window never had would leave GL drawing into 64x64 while the
-	// other three moved to 32x32. A real resize
+	// other two moved to 32x32. A real resize
 	// moves both, in this order: the window changes, then the shell says so.
 	harness.resize_window(buffer_side / 2, buffer_side / 2);
 	CHECK(renderer.window_size_changed(buffer_side / 2, buffer_side / 2));
@@ -408,7 +408,7 @@ TEST_CASE("CONTRACT: a resize before the first set_view_count restarts the frame
 
 	// The window first and then the renderer, in that order and for the reason
 	// the case above gives: back_buffer_size is answered from the window on
-	// the OpenGL backend and not on the other three, so a resize the window
+	// the OpenGL backend and not on the other two, so a resize the window
 	// never had would ask GL a different question from the rest.
 	harness.resize_window(buffer_side / 2, buffer_side / 2);
 	CHECK(renderer.window_size_changed(buffer_side / 2, buffer_side / 2));
@@ -454,7 +454,7 @@ TEST_CASE("CONTRACT: a frame may be read back and then presented")
 	//
 	// WHAT IT ASSERTS IS THAT THE NEXT FRAME IS ORDINARY, because that is the
 	// only observable half. What a present does to the buffer it presented is
-	// a backend's business and differs - two of the four discard it - so the
+	// a backend's business and differs - D3D11 discards it - so the
 	// statement worth pinning is that the frame after one is clean, correctly
 	// cleared, and draws where it is told.
 	Harness harness;

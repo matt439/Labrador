@@ -257,12 +257,9 @@ namespace labrador
 	}
 	void UiText::update(float /*dt*/)
 	{
-		// do nothing
 	}
 	RectangleF UiText::bounds() const
 	{
-		// The extent of the text as drawn: there is no honest yes/no for "has
-		// bounds", but there is an honest box.
 		return this->text_bounds();
 	}
 	void UiText::set_colour(const Colour& colour)

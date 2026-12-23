@@ -5,8 +5,9 @@
 namespace render_tests
 {
 	// Something create_device can draw into that nobody sees: a Win32 window
-	// that is never shown, or a canvas on the test page. The two files that
-	// define it are tests/render/win32/test_window.cpp and
+	// that is never shown, or a canvas on the test page. The files that
+	// define it are tests/render/win32/test_window.cpp,
+	// tests/render/sdl3/test_window.cpp and
 	// tests/render/web/test_window.cpp, and tests/render/CMakeLists.txt
 	// compiles exactly one, which is the rule the engine's own platform folders
 	// live under and the reason this is a source list rather than an #ifdef.
@@ -25,8 +26,8 @@ namespace render_tests
 		TestWindow(const TestWindow&) = delete;
 		TestWindow& operator=(const TestWindow&) = delete;
 
-		// An HWND, or the canvas's html5 target - whatever create_device is
-		// handed on this platform.
+		// An HWND, an SDL_Window*, or the canvas's html5 target - whatever
+		// create_device is handed on this platform.
 		void* handle() const;
 
 		// Whether the drawable area is now width by height.

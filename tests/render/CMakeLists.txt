@@ -310,7 +310,7 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
         # not a target, so the emulator is named here.
         #
         # ABSENT RATHER THAN SKIPPED WHEN THERE IS NO BROWSER, for the reason
-        # the null backend's absence is given above. The root CMakeLists looks
+        # the null backend's absence is given above. cmake/web_page_tests.cmake looks
         # for one, for every page in the build, and says so when it finds
         # none; this page is then built and not registered.
         if(LABRADOR_TEST_BROWSER)

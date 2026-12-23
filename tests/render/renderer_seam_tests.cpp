@@ -13,12 +13,12 @@
 
 // The seam's rules that need no device, asserted in every configuration.
 //
-// COMPILED UNCONDITIONALLY, unlike null_tests.cpp beside it, and that is the
+// COMPILED UNCONDITIONALLY, unlike tests/render/null/null_tests.cpp, and that is the
 // point of a separate file. It names no backend type and creates no device, so
 // the same assertions run against every backend there is - which
 // is the only way this repository can say every backend answers this the same way
 // at all. RenderPixelTests needs an adapter and is not built against null;
-// null_tests.cpp compiles only against null. Between them they never hold two
+// tests/render/null/null_tests.cpp compiles only against null. Between them they never hold two
 // backends to one statement. tests/render/golden/ does, as one set of images
 // that all rasterising backends are held to, byte for byte - a comparison
 // across processes where this is a comparison across configurations. The two
@@ -105,8 +105,8 @@ TEST_CASE("CONTRACT: a view capacity below one is refused, and it is invalid_arg
 	//
 	// THE WINDOW IS NULL AND THAT IS THE POINT. The refusal happens before
 	// anything touches it, on every backend, so this case needs no device and
-	// runs in all five configurations - which is the only place a statement
-	// about all five can be made.
+	// runs in all four configurations - which is the only place a statement
+	// about all four can be made.
 	Renderer renderer;
 
 	CHECK_THROWS_AS(renderer.create_device(nullptr, 64, 64, 0),
@@ -146,9 +146,9 @@ TEST_CASE("CONTRACT: a refused view index names the index and the frame's view c
 TEST_CASE("CONTRACT: device information names a device that was actually created")
 {
 	// Enumerating the machine is not the same answer: a machine may have
-	// several adapters and two backends have a software fallback. Until
+	// several adapters and D3D11 has a software fallback. Until
 	// create_device has selected one, there is no truthful device to report.
-	// This case is device-free so all five hand-written implementations are
+	// This case is device-free so all four hand-written implementations are
 	// held to the same refusal.
 	Renderer renderer;
 
@@ -170,7 +170,7 @@ TEST_CASE("CONTRACT: a renderer without a selected device has no texture dimensi
 TEST_CASE("CONTRACT: vsync is on until asked otherwise, and is legal before there is a device")
 {
 	// A client reads its setting before Application makes the device, so the
-	// request has to be something a renderer with no device can hold. All five
+	// request has to be something a renderer with no device can hold. All four
 	// answer it the same way: what was last asked, with nothing presented.
 	Renderer renderer;
 

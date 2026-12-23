@@ -32,15 +32,6 @@ endfunction()
 
 include("${CMAKE_CURRENT_LIST_DIR}/add_material.cmake")
 
-# compile_hlsl(<target> <source> <profile> <entry> <symbol> <output> [<include>...])
-#
-# Any arguments after `output` are files the source includes, so editing one
-# recompiles it; fxc writes no dependency file of its own.
-#
-# `symbol` is the name of the byte array in the generated header, and `output`
-# is that header's path relative to the generated include root - so a backend
-# includes it the way it includes anything else, from the repository root
-# (CONVENTIONS).
 # Finds the Windows SDK fxc shader compiler (checking WindowsSdkDir and
 # installed Windows 10/11 SDK roots before PATH). Shared by compile_hlsl() and
 # labrador_add_material().
@@ -78,6 +69,15 @@ function(labrador_find_fxc out_var)
     set(${out_var} "${FXC_EXECUTABLE}" PARENT_SCOPE)
 endfunction()
 
+# compile_hlsl(<target> <source> <profile> <entry> <symbol> <output> [<include>...])
+#
+# Any arguments after `output` are files the source includes, so editing one
+# recompiles it; fxc writes no dependency file of its own.
+#
+# `symbol` is the name of the byte array in the generated header, and `output`
+# is that header's path relative to the generated include root - so a backend
+# includes it the way it includes anything else, from the repository root
+# (CONVENTIONS).
 function(compile_hlsl target source profile entry symbol output)
     # Find the Windows SDK's fxc only when a backend requests Direct3D HLSL.
     labrador_find_fxc(FXC_EXECUTABLE)
@@ -125,7 +125,7 @@ endfunction()
 # HLSL has separate b, t and s register namespaces; Vulkan descriptor-set
 # bindings share one namespace. The default shifts map b0, t0 and s0 to set 0
 # bindings 0, 1 and 2, matching the sprite layout in
-# engine/render/vulkan/renderer.cpp. The post frame passes 0, 1 and 5, giving
+# engine/render/vulkan/pipelines.cpp. The post frame passes 0, 1 and 5, giving
 # b0 = 0, t0..t3 = 1..4 and s0..s1 = 5..6 (docs/effects.md#6.3), which the
 # post layout there matches. Binding policy stays out of the shader. DEPENDS
 # names files the source includes, so editing one recompiles it.

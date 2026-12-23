@@ -13,7 +13,7 @@ using namespace labrador;
 // The bank a missing container produces, and what it still answers.
 //
 // WHAT THIS FILE CAN AND CANNOT REACH. Under the presets that build
-// audio/xaudio2/, an audible SoundBank needs an AudioDevice, and an XAudio2
+// audio/sdl3/, an audible SoundBank needs an AudioDevice, and an SDL3 audio
 // device needs an audio endpoint this target does not ask a machine to have.
 // So every case below runs against SoundBank::silent(), and what
 // they pin is the contract that survives missing content.

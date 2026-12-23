@@ -128,8 +128,8 @@ TEST_CASE("CONTRACT: every format the seam names is uploaded, or refused by name
 	// backend rather than as a table of which backend takes what - because
 	// that table is exactly what the seam refuses to promise.
 	// engine/render/texture_format.h names six formats and no backend is
-	// obliged to take all six: D3D12 makes 4-bit-per-channel support optional,
-	// GL has no packing with those channels in that order, and a mobile Vulkan
+	// obliged to take all six: GL has no packing with those channels in that
+	// order, and a mobile Vulkan
 	// device may have no block compression at all. What every backend IS
 	// obliged to do is say so - resource_factory.h promises a
 	// std::runtime_error naming the texture and the format, "which is the
@@ -199,9 +199,9 @@ TEST_CASE("CONTRACT: re-loading a name reuses its slot, however many times")
 	// "Re-adding a name reuses its slot" is registry.h's sentence and
 	// render_resources.h repeats it, so a handle resolved before a re-load is
 	// the same handle afterwards and draws the new bytes. What that has to mean
-	// for a backend is that a re-load costs it nothing PER LOAD, and one of the
-	// four was spending a fixed-size resource on every one: the D3D12
-	// descriptor heap holds a fixed number of entries, its slot allocator is a
+	// for a backend is that a re-load costs it nothing PER LOAD, and one former
+	// backend spent a fixed-size resource on every one: the removed D3D12
+	// descriptor heap held a fixed number of entries, its slot allocator was a
 	// bump with no free list, and a re-load took a fresh slot and abandoned the
 	// one the name already had. A client re-walking its manifest per level ran
 	// that heap out with a few dozen textures live - and one manifest naming a

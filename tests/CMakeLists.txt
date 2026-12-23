@@ -18,8 +18,7 @@ endfunction()
 # target_sources, as they did before.
 #
 # TIMEOUT is ctest's limit in seconds, 60 unless given. A suite that creates a
-# device can wait on it without bound (D3D12's fence wait is INFINITE, Vulkan's
-# UINT64_MAX), and no preset sets a default, so without one a hang holds a CI
+# device can wait on it without bound (Vulkan's UINT64_MAX), and no preset sets a default, so without one a hang holds a CI
 # job to its 90-minute limit without naming the entry. The longest suite in CI
 # runs 43314200211 and 42556229672 took 1.08 s (AppTests, x64-debug-null);
 # every other suite took under 0.8 s.

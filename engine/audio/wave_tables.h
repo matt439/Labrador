@@ -32,7 +32,8 @@ namespace labrador::detail
 	// apart by how they refuse it.
 	//
 	// Not a public type: AudioDevice is the game's way in. A header alone,
-	// so that each backend stays the one translation unit CMake selects.
+	// shared across the audio backends without adding a separate engine
+	// translation unit.
 	class WaveTables
 	{
 	public:

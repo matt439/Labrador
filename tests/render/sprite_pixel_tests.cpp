@@ -250,8 +250,8 @@ TEST_CASE("CONTRACT: a source rectangle outside the texture clamps to the edge t
 {
 	Harness harness;
 
-	// Backend-equivalence TEST-GAP (docs/review/INDEX.md, archive/reviews-2026) B11. Four backends hard-code CLAMP in four vocabularies -
-	// D3D11_TEXTURE_ADDRESS_CLAMP, D3D12's the same, GL_CLAMP_TO_EDGE,
+	// Backend-equivalence TEST-GAP (docs/review/INDEX.md, archive/reviews-2026) B11. Three backends hard-code CLAMP in three vocabularies -
+	// D3D11_TEXTURE_ADDRESS_CLAMP, GL_CLAMP_TO_EDGE,
 	// VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE - and nothing held them together.
 	// The alternative a backend could reach for is WRAP, which is a different
 	// picture rather than a worse one: an atlas sampled past its edge would
@@ -482,9 +482,9 @@ TEST_CASE("CONTRACT: a batch longer than one vertex buffer keeps its order")
 
 	// Backend-equivalence TEST-GAP (docs/review/INDEX.md, archive/reviews-2026) B7. Every rasterising backend caps a run at 2048 sprites -
 	// 16-bit indices cap it at 16384 and 2048 of them is a 256KB page, which
-	// all four say in their own words - and what happens at 2049 is a
+	// all three say in their own words - and what happens at 2049 is a
 	// different mechanism in each: D3D11 maps its vertex buffer with DISCARD
-	// and starts again, D3D12 takes a fresh page from its per-frame ring, GL
+	// and starts again, GL
 	// and Vulkan close the run and open another. Until this case nothing
 	// crossed that boundary anywhere, on any backend, in any configuration.
 	//
@@ -530,12 +530,12 @@ TEST_CASE("CONTRACT: a texture change keeps call order, it does not group runs")
 	Harness harness;
 
 	// TWO OF THE THREE TERMS A DRAW CALL IS KEYED ON RASTERISE HERE AND
-	// NOWHERE ELSE - the five-backend sweep's finding 6 and TEST-GAP's B8 by
+	// NOWHERE ELSE - the four-backend sweep's finding 6 and TEST-GAP's B8 by
 	// another route. A run breaks on a viewport change, a texture change or a
 	// filter change; without these cases only the viewport one reaches a device
 	// from this file, and the stamps are asserted on the null backend alone,
 	// where nothing rasterises - so what a change of texture does to a frame is
-	// checked everywhere except on the four backends that draw.
+	// checked everywhere except on the three backends that draw.
 	add_texture_asset(harness.renderer(), harness.resources(), "run_red",
 		flat_texture(255, 0, 0));
 	add_texture_asset(harness.renderer(), harness.resources(), "run_green",
@@ -717,10 +717,10 @@ TEST_CASE("CONTRACT: a tint with more colour than alpha saturates, it is not cla
 	// (engine/render/colour.h), so (1, 1, 1, 0.5) is a legal tint whose colour
 	// is brighter than its own alpha. Nothing in this engine premultiplies for
 	// a caller and nothing rejects it, so what a backend does with it is a
-	// term of the seam whether anybody meant it to be or not - and the four
+	// term of the seam whether anybody meant it to be or not - and the three
 	// rasterisers each hand it to a different blend unit.
 	//
-	// docs/review/backend-equivalence/ raised it twice as an open question and
+	// docs/review/INDEX.md (archive/reviews-2026) raised it twice as an open question and
 	// this is the answer: the blend is src + dst * (1 - src.a), the source term
 	// is 1.0 before the destination is even consulted, and the write to an
 	// 8-bit UNORM target is where the clamp happens - so the answer is white,

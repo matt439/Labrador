@@ -37,7 +37,7 @@
 // the null backend is the only one with a Renderer that needs no window and no
 // adapter, so tests/scene/CMakeLists.txt adds this file to SceneTests there and
 // nowhere else - the same rule tests/render/CMakeLists.txt states for
-// null_tests.cpp. Everything else in SceneTests is configuration-independent
+// tests/render/null/null_tests.cpp. Everything else in SceneTests is configuration-independent
 // and stays that way.
 //
 // NOTHING HERE ASSERTS ON PARALLELISM, and that is deliberate for the reason
@@ -68,7 +68,7 @@ namespace
 		}
 
 		// A COPY, WHERE THE ENGINE HANDS BACK A REFERENCE, for the reason
-		// null_test_harness.h gives: the recording is valid until the next
+		// tests/render/null/null_test_harness.h gives: the recording is valid until the next
 		// begin_frame, which is the right contract for a frame path and the
 		// wrong one for a test comparing two frames.
 		std::vector<RecordedSprite> draw(const Scene& scene)

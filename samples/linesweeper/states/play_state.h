@@ -54,8 +54,9 @@ namespace linesweeper
 		void on_deactivated() override;
 
 	private:
-		// OR the held keyboard, slot-zero pad and touch controls into tick.h's
-		// button mask. Bindings and pause policy belong to the game (T1).
+		// OR the held keyboard, all connected gamepad slots and touch controls
+		// into tick.h's button mask. Bindings and pause policy belong to the
+		// game (T1).
 		std::uint8_t read_input() const;
 
 		// Push a typed pause screen. StateContext delivers its result after

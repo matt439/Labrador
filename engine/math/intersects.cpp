@@ -297,9 +297,9 @@ namespace labrador
 		// all, and the triangles do not overlap.
 		//
 		// So the subset is sufficient, but not *evidently* sufficient, and
-		// nine segment tests on a predicate the narrow phase is replacing is
-		// not a cost worth defending against the reader who has to re-derive
-		// that proof. A search over half a million overlapping vertex-free
+		// nine segment tests on a standalone geometry predicate (narrow_phase
+		// runs its own SAT) are not a cost worth defending against the reader
+		// who has to re-derive that proof. A search over half a million overlapping vertex-free
 		// triangle pairs finds no disagreement between the two forms, which
 		// is the empirical half of the same statement.
 		for (int i = 0; i < 3; i++)

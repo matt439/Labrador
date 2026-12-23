@@ -4,8 +4,8 @@
 //
 // What differs is the platform's, as in the collision sample's main_web.cpp:
 // a failure goes to the console and to the page's Module.onError rather than
-// to a message box, and the Application is a static rather than a local,
-// because in a browser run() does not return (Application::run says why).
+// to a message box, and labrador::run_app() keeps the Application alive
+// statically across run()'s stack unwind (engine/app/run_app.h).
 
 #include "samples/components/gallery/gallery_state.h"
 

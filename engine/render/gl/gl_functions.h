@@ -95,7 +95,7 @@ namespace labrador
 
 #if !defined(__EMSCRIPTEN__)
 	// The list, in one place, expanded three ways: declared here, defined in
-	// wgl_context.cpp or sdl_context.cpp, and loaded from the active desktop
+	// desktop_gl.cpp, and loaded from the active desktop
 	// context. A browser build does not expand it at all, because
 	// <GLES3/gl3.h> declares these entry points and Emscripten links them.
 #define LABRADOR_GL_FUNCTIONS(X)                                              \

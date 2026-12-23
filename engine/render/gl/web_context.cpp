@@ -1,5 +1,5 @@
-// The browser's context: WebGL2 on the page's canvas. wgl_context.cpp is the
-// other desktop contexts (wgl_context.cpp and sdl_context.cpp), and
+// The browser's context: WebGL2 on the page's canvas. The desktop contexts are
+// wgl_context.cpp and sdl_context.cpp, and
 // engine/CMakeLists.txt compiles exactly one of the three.
 //
 // WebGL2 is GLES 3.0, and everything the rest of this folder calls is in it:

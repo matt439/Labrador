@@ -9,11 +9,10 @@
 
 namespace render_tests
 {
-	// Sprites per vertex page: the run length GL and Vulkan split a view's
-	// sprites into. D3D11's max_batch_sprites and D3D12's max_page_sprites are
-	// the same number today, but both are private to their backends, so no
-	// test can assert the match; a backend whose page grew past this would
-	// make the frame below cross fewer pages than its name says.
+	// Sprites per vertex page: the run length D3D11, GL and Vulkan split a
+	// view's sprites into. D3D11's max_batch_sprites is private to its backend,
+	// so no test can assert the match; a backend whose page grew past this
+	// would make the frame below cross fewer pages than its name says.
 	inline constexpr int vertex_page_sprites =
 		labrador::RunRecorder<const void*>::max_run_sprites;
 

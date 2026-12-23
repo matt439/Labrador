@@ -245,7 +245,7 @@ TEST_CASE("a handle resolved before release_device_resources draws after the rel
 	Harness harness;
 
 	// Backend-equivalence TEST-GAP (docs/review/INDEX.md, archive/reviews-2026) C5 and C6 in one case. release_device_resources() is public
-	// seam API with five implementations, one production caller - the shell's
+	// seam API with four implementations, one production caller - the shell's
 	// device-lost handler - and, until this, no assertion anywhere in tests/ on
 	// any backend. What it promises is stated at length in
 	// engine/render/render_resources.h: the names stay, so a drawable holding a

@@ -224,6 +224,8 @@ namespace labrador
 		static const Colour white_smoke;
 		static const Colour yellow;
 		static const Colour yellow_green;
+
+		// Not one of the 148 CSS named colours above (excluded from colour_from_name).
 		static const Colour transparent;
 
 	private:
@@ -239,10 +241,11 @@ namespace labrador
 	Colour operator/ (const Colour& colour, float scalar);
 	Colour operator* (float scalar, const Colour& colour);
 
-	// Looks up one of the 148 names above, spelt as content files spell them
-	// (SCREAMING_SNAKE - "DARK_SLATE_GREY" for dark_slate_grey).
-	// Returns nothing for a name that is not one of them; the caller decides
-	// whether that is a default or an error.
+	// Looks up one of the 148 CSS names above, spelt as content files spell
+	// them (SCREAMING_SNAKE - "DARK_SLATE_GREY" for dark_slate_grey).
+	// Colour::transparent is not in the table. Returns nothing for a name that
+	// is not one of them; the caller decides whether that is a default or an
+	// error.
 	std::optional<Colour> colour_from_name(std::string_view name);
 
 	// Parses exactly RRGGBB or RRGGBBAA using hex digits of either case.

@@ -25,7 +25,7 @@
 //
 // EVERY BACKEND INHERITS ALL OF THIS AND RE-RUNS NONE OF IT, which is the
 // point of the walk living outside any backend: font.cpp is compiled once per
-// build, not once per backend, so these hold for all five. What a backend
+// build, not once per backend, so these hold for all four. What a backend
 // still owes is one Draw per glyph at the position this file pins.
 
 namespace

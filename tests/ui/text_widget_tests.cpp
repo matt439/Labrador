@@ -14,7 +14,7 @@
 // stub_widget.h describes: the null backend supplies a Renderer with no device,
 // so a UiText can be built and what it draws asserted rather than assumed.
 // tests/ui/CMakeLists.txt adds it to UiTests under that backend alone, as
-// tests/render/CMakeLists.txt does null_tests.cpp.
+// tests/render/CMakeLists.txt does tests/render/null/null_tests.cpp.
 //
 // WHAT IT PINS is the behaviour label.h points a reader at: scene text that
 // must stop drawing while keeping its words, its box and its colour is a

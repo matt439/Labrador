@@ -13,7 +13,7 @@
 // about the engine.
 // Relationships survive a different rasteriser, which is exactly what makes
 // them portable and exactly what makes them blind. Every term the rasterising
-// backends still keep apiece - the HLSL at three profiles and its GLSL
+// backends still keep apiece - the HLSL at two profiles and its GLSL
 // transliteration, each backend's binding of the shared pixels-to-clip
 // transform, draw_text's camera prologue - is a term every copy can get wrong
 // in the same direction while every relationship in those cases still holds.

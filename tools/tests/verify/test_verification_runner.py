@@ -104,7 +104,7 @@ class RunnerTests(unittest.TestCase):
         if commands is not None:
             self.assertEqual(len(self.trace), commands)
 
-    def test_all_seven_tracks_run_serially_with_exact_selectors_and_fresh_logs(self):
+    def test_all_six_tracks_run_serially_with_exact_selectors_and_fresh_logs(self):
         before = copy.deepcopy(self.plan)
         report = self.execute()
         self.assertEqual((report["result"], report["exit_code"], report["failure"]), ("passed", 0, None))

@@ -167,8 +167,8 @@ TEST_CASE("a NaN level is refused above the seam, and reaches no device")
 	const float not_a_number = std::numeric_limits<float>::quiet_NaN();
 
 	// clamp() returns a NaN unchanged, so the clamp alone would pass one to
-	// the device: Web Audio throws on it in the frame and XAudio2 is handed
-	// it as a level. Each call refuses it and names itself and the level.
+	// the device: Web Audio throws on it in the frame and SDL3 audio would be
+	// handed it as a level. Each call refuses it and names itself and the level.
 	CHECK_THROWS_WITH_AS(fixture.bank->play_wave(wave, not_a_number),
 		"SoundBank::play_wave: the volume is NaN.", std::invalid_argument);
 	CHECK_THROWS_WITH_AS(fixture.bank->play_wave(wave, 1.0f, not_a_number),

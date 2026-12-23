@@ -47,7 +47,7 @@ class PlanTests(unittest.TestCase):
     def write_caches(self, plan, environment, browser):
         self.checkout.write_caches(plan, environment, browser)
 
-    def test_exact_seven_tracks_have_distinct_expected_axes_and_unrun_phases(self):
+    def test_exact_six_tracks_have_distinct_expected_axes_and_unrun_phases(self):
         plan = self.plan()
         self.assertEqual([item["id"] for item in plan["configurations"]], list(planner.CONFIGURATIONS))
         self.assertEqual([item["expected"]["render"] for item in plan["configurations"]], list(planner.BACKENDS))

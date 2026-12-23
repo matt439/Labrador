@@ -41,7 +41,7 @@
 //
 // AND WHAT THEY DO NOT. Nothing about colour, blending or rasterisation,
 // because nothing here rasterises. The geometry is real - this backend runs
-// engine/render/sprite_geometry.cpp exactly as the other four do - so a corner
+// engine/render/sprite_geometry.cpp exactly as the other three do - so a corner
 // position asserted here is the corner a device would have been given. What
 // happens to it afterwards is the pixel tests' business.
 //
@@ -645,7 +645,7 @@ TEST_CASE("CONTRACT: a resize clears `touched`, so the layout may be re-run")
 	// it was told, re-running its layout mid-frame from two views to one, has
 	// to find those views untouched.
 	//
-	// This threw here and was silent on the other four, which inverted this
+	// This threw here and was silent on the other three, which inverted this
 	// backend's own claim to be the strictest rather than the most permissive
 	// (null/backend.h). Both halves came from one missing view->reset().
 	Harness harness;

@@ -990,7 +990,7 @@ jobs:
         with:
           objects: wasm-consumer
 
-      # The places the root CMakeLists.txt looks for a Chromium on Windows,
+      # The places cmake/web_page_tests.cmake looks for a Chromium on Windows,
       # since this job configures no Labrador build to look for it.
       - name: Find Chrome
         shell: pwsh
