@@ -103,6 +103,11 @@ namespace labrador
 		uint8_t pressed_buttons = 0;
 		uint8_t released_buttons = 0;
 
+		// Incremented whenever focus is lost, so motion() suppresses deltas
+		// across a same-frame focus loss and regain without affecting
+		// capture-only cancel_buttons().
+		uint64_t focus_epoch = 0;
+
 		// False for MouseButton::none and MouseButton::count, which are bounds
 		// rather than buttons.
 		bool is_down(MouseButton button) const;
@@ -130,11 +135,12 @@ namespace labrador
 
 	// How far the cursor moved between the two frames, in client pixels.
 	//
-	// Zero unless both frames were focused, which is the whole reason it is a
-	// function rather than a subtraction the caller writes. The cursor is
-	// wherever the desktop left it when focus comes back - possibly the other
-	// side of the screen - and a camera or a slider driven by the raw
-	// difference would take one enormous step on that frame.
+	// Zero unless both frames were focused with matching focus_epoch values,
+	// which is the whole reason it is a function rather than a subtraction the
+	// caller writes. The cursor is wherever the desktop left it when focus
+	// comes back - possibly the other side of the screen - and a camera or a
+	// slider driven by the raw difference would take one enormous step on that
+	// frame.
 	Vector2I motion(const MouseState& now, const MouseState& before);
 
 	bool just_focused(const MouseState& now, const MouseState& before);

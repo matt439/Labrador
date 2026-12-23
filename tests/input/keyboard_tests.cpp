@@ -397,6 +397,27 @@ TEST_SUITE("KeyboardTests")
 		CHECK(keyboard.typed().empty());
 	}
 
+	TEST_CASE("unfocused key presses and typed text are suppressed across refocus")
+	{
+		Keyboard keyboard;
+		keyboard.on_key_down(Key::a);
+		keyboard.on_text(U'a');
+		keyboard.poll();
+		CHECK_FALSE(keyboard.state().is_down(Key::a));
+		CHECK(keyboard.typed().empty());
+
+		keyboard.set_focused(true);
+		keyboard.poll();
+		CHECK_FALSE(keyboard.state().is_down(Key::a));
+		CHECK(keyboard.typed().empty());
+
+		keyboard.on_key_down(Key::a);
+		keyboard.on_text(U'a');
+		keyboard.poll();
+		CHECK(keyboard.state().is_down(Key::a));
+		CHECK(keyboard.typed() == "a");
+	}
+
 	TEST_CASE("an unmapped key changes nothing")
 	{
 		// What a keyboard this engine has never heard of translates to.

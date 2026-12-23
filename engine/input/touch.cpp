@@ -1,12 +1,20 @@
 #include "engine/input/touch.h"
 
+#include <algorithm>
+
 namespace labrador
 {
 	namespace
 	{
+		int clamped_count(int count)
+		{
+			return std::clamp(count, 0, TouchState::capacity);
+		}
+
 		bool was_cancelled(const TouchState& state, uint32_t id)
 		{
-			for (int i = 0; i < state.cancelled_count; ++i)
+			const int count = clamped_count(state.cancelled_count);
+			for (int i = 0; i < count; ++i)
 			{
 				if (state.cancelled[i] == id)
 				{
@@ -23,7 +31,8 @@ namespace labrador
 		{
 			return nullptr;
 		}
-		for (int i = 0; i < this->count; ++i)
+		const int point_count = clamped_count(this->count);
+		for (int i = 0; i < point_count; ++i)
 		{
 			if (this->points[i].id == id)
 			{
@@ -41,7 +50,7 @@ namespace labrador
 	std::span<const TouchPoint> TouchState::active() const
 	{
 		return std::span<const TouchPoint>(this->points,
-			static_cast<size_t>(this->count));
+			static_cast<size_t>(clamped_count(this->count)));
 	}
 
 	bool pressed(const TouchState& now, const TouchState& before, uint32_t id)

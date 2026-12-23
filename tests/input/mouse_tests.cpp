@@ -425,5 +425,33 @@ TEST_SUITE("MouseTests")
 		CHECK(mouse.wheel() == doctest::Approx(0.0f));
 		CHECK(mouse.wheel_horizontal() == doctest::Approx(0.0f));
 		CHECK(mouse.state().buttons == 0);
+
+		// F087: refocusing does not revive a button pressed while unfocused,
+		// and the next real click produces a fresh pressed edge.
+		mouse.set_focused(true);
+		mouse.poll();
+		CHECK_FALSE(mouse.held(MouseButton::left));
+		mouse.on_button_down(MouseButton::left);
+		mouse.poll();
+		CHECK(mouse.pressed(MouseButton::left));
+	}
+
+	TEST_CASE("motion suppresses deltas across same-frame focus loss and regain but not cancel_buttons")
+	{
+		Mouse mouse;
+		settle(mouse);
+		mouse.on_move(Vector2I(10, 20));
+		mouse.poll();
+
+		mouse.cancel_buttons();
+		mouse.on_move(Vector2I(15, 25));
+		mouse.poll();
+		CHECK(mouse.motion() == Vector2I(5, 5));
+
+		mouse.set_focused(false);
+		mouse.set_focused(true);
+		mouse.on_move(Vector2I(200, 300));
+		mouse.poll();
+		CHECK(mouse.motion() == Vector2I::zero);
 	}
 }

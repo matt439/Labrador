@@ -21,42 +21,44 @@
 // engine has already answered as best it can, not an error for the page.
 EM_JS(int, labrador_play_dual_rumble, (int index, double strong, double weak,
 	double milliseconds), {
-	if (typeof navigator === "undefined" || !navigator.getGamepads) {
-		return 0;
-	}
-	const pad = navigator.getGamepads()[index];
-	const actuator = pad ? pad.vibrationActuator : null;
-	if (!actuator || typeof actuator.playEffect !== "function") {
-		return 0;
-	}
-	if (Array.isArray(actuator.effects) &&
-		!actuator.effects.includes("dual-rumble")) {
-		return 0;
-	}
 	try {
-		actuator.playEffect("dual-rumble", {
+		if (typeof navigator === "undefined" || !navigator.getGamepads) {
+			return 0;
+		}
+		const pads = navigator.getGamepads();
+		const pad = pads ? pads[index] : null;
+		const actuator = pad ? pad.vibrationActuator : null;
+		if (!actuator || typeof actuator.playEffect !== "function") {
+			return 0;
+		}
+		if (Array.isArray(actuator.effects) &&
+			!actuator.effects.includes("dual-rumble")) {
+			return 0;
+		}
+		Promise.resolve(actuator.playEffect("dual-rumble", {
 			startDelay: 0,
 			duration: milliseconds,
 			strongMagnitude: strong,
 			weakMagnitude: weak,
-		}).catch(() => {});
+		})).catch(() => {});
+		return 1;
 	} catch (error) {
 		return 0;
 	}
-	return 1;
 });
 
 EM_JS(void, labrador_reset_rumble, (int index), {
-	if (typeof navigator === "undefined" || !navigator.getGamepads) {
-		return;
-	}
-	const pad = navigator.getGamepads()[index];
-	const actuator = pad ? pad.vibrationActuator : null;
-	if (!actuator || typeof actuator.reset !== "function") {
-		return;
-	}
 	try {
-		actuator.reset().catch(() => {});
+		if (typeof navigator === "undefined" || !navigator.getGamepads) {
+			return;
+		}
+		const pads = navigator.getGamepads();
+		const pad = pads ? pads[index] : null;
+		const actuator = pad ? pad.vibrationActuator : null;
+		if (!actuator || typeof actuator.reset !== "function") {
+			return;
+		}
+		Promise.resolve(actuator.reset()).catch(() => {});
 	} catch (error) {
 	}
 });
