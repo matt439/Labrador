@@ -54,7 +54,7 @@ def retry_delay(error: HTTPError, attempt: int) -> float | None:
     return delay if delay <= MAX_RETRY_AFTER_SECONDS else None
 
 
-def discard_temporary(path: Path, cause: Exception) -> None:
+def discard_temporary(path: Path, cause: BaseException) -> None:
     try:
         path.unlink()
     except FileNotFoundError:
@@ -80,7 +80,7 @@ def save_response(response, output: Path) -> None:
         # Replace only after both streams closed successfully, on the same
         # filesystem. A failed attempt never truncates an existing output.
         os.replace(temporary, output)
-    except Exception as error:
+    except BaseException as error:
         if temporary is not None:
             discard_temporary(temporary, error)
         raise
@@ -123,7 +123,7 @@ def main(arguments: list[str] | None = None) -> int:
     arguments = parser.parse_args(arguments)
     try:
         download(arguments.url, arguments.output)
-    except Exception as error:
+    except BaseException as error:
         print(f"Download '{arguments.url}' to '{arguments.output}' failed:", file=sys.stderr)
         # Include chained causes and secondary cleanup notes in the CI log.
         traceback.print_exception(error)

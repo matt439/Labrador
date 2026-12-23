@@ -58,8 +58,10 @@ def retain(exe: Path, pdb: Path, source: Path, destination: Path, receipt: Path 
         raise ValueError("Select the executable and its same-basename full PDB.")
     if destination == source:
         raise ValueError("The private destination cannot replace the source tree.")
-    if source in destination.parents and destination.relative_to(source).parts[0] != "out":
-        raise ValueError("A destination inside the source tree must be under its excluded out/ folder.")
+    if source in destination.parents:
+        relative = destination.relative_to(source).parts
+        if relative[0] != "out" or len(relative) < 2:
+            raise ValueError("A destination inside the source tree must be under its excluded out/ folder.")
     stage = destination.with_name(destination.name + ".partial")
     if destination.exists() or stage.exists():
         raise ValueError(f"Retained output already exists: {destination} or {stage}")

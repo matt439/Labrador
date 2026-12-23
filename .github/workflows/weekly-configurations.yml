@@ -67,7 +67,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/AppData/Local/vcpkg/archives
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}-${{ env.IMAGE_VERSION }}
+          key: vcpkg-${{ runner.os }}-${{ matrix.preset == 'x64-release-gl' && 'materials-' || '' }}${{ hashFiles('vcpkg.json') }}-${{ env.IMAGE_VERSION }}
           restore-keys: vcpkg-${{ runner.os }}-
 
       - name: Cache the Vulkan SDK installer and Mesa
@@ -219,6 +219,7 @@ jobs:
             out/build/wasm-debug/weekly-results.xml
             out/build/wasm-debug/Testing/Temporary/LastTest.log
             out/build/wasm-debug/tests/render/golden-actual/
+            out/build/wasm-debug/tests/render/firefox-golden-actual*/
           if-no-files-found: ignore
           retention-days: 14
           archive: true

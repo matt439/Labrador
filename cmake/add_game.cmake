@@ -34,6 +34,11 @@ function(labrador_add_game target_name)
             "labrador_add_game(${target_name}): unrecognised arguments: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
 
+    if(ARG_INSTALL_RELEASE AND NOT WIN32)
+        message(FATAL_ERROR
+            "labrador_add_game(${target_name}): INSTALL_RELEASE is supported on Windows builds only.")
+    endif()
+
     if(EMSCRIPTEN)
         set(entry_source "${ARG_WEB_MAIN}")
         if("${entry_source}" STREQUAL "")
@@ -141,22 +146,16 @@ function(labrador_add_game target_name)
     endif()
 
     if(ARG_INSTALL_RELEASE)
-        if(NOT WIN32)
-            message(FATAL_ERROR
-                "labrador_add_game(${target_name}): INSTALL_RELEASE is supported on Windows builds only.")
-        endif()
         install(CODE [[
             if(NOT "${CMAKE_INSTALL_CONFIG_NAME}" STREQUAL "Release")
                 message(FATAL_ERROR "Install the Release build (got '${CMAKE_INSTALL_CONFIG_NAME}').")
             endif()
         ]])
         install(TARGETS ${target_name} RUNTIME DESTINATION .)
-        if(WIN32)
-            install(FILES $<TARGET_RUNTIME_DLLS:${target_name}> DESTINATION .)
-            set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
-            include(InstallRequiredSystemLibraries)
-            install(PROGRAMS ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS} DESTINATION .)
-        endif()
+        install(FILES $<TARGET_RUNTIME_DLLS:${target_name}> DESTINATION .)
+        set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
+        include(InstallRequiredSystemLibraries)
+        install(PROGRAMS ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS} DESTINATION .)
         if(NOT "${ARG_CONTENT_DIR}" STREQUAL "")
             get_filename_component(content_dir_abs "${ARG_CONTENT_DIR}" ABSOLUTE
                 BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -176,9 +175,6 @@ function(labrador_add_game target_name)
                 message(FATAL_ERROR
                     "labrador_add_game(${target_name}): SDL3 is linked but ${sdl3_copyright} was not found.")
             endif()
-            install(FILES "${sdl3_copyright}"
-                DESTINATION notices RENAME SDL3.txt)
-        elseif(EXISTS "${sdl3_copyright}")
             install(FILES "${sdl3_copyright}"
                 DESTINATION notices RENAME SDL3.txt)
         endif()

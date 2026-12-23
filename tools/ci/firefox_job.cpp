@@ -36,6 +36,7 @@ namespace
 	std::wstring browser_command_line()
 	{
 		const wchar_t* command = GetCommandLineW();
+		while (*command == L' ' || *command == L'\t') ++command;
 		bool quoted = false;
 		while (*command && (quoted || (*command != L' ' && *command != L'\t')))
 		{

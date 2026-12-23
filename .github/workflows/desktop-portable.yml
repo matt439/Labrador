@@ -45,7 +45,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/vcpkg/archives
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}-${{ env.IMAGE_VERSION }}
+          key: vcpkg-${{ runner.os }}-${{ matrix.preset == 'linux-debug-gl' && 'materials-' || '' }}${{ hashFiles('vcpkg.json') }}-${{ env.IMAGE_VERSION }}
           restore-keys: vcpkg-${{ runner.os }}-
 
       - name: Install build, SDL3 and Mesa prerequisites
