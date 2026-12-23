@@ -163,6 +163,12 @@ namespace labrador
 			const Font& the_font = *resources.font(font);
 			const VulkanTexture& atlas =
 				*resources.impl()->texture(the_font.atlas());
+			if (view.target_texture != nullptr &&
+				view.target_texture == &atlas)
+			{
+				throw std::logic_error(
+					"DrawList::draw_text - a view cannot sample the render target it is drawing into.");
+			}
 			const ResolvedTexture<const VulkanTexture&> resolved{
 				atlas, atlas.size() };
 			record_text(view, the_font, resolved, text, position, tint, scale,

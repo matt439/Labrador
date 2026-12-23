@@ -811,3 +811,28 @@ TEST_CASE("submit is once per frame, and a second one adds nothing")
 	CHECK(next[0].corners[0].position.x == doctest::Approx(4.0f));
 }
 
+TEST_CASE("window_size_changed between submit and end_frame clears frame_submitted")
+{
+	Harness harness;
+	Renderer& renderer = harness.renderer();
+	const TextureHandle target = add_render_target(
+		renderer, harness.resources(), "resize_after_submit", 32, 32);
+
+	DrawList first = harness.begin(1);
+	first.draw_sprite(harness.quad, Harness::whole(),
+		RectangleF(0.0f, 0.0f, 8.0f, 8.0f), Colour::white);
+	renderer.submit();
+
+	REQUIRE(renderer.window_size_changed(800, 600));
+	CHECK_NOTHROW(renderer.set_view_target(0, target));
+	renderer.view(0).draw_sprite(harness.quad, Harness::whole(),
+		RectangleF(4.0f, 4.0f, 8.0f, 8.0f), Colour::white);
+	renderer.submit();
+
+	const std::vector<RecordedSprite> drawn = recorded_sprites(renderer);
+	REQUIRE(drawn.size() == 1);
+	CHECK(drawn[0].target == target);
+	CHECK(drawn[0].corners[0].position.x == doctest::Approx(4.0f));
+	renderer.end_frame();
+}
+

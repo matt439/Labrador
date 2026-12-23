@@ -339,7 +339,7 @@ namespace labrador
 				"two buffers. ChoosePixelFormat answers with the nearest it "
 				"has rather than refusing, so this is where it is refused.");
 		}
-		this->software_context = (given.dwFlags & PFD_GENERIC_FORMAT) != 0;
+		const bool is_software = (given.dwFlags & PFD_GENERIC_FORMAT) != 0;
 
 		if (!SetPixelFormat(made->device_context, format, &wanted))
 		{
@@ -430,13 +430,18 @@ namespace labrador
 		// What this context answers. The swap interval is asked for here
 		// because it is a property of the context rather than of a frame, and
 		// what the driver stored is reported beside what was asked for.
-		this->device_info.present_mode = "wgl_swap_interval";
-		this->device_info.requested_swap_interval = this->vsync ? 1 : 0;
+		const int requested_interval = this->vsync ? 1 : 0;
+		const int reported_interval = configure_context_interval(
+			made->device_context, requested_interval, true);
+		const bool s3tc = has_gl_extension("GL_EXT_texture_compression_s3tc");
+		std::string present_mode("wgl_swap_interval");
+
+		this->software_context = is_software;
+		this->device_info.present_mode = std::move(present_mode);
+		this->device_info.requested_swap_interval = requested_interval;
+		this->device_info.reported_swap_interval = reported_interval;
 		this->swap_interval_stale = false;
-		this->device_info.reported_swap_interval = configure_context_interval(
-			made->device_context, *this->device_info.requested_swap_interval, true);
-		this->block_compression =
-			has_gl_extension("GL_EXT_texture_compression_s3tc");
+		this->block_compression = s3tc;
 		this->shader_prelude = desktop_shader_prelude;
 
 		this->context = std::move(made);

@@ -205,6 +205,11 @@ namespace labrador
 			const RenderResources& resources = *view.owner->resources;
 			const Font& the_font = *resources.font(font);
 			const TextureHandle atlas = the_font.atlas();
+			if (view.target_handle.valid() && atlas == view.target_handle)
+			{
+				throw std::logic_error(
+					"DrawList::draw_text - a view cannot sample the render target it is drawing into.");
+			}
 			const Vector2F atlas_size =
 				resources.impl()->texture(atlas)->size();
 			const ResolvedTexture<TextureHandle> resolved{ atlas, atlas_size };
@@ -359,6 +364,10 @@ namespace labrador
 		// again; and impl_->recorded, because submit() rebuilds it wholesale
 		// and end_frame promises the last recording stays readable until the
 		// next begin_frame.
+		if (this->impl_->frame_begun)
+		{
+			this->impl_->frame_submitted = false;
+		}
 		this->impl_->reset_views();
 
 		return true;

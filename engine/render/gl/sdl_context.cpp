@@ -193,15 +193,18 @@ namespace labrador
 		load_desktop_gl_functions(&sdl_proc_address, true);
 		made->token = std::make_shared<SdlContextToken>(made->gl_context);
 
+		const int requested_interval = this->vsync ? 1 : 0;
+		const std::optional<int> reported_interval =
+			configure_sdl_swap_interval(requested_interval);
+		const bool s3tc = has_gl_extension("GL_EXT_texture_compression_s3tc");
+		std::string present_mode("sdl_gl_swap_interval");
+
 		this->software_context = false;
-		this->device_info.present_mode = "sdl_gl_swap_interval";
-		this->device_info.requested_swap_interval = this->vsync ? 1 : 0;
+		this->device_info.present_mode = std::move(present_mode);
+		this->device_info.requested_swap_interval = requested_interval;
+		this->device_info.reported_swap_interval = reported_interval;
 		this->swap_interval_stale = false;
-		this->device_info.reported_swap_interval =
-			configure_sdl_swap_interval(
-				*this->device_info.requested_swap_interval);
-		this->block_compression =
-			has_gl_extension("GL_EXT_texture_compression_s3tc");
+		this->block_compression = s3tc;
 		this->shader_prelude = desktop_shader_prelude;
 
 		this->context = std::move(made);

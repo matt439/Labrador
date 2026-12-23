@@ -158,6 +158,10 @@ namespace labrador
 	GlOffscreenTarget create_gl_offscreen_target(int width, int height,
 		const float clear_rgba[4], const char* label)
 	{
+		while (glGetError() != GL_NO_ERROR)
+		{
+		}
+
 		GLuint texture = 0;
 		GLuint framebuffer = 0;
 		glGenTextures(1, &texture);
@@ -185,7 +189,12 @@ namespace labrador
 		}
 		glBindFramebuffer(GL_FRAMEBUFFER_, 0);
 
-		if (status != GL_FRAMEBUFFER_COMPLETE_)
+		bool gl_error = false;
+		while (glGetError() != GL_NO_ERROR)
+		{
+			gl_error = true;
+		}
+		if (status != GL_FRAMEBUFFER_COMPLETE_ || gl_error)
 		{
 			if (framebuffer != 0)
 			{
@@ -195,8 +204,9 @@ namespace labrador
 			{
 				glDeleteTextures(1, &texture);
 			}
-			throw std::runtime_error(std::string(label) +
-				" is not a complete framebuffer on this driver.");
+			throw std::runtime_error(std::string(label) + (gl_error
+				? " failed with a GL error on this driver."
+				: " is not a complete framebuffer on this driver."));
 		}
 		return GlOffscreenTarget{ texture, framebuffer };
 	}
@@ -350,9 +360,12 @@ namespace labrador
 
 	void Renderer::Impl::release_gl_resources()
 	{
-		const bool ready = this->context_ready();
-		this->release_post_resources(ready);
-		if (ready)
+		const std::shared_ptr<GlContextToken> token =
+			this->current_context_token();
+		const bool can_delete = this->context_ready() && token && token->alive &&
+			token->is_current();
+		this->release_post_resources(can_delete);
+		if (can_delete)
 		{
 			if (this->program != 0)
 			{
@@ -428,14 +441,17 @@ namespace labrador
 		}
 		catch (const std::exception&)
 		{
+			this->release_gl_resources();
 			if (this->context_lost())
 			{
 				return;
 			}
+			this->mark_context_unready();
 			throw;
 		}
 		if (this->context_lost())
 		{
+			this->release_gl_resources();
 			return;
 		}
 		// Then the shell, both calls, in the order d3d11 and vulkan
@@ -566,12 +582,12 @@ namespace labrador
 		check_view_capacity(view_capacity);
 		this->impl_->texture_limit.reset();
 
-		this->impl_->reported_width = width;
-		this->impl_->reported_height = height;
-		this->impl_->create_context(native_window);
-
 		try
 		{
+			this->impl_->reported_width = width;
+			this->impl_->reported_height = height;
+			this->impl_->create_context(native_window);
+
 			this->impl_->views.clear();
 			this->impl_->views.reserve(static_cast<std::size_t>(view_capacity));
 			for (int i = 0; i < view_capacity; i++)
@@ -589,6 +605,16 @@ namespace labrador
 		{
 			this->impl_->release_gl_resources();
 			this->impl_->views.clear();
+			this->impl_->view_count = 0;
+			this->impl_->reported_width = 0;
+			this->impl_->reported_height = 0;
+			this->impl_->software_context = false;
+			this->impl_->block_compression = false;
+			this->impl_->shader_prelude = nullptr;
+			this->impl_->swap_interval_stale = false;
+			this->impl_->frame_begun = false;
+			this->impl_->frame_submitted = false;
+			this->impl_->overlay_start = -1;
 			this->impl_->device_info = {};
 			this->impl_->texture_limit.reset();
 			this->impl_->destroy_context();
@@ -684,6 +710,10 @@ namespace labrador
 		// The clear is here for the same reason: the other backends hand back
 		// a cleared buffer, and the region a widened window just exposed would
 		// otherwise hold whatever was in it.
+		if (this->impl_->frame_begun)
+		{
+			this->impl_->frame_submitted = false;
+		}
 		this->impl_->clear_and_reset_views();
 
 		return true;
@@ -912,6 +942,11 @@ namespace labrador
 		// frame of an empty size - which matches back_buffer_size, and which a
 		// caller could not tell from a window really shrunk to nothing.
 		// Vulkan throws for the same reason (T6).
+		if (this->impl_->context == nullptr)
+		{
+			throw std::logic_error(
+				"Renderer::read_back_buffer requires an initialized context.");
+		}
 		if (!this->impl_->context_ready())
 		{
 			throw std::runtime_error("Renderer::read_back_buffer: the WebGL2 "

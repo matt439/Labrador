@@ -93,8 +93,9 @@ namespace labrador
 	};
 
 	// Creates a single-level RGBA8 texture attached to a framebuffer, clears
-	// it to `clear_rgba`, and throws std::runtime_error naming `label` on
-	// incomplete framebuffer or GL error (unless `context_lost` is true).
+	// it to `clear_rgba`, drains prior GL errors, deletes partial handles on
+	// failure, and throws std::runtime_error naming `label` on incomplete
+	// framebuffer or GL error.
 	GlOffscreenTarget create_gl_offscreen_target(int width, int height,
 		const float clear_rgba[4], const char* label);
 
@@ -412,8 +413,10 @@ namespace labrador
 		bool context_lost() const;
 
 		// False also after a browser restore event and before begin_frame has
-		// rebuilt the context's engine resources. Defined by the context.
+		// rebuilt the context's engine resources, or after a non-loss restore
+		// rebuild failed. Defined by the context.
 		bool context_ready() const;
+		void mark_context_unready();
 
 		// Whether the context was lost and is back, asked once a frame by
 		// begin_frame. True once per restore; the context has already

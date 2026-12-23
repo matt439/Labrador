@@ -1,7 +1,6 @@
 #include "engine/render/dxgi_device_kind.h"
 
 #include <algorithm>
-#include <cctype>
 #include <string>
 
 namespace labrador
@@ -25,7 +24,9 @@ namespace labrador
 		std::transform(lowered.begin(), lowered.end(), lowered.begin(),
 			[](unsigned char character)
 			{
-				return static_cast<char>(std::tolower(character));
+				return (character >= 'A' && character <= 'Z')
+					? static_cast<char>(character - 'A' + 'a')
+					: static_cast<char>(character);
 			});
 
 		return lowered.find("microsoft basic render") != std::string::npos

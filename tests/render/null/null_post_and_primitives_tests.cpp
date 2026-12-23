@@ -6,6 +6,7 @@
 #include "engine/render/animation_strip.h"
 #include "engine/render/camera.h"
 #include "engine/render/colour.h"
+#include "engine/render/font.h"
 #include "engine/render/null/recording.h"
 #include "engine/render/post_effect.h"
 #include "engine/render/render_resources.h"
@@ -18,6 +19,7 @@
 #include "tests/render/null/null_test_harness.h"
 
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <tuple>
 #include <utility>
@@ -369,6 +371,13 @@ TEST_CASE("Game-owned offscreen render targets: creation, view binding, validati
 	CHECK_THROWS_AS(
 		renderer.view(0).draw_sprite(target, Harness::whole(),
 			RectangleF(0.0f, 0.0f, 16.0f, 16.0f)),
+		std::logic_error);
+	resources.add_font("rt_font", std::make_unique<Font>(target,
+		std::vector<Glyph>{ Glyph{ U'A', RectangleI(0, 0, 4, 4), 0.0f, 0.0f, 4.0f } },
+		8.0f));
+	const FontHandle rt_font = resources.resolve_sprite_font("rt_font");
+	CHECK_THROWS_AS(
+		renderer.view(0).draw_text(rt_font, "A", Vector2F::zero, Colour::white),
 		std::logic_error);
 
 	// Drawing another texture into the target and sampling the target from a

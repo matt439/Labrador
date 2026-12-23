@@ -148,6 +148,7 @@ namespace labrador
 	{
 		this->device_info = {};
 		this->texture_limit.reset();
+		this->cleared_targets.clear();
 		this->frame_begun = false;
 		this->frame_submitted = false;
 
@@ -311,6 +312,7 @@ namespace labrador
 
 		const bool restart = impl.frame_begun;
 		impl.frame_begun = false;
+		impl.frame_submitted = false;
 
 		const int capacity = static_cast<int>(impl.views.size());
 		for (int i = 0; i < capacity; i++)
@@ -548,7 +550,7 @@ namespace labrador
 		bool post_drawn = false;
 
 		const int capacity = static_cast<int>(impl.views.size());
-		std::vector<TextureHandle> cleared_targets;
+		impl.cleared_targets.clear();
 		for (int i = 0; i < capacity; i++)
 		{
 			if (chain && !post_drawn && i == post_at)
@@ -569,8 +571,8 @@ namespace labrador
 				if (view.target_handle.valid() && impl.resources != nullptr)
 				{
 					const bool already_cleared = std::find(
-						cleared_targets.begin(), cleared_targets.end(),
-						view.target_handle) != cleared_targets.end();
+						impl.cleared_targets.begin(), impl.cleared_targets.end(),
+						view.target_handle) != impl.cleared_targets.end();
 					if (!already_cleared)
 					{
 						const D3D11Texture* target =
@@ -580,7 +582,7 @@ namespace labrador
 							const float transparent[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 							immediate->ClearRenderTargetView(
 								target->render_target(), transparent);
-							cleared_targets.push_back(view.target_handle);
+							impl.cleared_targets.push_back(view.target_handle);
 						}
 					}
 				}

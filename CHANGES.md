@@ -132,6 +132,15 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-23 — Harden D3D11, OpenGL/WebGL2, and Null render backend parity and lifecycle (T9)
+
+**Silent behaviour changes and lifecycle hardening.**
+- `DrawList::draw_text()` now throws `std::logic_error` on the Null, OpenGL/WebGL2, and Vulkan backends when sampling the font atlas that is also bound as the view's render target, matching Direct3D 11 and `renderer.h`.
+- `Renderer::window_size_changed()` now clears `frame_submitted` when restarting an open frame across Null, OpenGL/WebGL2, and Direct3D 11, matching Vulkan so draws and `set_view_target()` calls after a post-submit resize are not rejected or dropped.
+- Direct3D 11 `D3D11PostStage::create_scene_target()` now creates the texture, RTV, and SRV into local `ComPtr` objects before committing them together, and `Renderer::submit()` reuses a `cleared_targets` vector on `Renderer::Impl` instead of allocating one per frame.
+- OpenGL/WebGL2 `release_gl_resources()` and `release_scene_target()` now check `GlContextToken::alive` and `is_current()` before calling `glDelete*`; `create_device()` runs `create_context()` inside its rollback `try`/`catch` with staged context state; `restore_device()` cleans up partial GL objects and marks the context unready on non-loss failure; `read_back_buffer()` throws `std::logic_error` before `create_device()` (reserving the lost-context `std::runtime_error` for an initialized lost context); `create_gl_offscreen_target()` drains prior GL errors and checks `glGetError()` after framebuffer setup; and `info_log()` captures the written length and strips trailing NUL bytes.
+- `dxgi_device_kind()` now folds ASCII uppercase letters without locale-dependent `std::tolower()`.
+
 ### 2026-12-23 — Harden Vulkan device lifecycle, synchronization, and resource safety (T1)
 
 **Silent behaviour changes and lifecycle hardening.**

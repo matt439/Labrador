@@ -4,10 +4,14 @@
 #include "engine/math/rectanglei.h"
 #include "engine/math/vector2f.h"
 #include "engine/render/colour.h"
+#include "engine/render/font.h"
+#include "engine/render/render_resources.h"
 #include "engine/render/renderer.h"
 #include "engine/render/resource_factory.h"
 #include "tests/render/pixel_test_harness.h"
 
+#include <memory>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -244,4 +248,23 @@ TEST_CASE("Zero-sized window resize with post effects active recovers cleanly")
 	harness.end_not_comparable();
 
 	CHECK(harness.at(32, 32) == blue_pixel);
+}
+
+TEST_CASE("DrawList::draw_text refuses to sample the view's own render target")
+{
+	Harness harness;
+	const TextureHandle target = add_render_target(
+		harness.renderer(), harness.resources(), "rt_font_atlas", 16, 16);
+	harness.resources().add_font("rt_font", std::make_unique<Font>(target,
+		std::vector<Glyph>{ Glyph{ U'A', RectangleI(0, 0, 4, 4), 0.0f, 0.0f, 4.0f } },
+		8.0f));
+	const FontHandle rt_font = harness.resources().resolve_sprite_font("rt_font");
+
+	harness.begin(1);
+	harness.renderer().set_view_target(0, target);
+	CHECK_THROWS_AS(
+		harness.renderer().view(0).draw_text(rt_font, "A", Vector2F::zero,
+			Colour::white),
+		std::logic_error);
+	harness.end_not_comparable();
 }
