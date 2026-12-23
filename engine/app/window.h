@@ -27,18 +27,19 @@ namespace labrador
 	{
 	public:
 		// The frame. It is not a window event - it is what the loop does
-		// when there is nothing else to do. On Windows that is an empty
-		// queue, and WM_PAINT needs it too: while the user drags an edge
-		// Windows owns the loop, and painting is the only way back in. In a
-		// browser it is the animation-frame callback, which is the only loop
-		// there is.
+		// when there is nothing else to do. On desktop (win32 or sdl3) that is
+		// an empty queue; on Win32, WM_PAINT needs it too because while the
+		// user drags an edge Windows owns the loop and painting is the only way
+		// back in. In a browser it is the animation-frame callback, which is
+		// the only loop there is.
 		virtual void tick() = 0;
 
-		// THE FRAME WHILE THE WINDOW IS MINIMISED, which a Win32 window
-		// calls in place of tick(). Nothing drawn could be seen, so the owner
-		// advances what tick() advances and draws nothing, and answers how
-		// long it has nothing to do: the loop may wait that long before it
-		// calls again (Window::pump_until_quit). Zero is no wait.
+		// THE FRAME WHILE THE WINDOW IS MINIMISED, which a desktop window
+		// (win32 or sdl3) calls in place of tick(). Nothing drawn could be
+		// seen, so the owner advances what tick() advances and draws nothing,
+		// and answers how long it has nothing to do: the loop may wait that
+		// long before it calls again (Window::pump_until_quit). Zero is no
+		// wait.
 		//
 		// An owner that does not override it gets tick() and no wait. A
 		// canvas is never minimised, and a hidden page gets no frames at
@@ -54,9 +55,10 @@ namespace labrador
 		virtual void on_suspending() = 0;
 		virtual void on_resuming() = 0;
 
-		// THE KEYBOARD, WHERE IT IS NOT THE FOREGROUND. A Win32 window has the
-		// keyboard exactly while it is active, so it never calls these. A
-		// canvas is one element of a page, and a click beside it takes the
+		// THE KEYBOARD, WHERE IT IS NOT THE FOREGROUND. A desktop window
+		// (win32 or sdl3) has the keyboard exactly while it is active, so it
+		// never calls these. A canvas is one element of a page, and a click
+		// beside it takes the
 		// keyboard while the player is still looking at the game, perhaps
 		// with a pad in their hands: the keys held are released, as a lost
 		// foreground releases them, and nothing else is meant - the pads stay
@@ -66,8 +68,9 @@ namespace labrador
 
 		// Whether the window is full screen now, said when the platform
 		// decided it rather than the caller: a player leaving with Escape, or a
-		// request refused. A Win32 window changes it only when asked, and so
-		// never calls this.
+		// request refused. Both a browser and an SDL3 desktop window
+		// (engine/app/sdl3/) emit this on platform-driven changes; a Win32
+		// window changes fullscreen only when asked and never calls this.
 		virtual void on_fullscreen_changed([[maybe_unused]] bool fullscreen) {}
 
 		// AFTER A BROWSER WINDOW HAS CLOSED, by a quit or an exception it caught,
@@ -76,8 +79,8 @@ namespace labrador
 		// owner in a browser outlives main and nothing destroys it, so this is
 		// where it lets go of what its destructor would: until it does, every
 		// listener and context it holds keeps the whole module alive. The page
-		// has already been told. A Win32 window's owner is destroyed after its
-		// pump returns, and that window never calls this.
+		// has already been told. A desktop window's owner is destroyed after
+		// its pump returns, and desktop windows never call this.
 		// An exception leaving this final callback is reported through
 		// diagnostic.h; the page's close/error notification has already run.
 		virtual void on_closed() {}
@@ -145,8 +148,8 @@ namespace labrador
 		virtual void on_mouse_wheel_horizontal(float notches) const = 0;
 
 		// A FINGER ON THE GLASS, one call per thing it did. `point` is the
-		// platform's id for the contact - a Win32 pointer id or a DOM
-		// pointerId - and is stable from down to up or cancel, and
+		// platform's id for the contact - a Win32 pointer id, an SDL3 finger
+		// id, or a DOM pointerId - and is stable from down to up or cancel, and
 		// engine/input/touch.h maps it onto ids of the engine's own. The
 		// position is client pixels, as on_mouse_move's is.
 		//
@@ -315,11 +318,12 @@ namespace labrador
 
 		// Call on the window's owning thread. Queries its current monitor and
 		// mode on each call, so moves and mode-only changes leave no cached rate.
-		// Windows selects the largest monitor intersection, or the nearest
-		// monitor when outside all displays. Closed/windowless/browser queries
-		// return unknown. A mode lookup failure can retain the logical monitor
-		// id while leaving its nominal refresh unknown.
-		// A native null renderer still has its real Win32 window's metadata.
+		// Desktop backends (win32 and sdl3) select the largest monitor
+		// intersection, or the nearest monitor when outside all displays.
+		// Closed/windowless/browser queries return unknown. A mode lookup
+		// failure can retain the logical monitor id while leaving its nominal
+		// refresh unknown. A native null renderer still has its real desktop
+		// window's metadata.
 		// This is nominal configuration, never measured pacing or scan-out.
 		WindowDisplayInfo display_info() const;
 
@@ -337,14 +341,15 @@ namespace labrador
 		// [page contract](https://labradorengine.com/docs/guides/browser/#the-page-and-what-it-owes-the-module)
 		// for their arguments, timing and the canvas's lifetime.
 		//
-		// On Windows: one message if one is waiting, and otherwise tick().
-		// Ticking only on an empty queue is the loop, not an implementation
-		// detail of it - draining the queue first is a defensible design and
-		// a different one, and it changes frame pacing. An exception out of
-		// tick() or out of a handler comes out of this call. A handler's is
-		// caught where its message arrived, however it arrived - from this
-		// loop, sent by a call below such as resize_client, or dispatched by
-		// the system's own loop while the player drags the window - and the
+		// On desktop: one message/event if one is waiting, and otherwise
+		// tick(). Ticking only on an empty queue is the loop, not an
+		// implementation detail of it - draining the queue first is a
+		// defensible design and a different one, and it changes frame pacing.
+		// An exception out of tick() or out of a handler comes out of this
+		// call. A handler's is caught where its message arrived, however it
+		// arrived - from this loop, sent by a call below such as resize_client,
+		// or dispatched by the system's own loop while the player drags the
+		// window - and the
 		// window is closed there, with no further tick and no notify call
 		// after it. The loop then ends and that exception is rethrown here,
 		// even if the tick it interrupted throws again on the way out.
@@ -374,7 +379,7 @@ namespace labrador
 		// Ends the loop without asking on_close_requested(). A game asking to
 		// exit does not need to know which platform it is on.
 		//
-		// On Windows it destroys the window, which ends the pump. In a browser
+		// On desktop it destroys the window, which ends the pump. In a browser
 		// it cancels the frame loop, stops listening to the canvas and calls
 		// the page's Module.onQuit if it supplied one, because the page is
 		// what decides what a finished game looks like. A second call, or a
@@ -397,7 +402,7 @@ namespace labrador
 		// Resizes so `client_size` pixels are left to draw into, under
 		// whatever frame the window is currently wearing, and reports what it
 		// actually got - a size past the monitor's comes back clamped.
-		// On Windows this does not show or activate the window.
+		// On desktop this does not show or activate the window.
 		//
 		// In a browser the page lays the canvas out and the drawing buffer
 		// follows that box, so there is nothing to ask for. The report is
@@ -407,7 +412,7 @@ namespace labrador
 
 		// Borderless and monitor-sized, and back again at `client_size`.
 		//
-		// On Windows a hidden window stays hidden and inactive through both,
+		// On desktop a hidden window stays hidden and inactive through both,
 		// and is given the size a shown one would be, or std::runtime_error is
 		// thrown if the size of its monitor cannot be read.
 		//
@@ -429,7 +434,7 @@ namespace labrador
 		// hidden pointer still moves, clicks and reports where it is.
 		//
 		// Over anything else - the frame, the caption, the rest of a page -
-		// the pointer is the platform's. On Windows a change shows at once if
+		// the pointer is the platform's. On desktop a change shows at once if
 		// the pointer is over the client area; in a browser it is the
 		// canvas's CSS cursor.
 		void set_cursor_visible(bool visible) const;
@@ -449,7 +454,7 @@ namespace labrador
 
 		// Whether the pointer is kept inside the client area.
 		//
-		// On Windows the pointer is clipped to the client area while the
+		// On desktop the pointer is clipped to the client area while the
 		// window is active, shown and not minimised, and released while it is
 		// not and while the player moves or sizes it, so the frame and
 		// Alt+Tab are never trapped. The clip follows the client area through

@@ -55,11 +55,15 @@
 // Japanese kana and kanji, and Korean Hangul syllables. Arabic, Hebrew, the
 // Indic scripts, Thai, decomposed accents and emoji are not.
 //
-// A character outside the basic plane is not supported. widen() makes it two
-// UTF-16 code units on every platform, neither of which is a character, so it
-// draws as two stand-ins. A wide literal in source is different: wchar_t is
-// 16 bits under MSVC and 32 under clang, so the browser build holds such a
-// literal as one unit and draws one stand-in where Windows draws two.
+// A character outside the basic plane is not supported by the wide-string walk.
+// widen() makes it two UTF-16 code units on every platform, neither of which is
+// a character, so it draws as two stand-ins (a wide literal in source is
+// different: wchar_t is 16 bits under MSVC and 32 under clang, so the browser
+// build holds such a literal as one unit and draws one stand-in where Windows
+// draws two). The zero-allocation UTF-8 std::string_view overloads
+// (for_each_glyph, measure, wrap, first_unrenderable) decode UTF-8 directly to
+// char32_t code points, so a non-BMP character is treated as one code point
+// rather than two surrogates.
 //
 // ONE THING UPSTREAM HAS THAT THIS DOES NOT. SpriteFont's walk takes an
 // ignoreWhitespace flag; both callers in this engine want the same value, so

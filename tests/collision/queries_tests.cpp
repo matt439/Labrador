@@ -348,4 +348,50 @@ TEST_SUITE("CollisionQueriesTests")
 		query_region(objects, RectangleF(-10.0f, -10.0f, 20.0f, 20.0f), region_results, 1u);
 		CHECK(region_results.size() == 1u);
 	}
+
+	TEST_CASE("queries throw on live layer-matching null shapes and skip filtered ones")
+	{
+		class NullShapeCollider final : public StubCollider
+		{
+		public:
+			explicit NullShapeCollider(CollisionLayer layer) :
+				StubCollider(RectangleF(0.0f, 0.0f, 10.0f, 10.0f), layer, all_collision_layers, 0)
+			{
+			}
+
+			const Shape* shape() const override { return nullptr; }
+			RectangleF bounds() const override { return RectangleF(0.0f, 0.0f, 10.0f, 10.0f); }
+		};
+
+		NullShapeCollider live_obj(1u);
+		const std::vector<CollisionObject*> objects = { &live_obj };
+		std::vector<CollisionObject*> region_results;
+
+		CHECK_THROWS_AS(
+			segment_cast(objects, Point2F(0.0f, 5.0f), Point2F(20.0f, 5.0f), 1u),
+			std::invalid_argument);
+		CHECK_THROWS_AS(
+			raycast(objects, Point2F(0.0f, 5.0f), Vector2F(1.0f, 0.0f), 20.0f, 1u),
+			std::invalid_argument);
+		CHECK_THROWS_AS(
+			query_region(objects, RectangleF(0.0f, 0.0f, 20.0f, 20.0f), region_results, 1u),
+			std::invalid_argument);
+
+		// Masked-out object is skipped before inspecting shape().
+		CHECK_FALSE(segment_cast(objects, Point2F(0.0f, 5.0f), Point2F(20.0f, 5.0f), 2u).has_value());
+		CHECK_FALSE(raycast(objects, Point2F(0.0f, 5.0f), Vector2F(1.0f, 0.0f), 20.0f, 2u).has_value());
+		query_region(objects, RectangleF(0.0f, 0.0f, 20.0f, 20.0f), region_results, 2u);
+		CHECK(region_results.empty());
+
+		// Negative-extent region returns early without inspecting shape().
+		query_region(objects, RectangleF(0.0f, 0.0f, -1.0f, 10.0f), region_results, 1u);
+		CHECK(region_results.empty());
+
+		// Retired object is skipped before inspecting shape().
+		live_obj.set_for_deletion(true);
+		CHECK_FALSE(segment_cast(objects, Point2F(0.0f, 5.0f), Point2F(20.0f, 5.0f), 1u).has_value());
+		CHECK_FALSE(raycast(objects, Point2F(0.0f, 5.0f), Vector2F(1.0f, 0.0f), 20.0f, 1u).has_value());
+		query_region(objects, RectangleF(0.0f, 0.0f, 20.0f, 20.0f), region_results, 1u);
+		CHECK(region_results.empty());
+	}
 }

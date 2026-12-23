@@ -78,7 +78,7 @@ namespace labrador
 		// Must convert to at least one StepTimer tick (at most 10,000,000 FPS).
 		//
 		// A MINIMISED WINDOW STILL STEPS AT THIS RATE AND DRAWS NOTHING. On
-		// Windows the loop sleeps between the steps, so a wake that comes
+		// desktop the loop sleeps between the steps, so a wake that comes
 		// late runs the steps it owes together, and no frame is drawn or
 		// counted in frame_timings until the window is restored. A window
 		// that is only hidden - `visible` above - is not minimised, and
@@ -298,9 +298,9 @@ namespace labrador
 		void set_fullscreen(bool fullscreen);
 
 		// Whether the window is full screen: what set_fullscreen last asked,
-		// until the platform says otherwise. A browser does - a player leaves
-		// with Escape, and a page in a frame may refuse - and this follows
-		// what it decided, so an options menu reading it shows the truth.
+		// until the platform says otherwise. A browser or SDL3 desktop window
+		// may change it externally (Escape, compositor, or refusal), and this
+		// follows what it decided, so an options menu reading it shows truth.
 		bool fullscreen() const;
 
 		// Updates the native caption through Window::set_title, on the application
@@ -325,7 +325,7 @@ namespace labrador
 		std::optional<CursorShape> cursor_shape() const;
 
 		// Whether the pointer is kept inside the window while the window is
-		// active - on Windows; a browser cannot confine a pointer, and this
+		// active - on desktop; a browser cannot confine a pointer, and this
 		// does nothing there (Window::set_cursor_confined). The answer below
 		// is what was asked, on either platform.
 		void set_cursor_confined(bool confined);

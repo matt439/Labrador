@@ -24,7 +24,9 @@ namespace labrador
 	class Sprite final : public GameObject
 	{
 	public:
-		// Holds no texture and draws nothing until assigned a frame or rebuilt.
+		// Default-constructed Sprite holds no RenderResources or texture, draws
+		// nothing, and throws std::invalid_argument from set_frame(). Assign a
+		// constructed Sprite(...) before drawing or calling set_frame().
 		Sprite() = default;
 
 		// Resolves `texture_name` from `render_resources` (borrowed; must

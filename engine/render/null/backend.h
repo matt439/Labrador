@@ -125,7 +125,7 @@ namespace labrador
 		RenderDeviceInfo device_info;
 
 		// What set_vsync last asked. Recorded and never acted on: there is no
-		// present for it to change (SEAM.md#6).
+		// present for it to change (engine/render/SEAM.md#6).
 		bool vsync = true;
 
 		// Whether submit() has already run for this frame. renderer.h makes a

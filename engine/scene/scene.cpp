@@ -11,6 +11,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -302,15 +303,38 @@ namespace labrador
 		this->partitioner_->partition(count,
 			this->thread_pool_->max_num_threads(), ranges);
 
+		struct DrawBatchContext
+		{
+			const Scene* scene;
+			int offset;
+			Renderer* renderer;
+			const ViewOverlay* overlay;
+		};
+		struct DrawBatchTask
+		{
+			const DrawBatchContext* context;
+			size_t range_index;
+
+			void operator()() const
+			{
+				const std::pair<int, int>& range =
+					this->context->scene->draw_ranges_[this->range_index];
+				this->context->scene->draw_views(range.first, range.second,
+					this->context->offset, *this->context->renderer,
+					*this->context->overlay);
+			}
+		};
+		static_assert(sizeof(DrawBatchTask) <= sizeof(void*) * 2,
+			"Scene::draw task must fit std::function small-object storage across platforms.");
+		static_assert(std::is_nothrow_move_constructible_v<DrawBatchTask>,
+			"Scene::draw task must be nothrow-move-constructible for std::function SBO.");
+		const DrawBatchContext context{ this, offset, &renderer, &overlay };
+
 		try
 		{
-			for (const std::pair<int, int>& range : ranges)
+			for (size_t i = 0; i < ranges.size(); ++i)
 			{
-				this->thread_pool_->add_task([this, range, offset, &renderer, &overlay]()
-					{
-						this->draw_views(range.first, range.second, offset, renderer,
-							overlay);
-					});
+				this->thread_pool_->add_task(DrawBatchTask{ &context, i });
 			}
 		}
 		catch (...)

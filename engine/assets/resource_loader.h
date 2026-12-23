@@ -45,11 +45,13 @@ namespace labrador
 		//
 		// THE CRITERION IS WHAT THE GPU HOLDS, NEVER WHETHER THIS BUILD'S
 		// BACKEND CAN LOSE A DEVICE. Two configurations never call
-		// reload_device at all - the null backend has nothing to lose, and gl
-		// on Windows has a WGL context, which is not lost - so a game written
-		// and run against either can leave every one of these empty and watch
+		// reload_device at all - the null backend has nothing to lose, and
+		// desktop gl (WGL on Windows via wgl_context.cpp, or SDL3 GL via
+		// sdl_context.cpp) does not lose its context - so a game written and
+		// run against either can leave every one of these empty and watch
 		// nothing go wrong. The same gl/ in a browser does call it, once the
-		// browser hands back a WebGL2 context it took away. It is the same source a Direct3D build compiles:
+		// browser hands back a WebGL2 context it took away. It is the same
+		// source that Direct3D 11 and Vulkan builds compile:
 		// LABRADOR_RENDER_BACKEND picks the backend at configure time (T5), so
 		// what varies is which build ever runs this function, not which source
 		// has to write it. engine/render/SEAM.md#8 carries the argument, and
