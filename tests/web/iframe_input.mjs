@@ -7,8 +7,13 @@ import { wait_for } from './page_wait.mjs';
 
 const state = bundle_state();
 const failures = [];
+const detached = new Set();
 let frame;
 let host;
+
+export function current_frame() {
+	return frame;
+}
 
 export const ready = "document.readyState === 'complete'";
 export const strict_complaints = true;
@@ -44,11 +49,17 @@ addEventListener('keydown', (event) => window.labradorIframe.keys.push(event.cod
 addEventListener('fullscreenerror', () => window.labradorIframe.fullscreen_errors++);`;
 
 export async function prepare(page) {
+	detached.clear();
+	failures.length = 0;
+	frame = undefined;
 	await page.send('Emulation.setDeviceMetricsOverride',
 		{ width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
 	page.on((message) => {
-		if (message.method === 'Target.detachedFromTarget' && frame?.id === message.params.sessionId) {
-			frame = undefined;
+		if (message.method === 'Target.detachedFromTarget') {
+			detached.add(message.params.sessionId);
+			if (frame?.id === message.params.sessionId) {
+				frame = undefined;
+			}
 		}
 		if (message.method !== 'Target.attachedToTarget') return;
 		const { sessionId, targetInfo } = message.params;
@@ -58,7 +69,6 @@ export async function prepare(page) {
 				await child.send('Runtime.runIfWaitingForDebugger');
 				return;
 			}
-			frame = { id: sessionId, page: child };
 			await child.send('Runtime.enable');
 			await child.send('Log.enable');
 			await child.send('Inspector.enable');
@@ -79,17 +89,26 @@ export async function prepare(page) {
 					state.loader_refused = true;
 					state.loader_url = request.url;
 				}
-				command.catch((error) => failures.push(error));
+				command.catch((error) => {
+					if (!detached.has(sessionId)) failures.push(error);
+				});
 			});
 			await child.send('Fetch.enable', { patterns: [{ urlPattern: '*linesweeper.js*', requestStage: 'Request' }] });
 			await child.send('Runtime.runIfWaitingForDebugger');
+			if (!detached.has(sessionId)) {
+				frame = { id: sessionId, page: child };
+			}
 		};
-		setup().catch((error) => failures.push(error));
+		setup().catch((error) => {
+			if (!detached.has(sessionId)) failures.push(error);
+		});
 	});
 	await page.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
 }
 
 export async function cleanup() {
+	detached.clear();
+	frame = undefined;
 	if (host) {
 		await close_server(host.server);
 		host = undefined;

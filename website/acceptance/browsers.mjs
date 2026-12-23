@@ -363,24 +363,48 @@ export async function killDriver(child, { log = () => {} } = {}) {
 		}
 	}
 	if (!(await waitForExit(child, 10_000))) {
-		child.kill('SIGKILL');
+		if (process.platform !== 'win32' && child.pid !== undefined) {
+			try {
+				process.kill(-child.pid, 'SIGKILL');
+			} catch {
+				child.kill('SIGKILL');
+			}
+		} else {
+			child.kill('SIGKILL');
+		}
 		if (!(await waitForExit(child, 5_000))) log(`driver process ${child.pid} did not exit after kill`);
 	}
+}
+
+function throwIfAborted(signal) {
+	if (!signal?.aborted) return;
+	throw signal.reason instanceof Error ? signal.reason : new Error('Browser startup aborted.');
 }
 
 // Spawns the driver and waits until GET /status reports it ready. Returns
 // { url, child, output() }; on failure the process is killed. `target` picks
 // the command line; msedgedriver takes chromedriver's.
-export async function startDriver(executable, target, { log = () => {}, readyTimeoutMs = DRIVER_READY_TIMEOUT_MS, remaining } = {}) {
+export async function startDriver(executable, target, {
+	log = () => {}, readyTimeoutMs = DRIVER_READY_TIMEOUT_MS, remaining, signal, onChild,
+} = {}) {
 	let lastError;
 	for (let attempt = 1; attempt <= DRIVER_START_ATTEMPTS; attempt += 1) {
+		throwIfAborted(signal);
 		if (remaining) remaining();
 		const port = await freePort();
+		throwIfAborted(signal);
 		const allowance = withinBudget(readyTimeoutMs, remaining);
 		const url = `http://127.0.0.1:${port}`;
 		const child = spawn(executable, driverArguments(target, port), {
 			stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32',
 		});
+		onChild?.(child);
+		try {
+			throwIfAborted(signal);
+		} catch (error) {
+			await killDriver(child, { log });
+			throw error;
+		}
 		let output = '';
 		const collect = (chunk) => {
 			output = tail(output + chunk.toString());
@@ -393,8 +417,13 @@ export async function startDriver(executable, target, { log = () => {}, readyTim
 		});
 		const deadline = Date.now() + allowance;
 		while (Date.now() < deadline) {
-			try { if (remaining) remaining(); }
-			catch (error) { await killDriver(child, { log }); throw error; }
+			try {
+				throwIfAborted(signal);
+				if (remaining) remaining();
+			} catch (error) {
+				await killDriver(child, { log });
+				throw error;
+			}
 			if (spawnError) {
 				throw new Error(`Could not start ${executable}: ${spawnError.message}`, { cause: spawnError });
 			}
@@ -428,17 +457,20 @@ export async function startDriver(executable, target, { log = () => {}, readyTim
 export async function startBrowser(target, {
 	driver, binary, udid, window = DEFAULT_WINDOW, log = () => {},
 	readyTimeoutMs = DRIVER_READY_TIMEOUT_MS, sessionTimeoutMs = DEFAULT_SESSION_TIMEOUT_MS, commandTimeoutMs, remaining,
+	signal, onChild,
 } = {}) {
 	const flags = TARGETS[target];
 	if (!flags) throw new Error(`Unknown target "${target}"; expected one of ${Object.keys(TARGETS).join(', ')}.`);
+	throwIfAborted(signal);
 	const device = target === 'ios' ? await prepareSimulator({ udid, log, remaining }) : null;
+	throwIfAborted(signal);
 	const capabilities = targetCapabilities(target, { binary, udid: device?.udid, window });
 	const executable = resolveDriver(target, { driver });
 	const tabKey = target === 'safari' && !(await safariTabsToLinks()) ? [Keys.Alt, Keys.Tab] : Keys.Tab;
 	// safaridriver can take far longer to report ready while a simulator
 	// that has just booted is still opening Safari.
 	const readyFor = target === 'ios' ? Math.max(readyTimeoutMs, IOS_DRIVER_READY_TIMEOUT_MS) : readyTimeoutMs;
-	const started = await startDriver(executable, target, { log, readyTimeoutMs: readyFor, remaining });
+	const started = await startDriver(executable, target, { log, readyTimeoutMs: readyFor, remaining, signal, onChild });
 	const stopDriver = () => killDriver(started.child, { log });
 	let session;
 	try {
@@ -446,6 +478,7 @@ export async function startBrowser(target, {
 		// starting; that failure is "session not created", and a later
 		// attempt usually connects.
 		for (let attempt = 1; ; attempt += 1) {
+			throwIfAborted(signal);
 			try {
 				session = await newSession(started.url, capabilities, { timeoutMs: withinBudget(sessionTimeoutMs, remaining), commandTimeoutMs });
 				break;
@@ -457,6 +490,7 @@ export async function startBrowser(target, {
 				if (device) await restartSimulatorSafari(device.udid, log, remaining);
 			}
 		}
+		throwIfAborted(signal);
 		if (flags.setWindowRect) await session.setWindowRect({ width: window.width, height: window.height });
 	} catch (error) {
 		if (session) await session.deleteSession().catch(() => {});

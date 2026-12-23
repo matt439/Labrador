@@ -223,3 +223,40 @@ test('startIndexProxy in hold mode holds, releases, and reset() re-arms holding'
 	proxy.release();
 	assert.equal(await second, 200);
 });
+
+test('startIndexProxy skips upstream forwarding for aborted held requests and requests held at close()', async (t) => {
+	let upstreamHits = 0;
+	const http = await import('node:http');
+	const upstream = http.createServer((_request, response) => {
+		upstreamHits += 1;
+		response.writeHead(200, { 'Content-Type': 'application/json' });
+		response.end('{}');
+	});
+	await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+	const proxy = await startIndexProxy(`http://127.0.0.1:${upstream.address().port}/`, 'hold');
+	t.after(async () => {
+		await proxy.close();
+		await new Promise((resolve) => upstream.close(resolve));
+	});
+
+	const aborted = new AbortController();
+	const first = fetch(new URL(INDEX_PATH, proxy.url), { signal: aborted.signal }).catch(() => {});
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	assert.equal(proxy.held(), 1);
+	aborted.abort();
+	await first;
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	proxy.release();
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	assert.equal(upstreamHits, 0);
+
+	proxy.reset();
+	const atClose = fetch(new URL(INDEX_PATH, proxy.url)).catch(() => {});
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	assert.equal(proxy.held(), 1);
+	await proxy.close();
+	await atClose;
+	proxy.release();
+	await new Promise((resolve) => setTimeout(resolve, 40));
+	assert.equal(upstreamHits, 0);
+});

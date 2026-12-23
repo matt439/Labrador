@@ -42,7 +42,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TARGETS, restartSimulatorSafari, startBrowser } from './browsers.mjs';
+import { TARGETS, killDriver, restartSimulatorSafari, startBrowser } from './browsers.mjs';
 import { describeError } from '../scripts/snapshot-source.mjs';
 import { Context, Skip, restoreWindow } from './context.mjs';
 import { startIndexProxy } from './proxy.mjs';
@@ -125,18 +125,39 @@ async function runCheck(check, context, result) {
 const running = new Set();
 
 export async function stopAll() {
-	await Promise.all([...running].map((cleanup) => cleanup()));
+	await Promise.allSettled([...running].map((cleanup) => cleanup(true)));
 }
 
 export async function runSuite(options, { write = (line) => process.stdout.write(`${line}\n`), log = () => {} } = {}) {
 	const servers = [];
+	const spawnedDrivers = new Set();
+	const abortController = new AbortController();
 	let browser;
-	let cleaned = false;
-	const cleanup = async () => {
-		if (cleaned) return;
-		cleaned = true;
-		if (browser) await browser.stop();
-		for (const server of servers) await server.close();
+	let interrupted = false;
+	let cleanupPromise;
+	const trackDriver = (child) => {
+		spawnedDrivers.add(child);
+		child.once('exit', () => spawnedDrivers.delete(child));
+	};
+	const cleanup = (fromSignal = false) => {
+		if (fromSignal) interrupted = true;
+		abortController.abort();
+		if (!cleanupPromise) {
+			const activeBrowser = browser;
+			browser = undefined;
+			cleanupPromise = Promise.allSettled([
+				...(activeBrowser ? [activeBrowser.stop()] : []),
+				...(fromSignal || !activeBrowser
+					? [...spawnedDrivers].map((child) => killDriver(child, { log }))
+					: []),
+				...servers.map((server) => server.close()),
+			]).then(async () => {
+				if (!fromSignal && activeBrowser && spawnedDrivers.size > 0) {
+					await Promise.allSettled([...spawnedDrivers].map((child) => killDriver(child, { log })));
+				}
+			});
+		}
+		return cleanupPromise;
 	};
 	running.add(cleanup);
 	const results = [];
@@ -145,7 +166,7 @@ export async function runSuite(options, { write = (line) => process.stdout.write
 		let base = options.base;
 		if (options['serve-dist']) {
 			const server = await startServer({ root: options['serve-dist'], port: 0 });
-			if (cleaned) {
+			if (abortController.signal.aborted) {
 				await server.close().catch(() => {});
 				throw new Error('Stopped before the checks began.');
 			}
@@ -155,19 +176,22 @@ export async function runSuite(options, { write = (line) => process.stdout.write
 		base = new URL(base).href;
 		report.base = base;
 		const blocked = await startIndexProxy(base, 'block');
-		if (cleaned) {
+		if (abortController.signal.aborted) {
 			await blocked.close().catch(() => {});
 			throw new Error('Stopped before the checks began.');
 		}
 		servers.push(blocked);
 		const heldIndex = await startIndexProxy(base, 'hold');
-		if (cleaned) {
+		if (abortController.signal.aborted) {
 			await heldIndex.close().catch(() => {});
 			throw new Error('Stopped before the checks began.');
 		}
 		servers.push(heldIndex);
-		const startedBrowser = await startBrowser(options.target, { driver: options.driver, binary: options.browser, udid: options.udid, log });
-		if (cleaned) {
+		const startedBrowser = await startBrowser(options.target, {
+			driver: options.driver, binary: options.browser, udid: options.udid, log,
+			signal: abortController.signal, onChild: trackDriver,
+		});
+		if (abortController.signal.aborted) {
 			await startedBrowser.stop().catch(() => {});
 			throw new Error('Stopped before the checks began.');
 		}
@@ -182,7 +206,7 @@ export async function runSuite(options, { write = (line) => process.stdout.write
 		const context = new Context({ session, target: options.target, flags: browser.flags, base, blockedBase: blocked.url, heldIndex, log });
 		for (const check of CHECKS) {
 			if (options.only && !options.only.includes(check.id)) continue;
-			if (cleaned) break;
+			if (abortController.signal.aborted) break;
 			const started = Date.now();
 			const result = { id: check.id, name: check.name };
 			const runs = context.flags.retryLostInput ? 2 : 1;
@@ -196,13 +220,18 @@ export async function runSuite(options, { write = (line) => process.stdout.write
 					// taps, so the second runs in a new session of a restarted
 					// Safari.
 					if (browser.device) {
-						if (cleaned) break;
-						await browser.stop();
-						if (cleaned) break;
-						await restartSimulatorSafari(browser.device.udid, log);
-						if (cleaned) break;
-						const restartedBrowser = await startBrowser(options.target, { driver: options.driver, binary: options.browser, udid: browser.device.udid, log });
-						if (cleaned) {
+						if (abortController.signal.aborted) break;
+						const prior = browser;
+						browser = undefined;
+						await prior.stop();
+						if (abortController.signal.aborted) break;
+						await restartSimulatorSafari(prior.device.udid, log);
+						if (abortController.signal.aborted) break;
+						const restartedBrowser = await startBrowser(options.target, {
+							driver: options.driver, binary: options.browser, udid: prior.device.udid, log,
+							signal: abortController.signal, onChild: trackDriver,
+						});
+						if (abortController.signal.aborted) {
 							await restartedBrowser.stop().catch(() => {});
 							break;
 						}
@@ -214,7 +243,7 @@ export async function runSuite(options, { write = (line) => process.stdout.write
 				}
 				await runCheck(check, context, result);
 				result.runs = run;
-				if (result.status !== 'fail' || cleaned) break;
+				if (result.status !== 'fail' || abortController.signal.aborted) break;
 			}
 			// What the browser showed when a check failed, beside the report.
 			if (result.status === 'fail' && options.report) {
@@ -239,8 +268,10 @@ export async function runSuite(options, { write = (line) => process.stdout.write
 		await cleanup();
 		running.delete(cleanup);
 		report.finishedAt = new Date().toISOString();
-		if (options.report) mkdirSync(path.dirname(path.resolve(options.report)), { recursive: true });
-		if (options.report) writeFileSync(options.report, `${JSON.stringify(report, null, 2)}\n`);
+		if (options.report && !interrupted) {
+			mkdirSync(path.dirname(path.resolve(options.report)), { recursive: true });
+			writeFileSync(options.report, `${JSON.stringify(report, null, 2)}\n`);
+		}
 	}
 	const failed = results.filter((result) => result.status === 'fail').length;
 	const skipped = results.filter((result) => result.status === 'skip').length;

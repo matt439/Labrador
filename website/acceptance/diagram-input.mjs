@@ -17,13 +17,15 @@ const FIXTURE = `<pre class="mermaid" id="dependency-diagram-fixture">flowchart 
 </pre>`;
 
 export async function prepare(page) {
+	state.injected = 0;
+	state.errors.length = 0;
 	page.on((message) => {
 		if (message.method === 'Runtime.exceptionThrown') {
 			console.error(JSON.stringify(message.params.exceptionDetails));
 		}
 		if (message.method !== 'Fetch.requestPaused') return;
+		const { requestId, resourceType } = message.params;
 		void (async () => {
-			const { requestId, resourceType } = message.params;
 			if (resourceType !== 'Document') {
 				await page.send('Fetch.continueRequest', { requestId });
 				return;
@@ -37,9 +39,20 @@ export async function prepare(page) {
 				responseHeaders: [{ name: 'Content-Type', value: 'text/html; charset=utf-8' }],
 				body: Buffer.from(html.replace('</body>', () => `${FIXTURE}</body>`)).toString('base64'),
 			});
-		})().catch((error) => state.errors.push(String(error.stack ?? error)));
+		})().catch((error) => {
+			const detail = String(error.stack ?? error);
+			state.errors.push(detail);
+			console.error(`diagram-input: Fetch.requestPaused failed: ${detail}`);
+			void page.send('Fetch.failRequest', { requestId, errorReason: 'Failed' }).catch(() => {});
+		});
 	});
 	await page.send('Fetch.enable', { patterns: [{ resourceType: 'Document', requestStage: 'Response' }] });
+}
+
+export async function cleanup() {
+	if (state.errors.length === 0) return;
+	const errors = state.errors.splice(0);
+	throw new Error(`diagram-input failed:\n${errors.join('\n')}`);
 }
 
 export async function rendered(page, count, { replacement = false } = {}) {

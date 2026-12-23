@@ -121,10 +121,10 @@ for (const [name, settings, reason] of [
 	['dirty source', { revision: COMMIT + '-dirty' }, /Compiled source/],
 	['wrong browser', { browser: 'firefox' }, /did not match/],
 	['page complaint', { complaints: ['fixture warning'] }, /Page complaints/],
-	['untrusted touch', { untrusted: true, fastTimeout: true }, /deadline/],
-	['startup stalls', { uninitialized: true, fastTimeout: true }, /deadline/],
-	['quit stalls', { noQuit: true, fastTimeout: true }, /deadline/],
-	['restoration stalls', { noRestore: true, fastTimeout: true }, /deadline/],
+	['untrusted touch', { untrusted: true, fastTimeout: true }, /deadline.*while waiting for trusted pause touch/],
+	['startup stalls', { uninitialized: true, fastTimeout: true }, /deadline.*while waiting for startup/],
+	['quit stalls', { noQuit: true, fastTimeout: true }, /deadline.*while waiting for onQuit/],
+	['restoration stalls', { noRestore: true, fastTimeout: true }, /deadline.*while waiting for restored draws/],
 	['missing loss extension', { noExtension: true }, /WEBGL_lose_context/],
 ]) test(`${name} fails with diagnostics and stops owned resources`, async t => {
 	const { options } = fixture(t); const fake = runner(settings);
@@ -157,6 +157,10 @@ test('options and the shared retry budget refuse ambiguous identities and unboun
 	assert.equal(withinBudget(10000, remaining), 1000); clock = 999;
 	assert.equal(withinBudget(10000, remaining), 1); clock = 1000;
 	assert.throws(() => withinBudget(10000, remaining), /deadline/);
+	assert.throws(() => remaining('startup'), /deadline expired while waiting for startup/);
+	const aborted = new AbortController();
+	aborted.abort();
+	assert.throws(() => budget(1, () => 0, aborted.signal)('onQuit'), /stopped by its caller while waiting for onQuit/);
 	assert.throws(() => touchActions({ x: 1.5, y: 1 }), /integer/);
 	assert.throws(() => pointExpression('unrecognized'), /Unknown/);
 });
