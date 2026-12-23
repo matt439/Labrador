@@ -391,4 +391,30 @@ TEST_SUITE("TouchTests")
 		CHECK_FALSE(pressed(now, before, 6));
 		CHECK(just_focused(now, before));
 	}
+
+	TEST_CASE("hand-authored TouchState counts are clamped to [0, capacity]")
+	{
+		TouchState negative;
+		negative.count = -3;
+		negative.cancelled_count = -2;
+		CHECK(negative.active().empty());
+		CHECK(negative.find(1) == nullptr);
+
+		TouchState overflow;
+		overflow.focused = true;
+		overflow.count = TouchState::capacity + 5;
+		overflow.cancelled_count = TouchState::capacity + 5;
+		for (int i = 0; i < TouchState::capacity; ++i)
+		{
+			overflow.points[i] = TouchPoint{ static_cast<uint32_t>(i + 1), at(i, 0) };
+			overflow.cancelled[i] = static_cast<uint32_t>(100 + i);
+		}
+		CHECK(overflow.active().size() == TouchState::capacity);
+		CHECK(overflow.find(static_cast<uint32_t>(TouchState::capacity)) != nullptr);
+		TouchState before;
+		before.focused = true;
+		before.count = 1;
+		before.points[0] = TouchPoint{ 100, at(0, 0) };
+		CHECK_FALSE(released(overflow, before, 100));
+	}
 }

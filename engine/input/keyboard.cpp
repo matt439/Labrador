@@ -69,7 +69,7 @@ namespace labrador
 
 	void Keyboard::on_key_down(Key key)
 	{
-		if (!is_key(key))
+		if (!is_key(key) || !this->live_.focused)
 		{
 			return;
 		}
@@ -98,7 +98,7 @@ namespace labrador
 		// Backspace all arrive as characters as well as key codes, and a field
 		// that appended them would collect a backspace byte every time
 		// somebody tried to remove one.
-		if (codepoint < 0x20u || codepoint == 0x7Fu)
+		if (!this->live_.focused || codepoint < 0x20u || codepoint == 0x7Fu)
 		{
 			return;
 		}
@@ -172,6 +172,18 @@ namespace labrador
 		// stops allocating once both have grown once.
 		this->typed_.swap(this->pending_text_);
 		this->pending_text_.clear();
+		if (!this->current_.focused)
+		{
+			for (uint64_t& word : this->current_.keys)
+			{
+				word = 0;
+			}
+			for (uint64_t& word : this->live_.keys)
+			{
+				word = 0;
+			}
+			this->typed_.clear();
+		}
 
 		if (this->labels_pending_)
 		{

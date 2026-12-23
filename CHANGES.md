@@ -132,6 +132,15 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-23 — Tighten input focus handling, touch bounds, and Web gamepad guards (T6)
+
+**Silent behaviour changes and defensive bounds.**
+- `Mouse::poll()` now clears `live_.buttons` when unfocused so unfocused button presses cannot remain latched after refocusing, while preserving same-frame click-to-focus.
+- `MouseState` appends `uint64_t focus_epoch = 0;` (preserving existing 6-field positional aggregate initializers); `Mouse::set_focused(false)` increments it (capture-only `cancel_buttons()` does not) and `motion()` returns zero across a mismatch.
+- `Keyboard::on_key_down()` and `Keyboard::on_text()` now ignore input while unfocused, and `Keyboard::poll()` clears `current_.keys`, `live_.keys`, and `typed_` when unfocused.
+- `TouchState::find()`, `TouchState::active()`, and cancellation lookup now clamp `count`/`cancelled_count` to `[0, TouchState::capacity]`.
+- Web gamepad rumble `EM_JS` helpers now call `navigator.getGamepads()` inside `try/catch`, null-guard the returned array, and normalize promise `.catch()` handling via `Promise.resolve(...)`.
+
 ### 2026-12-23 — Enforce scene admission, state activation, and UI focus uniqueness invariants (T4)
 
 **Silent behaviour changes and argument validation.**

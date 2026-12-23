@@ -211,6 +211,7 @@ TEST_CASE("Keyboard replaces a raw unpaired Win32 low surrogate after translatio
 	REQUIRE(raw.has_value());
 	CHECK(static_cast<uint32_t>(*raw) == static_cast<uint32_t>(first_low));
 	Keyboard keyboard;
+	keyboard.set_focused(true);
 	keyboard.on_text(*raw);
 	keyboard.poll();
 	REQUIRE(keyboard.typed().size() == 3);

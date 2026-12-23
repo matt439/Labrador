@@ -59,7 +59,8 @@ namespace labrador
 		// The cursor is wherever the desktop left it when focus returns, so
 		// the difference across an unfocused frame is not motion - it is the
 		// distance between two unrelated places.
-		if (!now.focused || !before.focused)
+		if (!now.focused || !before.focused ||
+			now.focus_epoch != before.focus_epoch)
 		{
 			return Vector2I::zero;
 		}
@@ -147,6 +148,7 @@ namespace labrador
 			// would scroll whatever is open then.
 			this->live_.wheel = 0.0f;
 			this->live_.wheel_horizontal = 0.0f;
+			++this->live_.focus_epoch;
 		}
 
 		// The position is deliberately left alone. See mouse.h: zero is a real
@@ -164,6 +166,7 @@ namespace labrador
 			this->current_.released_buttons = 0;
 			this->current_.wheel = 0.0f;
 			this->current_.wheel_horizontal = 0.0f;
+			this->live_.buttons = 0;
 		}
 
 		// Held state persists; transitions and wheel input belong to one update.
