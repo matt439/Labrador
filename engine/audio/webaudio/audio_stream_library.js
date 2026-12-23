@@ -43,11 +43,11 @@ addToLibrary({
 		function schedule_stream_chunk(context, stream, buffer, offset) {
 			if (!buffer || !Number.isFinite(buffer.duration) ||
 				!Number.isFinite(offset) || !Number.isFinite(context.currentTime)) {
-				return;
+				return false;
 			}
 			const remaining = buffer.duration - offset;
 			if (!Number.isFinite(remaining) || remaining <= 0) {
-				return;
+				return false;
 			}
 			const source = new AudioBufferSourceNode(context, {
 				buffer: buffer,
@@ -80,6 +80,7 @@ addToLibrary({
 				}
 			};
 			source.start(start_time, offset);
+			return true;
 		}
 
 		api.detach_stream = detach_stream;
@@ -214,13 +215,14 @@ addToLibrary({
 			const device = this.devices[id];
 			const stream = device.streams[index];
 			if (!stream || !device.context || !stream.active || stream.paused) {
-				return;
+				return 0;
 			}
 			const context = device.context;
 			if (!stream.gain) {
 				stream.gain = new GainNode(context, { gain: stream.volume });
 				stream.gain.connect(context.destination);
 			}
+			let scheduled = true;
 			if (frames > 0) {
 				const buffer = new AudioBuffer({
 					length: frames,
@@ -233,7 +235,7 @@ addToLibrary({
 					HEAPF32.subarray(left_index, left_index + frames));
 				buffer.getChannelData(1).set(
 					HEAPF32.subarray(right_index, right_index + frames));
-				schedule_stream_chunk(context, stream, buffer, 0);
+				scheduled = schedule_stream_chunk(context, stream, buffer, 0);
 			}
 			if (is_eof) {
 				stream.eof = true;
@@ -242,6 +244,7 @@ addToLibrary({
 					stream.active = false;
 				}
 			}
+			return scheduled ? 1 : 0;
 		};
 
 		api.stream_finished = function(id, index) {
@@ -284,8 +287,8 @@ addToLibrary({
 
 	labrador_audio_stream_push: function(device, stream, left_ptr, right_ptr,
 		frames, is_eof) {
-		Module.labradorAudio.stream_push(device, stream, left_ptr, right_ptr,
-			frames, is_eof);
+		return Module.labradorAudio.stream_push(device, stream, left_ptr,
+			right_ptr, frames, is_eof);
 	},
 
 	labrador_audio_stream_finished: function(device, stream) {

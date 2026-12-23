@@ -118,7 +118,7 @@ extern "C"
 	void labrador_audio_stream_resume(int device, int stream);
 	void labrador_audio_stream_volume(int device, int stream, double volume);
 	int labrador_audio_stream_needs_frames(int device, int stream);
-	void labrador_audio_stream_push(int device, int stream, const float* left,
+	int labrador_audio_stream_push(int device, int stream, const float* left,
 		const float* right, int frames, int is_eof);
 	int labrador_audio_stream_finished(int device, int stream);
 }
@@ -250,8 +250,8 @@ namespace labrador
 					this->stream_right[static_cast<size_t>(i)] =
 						this->stream_interleaved[static_cast<size_t>(i) * 2u + 1u];
 				}
-				labrador_audio_stream_push(this->device, index,
-					this->stream_left.data(), this->stream_right.data(),
+				const int pushed = labrador_audio_stream_push(this->device,
+					index, this->stream_left.data(), this->stream_right.data(),
 					got, reached_eof ? 1 : 0);
 				if (reached_eof)
 				{
@@ -259,6 +259,10 @@ namespace labrador
 					{
 						entry.state = SoundState::stopped;
 					}
+					break;
+				}
+				if (pushed == 0)
+				{
 					break;
 				}
 			}
