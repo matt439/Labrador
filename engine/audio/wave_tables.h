@@ -159,6 +159,12 @@ namespace labrador::detail
 		return index;
 	}
 
+	inline std::string container_path(const std::string& directory,
+		const std::string& name)
+	{
+		return directory + name + ".xwb";
+	}
+
 	// Opens `<directory><name>.xwb`, translates reader failures uniformly
 	// (preserving bad_alloc so out-of-memory never becomes a missing
 	// optional bank), and checks that every requested wave name is present.

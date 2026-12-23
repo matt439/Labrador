@@ -284,8 +284,8 @@ namespace labrador
 			return this->output_render_pass_;
 		}
 
-		VkFramebuffer framebuffer() const { return this->colour_.framebuffer; }
-		VkImage colour_target() const { return this->colour_.image; }
+		VkFramebuffer framebuffer() const { return this->colour_.target.framebuffer; }
+		VkImage colour_target() const { return this->colour_.target.image; }
 		VkExtent2D colour_extent() const { return this->colour_extent_; }
 
 		// THE POST STAGE'S SCENE TARGET (docs/effects.md#4.5): the colour
@@ -297,13 +297,13 @@ namespace labrador
 		void set_scene_target(bool wanted);
 		bool has_scene_target() const
 		{
-			return this->scene_.image != VK_NULL_HANDLE;
+			return this->scene_.target.image != VK_NULL_HANDLE;
 		}
-		VkImage scene_target() const { return this->scene_.image; }
-		VkImageView scene_view() const { return this->scene_.view; }
+		VkImage scene_target() const { return this->scene_.target.image; }
+		VkImageView scene_view() const { return this->scene_.target.view; }
 		VkFramebuffer scene_framebuffer() const
 		{
-			return this->scene_.framebuffer;
+			return this->scene_.target.framebuffer;
 		}
 
 		Frame& frame()
@@ -372,10 +372,7 @@ namespace labrador
 		// abandon_commands commit or reset EVERY tracked image.
 		struct TrackedImage
 		{
-			VkImage image = VK_NULL_HANDLE;
-			VkDeviceMemory memory = VK_NULL_HANDLE;
-			VkImageView view = VK_NULL_HANDLE;
-			VkFramebuffer framebuffer = VK_NULL_HANDLE;
+			VulkanImageTarget target;
 			VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
 			VkImageLayout layout_submitted = VK_IMAGE_LAYOUT_UNDEFINED;
 		};
@@ -385,9 +382,6 @@ namespace labrador
 		// decide what to wait for and what a failure means.
 		VkResult wait_for_value(uint64_t value) noexcept;
 
-		void create_instance(bool startup);
-		void select_physical_device(bool startup);
-		void create_logical_device();
 		void create_frames();
 		VkRenderPass create_render_pass(VkAttachmentLoadOp load) const;
 
@@ -398,7 +392,8 @@ namespace labrador
 
 		// An image of colour_extent_ and colour_format_, its memory, its view
 		// and a framebuffer against render_pass_. `what` names it in a throw.
-		// A throw leaves what was made in `target` for destroy_tracked_image.
+		// create_vulkan_image_target destroys any partial handles before
+		// rethrowing, leaving `target` untouched on failure.
 		void create_tracked_image(TrackedImage& target,
 			VkImageUsageFlags usage, const char* what);
 		void destroy_tracked_image(TrackedImage& target);

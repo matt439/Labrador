@@ -4,15 +4,11 @@
 #include "engine/audio/webaudio/wave_limits.h"
 #include "engine/audio/wave_data.h"
 #include "engine/audio/wave_tables.h"
-#include "engine/audio/xwb_file.h"
 
-#include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <exception>
 #include <limits>
 #include <memory>
-#include <new>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -126,13 +122,6 @@ namespace labrador
 {
 	namespace
 	{
-		// Shared bank-name validation rule (engine/audio/audio_device.h).
-		std::string container_path(const std::string& directory,
-			const std::string& name)
-		{
-			return directory + name + ".xwb";
-		}
-
 		// Pitch mapping shared across audio backends: 2^pitch (one octave per
 		// unit across [-1, 1]).
 		double playback_rate(float pitch)
@@ -340,7 +329,7 @@ namespace labrador
 		const std::string& directory, const std::string& name,
 		const std::vector<std::string>& wave_names)
 	{
-		const std::string path = container_path(directory, name);
+		const std::string path = detail::container_path(directory, name);
 		WaveBankData data = detail::open_validated_xwb(path, wave_names);
 
 		std::vector<std::string> names;
@@ -518,14 +507,9 @@ namespace labrador
 
 	void AudioDevice::close_music_stream(StreamHandle stream) const
 	{
-		if (!stream.valid() ||
-			static_cast<size_t>(stream.index()) >= this->impl_->streams.size())
-		{
-			throw std::out_of_range(
-				"AudioDevice stream handle is out of range.");
-		}
-		Impl::WebStream& entry =
-			this->impl_->streams[static_cast<size_t>(stream.index())];
+		const size_t index = detail::check_stream_handle(stream,
+			this->impl_->streams.size());
+		Impl::WebStream& entry = this->impl_->streams[index];
 		if (entry.closed)
 		{
 			return;

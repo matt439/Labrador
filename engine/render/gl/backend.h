@@ -2,8 +2,6 @@
 
 #include "engine/core/registry.h"
 #include "engine/math/vector2i.h"
-#include "engine/render/camera.h"
-#include "engine/render/font.h"
 #include "engine/render/gl/gl_functions.h"
 #include "engine/render/material_table.h"
 #include "engine/render/renderer.h"

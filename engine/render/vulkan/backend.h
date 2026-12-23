@@ -4,7 +4,6 @@
 #include "engine/math/vector2f.h"
 #include "engine/math/vector2i.h"
 #include "engine/render/camera.h"
-#include "engine/render/font.h"
 #include "engine/render/material_table.h"
 #include "engine/render/post_effect.h"
 #include "engine/render/renderer.h"
@@ -16,7 +15,9 @@
 #include "engine/render/vulkan/pipelines.h"
 
 #include <array>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 

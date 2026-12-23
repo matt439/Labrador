@@ -126,7 +126,7 @@ namespace labrador
 		// BEFORE ANYTHING ELSE, because the ordering is a rule of the seam
 		// (resource_factory.h) and the honest failure is a named throw rather
 		// than a null dereference inside the loader.
-		if (device_of(renderer) == nullptr)
+		if (device_of(renderer) == VK_NULL_HANDLE)
 		{
 			throw std::runtime_error("Texture '" + name + "' was loaded before "
 				"create_device made a device.");

@@ -318,14 +318,9 @@ namespace labrador
 
 	void AudioDevice::close_music_stream(StreamHandle stream) const
 	{
-		if (!stream.valid() ||
-			static_cast<size_t>(stream.index()) >= this->impl_->streams.size())
-		{
-			throw std::out_of_range(
-				"AudioDevice stream handle is out of range.");
-		}
-		Impl::StreamRecord& record =
-			this->impl_->streams[static_cast<size_t>(stream.index())];
+		const size_t index = detail::check_stream_handle(stream,
+			this->impl_->streams.size());
+		Impl::StreamRecord& record = this->impl_->streams[index];
 		record.state = SoundState::stopped;
 		record.looping = false;
 		record.closed = true;

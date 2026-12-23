@@ -148,7 +148,6 @@ namespace labrador
 	X(void, glFramebufferTexture2D, (GLenum target, GLenum attachment,         \
 		GLenum texture_target, GLuint texture, GLint level))                   \
 	X(GLenum, glCheckFramebufferStatus, (GLenum target))                       \
-	X(GLboolean, glIsFramebuffer, (GLuint framebuffer))                        \
 	X(void, glDeleteFramebuffers, (GLsizei n, const GLuint* framebuffers))     \
 	X(void, glUniform4fv, (GLint location, GLsizei count,                      \
 		const GLfloat* value))                                                 \

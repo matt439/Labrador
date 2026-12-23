@@ -25,7 +25,4 @@ namespace labrador
 	};
 
 	void link_gl_program(GLuint& program, const char* what);
-
-	Renderer::Impl::MaterialProgram create_gl_material_program(
-		const char* prelude, const MaterialSource& source);
 }

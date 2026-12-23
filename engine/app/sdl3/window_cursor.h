@@ -24,8 +24,6 @@ namespace labrador
 		void init(bool visible, bool confined);
 		void destroy(SDL_Window* window);
 
-		bool visible() const noexcept { return this->visible_; }
-		bool confined() const noexcept { return this->confined_; }
 		std::optional<CursorShape> shape() const noexcept
 		{
 			return this->shape_;

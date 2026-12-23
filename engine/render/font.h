@@ -215,6 +215,13 @@ namespace labrador
 		}
 
 	private:
+		template <typename TextView>
+		Vector2F measure_text(TextView text) const;
+
+		template <typename StringType, typename TextView, typename DecodeFn>
+		StringType wrap_text(TextView text, float width,
+			DecodeFn decode_next) const;
+
 		// Continue the same pen walk for one unit. Action is the public entry's
 		// existing copy, or wrap's local callback, and is never copied here.
 		template <typename Action>

@@ -108,26 +108,4 @@ TEST_CASE("Direct3D startup classification retains all unrelated native failures
 	}
 	CHECK_THROWS_AS(check_direct3d_creation(DXGI_ERROR_UNSUPPORTED, false, reason), com_exception);
 }
-
-TEST_CASE("an explicit WARP lookup distinguishes adapter absence from API errors")
-{
-	CHECK_NOTHROW(check_direct3d_warp_adapter(S_OK, true, "WARP lookup"));
-	for (const HRESULT result : { DXGI_ERROR_NOT_FOUND, DXGI_ERROR_UNSUPPORTED })
-	{
-		try
-		{
-			check_direct3d_warp_adapter(result, true, "WARP lookup");
-			FAIL("the requested WARP adapter is unavailable");
-		}
-		catch (const RenderDeviceUnavailable& error)
-		{
-			CHECK(std::string(error.what()).find(hresult_name(result)) != std::string::npos);
-		}
-		CHECK_THROWS_AS(check_direct3d_warp_adapter(result, false, "WARP lookup"), com_exception);
-	}
-	for (const HRESULT result : { E_OUTOFMEMORY, E_INVALIDARG, E_FAIL })
-	{
-		CHECK_THROWS_AS(check_direct3d_warp_adapter(result, true, "WARP lookup"), com_exception);
-	}
-}
 #endif

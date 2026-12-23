@@ -97,150 +97,130 @@ namespace labrador
 			static_cast<int>(glyph - this->glyphs_.data());
 	}
 
-	namespace
+	template <typename TextView>
+	Vector2F Font::measure_text(TextView text) const
 	{
-		// Matches Font::is_blank: the C standard's six whitespace characters.
-		bool is_blank_character(char32_t character)
-		{
-			return character == U' ' || character == U'\t' ||
-				character == U'\v' || character == U'\f' ||
-				character == U'\n' || character == U'\r';
-		}
+		Vector2F extent = Vector2F::zero;
 
-		template <typename TextView>
-		Vector2F measure_text_impl(const Font& font, TextView text)
-		{
-			Vector2F extent = Vector2F::zero;
-
-			font.for_each_glyph(text,
-				[&extent, &font](const Glyph& glyph, const Vector2F& pen)
-				{
-					const float width = static_cast<float>(glyph.subrect.width);
-
-					// A LINE IS AT LEAST A LINE TALL. Measuring a line of full
-					// stops as four pixels high would collapse every layout that
-					// stacks measured text, so the glyph's own extent only wins
-					// when it is the taller of the two. Whitespace wide enough to
-					// be reported at all contributes the line spacing and nothing
-					// of its own - it has no ink to be tall.
-					float height = static_cast<float>(glyph.subrect.height) +
-						glyph.y_offset;
-					height = is_blank_character(glyph.character)
-						? font.line_spacing()
-						: (height > font.line_spacing() ? height
-							: font.line_spacing());
-
-					const float right = pen.x + width;
-					const float bottom = pen.y + height;
-					if (right > extent.x)
-					{
-						extent.x = right;
-					}
-					if (bottom > extent.y)
-					{
-						extent.y = bottom;
-					}
-				});
-
-			return extent;
-		}
-
-		template <typename StringType, typename TextView, typename DecodeFn,
-			typename WalkFn>
-		StringType wrap_text_impl(TextView text, float width,
-			DecodeFn decode_next, WalkFn walk_glyph)
-		{
-			if (!std::isfinite(width) || width <= 0.0f)
+		this->for_each_glyph(text,
+			[&extent, this](const Glyph& glyph, const Vector2F& pen)
 			{
-				throw std::invalid_argument(
-					"Text wrap width must be finite and greater than zero.");
-			}
+				const float width = static_cast<float>(glyph.subrect.width);
 
-			StringType wrapped(text);
-			using CharType = typename StringType::value_type;
-			float x = 0.0f;
-			float y = 0.0f;
-			float line_right = 0.0f;
-			size_t last_space = TextView::npos;
-			size_t index = 0;
-			const auto measure_right = [&line_right](const Glyph& glyph,
-				const Vector2F& pen)
-				{
-					const float right = pen.x +
-						static_cast<float>(glyph.subrect.width);
-					if (right > line_right)
-					{
-						line_right = right;
-					}
-				};
+				// A LINE IS AT LEAST A LINE TALL. Measuring a line of full
+				// stops as four pixels high would collapse every layout that
+				// stacks measured text, so the glyph's own extent only wins
+				// when it is the taller of the two. Whitespace wide enough to
+				// be reported at all contributes the line spacing and nothing
+				// of its own - it has no ink to be tall.
+				float height = static_cast<float>(glyph.subrect.height) +
+					glyph.y_offset;
+				height = Font::is_blank(glyph.character)
+					? this->line_spacing()
+					: (height > this->line_spacing() ? height
+						: this->line_spacing());
 
-			while (index < wrapped.size())
-			{
-				const size_t char_start = index;
-				const char32_t character = decode_next(wrapped, index);
-				if (character == U' ')
+				const float right = pen.x + width;
+				const float bottom = pen.y + height;
+				if (right > extent.x)
 				{
-					last_space = char_start;
+					extent.x = right;
 				}
-				walk_glyph(character, x, y, measure_right);
+				if (bottom > extent.y)
+				{
+					extent.y = bottom;
+				}
+			});
 
-				if (character == U'\n')
-				{
-					x = 0.0f;
-					y = 0.0f;
-					line_right = 0.0f;
-					last_space = TextView::npos;
-				}
-				else if (line_right > width && last_space != TextView::npos)
-				{
-					wrapped[last_space] = static_cast<CharType>('\n');
-					index = last_space + 1;
-					x = 0.0f;
-					y = 0.0f;
-					line_right = 0.0f;
-					last_space = TextView::npos;
-					// Replay only the current word from its new origin: bearing
-					// clamps and float rounding cannot be rebased. The replay has
-					// no spaces, so each unit is visited at most twice overall.
-				}
-			}
-			return wrapped;
+		return extent;
+	}
+
+	template <typename StringType, typename TextView, typename DecodeFn>
+	StringType Font::wrap_text(TextView text, float width,
+		DecodeFn decode_next) const
+	{
+		if (!std::isfinite(width) || width <= 0.0f)
+		{
+			throw std::invalid_argument(
+				"Text wrap width must be finite and greater than zero.");
 		}
+
+		StringType wrapped(text);
+		using CharType = typename StringType::value_type;
+		float x = 0.0f;
+		float y = 0.0f;
+		float line_right = 0.0f;
+		size_t last_space = TextView::npos;
+		size_t index = 0;
+		const auto measure_right = [&line_right](const Glyph& glyph,
+			const Vector2F& pen)
+			{
+				const float right = pen.x +
+					static_cast<float>(glyph.subrect.width);
+				if (right > line_right)
+				{
+					line_right = right;
+				}
+			};
+
+		while (index < wrapped.size())
+		{
+			const size_t char_start = index;
+			const char32_t character = decode_next(wrapped, index);
+			if (character == U' ')
+			{
+				last_space = char_start;
+			}
+			this->walk_glyph(character, x, y, measure_right);
+
+			if (character == U'\n')
+			{
+				x = 0.0f;
+				y = 0.0f;
+				line_right = 0.0f;
+				last_space = TextView::npos;
+			}
+			else if (line_right > width && last_space != TextView::npos)
+			{
+				wrapped[last_space] = static_cast<CharType>('\n');
+				index = last_space + 1;
+				x = 0.0f;
+				y = 0.0f;
+				line_right = 0.0f;
+				last_space = TextView::npos;
+				// Replay only the current word from its new origin: bearing
+				// clamps and float rounding cannot be rebased. The replay has
+				// no spaces, so each unit is visited at most twice overall.
+			}
+		}
+		return wrapped;
 	}
 
 	Vector2F Font::measure(std::wstring_view text) const
 	{
-		return measure_text_impl(*this, text);
+		return this->measure_text(text);
 	}
 
 	Vector2F Font::measure(std::string_view utf8) const
 	{
-		return measure_text_impl(*this, utf8);
+		return this->measure_text(utf8);
 	}
 
 	std::wstring Font::wrap(std::wstring_view text, float width) const
 	{
-		return wrap_text_impl<std::wstring>(text, width,
+		return this->wrap_text<std::wstring>(text, width,
 			[](std::wstring_view s, size_t& index) -> char32_t
 			{
 				return static_cast<char32_t>(s[index++]);
-			},
-			[this](char32_t character, float& x, float& y, auto& action)
-			{
-				this->walk_glyph(character, x, y, action);
 			});
 	}
 
 	std::string Font::wrap(std::string_view utf8, float width) const
 	{
-		return wrap_text_impl<std::string>(utf8, width,
+		return this->wrap_text<std::string>(utf8, width,
 			[](std::string_view s, size_t& index) -> char32_t
 			{
 				return next_utf8_code_point(s, index);
-			},
-			[this](char32_t character, float& x, float& y, auto& action)
-			{
-				this->walk_glyph(character, x, y, action);
 			});
 	}
 

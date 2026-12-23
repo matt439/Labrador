@@ -354,8 +354,8 @@ views and `abandon_recording` (`d3d12/renderer.cpp:520-544`).
 ### 4.4 GL and WebGL2
 
 **Loader.** Add `glGenFramebuffers`, `glBindFramebuffer`,
-`glFramebufferTexture2D`, `glCheckFramebufferStatus`, `glDeleteFramebuffers`,
-`glIsFramebuffer` and `glUniform4fv` (`gl_functions.h:86-128`), all core in
+`glFramebufferTexture2D`, `glCheckFramebufferStatus`, `glDeleteFramebuffers`
+and `glUniform4fv` (`gl_functions.h:86-128`), all core in
 GL 3.3 and ES 3.0 **[GK]**. `glDrawArrays` is not added: it is GL 1.1, called
 directly and linked from `opengl32.lib` as `glDrawElements` already is
 (`gl/renderer.cpp:558`), and some drivers answer null for 1.1 entry points

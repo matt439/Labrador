@@ -9,11 +9,9 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <tuple>
-#include <utility>
 #include <vector>
 
 namespace labrador
@@ -139,21 +137,6 @@ namespace labrador
 	{
 		this->window_ = window;
 		this->output_size_ = Vector2I(width, height);
-	}
-
-	void DeviceResources::create_instance(bool startup)
-	{
-		create_vulkan_instance(*this->owner_, startup);
-	}
-
-	void DeviceResources::select_physical_device(bool startup)
-	{
-		select_vulkan_physical_device(*this->owner_, this->surface_, startup);
-	}
-
-	void DeviceResources::create_logical_device()
-	{
-		create_vulkan_logical_device(*this->owner_);
 	}
 
 	void DeviceResources::create_frames()
@@ -364,7 +347,7 @@ namespace labrador
 		}
 		this->owner_ = std::make_shared<VulkanDevice>();
 
-		this->create_instance(startup);
+		create_vulkan_instance(*this->owner_, startup);
 
 		VkSurfaceKHR made_surface = VK_NULL_HANDLE;
 #if defined(LABRADOR_WINDOW_SDL3)
@@ -386,8 +369,8 @@ namespace labrador
 #endif
 		this->surface_ = made_surface;
 
-		this->select_physical_device(startup);
-		this->create_logical_device();
+		select_vulkan_physical_device(*this->owner_, this->surface_, startup);
+		create_vulkan_logical_device(*this->owner_);
 
 		// The timeline, which is this backend's whole synchronisation model.
 		VkSemaphoreTypeCreateInfo type = {};
@@ -452,19 +435,11 @@ namespace labrador
 		// back the byte it read and every golden survives the redirect
 		// (docs/effects.md#4). Sampled by the post pass, cleared by a
 		// transfer, drawn into by the processed views.
-		try
-		{
-			this->create_tracked_image(this->scene_,
-				VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
-				VK_IMAGE_USAGE_SAMPLED_BIT |
-				VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-				"The post stage's scene target");
-		}
-		catch (...)
-		{
-			this->destroy_tracked_image(this->scene_);
-			throw;
-		}
+		this->create_tracked_image(this->scene_,
+			VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+			VK_IMAGE_USAGE_SAMPLED_BIT |
+			VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+			"The post stage's scene target");
 	}
 
 	void DeviceResources::create_tracked_image(TrackedImage& target,
@@ -473,13 +448,9 @@ namespace labrador
 		// Against the loading pass. The post pass on the colour target differs
 		// from it only in its load operation, so the two are compatible and
 		// this one framebuffer serves both.
-		const VulkanImageTarget created = create_vulkan_image_target(
+		target.target = create_vulkan_image_target(
 			*this->owner_, this->render_pass_, this->colour_format_,
 			this->colour_extent_, usage, what);
-		target.image = created.image;
-		target.memory = created.memory;
-		target.view = created.view;
-		target.framebuffer = created.framebuffer;
 
 		// A fresh image is in no layout at all, which is what UNDEFINED means -
 		// and the first barrier out of it is free, because the contents it
@@ -509,28 +480,7 @@ namespace labrador
 			return;
 		}
 
-		VkDevice device = this->owner_->device;
-
-		if (target.framebuffer != VK_NULL_HANDLE)
-		{
-			vkDestroyFramebuffer(device, target.framebuffer, nullptr);
-			target.framebuffer = VK_NULL_HANDLE;
-		}
-		if (target.view != VK_NULL_HANDLE)
-		{
-			vkDestroyImageView(device, target.view, nullptr);
-			target.view = VK_NULL_HANDLE;
-		}
-		if (target.image != VK_NULL_HANDLE)
-		{
-			vkDestroyImage(device, target.image, nullptr);
-			target.image = VK_NULL_HANDLE;
-		}
-		if (target.memory != VK_NULL_HANDLE)
-		{
-			vkFreeMemory(device, target.memory, nullptr);
-			target.memory = VK_NULL_HANDLE;
-		}
+		destroy_vulkan_image_target(this->owner_->device, target.target);
 
 		// The image is gone, so nothing is true of it in either sense.
 		target.layout = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -542,7 +492,7 @@ namespace labrador
 		// Before a colour target, the flag is all there is: the colour
 		// target's creation makes the scene with it.
 		if (this->device() == VK_NULL_HANDLE ||
-			this->colour_.image == VK_NULL_HANDLE ||
+			this->colour_.target.image == VK_NULL_HANDLE ||
 			wanted == this->has_scene_target())
 		{
 			this->scene_wanted_ = wanted;
@@ -1489,7 +1439,7 @@ namespace labrador
 			copy.extent = { this->colour_extent_.width,
 				this->colour_extent_.height, 1 };
 
-			vkCmdCopyImage(commands, this->colour_.image,
+			vkCmdCopyImage(commands, this->colour_.target.image,
 				VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, target,
 				VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
 		}
@@ -1505,7 +1455,7 @@ namespace labrador
 				static_cast<int32_t>(this->swapchain_extent_.width),
 				static_cast<int32_t>(this->swapchain_extent_.height), 1 };
 
-			vkCmdBlitImage(commands, this->colour_.image,
+			vkCmdBlitImage(commands, this->colour_.target.image,
 				VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, target,
 				VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit,
 				VK_FILTER_LINEAR);
@@ -1685,7 +1635,7 @@ namespace labrador
 			return;
 		}
 
-		transition_image(this->commands(), target.image, target.layout, layout);
+		transition_image(this->commands(), target.target.image, target.layout, layout);
 
 		target.layout = layout;
 	}
