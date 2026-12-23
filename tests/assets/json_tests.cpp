@@ -753,4 +753,14 @@ TEST_SUITE("ParseJsonTests")
 		CHECK_THROWS_WITH_AS(document.root().array("names").at(0).as_identifier(),
 			doctest::Contains("names[0] contains an embedded NUL"), std::runtime_error);
 	}
+
+	TEST_CASE("JsonValue key lookup rejects null keys and read_json_file rejects directories")
+	{
+		const JsonDocument document = parse_json(R"({"key":"value"})", "nullkey.json");
+		const JsonValue root = document.root();
+		CHECK_THROWS_AS(root.has(nullptr), std::invalid_argument);
+		CHECK_THROWS_AS(root.string(nullptr), std::invalid_argument);
+		const std::string directory = std::filesystem::temp_directory_path().string();
+		CHECK_THROWS_AS(read_json_file(directory.c_str()), std::runtime_error);
+	}
 }

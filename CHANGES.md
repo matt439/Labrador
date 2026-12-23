@@ -132,6 +132,18 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-23 — Harden font/asset parsing, bounds checks, and JSON serialization safety (T2)
+
+**Silent behaviour changes and stricter validation.**
+- `bake_truetype_font_bytes()` and `read_truetype_font_file()` now reject CFF/OpenType (`OTTO`) fonts, duplicate required SFNT tags, non-empty `glyf` spans shorter than 10 bytes, `cmap` format 2, truncated `cmap` format 0/4/6 subtables (including format 4 `segCountX2`/`searchRange`/`rangeShift` and `idRangeOffset` bounds), and out-of-range glyph indices before calling `stbtt_GetGlyphHMetrics`. Documentation now specifies TrueType-outline `.ttf`/`.otf` fonts.
+- `AnimationStrip::AnimationStrip()` now throws `std::invalid_argument` when `frame_count` is negative instead of wrapping to a huge `vector::reserve()` size.
+- `ResourceLoader::load_music()` now closes the opened `StreamHandle` via an RAII guard if constructing `MusicStream` throws.
+- `JsonValue::has()` and key lookups via `JsonValue::child()` now throw `std::invalid_argument` for a null `key`, and `read_json_file()` rejects directories before opening and checks `file.bad() || !file.eof()` after reading.
+- `read_truetype_font_definition()` now rejects surrogate endpoints and surrogate-overlapping ranges, rejects empty code-point requests naming `root.where()`, and reports a clear integer-or-string error when `stand_in` has an invalid type.
+- `JsonWriter` now validates value slots and sizes before mutating `root_written` or `has_key`, and `write_json_file()` adds a per-process 64-bit random hex salt to sibling temporary filenames.
+- `ByteReader::read_bytes()` now allocates the output vector before advancing `at_`, and `read_file_bytes()` bounds file size against the minimum of `size_t::max`, `std::streamsize::max`, and `vector::max_size()`.
+- `build_sound_bank()` now throws `std::invalid_argument` when `device` is null.
+
 ### 2026-12-23 — Tighten input focus handling, touch bounds, and Web gamepad guards (T6)
 
 **Silent behaviour changes and defensive bounds.**

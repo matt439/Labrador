@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 #include <vector>
 
@@ -165,4 +166,175 @@ TEST_CASE("bake_truetype_font_bytes and read_truetype_font_file reject bad input
 	const Font font_with_stand_in(TextureHandle(0), with_stand_in.glyphs,
 		with_stand_in.line_spacing);
 	CHECK(font_with_stand_in.contains(U'?'));
+}
+
+namespace
+{
+	void append_u16_be(std::vector<unsigned char>& out, uint16_t value)
+	{
+		out.push_back(static_cast<unsigned char>((value >> 8) & 0xFFu));
+		out.push_back(static_cast<unsigned char>(value & 0xFFu));
+	}
+
+	void append_u32_be(std::vector<unsigned char>& out, uint32_t value)
+	{
+		out.push_back(static_cast<unsigned char>((value >> 24) & 0xFFu));
+		out.push_back(static_cast<unsigned char>((value >> 16) & 0xFFu));
+		out.push_back(static_cast<unsigned char>((value >> 8) & 0xFFu));
+		out.push_back(static_cast<unsigned char>(value & 0xFFu));
+	}
+
+	struct CraftTable
+	{
+		uint32_t tag = 0;
+		std::vector<unsigned char> data;
+	};
+
+	constexpr uint32_t make_tag(char a, char b, char c, char d)
+	{
+		return (static_cast<uint32_t>(static_cast<unsigned char>(a)) << 24) |
+			(static_cast<uint32_t>(static_cast<unsigned char>(b)) << 16) |
+			(static_cast<uint32_t>(static_cast<unsigned char>(c)) << 8) |
+			static_cast<uint32_t>(static_cast<unsigned char>(d));
+	}
+
+	std::vector<unsigned char> build_sfnt(uint32_t version,
+		const std::vector<CraftTable>& tables)
+	{
+		std::vector<unsigned char> out;
+		append_u32_be(out, version);
+		append_u16_be(out, static_cast<uint16_t>(tables.size()));
+		append_u16_be(out, 0);
+		append_u16_be(out, 0);
+		append_u16_be(out, 0);
+		uint32_t offset = static_cast<uint32_t>(12u + tables.size() * 16u);
+		for (const CraftTable& table : tables)
+		{
+			append_u32_be(out, table.tag);
+			append_u32_be(out, 0);
+			append_u32_be(out, offset);
+			append_u32_be(out, static_cast<uint32_t>(table.data.size()));
+			offset += static_cast<uint32_t>(table.data.size());
+		}
+		for (const CraftTable& table : tables)
+		{
+			out.insert(out.end(), table.data.begin(), table.data.end());
+		}
+		return out;
+	}
+
+	std::vector<CraftTable> minimal_valid_tables(
+		const std::vector<unsigned char>& cmap_bytes,
+		const std::vector<unsigned char>& loca_bytes,
+		const std::vector<unsigned char>& glyf_bytes)
+	{
+		std::vector<unsigned char> head(54, 0);
+		// unitsPerEm = 1000 at offset 18, indexToLocFormat = 0 at offset 50
+		head[18] = 0x03;
+		head[19] = 0xE8;
+		std::vector<unsigned char> hhea(36, 0);
+		hhea[5] = 0x08; // ascent = 8
+		hhea[35] = 1;   // numberOfHMetrics = 1
+		std::vector<unsigned char> maxp(6, 0);
+		maxp[5] = 2;    // numGlyphs = 2
+		std::vector<unsigned char> hmtx(6, 0);
+		hmtx[1] = 10;
+		return {
+			{ make_tag('h', 'e', 'a', 'd'), head },
+			{ make_tag('h', 'h', 'e', 'a'), hhea },
+			{ make_tag('m', 'a', 'x', 'p'), maxp },
+			{ make_tag('c', 'm', 'a', 'p'), cmap_bytes },
+			{ make_tag('h', 'm', 't', 'x'), hmtx },
+			{ make_tag('l', 'o', 'c', 'a'), loca_bytes },
+			{ make_tag('g', 'l', 'y', 'f'), glyf_bytes },
+		};
+	}
+
+	std::vector<unsigned char> make_cmap_with_subtable(
+		const std::vector<unsigned char>& subtable)
+	{
+		std::vector<unsigned char> cmap;
+		append_u16_be(cmap, 0); // version
+		append_u16_be(cmap, 1); // numTables
+		append_u16_be(cmap, 3); // platformID Windows
+		append_u16_be(cmap, 1); // encodingID Unicode BMP
+		append_u32_be(cmap, 12); // subtable offset
+		cmap.insert(cmap.end(), subtable.begin(), subtable.end());
+		return cmap;
+	}
+}
+
+TEST_CASE("bake_truetype_font_bytes rejects malformed SFNT, CFF, cmap, glyf, and glyph indices")
+{
+	TrueTypeFontOptions options;
+	options.ranges = { { U'A', U'A' } };
+
+	const std::vector<unsigned char> ok_loca = { 0, 0, 0, 0, 0, 0 };
+	const std::vector<unsigned char> ok_glyf(12, 0);
+	std::vector<unsigned char> ok_cmap_sub;
+	// Valid cmap format 4 mapping U'A' (65) -> glyph 1
+	append_u16_be(ok_cmap_sub, 4);  // format
+	append_u16_be(ok_cmap_sub, 32); // length
+	append_u16_be(ok_cmap_sub, 0);  // language
+	append_u16_be(ok_cmap_sub, 4);  // segCountX2 (2 segments)
+	append_u16_be(ok_cmap_sub, 4);  // searchRange
+	append_u16_be(ok_cmap_sub, 1);  // entrySelector
+	append_u16_be(ok_cmap_sub, 0);  // rangeShift
+	append_u16_be(ok_cmap_sub, 65);
+	append_u16_be(ok_cmap_sub, 0xFFFFu);
+	append_u16_be(ok_cmap_sub, 0);  // reservedPad
+	append_u16_be(ok_cmap_sub, 65);
+	append_u16_be(ok_cmap_sub, 0xFFFFu);
+	append_u16_be(ok_cmap_sub, static_cast<uint16_t>(65536 - 64)); // idDelta -> 1
+	append_u16_be(ok_cmap_sub, 1);
+	append_u16_be(ok_cmap_sub, 0);  // idRangeOffset
+	append_u16_be(ok_cmap_sub, 0);
+	const std::vector<unsigned char> ok_cmap = make_cmap_with_subtable(ok_cmap_sub);
+
+	// 1. OTTO/CFF font rejected.
+	const std::vector<unsigned char> otto = build_sfnt(
+		make_tag('O', 'T', 'T', 'O'),
+		minimal_valid_tables(ok_cmap, ok_loca, ok_glyf));
+	CHECK_THROWS_AS(bake_truetype_font_bytes(otto, options, "cff.otf"),
+		std::runtime_error);
+
+	// 2. Duplicate required SFNT tag rejected.
+	std::vector<CraftTable> dup_tables = minimal_valid_tables(ok_cmap, ok_loca, ok_glyf);
+	dup_tables.push_back(dup_tables[0]);
+	const std::vector<unsigned char> dup_sfnt = build_sfnt(0x00010000u, dup_tables);
+	CHECK_THROWS_AS(bake_truetype_font_bytes(dup_sfnt, options, "dup.ttf"),
+		std::runtime_error);
+
+	// 3. Non-empty glyf span shorter than 10 bytes rejected.
+	const std::vector<unsigned char> short_loca = { 0, 0, 0, 0, 0, 4 };
+	const std::vector<unsigned char> short_glyf(8, 0);
+	const std::vector<unsigned char> short_glyf_sfnt = build_sfnt(
+		0x00010000u, minimal_valid_tables(ok_cmap, short_loca, short_glyf));
+	CHECK_THROWS_AS(bake_truetype_font_bytes(short_glyf_sfnt, options, "short_glyf.ttf"),
+		std::runtime_error);
+
+	// 4. Truncated/unsupported cmap subtables rejected (fmt 0, fmt 2, fmt 4, fmt 6).
+	for (uint16_t format : { uint16_t(0), uint16_t(2), uint16_t(4), uint16_t(6) })
+	{
+		CAPTURE(format);
+		std::vector<unsigned char> bad_sub;
+		append_u16_be(bad_sub, format);
+		append_u16_be(bad_sub, 8);
+		append_u16_be(bad_sub, 0);
+		append_u16_be(bad_sub, 0);
+		const std::vector<unsigned char> bad_sfnt = build_sfnt(
+			0x00010000u, minimal_valid_tables(make_cmap_with_subtable(bad_sub), ok_loca, ok_glyf));
+		CHECK_THROWS_AS(bake_truetype_font_bytes(bad_sfnt, options, "bad_cmap.ttf"),
+			std::runtime_error);
+	}
+
+	// 5. Out-of-range glyph index mapped by cmap format 4 rejected before stbtt_GetGlyphHMetrics.
+	std::vector<unsigned char> oob_sub = ok_cmap_sub;
+	// Overwrite idDelta for segment 0 so U'A' (65) maps to glyph 10 (>= numGlyphs=2).
+	oob_sub[24] = static_cast<unsigned char>((static_cast<uint16_t>(65536 - 55) >> 8) & 0xFFu);
+	oob_sub[25] = static_cast<unsigned char>(static_cast<uint16_t>(65536 - 55) & 0xFFu);
+	const std::vector<unsigned char> oob_sfnt = build_sfnt(
+		0x00010000u, minimal_valid_tables(make_cmap_with_subtable(oob_sub), ok_loca, ok_glyf));
+	CHECK_THROWS_AS(bake_truetype_font_bytes(oob_sfnt, options, "oob_glyph.ttf"),
+		std::runtime_error);
 }

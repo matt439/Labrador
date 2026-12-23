@@ -56,9 +56,10 @@ namespace labrador
 	//
 	// The voices are created here, against a bank the caller has already
 	// opened, which is why the handle is passed in rather than fetched back
-	// out. Throws std::out_of_range naming the definition and the wave if the
-	// bank does not hold one an effect names - which, on a backend that has a
-	// container, open_wave_bank will already have said first.
+	// out. Throws std::invalid_argument if `device` is null, and
+	// std::out_of_range naming the definition and the wave if the bank does
+	// not hold one an effect names - which, on a backend that has a container,
+	// open_wave_bank will already have said first.
 	std::unique_ptr<SoundBank> build_sound_bank(AudioDevice* device,
 		AudioDevice::WaveBankHandle wave_bank,
 		const SoundBankDefinition& definition);

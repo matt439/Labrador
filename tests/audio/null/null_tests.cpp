@@ -436,4 +436,6 @@ TEST_CASE("a definition may name a wave the wave list did not")
 		device.open_wave_bank("content/", "effects", definition.waves);
 	CHECK_THROWS_AS(std::ignore = build_sound_bank(&device, wave_bank,
 		definition), std::out_of_range);
+	CHECK_THROWS_AS(std::ignore = build_sound_bank(nullptr, wave_bank,
+		definition), std::invalid_argument);
 }

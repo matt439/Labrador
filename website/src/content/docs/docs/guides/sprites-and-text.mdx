@@ -11,7 +11,7 @@ import GuideVersionNote from '~/components/GuideVersionNote.astro';
 
 Labrador draws textured rectangles (sprites) and, since `v0.5.0`, untextured filled primitives
 (`draw_triangles` and `draw_polygon`) with optional scissor clip rects (`set_clip_rect`). Text is
-sprites cut from a font's glyph atlas (pre-rendered `.spritefont` or load-time baked `.ttf`/`.otf`),
+sprites cut from a font's glyph atlas (pre-rendered `.spritefont` or load-time baked TrueType-outline `.ttf`/`.otf`; CFF `OTTO` fonts are rejected),
 and a solid rectangle is a sprite from a texture one pixel across. This guide covers
 the files, the classes that draw them, and the colours. To put a first picture, animation or
 font into the starter project step by step, follow
@@ -26,7 +26,7 @@ behind them. If a build fails after you change your drawing code,
 | Kind | File | Made with |
 | --- | --- | --- |
 | Texture | `.dds` or `.png` | A PNG from any paint program, as it is; or any tool that writes DDS, such as `texconv` from Microsoft's DirectXTex (below). |
-| Font | `.spritefont`, or `.ttf`/`.otf` (+ JSON) | `MakeSpriteFont` from Microsoft's DirectX Tool Kit for pre-rendered atlases (below), or load-time baking via `truetype_font` (since `v0.5.0`, using `stb_truetype`). |
+| Font | `.spritefont`, or TrueType-outline `.ttf`/`.otf` (+ JSON) | `MakeSpriteFont` from Microsoft's DirectX Tool Kit for pre-rendered atlases (below), or load-time baking via `truetype_font` (since `v0.5.0`, using `stb_truetype`; CFF `OTTO` fonts are rejected). |
 | Sprite sheet | `.dds` or `.png`, and `.json`, with the same name | A texture, plus a JSON file naming rectangles in it (below). |
 
 <GuideVersionNote feature="PNG texture loading" firstRelease="v0.4.0" releaseGuide="docs/guides/sprites-and-text/" />

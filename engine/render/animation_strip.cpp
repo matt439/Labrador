@@ -15,6 +15,11 @@ namespace labrador
 		frame_time_(frame_time),
 		looping_(looping)
 	{
+		if (frame_count < 0)
+		{
+			throw std::invalid_argument("AnimationStrip: frame_count " +
+				std::to_string(frame_count) + " must be non-negative.");
+		}
 		this->frame_rects_ = this->calculate_all_frame_rects();
 	}
 
