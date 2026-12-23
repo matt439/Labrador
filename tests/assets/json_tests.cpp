@@ -1,7 +1,6 @@
 #include <doctest/doctest.h>
 
 #include "engine/assets/json.h"
-#include "engine/core/file_path.h"
 #include "tests/scratch_file.h"
 
 #include <functional>

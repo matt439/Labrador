@@ -1,14 +1,10 @@
-import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
 
+from tools.tests.tool_fixtures import load_tool
 
-SPEC = importlib.util.spec_from_file_location(
-    "scripted_pad_fixture", Path(__file__).resolve().parents[2] /
-    "consumer_check/scripted_pad_fixture.py")
-FIXTURE = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(FIXTURE)
+FIXTURE = load_tool("tools/consumer_check/scripted_pad_fixture.py")
 
 
 class ScriptedPadFixtureTests(unittest.TestCase):

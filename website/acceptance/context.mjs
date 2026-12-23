@@ -1,22 +1,22 @@
 import { DEFAULT_WINDOW, typeOnSimulatorKeyboard } from './browsers.mjs';
 import { Keys, WebDriverError, pressKeys, tap, waitUntil } from './webdriver.mjs';
 
-export const PHONE_HEIGHT = 800;
-export const MIN_TARGET_PX = 44;
-export const MAX_TAB_PRESSES = 250;
+const PHONE_HEIGHT = 800;
+const MIN_TARGET_PX = 44;
+const MAX_TAB_PRESSES = 250;
 // Where taps can be lost (retryLostInput in browsers.mjs): how many times a
 // reader taps, and how long each tap but the last is given to take effect.
-export const LOST_TAP_ATTEMPTS = 3;
-export const LOST_TAP_WAIT_MS = 6_000;
+const LOST_TAP_ATTEMPTS = 3;
+const LOST_TAP_WAIT_MS = 6_000;
 // How long typed text is given to appear in a field before it is typed again.
-export const TYPED_TEXT_WAIT_MS = 3_000;
+const TYPED_TEXT_WAIT_MS = 3_000;
 
 export class Skip extends Error {}
 
 // ---------------------------------------------------------------------------
 // Scripts run in the page.
 
-export const INSTALL_ERROR_LISTENER = `
+const INSTALL_ERROR_LISTENER = `
 	if (!window.__acceptanceErrors) {
 		const errors = window.__acceptanceErrors = [];
 		addEventListener('error', (event) => {
@@ -31,7 +31,7 @@ export const INSTALL_ERROR_LISTENER = `
 		});
 	}`;
 
-export const TAKE_ERRORS = `
+const TAKE_ERRORS = `
 	const errors = window.__acceptanceErrors || [];
 	return errors.splice(0, errors.length);`;
 
@@ -39,7 +39,7 @@ export const TAKE_ERRORS = `
 // it runs after that listener has rebuilt the list or started loading it, so
 // a count above the one read before an opening means that opening's list is
 // the one now in the page. Returns the count so far.
-export const COUNT_OPENINGS = `
+const COUNT_OPENINGS = `
 	const details = document.querySelector('[data-version-select] details');
 	if (!details) return -1;
 	if (!details.__acceptanceOpenings) {
@@ -51,7 +51,7 @@ export const COUNT_OPENINGS = `
 export const LOCATION = 'return { href: location.href, search: location.search, hash: location.hash, ready: document.readyState };';
 
 // The selector's state as a reader would perceive it.
-export const SELECTOR_STATE = `
+const SELECTOR_STATE = `
 	const roots = document.querySelectorAll('[data-version-select]');
 	const root = roots[0];
 	if (!root) return null;
@@ -95,7 +95,7 @@ export const SELECTOR_STATE = `
 		}),
 	};`;
 
-export const VERSION_LINK = `
+const VERSION_LINK = `
 	const root = document.querySelector('[data-version-select]');
 	return [...root.querySelectorAll('.version-choices a')]
 		.find((a) => (a.firstElementChild || a).textContent.trim().split(' (')[0] === arguments[0]) || null;`;
@@ -166,16 +166,16 @@ export const MENU_OPEN = `
 	return !!pane && pane.matches(':popover-open');`;
 
 // True when the page shows a menu button and its menu is closed.
-export const MENU_HIDDEN = `
+const MENU_HIDDEN = `
 	const button = document.querySelector('button.sl-menu-button');
 	const pane = document.querySelector('#starlight__sidebar');
 	if (!button || !pane || pane.matches(':popover-open')) return false;
 	const box = button.getBoundingClientRect();
 	return box.width > 0 && box.height > 0 && getComputedStyle(button).visibility !== 'hidden';`;
 
-export const SCROLL_INTO_VIEW = 'arguments[0].scrollIntoView({ block: "center", inline: "nearest" });';
+const SCROLL_INTO_VIEW = 'arguments[0].scrollIntoView({ block: "center", inline: "nearest" });';
 
-export const CLEAR_SELECTION = `
+const CLEAR_SELECTION = `
 	const selection = window.getSelection();
 	const text = selection ? selection.toString().trim().replace(/\\s+/g, ' ').slice(0, 60) : '';
 	if (selection) selection.removeAllRanges();
@@ -208,7 +208,7 @@ export const CANONICAL = `
 	return link ? link.getAttribute('href') : null;`;
 
 // The site's theme menu keeps the reader's choice under this key.
-export const SET_THEME = 'localStorage.setItem("starlight-theme", arguments[0]);';
+const SET_THEME = 'localStorage.setItem("starlight-theme", arguments[0]);';
 
 // How long after the load event the notice was filled, in milliseconds.
 export const SINCE_LOAD = `

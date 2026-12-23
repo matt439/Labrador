@@ -10,7 +10,6 @@
 #include <string_view>
 
 using namespace labrador;
-using labrador_tests::ScratchFile;
 
 TEST_SUITE("JsonTests")
 {

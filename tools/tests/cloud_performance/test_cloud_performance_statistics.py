@@ -2,22 +2,13 @@
 
 from __future__ import annotations
 
-import contextlib
-import copy
-import hashlib
-import io
 import json
-import sys
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest import mock
 
-from tools.cloud_performance import __main__ as cli
-from tools.cloud_performance import analysis, infrastructure
-from tools.cloud_performance.common import canonical, validate_config
-from tools.tests.cloud_performance.cloud_performance_fixtures import config, phase_summary, write_json
+from tools.cloud_performance import analysis
+from tools.tests.cloud_performance.cloud_performance_fixtures import phase_summary, write_json
 from tools.tests.cloud_performance.analysis_fixtures import AnalysisTestBase, refresh_terminal_manifest
 
 

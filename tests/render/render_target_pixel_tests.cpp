@@ -12,9 +12,6 @@
 
 #include <memory>
 #include <stdexcept>
-#include <string>
-#include <tuple>
-#include <vector>
 
 using namespace labrador;
 using namespace render_tests::pixel;

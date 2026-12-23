@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import math
 import re
 from pathlib import Path
 from typing import Any
 
-from .common import integer
 from .evidence import (
     _backend_summary,
     _device_identity,
@@ -18,13 +16,10 @@ from .evidence import (
     _validate_window_display,
 )
 from .statistics import (
-    FRAME_PHASES,
     INTERPRETATION,
     PACING_PHASES,
     PHASES,
-    _diagnostics,
     _json,
-    _summary,
     _target_frame_ns,
     _withheld,
 )

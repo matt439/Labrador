@@ -7,9 +7,7 @@
 #include "engine/audio/sound_bank.h"
 
 #include <limits>
-#include <memory>
 #include <stdexcept>
-#include <string>
 #include <tuple>
 #include <vector>
 

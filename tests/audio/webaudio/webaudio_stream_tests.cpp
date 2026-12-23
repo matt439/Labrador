@@ -1,19 +1,7 @@
 #include <doctest/doctest.h>
 
-#include "engine/assets/sound_bank_loader.h"
 #include "engine/audio/audio_device.h"
-#include "engine/audio/audio_resources.h"
-#include "engine/audio/sound_bank.h"
-#include "engine/audio/wave_data.h"
-#include "engine/audio/webaudio/wave_limits.h"
 #include "tests/audio/webaudio/webaudio_test_harness.h"
-
-#include <limits>
-#include <memory>
-#include <stdexcept>
-#include <string>
-#include <utility>
-#include <vector>
 
 using namespace labrador;
 using namespace webaudio_tests;

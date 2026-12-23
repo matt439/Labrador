@@ -48,11 +48,9 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { drive_window, expected_complaint as window_expected_complaint } from '../app/web/window_input.mjs';
 import { BUNDLE_FILES, bundle_substitute } from './bundle_page.mjs';
-import { PIXEL_FILES } from '../render/web/pixel_artifacts.mjs';
 import { FirefoxProtocol } from './firefox_protocol.mjs';
 import { SAMPLES, close_server, exited, key_actions, serve_files } from './page_harness.mjs';
 import {

@@ -3,21 +3,11 @@
 // reduced to the figures web-as-built.md records. Reads no browser, clock or
 // display. A summary of a throttled run describes this desktop under
 // emulation, never a phone.
-import { nearestRank } from './analyse.mjs';
+import { summary } from './analyse.mjs';
 
 // Nanoseconds to milliseconds, to the nanosecond, without float residue.
 function ms_of(ns) {
 	return Math.round(ns) / 1e6;
-}
-
-function spread(values) {
-	if (values.length === 0) return { count: 0, p50_ms: null, p99_ms: null, max_ms: null };
-	return {
-		count: values.length,
-		p50_ms: nearestRank(values, 0.5),
-		p99_ms: nearestRank(values, 0.99),
-		max_ms: values.reduce((largest, value) => Math.max(largest, value), 0),
-	};
 }
 
 function cpu_ns(row) {
@@ -49,11 +39,11 @@ export function summarize_capture(report) {
 		gaps: report.gaps?.length ?? null,
 		updates_per_frame: updates_histogram(measured),
 		warmup_updates_per_frame: updates_histogram(report.samples.filter((row) => row.phase !== 'measure')),
-		interval: spread(ms('interval_ns')),
-		update: spread(ms('update_ns')),
-		draw: spread(ms('draw_ns')),
-		submit: spread(ms('submit_ns')),
-		cpu_total: spread(measured.map((row) => ms_of(cpu_ns(row)))),
+		interval: summary(ms('interval_ns')),
+		update: summary(ms('update_ns')),
+		draw: summary(ms('draw_ns')),
+		submit: summary(ms('submit_ns')),
+		cpu_total: summary(measured.map((row) => ms_of(cpu_ns(row)))),
 		top_out: burst ? {
 			frame: burst.frame, updates: burst.updates, live: burst.live_particles,
 			dropped: burst.dropped_particles,

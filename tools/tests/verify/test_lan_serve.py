@@ -15,7 +15,6 @@ import urllib.request
 
 from tools.tests.tool_fixtures import load_tool
 
-REPOSITORY = Path(__file__).resolve().parents[3]
 lan_serve = load_tool("tools/dev/lan_serve.py")
 
 

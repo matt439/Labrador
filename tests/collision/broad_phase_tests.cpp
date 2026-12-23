@@ -4,9 +4,11 @@
 #include "engine/collision/collision_layer.h"
 #include "engine/collision/collision_object.h"
 #include "engine/collision/contacts.h"
+#include "engine/core/random.h"
 #include "engine/math/circle.h"
 #include "engine/math/rectanglef.h"
 #include "engine/math/vector2f.h"
+#include "tests/collision/stub_collider.h"
 
 #include <cmath>
 #include <cstdint>
@@ -33,26 +35,22 @@ namespace
 	constexpr CollisionLayer world_layer = 1u << 0;
 	constexpr CollisionLayer mover_layer = 1u << 1;
 
-	class Box final : public CollisionObject
+	class Box final : public StubCollider
 	{
 	public:
 		Box(const RectangleF& rectangle, CollisionLayer layer,
 			CollisionMask mask) :
-			rectangle_(rectangle), layer_(layer), mask_(mask)
+			StubCollider(rectangle, layer, mask, 0)
 		{
 		}
 
 		// A round object, so a bounding box can be infinite while the shape
 		// itself has a finite centre and radius.
 		Box(const Circle& circle, CollisionLayer layer, CollisionMask mask) :
-			rectangle_(circle.bounding_box()), circle_(circle), layer_(layer),
-			mask_(mask)
+			StubCollider(circle.bounding_box(), layer, mask, 0),
+			circle_(circle)
 		{
 		}
-
-		void update(float /*dt*/) override {}
-		void draw(labrador::DrawList& /*list*/) const override {}
-		RectangleF bounds() const override { return this->rectangle_; }
 
 		const labrador::Shape* shape() const override
 		{
@@ -62,66 +60,26 @@ namespace
 			}
 			return &this->rectangle_;
 		}
-		CollisionLayer layer() const override { return this->layer_; }
-		CollisionMask mask() const override { return this->mask_; }
-		CollisionTag tag() const override { return 0; }
-
-		void on_contact(CollisionObject& /*other*/,
-			const Vector2F& /*normal*/, float /*penetration*/) override
-		{
-		}
-
-		bool for_deletion() const override { return this->for_deletion_; }
-		void set_for_deletion(bool value) override
-		{
-			this->for_deletion_ = value;
-		}
 
 	private:
-		RectangleF rectangle_;
 		std::optional<Circle> circle_;
-		CollisionLayer layer_ = 0;
-		CollisionMask mask_ = 0;
-		bool for_deletion_ = false;
-	};
-
-	// A deterministic scatter. std::rand's sequence is not specified across
-	// implementations, and a test that only reproduces on one library is not
-	// a regression test.
-	struct Rng
-	{
-		uint32_t state = 0x9e3779b9u;
-
-		uint32_t next()
-		{
-			this->state ^= this->state << 13;
-			this->state ^= this->state >> 17;
-			this->state ^= this->state << 5;
-			return this->state;
-		}
-
-		float in(float low, float high)
-		{
-			const float unit = static_cast<float>(this->next() % 100000u) /
-				100000.0f;
-			return low + unit * (high - low);
-		}
 	};
 
 	// Overlapping objects of assorted sizes, which is the case that separates
 	// a correct grid from one that only works when nothing straddles a cell.
-	std::vector<std::unique_ptr<Box>> scatter(int count, Rng& rng,
+	std::vector<std::unique_ptr<Box>> scatter(int count, labrador::Random& rng,
 		float world, float min_size, float max_size)
 	{
 		std::vector<std::unique_ptr<Box>> boxes;
 		boxes.reserve(static_cast<size_t>(count));
 		for (int i = 0; i < count; i++)
 		{
-			const float w = rng.in(min_size, max_size);
-			const float h = rng.in(min_size, max_size);
+			const float w = rng.uniform_float(min_size, max_size);
+			const float h = rng.uniform_float(min_size, max_size);
 			const bool mover = (i % 3) == 0;
 			boxes.push_back(std::make_unique<Box>(
-				RectangleF(rng.in(0.0f, world), rng.in(0.0f, world), w, h),
+				RectangleF(rng.uniform_float(0.0f, world),
+					rng.uniform_float(0.0f, world), w, h),
 				mover ? mover_layer : world_layer,
 				mover ? (world_layer | mover_layer) : mover_layer));
 		}
@@ -176,7 +134,7 @@ TEST_SUITE("BroadPhaseTests")
 	// in a different order would resolve a pile of objects differently.
 	TEST_CASE("the grid finds exactly what the all-pairs sweep finds")
 	{
-		Rng rng;
+		labrador::Random rng(0x9e3779b9u);
 
 		struct Scenario
 		{
@@ -245,8 +203,8 @@ TEST_SUITE("BroadPhaseTests")
 		find_contacts(none, contacts, &broad_phase);
 		CHECK(contacts.empty());
 
-		const Box only(RectangleF(0.0f, 0.0f, 10.0f, 10.0f), world_layer, mover_layer);
-		std::vector<CollisionObject*> one{ const_cast<Box*>(&only) };
+		Box only(RectangleF(0.0f, 0.0f, 10.0f, 10.0f), world_layer, mover_layer);
+		std::vector<CollisionObject*> one{ &only };
 		find_contacts(one, contacts, &broad_phase);
 		CHECK(contacts.empty());
 	}
@@ -293,7 +251,7 @@ TEST_SUITE("BroadPhaseTests")
 
 	TEST_CASE("only an object covering many cells is set aside, and only for that call")
 	{
-		Rng rng;
+		labrador::Random rng(0x9e3779b9u);
 		std::vector<std::unique_ptr<Box>> boxes =
 			scatter(20, rng, 400.0f, 10.0f, 10.0f);
 		boxes.push_back(std::make_unique<Box>(
@@ -322,7 +280,7 @@ TEST_SUITE("BroadPhaseTests")
 		const float inf = std::numeric_limits<float>::infinity();
 		const float biggest = std::numeric_limits<float>::max();
 
-		Rng rng;
+		labrador::Random rng(0x9e3779b9u);
 		for (int round = 0; round < 20; round++)
 		{
 			CAPTURE(round);
@@ -332,9 +290,9 @@ TEST_SUITE("BroadPhaseTests")
 
 			for (int k = 0; k < 24; k++)
 			{
-				const float x = rng.in(0.0f, 500.0f);
-				const float y = rng.in(0.0f, 500.0f);
-				const float side = rng.in(5.0f, 40.0f);
+				const float x = rng.uniform_float(0.0f, 500.0f);
+				const float y = rng.uniform_float(0.0f, 500.0f);
+				const float side = rng.uniform_float(5.0f, 40.0f);
 				const bool mover = (k % 2) == 0;
 				const CollisionLayer layer = mover ? mover_layer : world_layer;
 				const CollisionMask mask =
