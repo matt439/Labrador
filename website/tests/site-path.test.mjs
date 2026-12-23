@@ -103,12 +103,14 @@ test('Markdown and MDX use version paths without changing code or external links
 			'[api]: /docs/reference/input/keyboard/',
 			'![Mark](/favicon.svg)',
 			'[External](https://example.com/) [Protocol](//example.com/) [Local](#here)',
+			'[' + String.fromCharCode(96) + 'State::draw' + String.fromCharCode(96) + '](/docs/reference/core/state/#draw) is manual. ' + String.fromCharCode(96) + 'State::draw' + String.fromCharCode(96) + ' is second mention.',
 			String.fromCharCode(96) + 'Scene' + String.fromCharCode(96) + ' is linked automatically.',
 			'~~~text\\n/docs/ is code\\n~~~',
 		].join('\\n\\n');
 		const { html } = await markdownToHtml(markdown, { mdastPlugins: [checkoutLinks, referenceLinks] });
 		assert.match(html, /href="\\/versions\\/v0\\.3\\.0\\/docs\\/guides\\/input\\/#held-pressed-and-released"/);
 		assert.match(html, /href="\\/versions\\/v0\\.3\\.0\\/docs\\/reference\\/input\\/keyboard\\/"/);
+		assert.equal(html.match(/href="\\/versions\\/v0\\.3\\.0\\/docs\\/reference\\/core\\/state\\/#draw"/g)?.length, 1);
 		assert.match(html, /src="\\/versions\\/v0\\.3\\.0\\/favicon\\.svg"/);
 		assert.match(html, /href="\\/versions\\/v0\\.3\\.0\\/docs\\/reference\\/scene\\/scene\\/#class-scene"/);
 		assert.match(html, /href="https:\\/\\/example\\.com\\/"/);

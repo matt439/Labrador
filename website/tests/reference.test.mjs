@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { declarationName, parseHeader } from '../src/lib/cpp-header.ts';
 import GithubSlugger from 'github-slugger';
-import { codeLink, commentHtml, forgetIndexes, freeFunctions, moduleReferencePage, referencePage } from '../src/lib/reference.ts';
+import { codeLink, commentHtml, forgetIndexes, freeFunctions, moduleReferencePage, referencePage, symbols } from '../src/lib/reference.ts';
 import { REFERENCE_HEADERS, REFERENCE_MODULES, validateReferenceAudiences } from '../src/lib/published.ts';
 
 test('every reference header has an explicit audience and renderer helpers show it', () => {
@@ -116,6 +116,28 @@ test('free functions link to generated headings, including an overload group', (
 	assert.equal(codeLink('DomTouch', 'fixture'), undefined);
 	assert.equal(codeLink('WindowDisplayCalls', 'fixture'), undefined);
 	assert.equal(codeLink('Key::w', 'fixture'), codeLink('Key', 'fixture'));
+});
+
+test('private nested types do not collide with public types or leak into generated pages', () => {
+	assert.equal(codeLink('Contact', 'fixture'), '/docs/reference/collision/contacts/#struct-contact');
+	assert.equal(codeLink('labrador::Contact', 'fixture'), '/docs/reference/collision/contacts/#struct-contact');
+	assert.equal(codeLink('Contact::normal', 'fixture'), '/docs/reference/collision/contacts/#normal');
+	const scene = REFERENCE_HEADERS.find((header) => header.source === 'engine/scene/scene.h');
+	const sceneMarkdown = referencePage(scene).markdown;
+	const related = sceneMarkdown.slice(sceneMarkdown.indexOf('## Related types'));
+	assert.match(related, /<code>Contact<\/code>/);
+
+	const index = symbols();
+	for (const hidden of ['Touch::Contact', 'StateContext::Frame', 'Frame', 'PendingOp', 'Kind', 'Application::ComApartment', 'ComApartment']) {
+		assert.equal(index.has(hidden), false, hidden);
+	}
+
+	for (const header of REFERENCE_HEADERS) {
+		const markdown = referencePage(header).markdown;
+		assert.doesNotMatch(markdown, /^\s*private:/m, header.source);
+		assert.doesNotMatch(markdown, /friend class RenderResources;/, header.source);
+		assert.doesNotMatch(markdown, /\{ return this->sheet_; \}/, header.source);
+	}
 });
 
 test('ambiguous names have no guessed target; same-page overloads retain the first heading', () => {

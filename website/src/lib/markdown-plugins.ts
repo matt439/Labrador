@@ -14,7 +14,7 @@ import { codeLink } from './reference.ts';
 import { isJsxLinkName } from './reference-mentions.ts';
 import { escapeHtml } from './reference-prose.ts';
 import { REPOSITORY_ROOT, absolutePath, sourceUrl, toRepositoryPath } from './repository.ts';
-import { sitePath } from './site-path.ts';
+import { sitePath, stripSiteBase } from './site-path.ts';
 
 // Where the site's own pages live, from the repository root. A document read
 // from elsewhere in the checkout is rendered *as if* it were here - at the path
@@ -139,7 +139,8 @@ export const referenceLinks: MdastPluginEntry = ({ fileURL }) => {
 	return defineMdastPlugin({
 		name: 'labrador-reference-links',
 		link(node) {
-			if (node.url.startsWith('/docs/reference/')) linked.add(node.url);
+			const normalized = stripSiteBase(node.url);
+			if (normalized.startsWith('/docs/reference/')) linked.add(normalized);
 		},
 		heading(node) {
 			if (node.depth <= 2) {

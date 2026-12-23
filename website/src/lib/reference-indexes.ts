@@ -84,10 +84,40 @@ export function createReferenceIndexes(layout: (header: ReferenceHeader) => Layo
 		if (symbolIndex) {
 			return symbolIndex;
 		}
-		const found = new Map<string, SymbolTarget[]>();
+		const bareFound = new Map<string, SymbolTarget[]>();
+		const qualifiedFound = new Map<string, SymbolTarget[]>();
 		const pages = publishedPages();
+		const referenceSources = new Set(REFERENCE_HEADERS.map((header) => header.source));
 		for (const header of engineHeaders()) {
-			const lines = readRepositoryFile(header).split('\n');
+			const source = readRepositoryFile(header);
+			if (referenceSources.has(header)) {
+				// Walk the parsed declarations so private nested types and
+				// detail namespaces never collide with public types or emit
+				// broken anchors.
+				const page = pages.get(header)!;
+				const slugger = new GithubSlugger();
+				const walk = (items: Item[], owners: string[] = []) => {
+					for (const item of items) {
+						if (item.kind !== 'type' || item.access === 'private') {
+							continue;
+						}
+						const heading = owners.length > 0
+							? item.name
+							: `${item.keyword.replace(/\s+/g, ' ')} ${item.name}`;
+						const target: SymbolTarget = {
+							header,
+							url: `${page}#${slugger.slug(heading)}`,
+						};
+						bareFound.set(item.name, [...(bareFound.get(item.name) ?? []), target]);
+						const qualified = [item.namespace, ...owners, item.name].filter(Boolean).join('::');
+						qualifiedFound.set(qualified, [...(qualifiedFound.get(qualified) ?? []), target]);
+						walk(item.items, [...owners, item.name]);
+					}
+				};
+				walk(parseHeader(header, source).items);
+				continue;
+			}
+			const lines = source.split('\n');
 			lines.forEach((line, index) => {
 				const match = line.match(TYPE_DEFINITION);
 				if (!match) {
@@ -110,33 +140,21 @@ export function createReferenceIndexes(layout: (header: ReferenceHeader) => Layo
 						? `${page}#${typeAnchor(indent, keyword, name)}`
 						: sourceUrl(header, { start: index + 1, end: index + 1 }),
 				};
-				found.set(name, [...(found.get(name) ?? []), target]);
+				bareFound.set(name, [...(bareFound.get(name) ?? []), target]);
 			});
 		}
 		symbolIndex = new Map();
-		for (const [name, targets] of found) {
+		for (const [name, targets] of bareFound) {
 			if (targets.length === 1) {
 				symbolIndex.set(name, targets[0]);
 			}
 		}
-		// Qualified spellings must name the namespace that actually declares the
-		// type. In particular, other::Scene must not borrow labrador::Scene's
-		// destination just because its final identifier is familiar.
-		for (const header of REFERENCE_HEADERS) {
-			const qualify = (items: Item[], owners: string[] = []) => {
-				for (const item of items) {
-					if (item.kind !== 'type' || item.access === 'private') {
-						continue;
-					}
-					const target = symbolIndex!.get(item.name);
-					if (target?.header === header.source) {
-						const qualified = [item.namespace, ...owners, item.name].filter(Boolean).join('::');
-						symbolIndex!.set(qualified, target);
-					}
-					qualify(item.items, [...owners, item.name]);
-				}
-			};
-			qualify(parseHeader(header.source, readRepositoryFile(header.source)).items);
+		// Qualified spellings are indexed independently of bare-name ambiguity
+		// and must name the namespace that actually declares the type.
+		for (const [qualified, targets] of qualifiedFound) {
+			if (targets.length === 1) {
+				symbolIndex.set(qualified, targets[0]);
+			}
 		}
 		return symbolIndex;
 	}

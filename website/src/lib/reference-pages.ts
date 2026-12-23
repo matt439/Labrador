@@ -1,6 +1,6 @@
 // Declaration layout and page assembly. Only body evaluation formats comments
 // or discovers guide return links; anchor collection reads the headings alone.
-import { declarationSignature, parseHeader, type Declaration, type Item, type TypeItem } from './cpp-header.ts';
+import { declarationSignature, parseHeader, type Access, type Declaration, type Item, type TypeItem } from './cpp-header.ts';
 import { REFERENCE_AUDIENCES, REFERENCE_HEADERS, validateReferenceAudiences, type ReferenceHeader, type ReferenceModule } from './published.ts';
 import { REVISION, commitUrl, readRepositoryFile, sourceUrl } from './repository.ts';
 import { escapeHtml, fence, link } from './reference-prose.ts';
@@ -53,11 +53,44 @@ export function createReferencePages(indexes: ReferenceIndexes, prose: Reference
 		return item.kind === 'note';
 	}
 
+	function nestedTypeDefinition(item: TypeItem, indent = ''): string {
+		if (item.keyword.startsWith('enum')) {
+			return definitionWithoutComments(item)
+				.split('\n')
+				.map((line) => (line ? `${indent}${line}` : line))
+				.join('\n');
+		}
+		const lines: string[] = [`${indent}${typeSignature(item)}`, `${indent}{`];
+		let currentAccess: Access | undefined;
+		const defaultAccess: Access = item.keyword === 'class' ? 'private' : 'public';
+		for (const child of item.items.filter(visible)) {
+			if (child.kind !== 'type' && child.kind !== 'group') {
+				continue;
+			}
+			const access: Access = child.access;
+			if (access !== currentAccess && !(currentAccess === undefined && access === defaultAccess)) {
+				lines.push(`${indent}${access}:`);
+				currentAccess = access;
+			}
+			if (child.kind === 'type') {
+				lines.push(nestedTypeDefinition(child, `${indent}\t`));
+			} else {
+				for (const declaration of child.declarations) {
+					for (const line of declarationSignature(declaration.text).split('\n')) {
+						lines.push(`${indent}\t${line}`);
+					}
+				}
+			}
+		}
+		lines.push(`${indent}};`);
+		return lines.join('\n');
+	}
+
 	// A nested type small enough to read whole is shown whole, private members
 	// excepted; that is clearer than a heading per field.
 	function nestedType(blocks: Block[], item: TypeItem, qualifier: string): void {
 		blocks.push({ depth: 3, text: item.name, owner: qualifier, names: [item.name] });
-		blocks.push(() => fence(definitionWithoutComments(item)));
+		blocks.push(() => fence(nestedTypeDefinition(item)));
 		blocks.push(() => commentHtml(item.comment));
 		blocks.push(() => `<p class="ref-qualified">Declared as <code>${escapeHtml(qualifier)}::${item.name}</code>.</p>`);
 	}

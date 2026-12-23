@@ -28,7 +28,12 @@ test('GuideVersionNote derives release tags dynamically without hardcoded v0.3.0
     /v0\.3\.0/,
     'GuideVersionNote.astro must not hardcode v0.3.0; read publishedReleases() instead',
   );
+  assert.match(source, /RELEASE_SOURCE\s*\?\s*undefined\s*:\s*resolveGuideVersionNote\(/);
   assert.match(source, /publishedReleases\(/);
+  assert.ok(
+    source.indexOf('RELEASE_SOURCE') < source.indexOf('publishedReleases('),
+    'GuideVersionNote.astro must check RELEASE_SOURCE before calling publishedReleases()',
+  );
   assert.match(source, /firstRelease/);
 });
 
@@ -57,7 +62,18 @@ test('every GuideVersionNote firstRelease matches a published release tag', () =
   assert.ok(checked >= 20, `expected at least 20 GuideVersionNote firstRelease usages, found ${checked}`);
 });
 
-test('resolveGuideVersionNote handles 1-, 2-, and 3-release manifests accurately', () => {
+test('resolveGuideVersionNote handles 0-, 1-, 2-, and 3-release manifests accurately', () => {
+  // 0-release manifest never fabricates /versions/latest/ fallback links
+  assert.deepEqual(resolveGuideVersionNote([], undefined), {
+    latestRelease: 'latest',
+    shippedInLatest: false,
+    fallbackTag: undefined,
+  });
+  assert.throws(
+    () => resolveGuideVersionNote([], 'v0.3.0'),
+    /unpublished first release: v0\.3\.0/,
+  );
+
   // 1-release manifest
   assert.deepEqual(resolveGuideVersionNote(['v0.3.0'], 'v0.3.0'), {
     latestRelease: 'v0.3.0',
@@ -109,13 +125,8 @@ test('resolveGuideVersionNote handles 1-, 2-, and 3-release manifests accurately
       fallbackTag: 'v0.5.0',
     });
     assert.throws(
-      () => resolveGuideVersionNote(manifest, 'v0.6.0', { releaseSource: false }),
+      () => resolveGuideVersionNote(manifest, 'v0.6.0'),
       /unpublished first release: v0\.6\.0/,
     );
-    assert.deepEqual(resolveGuideVersionNote(manifest, 'v0.6.0', { releaseSource: true }), {
-      latestRelease: 'v0.5.0',
-      shippedInLatest: false,
-      fallbackTag: 'v0.5.0',
-    });
   }
 });

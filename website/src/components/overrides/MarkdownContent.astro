@@ -32,21 +32,36 @@ import Default from '@astrojs/starlight/components/MarkdownContent.astro';
 	// 4.5:1 against their own background.
 	const DARK_CSS = '.edgeLabel, .edgeLabel p { color: #eceef2; }';
 
+	let drawing = false;
+	let pending = false;
+
 	async function draw(): Promise<void> {
-		const { default: mermaid } = await import('mermaid');
-		const dark = document.documentElement.dataset.theme === 'dark';
-		mermaid.initialize({
-			startOnLoad: false,
-			securityLevel: 'strict',
-			theme: dark ? 'dark' : 'neutral',
-			themeCSS: dark ? DARK_CSS : '',
-		});
-		for (const diagram of diagrams) {
-			diagram.dataset.source ??= diagram.textContent ?? '';
-			diagram.removeAttribute('data-processed');
-			diagram.textContent = diagram.dataset.source;
+		if (drawing) {
+			pending = true;
+			return;
 		}
-		await mermaid.run({ nodes: diagrams });
+		drawing = true;
+		try {
+			do {
+				pending = false;
+				const { default: mermaid } = await import('mermaid');
+				const dark = document.documentElement.dataset.theme === 'dark';
+				mermaid.initialize({
+					startOnLoad: false,
+					securityLevel: 'strict',
+					theme: dark ? 'dark' : 'neutral',
+					themeCSS: dark ? DARK_CSS : '',
+				});
+				for (const diagram of diagrams) {
+					diagram.dataset.source ??= diagram.textContent ?? '';
+					diagram.removeAttribute('data-processed');
+					diagram.textContent = diagram.dataset.source;
+				}
+				await mermaid.run({ nodes: diagrams });
+			} while (pending);
+		} finally {
+			drawing = false;
+		}
 	}
 
 	if (diagrams.length > 0) {

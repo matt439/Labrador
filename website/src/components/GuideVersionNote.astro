@@ -15,27 +15,29 @@ interface Props {
 }
 
 const { feature, releaseGuide, firstRelease, kind = 'engine' } = Astro.props;
-const releases = publishedReleases();
-const { latestRelease, shippedInLatest, fallbackTag } = resolveGuideVersionNote(
-	releases.map((release) => release.tag),
-	firstRelease,
-	{ releaseSource: Boolean(RELEASE_SOURCE) },
-);
-const releasedGuide = fallbackTag ? `https://labradorengine.com/versions/${fallbackTag}/${releaseGuide}` : undefined;
+const state = RELEASE_SOURCE
+	? undefined
+	: resolveGuideVersionNote(
+		publishedReleases().map((release) => release.tag),
+		firstRelease,
+	);
+const releasedGuide = state?.fallbackTag
+	? `https://labradorengine.com/versions/${state.fallbackTag}/${releaseGuide}`
+	: undefined;
 ---
 
-{!RELEASE_SOURCE && (
+{state && (
 	<Aside
-		type={shippedInLatest ? 'note' : 'caution'}
-		title={shippedInLatest ? `Included since ${firstRelease}` : 'Development engine required'}
+		type={state.shippedInLatest ? 'note' : 'caution'}
+		title={state.shippedInLatest ? `Included since ${firstRelease}` : 'Development engine required'}
 	>
 		<p>
-			{shippedInLatest
-				? fallbackTag
-					? <>The current <code>{latestRelease}</code> starter includes {feature}. Starters before <code>{firstRelease}</code> (such as <code>{fallbackTag}</code>) do not.</>
-					: <>The current <code>{latestRelease}</code> starter includes {feature}.</>
+			{state.shippedInLatest
+				? state.fallbackTag
+					? <>The current <code>{state.latestRelease}</code> starter includes {feature}. Starters before <code>{firstRelease}</code> (such as <code>{state.fallbackTag}</code>) do not.</>
+					: <>The current <code>{state.latestRelease}</code> starter includes {feature}.</>
 				: <>
-					The <code>{latestRelease}</code> starter does not include {feature}.{' '}
+					The <code>{state.latestRelease}</code> starter does not include {feature}.{' '}
 					{firstRelease
 						? kind === 'template'
 							? <>This template version first shipped in the <code>{firstRelease}</code> starter.</>
@@ -50,10 +52,10 @@ const releasedGuide = fallbackTag ? `https://labradorengine.com/versions/${fallb
 			carry over the documented template edits or keep following the released guide.
 		</p>}
 		<p>
-			{releasedGuide && fallbackTag && (
+			{releasedGuide && state.fallbackTag && (
 				<>
-					{shippedInLatest ? <>Still on <code>{fallbackTag}</code>?</> : <>Keeping that starter?</>}{' '}
-					<a href={releasedGuide}>Follow its {fallbackTag} guide</a>.{' '}
+					{state.shippedInLatest ? <>Still on <code>{state.fallbackTag}</code>?</> : <>Keeping that starter?</>}{' '}
+					<a href={releasedGuide}>Follow its {state.fallbackTag} guide</a>.{' '}
 				</>
 			)}
 			For a released update, use{' '}
