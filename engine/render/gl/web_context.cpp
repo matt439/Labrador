@@ -176,6 +176,9 @@ namespace labrador
 		// Set by the lost callback, cleared by take_restored_context.
 		bool lost = false;
 
+		// Set when restore_device fails on a context that is not lost.
+		bool restore_failed = false;
+
 		// Set when the page is told of a loss, cleared when it is told of the
 		// restore. Apart from `lost` because a rebuild can fail on a context
 		// lost again, which sets `lost` a second time for one visible loss.
@@ -237,11 +240,18 @@ namespace labrador
 		// already names its adapter there is never asked for an extension it
 		// has deprecated. Both halves are decided again after a restore, for
 		// the same reason S3TC is: the answer belongs to the new context.
-		void enable_extensions(Renderer::Impl& impl)
+		struct EnabledExtensions
 		{
-			const EMSCRIPTEN_WEBGL_CONTEXT_HANDLE handle = impl.context->handle;
+			bool block_compression = false;
+			GLenum vendor_name = GL_VENDOR;
+			GLenum renderer_name = GL_RENDERER;
+		};
 
-			impl.block_compression = emscripten_webgl_enable_extension(handle,
+		EnabledExtensions enable_extensions(const Renderer::Impl& impl,
+			EMSCRIPTEN_WEBGL_CONTEXT_HANDLE handle)
+		{
+			EnabledExtensions enabled;
+			enabled.block_compression = emscripten_webgl_enable_extension(handle,
 				"WEBGL_compressed_texture_s3tc");
 
 			const std::string plain = impl.device_string(GL_RENDERER);
@@ -249,14 +259,10 @@ namespace labrador
 			if (masked && emscripten_webgl_enable_extension(handle,
 				"WEBGL_debug_renderer_info"))
 			{
-				impl.vendor_name = UNMASKED_VENDOR_WEBGL;
-				impl.renderer_name = UNMASKED_RENDERER_WEBGL;
+				enabled.vendor_name = UNMASKED_VENDOR_WEBGL;
+				enabled.renderer_name = UNMASKED_RENDERER_WEBGL;
 			}
-			else
-			{
-				impl.vendor_name = GL_VENDOR;
-				impl.renderer_name = GL_RENDERER;
-			}
+			return enabled;
 		}
 	}
 
@@ -285,7 +291,16 @@ namespace labrador
 	bool Renderer::Impl::context_ready() const
 	{
 		return this->context != nullptr && !this->context->lost &&
+			!this->context->restore_failed &&
 			!emscripten_is_webgl_context_lost(this->context->handle);
+	}
+
+	void Renderer::Impl::mark_context_unready()
+	{
+		if (this->context != nullptr)
+		{
+			this->context->restore_failed = true;
+		}
 	}
 
 	std::string Renderer::Impl::device_string(GLenum name) const
@@ -313,11 +328,16 @@ namespace labrador
 			return false;
 		}
 		this->context->lost = false;
+		this->context->restore_failed = false;
 		if (this->context->token)
 		{
 			++this->context->token->generation;
 		}
-		enable_extensions(*this);
+		const EnabledExtensions enabled =
+			enable_extensions(*this, this->context->handle);
+		this->block_compression = enabled.block_compression;
+		this->vendor_name = enabled.vendor_name;
+		this->renderer_name = enabled.renderer_name;
 		return true;
 	}
 
@@ -472,16 +492,21 @@ namespace labrador
 
 		made->token = std::make_shared<Context::WebContextToken>(
 			made->handle, &made->lost);
-		emscripten_set_webglcontextlost_callback(made->target.c_str(),
-			made.get(), false, on_context_lost);
-
-		this->context = std::move(made);
-		enable_extensions(*this);
-
+		const EnabledExtensions enabled =
+			enable_extensions(*this, made->handle);
 		// No interval to ask for or read back: the browser presents at the
 		// display's rate and offers no control over it, so set_vsync is
 		// recorded and changes nothing here (SEAM.md#6).
-		this->device_info.present_mode = "browser_animation_frame";
+		std::string present_mode("browser_animation_frame");
+
+		emscripten_set_webglcontextlost_callback(made->target.c_str(),
+			made.get(), false, on_context_lost);
+
+		this->block_compression = enabled.block_compression;
+		this->vendor_name = enabled.vendor_name;
+		this->renderer_name = enabled.renderer_name;
+		this->device_info.present_mode = std::move(present_mode);
 		this->shader_prelude = web_shader_prelude;
+		this->context = std::move(made);
 	}
 }

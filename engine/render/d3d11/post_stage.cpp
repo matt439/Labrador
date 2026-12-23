@@ -95,16 +95,23 @@ namespace labrador
 		description.BindFlags =
 			D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
 
+		Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
+		Microsoft::WRL::ComPtr<ID3D11RenderTargetView> target;
+		Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view;
+
 		ThrowIfFailed(device->CreateTexture2D(&description, nullptr,
-			this->scene_texture_.ReleaseAndGetAddressOf()),
+			texture.GetAddressOf()),
 			"The post stage's scene target could not be created");
-		ThrowIfFailed(device->CreateRenderTargetView(this->scene_texture_.Get(),
-			nullptr, this->scene_target_.ReleaseAndGetAddressOf()),
+		ThrowIfFailed(device->CreateRenderTargetView(texture.Get(),
+			nullptr, target.GetAddressOf()),
 			"The post stage's scene target view could not be created");
-		ThrowIfFailed(device->CreateShaderResourceView(
-			this->scene_texture_.Get(), nullptr,
-			this->scene_view_.ReleaseAndGetAddressOf()),
+		ThrowIfFailed(device->CreateShaderResourceView(texture.Get(), nullptr,
+			view.GetAddressOf()),
 			"The post stage's scene texture view could not be created");
+
+		this->scene_texture_ = std::move(texture);
+		this->scene_target_ = std::move(target);
+		this->scene_view_ = std::move(view);
 	}
 
 	void D3D11PostStage::reset()

@@ -75,6 +75,10 @@ namespace labrador
 		return this->context != nullptr;
 	}
 
+	void Renderer::Impl::mark_context_unready()
+	{
+	}
+
 	bool Renderer::Impl::take_restored_context()
 	{
 		return false;

@@ -277,10 +277,6 @@ namespace labrador
 				"' cannot be created while the OpenGL context is lost.");
 		}
 
-		while (glGetError() != GL_NO_ERROR)
-		{
-		}
-
 		const float transparent[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 		const std::string label = "Render target '" + name + "'";
 		const GlOffscreenTarget created = create_gl_offscreen_target(
@@ -303,12 +299,6 @@ namespace labrador
 			}
 		};
 		TargetOwner owner{ created.texture, created.framebuffer };
-
-		if (glGetError() != GL_NO_ERROR)
-		{
-			throw std::runtime_error(label +
-				" is not a complete framebuffer on this driver.");
-		}
 
 		const std::shared_ptr<GlContextToken> token =
 			impl.current_context_token();

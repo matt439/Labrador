@@ -289,6 +289,7 @@ namespace labrador
 		bool vsync = true;
 
 		std::vector<std::unique_ptr<DrawList::View>> views;
+		std::vector<TextureHandle> cleared_targets;
 		int view_count = 0;
 
 		// BETWEEN begin_frame AND end_frame, WHICH IS A WIDER INTERVAL THAN

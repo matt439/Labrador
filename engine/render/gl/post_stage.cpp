@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <exception>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -28,7 +29,21 @@ namespace labrador
 			}
 
 			std::string log(static_cast<std::size_t>(length), '\0');
-			get_log(object, length, nullptr, log.data());
+			GLsizei written = 0;
+			get_log(object, length, &written, log.data());
+			if (written <= 0)
+			{
+				return "(the driver offered no message)";
+			}
+			log.resize(static_cast<std::size_t>(written));
+			while (!log.empty() && log.back() == '\0')
+			{
+				log.pop_back();
+			}
+			if (log.empty())
+			{
+				return "(the driver offered no message)";
+			}
 			return log;
 		}
 
@@ -222,7 +237,11 @@ namespace labrador
 
 	void Renderer::Impl::release_scene_target()
 	{
-		if (this->context_ready())
+		const std::shared_ptr<GlContextToken> token =
+			this->current_context_token();
+		const bool can_delete = this->context_ready() && token && token->alive &&
+			token->is_current();
+		if (can_delete)
 		{
 			if (this->scene_framebuffer != 0)
 			{

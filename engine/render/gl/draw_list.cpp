@@ -162,6 +162,12 @@ namespace labrador
 			const RenderResources& resources = *view.owner->resources;
 			const Font& the_font = *resources.font(font);
 			const GlTexture& atlas = *resources.impl()->texture(the_font.atlas());
+			if (view.target_framebuffer != 0 &&
+				atlas.name() == view.target_texture)
+			{
+				throw std::logic_error(
+					"DrawList::draw_text - a view cannot sample the render target it is drawing into.");
+			}
 			const ResolvedTexture<const GlTexture&> resolved{
 				atlas, atlas.size() };
 			record_text(view, the_font, resolved, text, position, tint, scale,

@@ -9,6 +9,7 @@
 
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 // The seam's rules that need no device, asserted in every configuration.
 //
@@ -254,4 +255,11 @@ TEST_CASE("CONTRACT: the post stage's refusals are the same on every backend")
 	renderer.set_resources(&resources);
 	CHECK_THROWS_AS(add_render_target(renderer, resources, "early_rt", 16, 16),
 		std::logic_error);
+}
+
+TEST_CASE("CONTRACT: read_back_buffer before create_device throws std::logic_error")
+{
+	Renderer renderer;
+	std::vector<unsigned char> pixels;
+	CHECK_THROWS_AS(renderer.read_back_buffer(pixels), std::logic_error);
 }
