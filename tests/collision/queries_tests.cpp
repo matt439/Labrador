@@ -301,4 +301,32 @@ TEST_SUITE("CollisionQueriesTests")
 			CHECK(std::isfinite(tri_hit->point.y));
 		}
 	}
+
+	TEST_CASE("queries reject invalid shapes and preserve hits on large-radius circles")
+	{
+		// F018: infinite-vertex triangle must not report start_inside or region hit.
+		const float inf = std::numeric_limits<float>::infinity();
+		const Triangle inf_tri(Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f), Point2F(1.0f, inf));
+		CHECK_FALSE(segment_cast_shape(
+			Point2F(2.0f, 5.0f), Point2F(2.0f, 6.0f), inf_tri).has_value());
+		CHECK_FALSE(shape_intersects_rectangle(inf_tri, RectangleF(0.0f, 0.0f, 10.0f, 10.0f)));
+
+		// F018: inverted rectangles are rejected symmetrically and overflowed regions throw.
+		CHECK_FALSE(shape_intersects_rectangle(
+			RectangleF(10.0f, 10.0f, -5.0f, -5.0f), RectangleF(0.0f, 0.0f, 20.0f, 20.0f)));
+		CHECK_THROWS_AS(shape_intersects_rectangle(
+			RectangleF(0.0f, 0.0f, 10.0f, 10.0f), RectangleF(3.0e38f, 0.0f, 3.0e38f, 10.0f)),
+			std::invalid_argument);
+
+		// F019: valid large-radius circle whose bounding_box() overflows is still hit.
+		const Circle huge_circle(Point2F(-2.0e38f, 0.0f), 2.0e38f);
+		CircleCollider circle_obj(huge_circle, 1u);
+		const std::vector<CollisionObject*> objects = { &circle_obj };
+		const std::optional<RayHit> hit = segment_cast(
+			objects, Point2F(1.0e30f, 0.0f), Point2F(-1.0e30f, 0.0f), 1u);
+		CHECK(hit.has_value());
+		std::vector<CollisionObject*> region_results;
+		query_region(objects, RectangleF(-10.0f, -10.0f, 20.0f, 20.0f), region_results, 1u);
+		CHECK(region_results.size() == 1u);
+	}
 }

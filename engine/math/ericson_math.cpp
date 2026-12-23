@@ -1,6 +1,9 @@
 #include "engine/math/ericson_math.h"
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
+#include <utility>
 
 namespace labrador
 {
@@ -50,81 +53,176 @@ namespace labrador
 			return false;
 		}
 
-		// Calculate squared distance between centers
-		Vector2F d = a.center() - b.center();
-		float distance_squared = Vector2F::dot(d, d);
-		// Spheres intersect if squared distance is less than squared sum of radii
-		float radius_sum = a.radius() + b.radius();
-		return distance_squared <= radius_sum * radius_sum;
+		// Calculate squared distance between centers in double to avoid float
+		// squaring overflow for valid large finite radii (matches test_circle_AABB).
+		const double dx = static_cast<double>(a.center().x) - b.center().x;
+		const double dy = static_cast<double>(a.center().y) - b.center().y;
+		const double radius_sum = static_cast<double>(a.radius()) + b.radius();
+		return dx * dx + dy * dy <= radius_sum * radius_sum;
+	}
+
+	namespace
+	{
+		void closest_pt_point_segment_double(const Point2F& p, const Point2F& a,
+			const Point2F& b, double& out_x, double& out_y)
+		{
+			const double ax = static_cast<double>(a.x);
+			const double ay = static_cast<double>(a.y);
+			const double ab_x = static_cast<double>(b.x) - ax;
+			const double ab_y = static_cast<double>(b.y) - ay;
+			const double projection = (static_cast<double>(p.x) - ax) * ab_x +
+				(static_cast<double>(p.y) - ay) * ab_y;
+			if (projection <= 0.0)
+			{
+				out_x = ax;
+				out_y = ay;
+				return;
+			}
+			const double length_squared = ab_x * ab_x + ab_y * ab_y;
+			if (projection >= length_squared)
+			{
+				out_x = static_cast<double>(b.x);
+				out_y = static_cast<double>(b.y);
+				return;
+			}
+			const double t = projection / length_squared;
+			out_x = ax + t * ab_x;
+			out_y = ay + t * ab_y;
+		}
+
+		void closest_pt_point_triangle_double(const Point2F& p,
+			const Point2F& a, const Point2F& b, const Point2F& c,
+			double& out_x, double& out_y)
+		{
+			// Evaluate intermediate dot products and barycentric terms in double so
+			// large finite triangles do not overflow to NaN and nearly collinear
+			// triangles do not suffer O(L^4) float cancellation.
+			const double ab_x = static_cast<double>(b.x) - a.x;
+			const double ab_y = static_cast<double>(b.y) - a.y;
+			const double ac_x = static_cast<double>(c.x) - a.x;
+			const double ac_y = static_cast<double>(c.y) - a.y;
+			const double ap_x = static_cast<double>(p.x) - a.x;
+			const double ap_y = static_cast<double>(p.y) - a.y;
+			const double d1 = ab_x * ap_x + ab_y * ap_y;
+			const double d2 = ac_x * ap_x + ac_y * ap_y;
+			if (d1 <= 0.0 && d2 <= 0.0)
+			{
+				out_x = a.x;
+				out_y = a.y;
+				return;
+			}
+
+			const double bp_x = static_cast<double>(p.x) - b.x;
+			const double bp_y = static_cast<double>(p.y) - b.y;
+			const double d3 = ab_x * bp_x + ab_y * bp_y;
+			const double d4 = ac_x * bp_x + ac_y * bp_y;
+			if (d3 >= 0.0 && d4 <= d3)
+			{
+				out_x = b.x;
+				out_y = b.y;
+				return;
+			}
+
+			const double vc = d1 * d4 - d3 * d2;
+			if (vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0)
+			{
+				// d1 - d3 is dot(ab, ab); fall through when a and b coincide so the
+				// AC edge region still finds the closest point on segment a-c.
+				const double ab_length_squared = d1 - d3;
+				if (ab_length_squared > 0.0 && std::isfinite(ab_length_squared))
+				{
+					const double v = d1 / ab_length_squared;
+					out_x = a.x + v * ab_x;
+					out_y = a.y + v * ab_y;
+					return;
+				}
+			}
+
+			const double cp_x = static_cast<double>(p.x) - c.x;
+			const double cp_y = static_cast<double>(p.y) - c.y;
+			const double d5 = ab_x * cp_x + ab_y * cp_y;
+			const double d6 = ac_x * cp_x + ac_y * cp_y;
+			if (d6 >= 0.0 && d5 <= d6)
+			{
+				out_x = c.x;
+				out_y = c.y;
+				return;
+			}
+
+			const double vb = d5 * d2 - d1 * d6;
+			if (vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0)
+			{
+				const double ac_length_squared = d2 - d6;
+				if (ac_length_squared > 0.0 && std::isfinite(ac_length_squared))
+				{
+					const double w = d2 / ac_length_squared;
+					out_x = a.x + w * ac_x;
+					out_y = a.y + w * ac_y;
+					return;
+				}
+			}
+
+			const double va = d3 * d6 - d5 * d4;
+			if (va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0)
+			{
+				const double bc_length_squared = (d4 - d3) + (d5 - d6);
+				if (bc_length_squared > 0.0 && std::isfinite(bc_length_squared))
+				{
+					const double w = (d4 - d3) / bc_length_squared;
+					const double bc_x = static_cast<double>(c.x) - b.x;
+					const double bc_y = static_cast<double>(c.y) - b.y;
+					out_x = b.x + w * bc_x;
+					out_y = b.y + w * bc_y;
+					return;
+				}
+			}
+
+			const double sum = va + vb + vc;
+			const double twice_area = ab_x * ac_y - ab_y * ac_x;
+			if (twice_area == 0.0 || !std::isfinite(twice_area) ||
+				!(sum > 0.0) || !std::isfinite(sum))
+			{
+				// Collinear or degenerate triangle: take the nearest point across its edges.
+				out_x = a.x;
+				out_y = a.y;
+				double best_distance_squared = std::numeric_limits<double>::infinity();
+				const std::pair<Point2F, Point2F> edges[3] = {
+					{ a, b }, { b, c }, { c, a }
+				};
+				for (const std::pair<Point2F, Point2F>& edge : edges)
+				{
+					double candidate_x = 0.0;
+					double candidate_y = 0.0;
+					closest_pt_point_segment_double(p, edge.first, edge.second,
+						candidate_x, candidate_y);
+					const double dx = candidate_x - p.x;
+					const double dy = candidate_y - p.y;
+					const double distance_squared = dx * dx + dy * dy;
+					if (distance_squared < best_distance_squared)
+					{
+						best_distance_squared = distance_squared;
+						out_x = candidate_x;
+						out_y = candidate_y;
+					}
+				}
+				return;
+			}
+
+			const double denom = 1.0 / sum;
+			const double v = vb * denom;
+			const double w = vc * denom;
+			out_x = a.x + ab_x * v + ac_x * w;
+			out_y = a.y + ab_y * v + ac_y * w;
+		}
 	}
 
 	Point2F closest_pt_point_triangle(const Point2F& p,
 		const Point2F& a, const Point2F& b, const Point2F& c)
 	{
-		// Check if P in vertex region outside A
-		Vector2F ab = b - a;
-		Vector2F ac = c - a;
-		Vector2F ap = p - a;
-		float d1 = Vector2F::dot(ab, ap);
-		float d2 = Vector2F::dot(ac, ap);
-		if (d1 <= 0.0f && d2 <= 0.0f) return a; // barycentric coordinates (1,0,0)
-		// Check if P in vertex region outside B
-		Vector2F bp = p - b;
-		float d3 = Vector2F::dot(ab, bp);
-		float d4 = Vector2F::dot(ac, bp);
-		if (d3 >= 0.0f && d4 <= d3) return b; // barycentric coordinates (0,1,0)
-		// Check if P in edge region of AB, if so return projection of P onto AB
-		float vc = d1 * d4 - d3 * d2;
-		if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f) {
-			// d1 - d3 is dot(ab, ab) - the squared length of ab - so it is
-			// zero exactly when a and b are the same point. Dividing by it would
-			// give 0/0 and (NaN, NaN), which test_circle_triangle hands back as
-			// the contact point on the branch where it reports a hit. Triangle's
-			// constructor validates nothing, so the input is reachable.
-			//
-			// Falling through is the answer, NOT returning a. When a and b
-			// coincide the triangle is the segment a-c, and a is only the
-			// closest point on it when p is beyond that end - which the vertex
-			// region above has already tested for. Answering a here removes
-			// the NaN and substitutes a wrong point: for a = b = (0,0),
-			// c = (10,0) and p = (5,1) the answer is (5,0), and a is 5.1 away
-			// from p rather than 1.
-			//
-			// The AC edge region below produces it, because with ab degenerate
-			// vb is also zero and its guards hold. Only this branch can see a
-			// zero denominator: for a == c and b == c the AB branch is reached
-			// first with a positive one, and all three coincident is caught by
-			// the vertex-A region at the top.
-			const float ab_length_squared = d1 - d3;
-			if (ab_length_squared > 0.0f)
-			{
-				float v = d1 / ab_length_squared;
-				return a + v * ab; // barycentric coordinates (1-v,v,0)
-			}
-		}
-		// Check if P in vertex region outside C
-		Vector2F cp = p - c;
-		float d5 = Vector2F::dot(ab, cp);
-		float d6 = Vector2F::dot(ac, cp);
-		if (d6 >= 0.0f && d5 <= d6) return c; // barycentric coordinates (0,0,1)
-
-		// Check if P in edge region of AC, if so return projection of P onto AC
-		float vb = d5 * d2 - d1 * d6;
-		if (vb <= 0.0f && d2 >= 0.0f && d6 <= 0.0f) {
-			float w = d2 / (d2 - d6);
-			return a + w * ac; // barycentric coordinates (1-w,0,w)
-		}
-		// Check if P in edge region of BC, if so return projection of P onto BC
-		float va = d3 * d6 - d5 * d4;
-		if (va <= 0.0f && (d4 - d3) >= 0.0f && (d5 - d6) >= 0.0f) {
-			float w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
-			return b + w * (c - b); // barycentric coordinates (0,1-w,w)
-		}
-		// P inside face region. Compute Q through its barycentric coordinates (u,v,w)
-		float denom = 1.0f / (va + vb + vc);
-		float v = vb * denom;
-		float w = vc * denom;
-		return a + ab * v + ac * w; // = u*a + v*b + w*c, u = va * denom = 1.0f - v - w
+		double out_x = 0.0;
+		double out_y = 0.0;
+		closest_pt_point_triangle_double(p, a, b, c, out_x, out_y);
+		return Point2F(static_cast<float>(out_x), static_cast<float>(out_y));
 	}
 
 	// Returns true if sphere s intersects AABB b, false otherwise
@@ -145,7 +243,8 @@ namespace labrador
 		if (!s.is_valid()
 			|| !std::isfinite(b.x) || !std::isfinite(b.y)
 			|| !std::isfinite(b.width) || !std::isfinite(b.height)
-			|| !std::isfinite(b.right()) || !std::isfinite(b.bottom()))
+			|| !std::isfinite(b.right()) || !std::isfinite(b.bottom())
+			|| b.width < 0.0f || b.height < 0.0f)
 		{
 			return false;
 		}
@@ -203,12 +302,16 @@ namespace labrador
 			return false;
 		}
 
-		// Find point P on triangle ABC closest to sphere center
-		p = closest_pt_point_triangle(s.center(), a, b, c);
-		// Sphere and triangle intersect if the (squared) distance from sphere
-		// center to point p is less than the (squared) sphere radius
-		Vector2F v = p - s.center();
-		return Vector2F::dot(v, v) <= s.radius() * s.radius();
+		// Find the closest point in double so large coordinates do not drift
+		// past the grazing boundary through float32 rounding before testing.
+		double closest_x = 0.0;
+		double closest_y = 0.0;
+		closest_pt_point_triangle_double(s.center(), a, b, c, closest_x, closest_y);
+		p = Point2F(static_cast<float>(closest_x), static_cast<float>(closest_y));
+		const double dx = closest_x - static_cast<double>(s.center().x);
+		const double dy = closest_y - static_cast<double>(s.center().y);
+		const double radius = s.radius();
+		return dx * dx + dy * dy <= radius * radius;
 	}
 
 
@@ -357,62 +460,86 @@ namespace labrador
 	bool test_segment_convex_polygon(std::span<const Point2F> polygon,
 		const Point2F& a, const Point2F& b)
 	{
-		// The winding, so that "inside" has a sign. Zero is a polygon with no
-		// interior, and a NaN is neither positive nor negative - both fall
-		// through the pair of comparisons, and both are false by the rule
-		// test_AABB_AABB states at the top of this file.
-		const float area = signed_area(polygon);
-		if (!(area > 0.0f || area < 0.0f))
+		if (polygon.size() < 3 ||
+			!std::isfinite(a.x) || !std::isfinite(a.y) ||
+			!std::isfinite(b.x) || !std::isfinite(b.y))
 		{
 			return false;
 		}
-		const float orientation = area > 0.0f ? 1.0f : -1.0f;
+		float poly_min_x = polygon[0].x;
+		float poly_max_x = polygon[0].x;
+		float poly_min_y = polygon[0].y;
+		float poly_max_y = polygon[0].y;
+		for (const Point2F& vertex : polygon)
+		{
+			if (!std::isfinite(vertex.x) || !std::isfinite(vertex.y))
+			{
+				return false;
+			}
+			poly_min_x = std::min(poly_min_x, vertex.x);
+			poly_max_x = std::max(poly_max_x, vertex.x);
+			poly_min_y = std::min(poly_min_y, vertex.y);
+			poly_max_y = std::max(poly_max_y, vertex.y);
+		}
+		if (std::max(a.x, b.x) < poly_min_x || std::min(a.x, b.x) > poly_max_x ||
+			std::max(a.y, b.y) < poly_min_y || std::min(a.y, b.y) > poly_max_y)
+		{
+			return false;
+		}
 
-		// The part of ab inside every half-plane so far, as a parameter
-		// interval along ab. It starts as the whole segment and each edge can
-		// only shrink it.
-		float t_first = 0.0f;
-		float t_last = 1.0f;
+		// Compute winding in double so large finite polygons do not overflow to
+		// infinity and bypass the interior guard.
+		const Point2F& origin = polygon[0];
+		double twice_area = 0.0;
+		for (size_t i = 1; i + 1 < polygon.size(); i++)
+		{
+			twice_area += (static_cast<double>(polygon[i].x) - origin.x) *
+				(static_cast<double>(polygon[i + 1].y) - origin.y) -
+				(static_cast<double>(polygon[i].y) - origin.y) *
+				(static_cast<double>(polygon[i + 1].x) - origin.x);
+		}
+		if (!std::isfinite(twice_area) || twice_area == 0.0)
+		{
+			return false;
+		}
+		const double orientation = twice_area > 0.0 ? 1.0 : -1.0;
+
+		double t_first = 0.0;
+		double t_last = 1.0;
 
 		for (size_t i = 0; i < polygon.size(); i++)
 		{
 			const Point2F& from = polygon[i];
 			const Point2F& to = polygon[(i + 1) % polygon.size()];
-			const Vector2F edge = to - from;
+			const double edge_x = static_cast<double>(to.x) - from.x;
+			const double edge_y = static_cast<double>(to.y) - from.y;
 
-			// Twice the signed area of the edge with each endpoint, oriented
-			// so that positive is the polygon's side. Differences first, as
-			// the point test takes them, so this stays exact at world
-			// coordinates. The magnitude is not a distance - it is scaled by
-			// the edge's length - but the ratio below cancels that, and only
-			// the signs and the ratio are used.
-			const float side_a = Vector2F::cross(edge, a - from) * orientation;
-			const float side_b = Vector2F::cross(edge, b - from) * orientation;
+			const double side_a = (edge_x * (static_cast<double>(a.y) - from.y) -
+				edge_y * (static_cast<double>(a.x) - from.x)) * orientation;
+			const double side_b = (edge_x * (static_cast<double>(b.y) - from.y) -
+				edge_y * (static_cast<double>(b.x) - from.x)) * orientation;
 
-			if (std::isnan(side_a) || std::isnan(side_b))
+			if (!std::isfinite(side_a) || !std::isfinite(side_b))
 			{
 				return false;
 			}
 
-			// Both ends outside this edge: nothing of the segment is inside
-			// the polygon, whatever the other edges say.
-			if (side_a < 0.0f && side_b < 0.0f)
+			if (side_a < 0.0 && side_b < 0.0)
 			{
 				return false;
 			}
 
-			// Both ends inside or on it, which includes a segment lying along
-			// the edge: this edge clips nothing.
-			if (side_a >= 0.0f && side_b >= 0.0f)
+			if (side_a >= 0.0 && side_b >= 0.0)
 			{
 				continue;
 			}
 
-			// One end on each side, so the segment crosses this edge's line
-			// at t, and that crossing moves whichever end of the interval it
-			// is: entering, if a is the outside end, or leaving.
-			const float t = side_a / (side_a - side_b);
-			if (side_a < 0.0f)
+			const double t = side_a / (side_a - side_b);
+			if (!std::isfinite(t))
+			{
+				return false;
+			}
+			if (side_a < 0.0)
 			{
 				t_first = t > t_first ? t : t_first;
 			}
@@ -421,8 +548,6 @@ namespace labrador
 				t_last = t < t_last ? t : t_last;
 			}
 
-			// The interval has closed, so the segment leaves one half-plane
-			// before it enters another and misses the polygon between them.
 			if (t_first > t_last)
 			{
 				return false;
@@ -440,31 +565,42 @@ namespace labrador
 		const Point2F& b, const Point2F& c,
 		const Point2F& d, float& t, Point2F& p)
 	{
-		// Sign of areas correspond to which side of ab points c and d are.
-		//
-		// Compared by sign rather than by multiplying the two areas together,
-		// which is what the book's listing does and what the note on
-		// signed_2D_tri_area forbids: two small opposite-signed areas - a
-		// crossing that is nearly a graze - multiply to exactly zero, and
-		// `< 0.0f` then reports no crossing. Same answer everywhere else, and
-		// two fewer multiplies.
-		float a1 = signed_2D_tri_area(a, b, d); // Compute winding of abd (+ or -)
-		float a2 = signed_2D_tri_area(a, b, c); // To intersect, must have sign opposite of a1
-		// If c and d are on different sides of ab, areas have different signs
-		if (strictly_opposite_sides(a1, a2)) {
-			// Compute signs for a and b with respect to segment cd
-			float a3 = signed_2D_tri_area(c, d, a); // Compute winding of cda (+ or -)
-			// Since area is constant a1 - a2 = a3 - a4, or a4 = a3 + a2 - a1
-			float a4 = a3 + a2 - a1;
-			// Points a and b on different sides of cd if areas have different signs
-			if (strictly_opposite_sides(a3, a4)) {
-				// Segments intersect. Find intersection point along L(t) = a + t * (b - a).
-				// Given height h1 of an over cd and height h2 of b over cd,
-				// t = h1 / (h1 - h2) = (b*h1/2) / (b*h1/2 - b*h2/2) = a3 / (a3 - a4),
-				// where b (the base of the triangles cda and cdb, i.e., the length
-				// of cd) cancels out.
-				t = a3 / (a3 - a4);
-				p = a + t * (b - a);
+		// Evaluate direct edge cross products in double to avoid both the
+		// nearly-parallel cross cancellation of (c - a) x (d - a) and the
+		// subtraction cancellation in a3 + a2 - a1.
+		const double ab_x = static_cast<double>(b.x) - a.x;
+		const double ab_y = static_cast<double>(b.y) - a.y;
+		const double cd_x = static_cast<double>(d.x) - c.x;
+		const double cd_y = static_cast<double>(d.y) - c.y;
+
+		const double a1 = ab_x * (static_cast<double>(d.y) - a.y) -
+			ab_y * (static_cast<double>(d.x) - a.x);
+		const double a2 = ab_x * (static_cast<double>(c.y) - a.y) -
+			ab_y * (static_cast<double>(c.x) - a.x);
+		if (!std::isfinite(a1) || !std::isfinite(a2))
+		{
+			return false;
+		}
+		if ((a1 > 0.0 && a2 < 0.0) || (a1 < 0.0 && a2 > 0.0))
+		{
+			const double a3 = cd_x * (static_cast<double>(a.y) - c.y) -
+				cd_y * (static_cast<double>(a.x) - c.x);
+			const double a4 = cd_x * (static_cast<double>(b.y) - c.y) -
+				cd_y * (static_cast<double>(b.x) - c.x);
+			if (!std::isfinite(a3) || !std::isfinite(a4))
+			{
+				return false;
+			}
+			if ((a3 > 0.0 && a4 < 0.0) || (a3 < 0.0 && a4 > 0.0))
+			{
+				const double param = a3 / (a3 - a4);
+				if (!std::isfinite(param))
+				{
+					return false;
+				}
+				t = static_cast<float>(param);
+				p = Point2F(static_cast<float>(a.x + param * ab_x),
+					static_cast<float>(a.y + param * ab_y));
 				return true;
 			}
 		}

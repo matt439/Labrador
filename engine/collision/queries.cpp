@@ -26,7 +26,20 @@ namespace labrador
 		bool is_finite_rectangle(const RectangleF& rectangle)
 		{
 			return std::isfinite(rectangle.x) && std::isfinite(rectangle.y) &&
-				std::isfinite(rectangle.width) && std::isfinite(rectangle.height);
+				std::isfinite(rectangle.width) && std::isfinite(rectangle.height) &&
+				std::isfinite(rectangle.right()) && std::isfinite(rectangle.bottom());
+		}
+
+		bool all_finite(std::span<const Point2F> vertices)
+		{
+			for (const Point2F& vertex : vertices)
+			{
+				if (!is_finite_point(vertex))
+				{
+					return false;
+				}
+			}
+			return true;
 		}
 
 		bool is_valid_hit_point(const Point2F& point)
@@ -196,8 +209,20 @@ namespace labrador
 			const Point2F& end, std::span<const Point2F> vertices,
 			bool start_inside)
 		{
-			const float area = signed_area(vertices);
-			if (!(area > 0.0f || area < 0.0f))
+			if (vertices.size() < 3 || !all_finite(vertices))
+			{
+				return std::nullopt;
+			}
+			const Point2F& origin = vertices[0];
+			double twice_area = 0.0;
+			for (size_t i = 1; i + 1 < vertices.size(); ++i)
+			{
+				twice_area += (static_cast<double>(vertices[i].x) - origin.x) *
+					(static_cast<double>(vertices[i + 1].y) - origin.y) -
+					(static_cast<double>(vertices[i].y) - origin.y) *
+					(static_cast<double>(vertices[i + 1].x) - origin.x);
+			}
+			if (!std::isfinite(twice_area) || twice_area == 0.0)
 			{
 				return std::nullopt;
 			}
@@ -207,7 +232,7 @@ namespace labrador
 				return ShapeHit{ start, Vector2F::zero, 0.0f };
 			}
 
-			const double orientation = area > 0.0f ? 1.0 : -1.0;
+			const double orientation = twice_area > 0.0 ? 1.0 : -1.0;
 			double t_first = 0.0;
 			double t_last = 1.0;
 			Vector2F hit_normal = Vector2F::zero;
@@ -355,19 +380,49 @@ namespace labrador
 		switch (shape.shape_type())
 		{
 		case ShapeType::rectangle:
-			return region.intersects(shape.bounding_box());
+		{
+			const RectangleF box = shape.bounding_box();
+			if (!is_finite_rectangle(box) || box.width < 0.0f || box.height < 0.0f)
+			{
+				return false;
+			}
+			return region.intersects(box);
+		}
 		case ShapeType::circle:
 			return rectangle_circle_intersect(region,
 				static_cast<const Circle&>(shape));
 		case ShapeType::triangle:
-			return rectangle_triangle_intersect(region,
-				static_cast<const Triangle&>(shape));
+		{
+			const Triangle& triangle = static_cast<const Triangle&>(shape);
+			const std::array<Point2F, 3> vertices = {
+				triangle.point_0(), triangle.point_1(), triangle.point_2() };
+			if (!all_finite(vertices))
+			{
+				return false;
+			}
+			return rectangle_triangle_intersect(region, triangle);
+		}
 		case ShapeType::quad:
-			return rectangle_quad_intersect(region,
-				static_cast<const Quad&>(shape));
+		{
+			const Quad& quad = static_cast<const Quad&>(shape);
+			const std::array<Point2F, 4> vertices = {
+				quad.point_0(), quad.point_1(), quad.point_2(), quad.point_3() };
+			if (!all_finite(vertices))
+			{
+				return false;
+			}
+			return rectangle_quad_intersect(region, quad);
+		}
 		case ShapeType::rectangle_rotated:
-			return rectangle_rotated_rectangle_intersect(region,
-				static_cast<const RectangleRotated&>(shape));
+		{
+			const RectangleRotated& rotated =
+				static_cast<const RectangleRotated&>(shape);
+			if (!all_finite(rotated.points()))
+			{
+				return false;
+			}
+			return rectangle_rotated_rectangle_intersect(region, rotated);
+		}
 		case ShapeType::none:
 			return false;
 		}
@@ -409,7 +464,10 @@ namespace labrador
 				throw std::invalid_argument(
 					"segment_cast: collision object has a null shape.");
 			}
-			if (!segment_box.intersects(shape->bounding_box()))
+			const RectangleF box = shape->bounding_box();
+			if (is_finite_rectangle(segment_box) && is_finite_rectangle(box) &&
+				box.width >= 0.0f && box.height >= 0.0f &&
+				!segment_box.intersects(box))
 			{
 				continue;
 			}
@@ -494,7 +552,9 @@ namespace labrador
 				throw std::invalid_argument(
 					"query_region: collision object has a null shape.");
 			}
-			if (!region.intersects(shape->bounding_box()))
+			const RectangleF box = shape->bounding_box();
+			if (is_finite_rectangle(box) && box.width >= 0.0f && box.height >= 0.0f &&
+				!region.intersects(box))
 			{
 				continue;
 			}

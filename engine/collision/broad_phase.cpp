@@ -208,7 +208,7 @@ namespace labrador
 		size_t finite_count = 0;
 		for (const RectangleF& box : this->boxes_)
 		{
-			if (!is_finite(box))
+			if (!is_finite(box) || box.width < 0.0f || box.height < 0.0f)
 			{
 				continue;
 			}
@@ -245,7 +245,7 @@ namespace labrador
 			// overlap others - a circle whose doubled radius overflows has a
 			// finite centre and radius and real contacts - so it is tested
 			// against everything rather than dropped.
-			if (!is_finite(box))
+			if (!is_finite(box) || box.width < 0.0f || box.height < 0.0f)
 			{
 				this->large_.push_back(static_cast<int>(c));
 				continue;

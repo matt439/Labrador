@@ -916,4 +916,11 @@ TEST_SUITE("ShapeIntersect")
 		// 2 identical rectangles
 		CHECK(rectangles_rotated_intersect(a, a));
 	}
+	TEST_CASE("circle segment and point predicates reject disjoint large finite radii")
+	{
+		const Circle huge(Point2F(0.0f, 0.0f), 1.0e20f);
+		CHECK_FALSE(circle_point_intersect(huge, Point2F(1.0e30f, 0.0f)));
+		CHECK_FALSE(circle_segment_intersect(huge,
+			Segment(Point2F(1.0e30f, -10.0f), Point2F(1.0e30f, 10.0f))));
+	}
 }

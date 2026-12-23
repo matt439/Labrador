@@ -126,11 +126,13 @@ TEST_CASE("collider validation checks defining fields rather than a reduced poly
 
 	RectangleRotated rotated(Vector2F(0, 0), Vector2F(1, 0), Vector2F(0, 1), Vector2F(2, 2));
 	ShapeCollider rotated_object(&rotated);
-	rotated.set_center(Vector2F(0, nan));
-	CHECK_THROWS_AS(rotated_object.validate_finite_shape(), std::invalid_argument);
-	rotated.set_center(Vector2F(0, 0));
-	rotated.set_half_extents(Vector2F(infinity, 2));
-	CHECK_THROWS_AS(rotated_object.validate_finite_shape(), std::invalid_argument);
+	CHECK_NOTHROW(rotated_object.validate_finite_shape());
+	// Mutators reject non-finite centers and extents transactionally so valid
+	// RectangleRotated instances stay valid.
+	CHECK_THROWS_AS(rotated.set_center(Vector2F(0, nan)), std::invalid_argument);
+	CHECK_THROWS_AS(rotated.set_half_extents(Vector2F(infinity, 2)), std::invalid_argument);
+	CHECK(rotated.is_valid());
+	CHECK_NOTHROW(rotated_object.validate_finite_shape());
 
 	ShapeCollider missing(nullptr);
 	CHECK_THROWS_WITH_AS(missing.validate_finite_shape(),

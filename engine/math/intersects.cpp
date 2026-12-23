@@ -179,15 +179,39 @@ namespace labrador
 			return false;
 		}
 
-		float t;
-		closest_pt_point_segment(circle.center(),
-			segment.point_0, segment.point_1, t, point);
+		// Compute the closest point on the segment in double so large world
+		// coordinates do not drift past the grazing boundary through float32
+		// rounding, and squared comparisons do not overflow for large radii.
+		const double center_x = static_cast<double>(circle.center().x);
+		const double center_y = static_cast<double>(circle.center().y);
+		const double ax = static_cast<double>(segment.point_0.x);
+		const double ay = static_cast<double>(segment.point_0.y);
+		const double ab_x = static_cast<double>(segment.point_1.x) - ax;
+		const double ab_y = static_cast<double>(segment.point_1.y) - ay;
+		const double projection = (center_x - ax) * ab_x + (center_y - ay) * ab_y;
+		double closest_x = ax;
+		double closest_y = ay;
+		if (projection > 0.0)
+		{
+			const double length_squared = ab_x * ab_x + ab_y * ab_y;
+			if (projection >= length_squared)
+			{
+				closest_x = static_cast<double>(segment.point_1.x);
+				closest_y = static_cast<double>(segment.point_1.y);
+			}
+			else
+			{
+				const double t = projection / length_squared;
+				closest_x = ax + t * ab_x;
+				closest_y = ay + t * ab_y;
+			}
+		}
+		point = Point2F(static_cast<float>(closest_x), static_cast<float>(closest_y));
 
-		// Squared both sides - see circles_intersect. This one is called once
-		// per edge from circle_rectangle_rotated_intersect, so a root here
-		// would be four per query for an answer that never needs one.
-		return Vector2F::distance_squared(circle.center(), point) <=
-			circle.radius() * circle.radius();
+		const double dx = center_x - closest_x;
+		const double dy = center_y - closest_y;
+		const double radius = circle.radius();
+		return dx * dx + dy * dy <= radius * radius;
 	}
 
 	bool circle_segment_intersect(const Circle& circle, const Segment& segment)
@@ -203,8 +227,10 @@ namespace labrador
 			return false;
 		}
 
-		return Vector2F::distance_squared(circle.center(), point) <=
-			circle.radius() * circle.radius();
+		const double dx = static_cast<double>(circle.center().x) - point.x;
+		const double dy = static_cast<double>(circle.center().y) - point.y;
+		const double radius = circle.radius();
+		return dx * dx + dy * dy <= radius * radius;
 	}
 
 	bool circle_rectangle_rotated_intersect(const Circle& circle,

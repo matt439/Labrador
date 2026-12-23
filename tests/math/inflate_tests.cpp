@@ -6,6 +6,7 @@
 #include "engine/math/vector2f.h"
 
 #include <cmath>
+#include <limits>
 
 using namespace labrador;
 
@@ -146,5 +147,24 @@ TEST_SUITE("Inflate")
 		CHECK(bigger.point_0().y == doctest::Approx(-2.0f));
 		CHECK(bigger.point_2().x == doctest::Approx(22.0f));
 		CHECK(bigger.point_2().y == doctest::Approx(22.0f));
+	}
+	TEST_CASE("inflate keeps ultra-thin slivers at world coordinates and ignores NaN vertices")
+	{
+		// F001: 2-ULP sliver at world coordinates (1000, 1000).
+		const Point2F p0(1000.0f, 1000.0f);
+		const Point2F p1(1010.0f, 1000.0f);
+		const Point2F p2(1005.0f, 1000.0001220703125f);
+		Triangle sliver(p0, p1, p2);
+		sliver.inflate(1.0f);
+		CHECK(triangle_point_intersect(sliver, p0));
+		CHECK(triangle_point_intersect(sliver, p1));
+		CHECK(triangle_point_intersect(sliver, p2));
+
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		Triangle poisoned(Point2F(nan, 0.0f), Point2F(10.0f, 0.0f), Point2F(0.0f, 10.0f));
+		poisoned.inflate(1.0f);
+		CHECK(std::isnan(poisoned.point_0().x));
+		CHECK(poisoned.point_1() == Point2F(10.0f, 0.0f));
+		CHECK(poisoned.point_2() == Point2F(0.0f, 10.0f));
 	}
 }

@@ -81,7 +81,7 @@ namespace labrador
 		// bottom row is the translation taken back through that inverted
 		// linear part and negated - undoing the move requires knowing what the
 		// rotation and scale did to it, which is why it is not simply -m31.
-		return Matrix3x2F(
+		const Matrix3x2F result(
 			this->m22 * inverse_area_scale,
 			-this->m12 * inverse_area_scale,
 			-this->m21 * inverse_area_scale,
@@ -90,6 +90,14 @@ namespace labrador
 				inverse_area_scale,
 			(this->m12 * this->m31 - this->m11 * this->m32) *
 				inverse_area_scale);
+		if (!std::isfinite(result.m11) || !std::isfinite(result.m12) ||
+			!std::isfinite(result.m21) || !std::isfinite(result.m22) ||
+			!std::isfinite(result.m31) || !std::isfinite(result.m32))
+		{
+			throw std::invalid_argument("Matrix3x2F::inverse: the transform "
+				"produced non-finite elements and cannot be undone");
+		}
+		return result;
 	}
 	bool Matrix3x2F::operator==(const Matrix3x2F& other) const
 	{

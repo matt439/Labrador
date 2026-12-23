@@ -159,13 +159,15 @@ namespace labrador
 		}
 
 		void project(const Polygon& polygon, const Vector2F& axis,
-			float& min, float& max)
+			double& min, double& max)
 		{
-			min = Vector2F::dot(polygon.points[0], axis);
+			min = static_cast<double>(polygon.points[0].x) * axis.x +
+				static_cast<double>(polygon.points[0].y) * axis.y;
 			max = min;
 			for (int i = 1; i < polygon.count; i++)
 			{
-				const float distance = Vector2F::dot(polygon.points[i], axis);
+				const double distance = static_cast<double>(polygon.points[i].x) * axis.x +
+					static_cast<double>(polygon.points[i].y) * axis.y;
 				min = std::min(min, distance);
 				max = std::max(max, distance);
 			}
@@ -220,39 +222,26 @@ namespace labrador
 			// Signed so the caller does not have to guess which way to point
 			// the normal: the axis, flipped if `a` is the one further along it.
 			Vector2F normal = Vector2F::zero;
-			float penetration = 0.0f;
+			double penetration = 0.0;
 		};
 
 		// What one axis says about two intervals already projected onto it,
 		// `a`'s and `b`'s. `axis` must be unit length, or the depths measured
 		// on different axes are in different units and the smallest of them
 		// means nothing.
-		AxisTest test_intervals(float a_min, float a_max, float b_min,
-			float b_max, const Vector2F& axis)
+		AxisTest test_intervals(double a_min, double a_max, double b_min,
+			double b_max, const Vector2F& axis)
 		{
 			// The two ways off this axis, measured as the distance `a` would
 			// travel: forwards until its trailing edge clears b, or backwards
-			// until its leading edge does.
-			//
-			// Taking the smaller of these rather than the width of the
-			// intersection is what makes containment work. When one interval
-			// sits wholly inside the other the intersection is the inner
-			// interval's whole width, and translating by that much leaves it
-			// exactly as overlapped as it started - the two ways out are
-			// longer than the overlap is wide, not shorter. That case is not a
-			// curiosity: it is a player standing on a platform thinner than
-			// they are tall, which is most of a platformer.
-			const float forwards = b_max - a_min;
-			const float backwards = a_max - b_min;
+			// until its leading edge does. Evaluated in double so a large
+			// finite overlap does not get dropped because the opposite way out
+			// overflowed float.
+			const double forwards = b_max - a_min;
+			const double backwards = a_max - b_min;
 
-			// Stated as "both ways out are positive", not as "neither is
-			// non-positive". The two agree for real numbers and disagree for
-			// NaN, which fails every comparison: the rejecting form fell
-			// through to "not separated" and handed back a NaN penetration,
-			// which then went into a manifold and out to a resolver as a
-			// distance to move something. Written this way, a NaN reports a
-			// separating axis, and one separating axis means no contact.
-			const bool overlapping = forwards > 0.0f && backwards > 0.0f
+			// Stated as "both ways out are positive", so NaN reports separated.
+			const bool overlapping = forwards > 0.0 && backwards > 0.0
 				&& std::isfinite(forwards) && std::isfinite(backwards);
 			if (!overlapping)
 			{
@@ -278,10 +267,10 @@ namespace labrador
 
 		AxisTest test_axis(const Polygon& a, const Polygon& b, const Vector2F& axis)
 		{
-			float a_min = 0.0f;
-			float a_max = 0.0f;
-			float b_min = 0.0f;
-			float b_max = 0.0f;
+			double a_min = 0.0;
+			double a_max = 0.0;
+			double b_min = 0.0;
+			double b_max = 0.0;
 			project(a, axis, a_min, a_max);
 			project(b, axis, b_min, b_max);
 			return test_intervals(a_min, a_max, b_min, b_max, axis);
@@ -399,34 +388,38 @@ namespace labrador
 				axis_count++;
 			}
 
-			Manifold least;
-			least.penetration = std::numeric_limits<float>::max();
+			Vector2F least_normal = Vector2F::zero;
+			double least_penetration = std::numeric_limits<double>::infinity();
 			for (int i = 0; i < axis_count; i++)
 			{
-				const float projected = Vector2F::dot(center, axes[i]);
-				float polygon_min = 0.0f;
-				float polygon_max = 0.0f;
+				const double projected = static_cast<double>(center.x) * axes[i].x +
+					static_cast<double>(center.y) * axes[i].y;
+				const double wide_radius = static_cast<double>(radius);
+				double polygon_min = 0.0;
+				double polygon_max = 0.0;
 				project(polygon, axes[i], polygon_min, polygon_max);
-				const AxisTest test = test_intervals(projected - radius,
-					projected + radius, polygon_min, polygon_max, axes[i]);
+				const AxisTest test = test_intervals(projected - wide_radius,
+					projected + wide_radius, polygon_min, polygon_max, axes[i]);
 				if (test.separated)
 				{
 					return std::nullopt;
 				}
 
-				if (test.penetration < least.penetration)
+				if (test.penetration < least_penetration)
 				{
-					least.normal = test.normal;
-					least.penetration = test.penetration;
+					least_normal = test.normal;
+					least_penetration = test.penetration;
 				}
 			}
 
-			if (least.normal == Vector2F::zero)
+			const float penetration = static_cast<float>(least_penetration);
+			if (least_normal == Vector2F::zero ||
+				!(penetration > 0.0f) || !std::isfinite(penetration))
 			{
 				return std::nullopt;
 			}
 
-			return least;
+			return Manifold{ least_normal, penetration };
 		}
 
 		std::optional<Manifold> polygon_polygon(const Polygon& polygon_a,
@@ -439,8 +432,8 @@ namespace labrador
 				return std::nullopt;
 			}
 
-			Manifold least;
-			least.penetration = std::numeric_limits<float>::max();
+			Vector2F least_normal = Vector2F::zero;
+			double least_penetration = std::numeric_limits<double>::infinity();
 
 			const Polygon* const polygons[2] = { &polygon_a, &polygon_b };
 			for (const Polygon* polygon : polygons)
@@ -451,31 +444,25 @@ namespace labrador
 						test_axis(polygon_a, polygon_b, polygon->axes[i]);
 					if (test.separated)
 					{
-						// One separating axis is a proof of no contact, so this is
-						// also the early out that makes the common case - two
-						// things nowhere near each other - cost one projection
-						// pair rather than every axis of both shapes.
 						return std::nullopt;
 					}
 
-					if (test.penetration < least.penetration)
+					if (test.penetration < least_penetration)
 					{
-						least.normal = test.normal;
-						least.penetration = test.penetration;
+						least_normal = test.normal;
+						least_penetration = test.penetration;
 					}
 				}
 			}
 
-			if (least.normal == Vector2F::zero)
+			const float penetration = static_cast<float>(least_penetration);
+			if (least_normal == Vector2F::zero ||
+				!(penetration > 0.0f) || !std::isfinite(penetration))
 			{
-				// Defensive: measurable() has ruled out shapes without axes or
-				// interior, and any overlapping axis sets a unit normal, so this
-				// is reached only if no axis produced a penetration below the
-				// starting sentinel.
 				return std::nullopt;
 			}
 
-			return least;
+			return Manifold{ least_normal, penetration };
 		}
 	}
 
