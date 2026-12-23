@@ -134,7 +134,7 @@ namespace labrador
 	void RenderResources::release_texture(TextureHandle texture)
 	{
 		const VulkanTexture* resolved =
-			this->impl_->textures.get(texture_slot(texture));
+			this->impl_->textures.find(texture_slot(texture));
 		if (resolved != nullptr && resolved->owner() &&
 			resolved->owner()->device != VK_NULL_HANDLE)
 		{

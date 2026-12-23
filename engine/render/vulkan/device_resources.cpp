@@ -126,8 +126,11 @@ namespace labrador
 		if (this->owner_ && this->owner_->device != VK_NULL_HANDLE)
 		{
 			std::ignore = this->try_wait_for_gpu();
+			std::ignore = vkDeviceWaitIdle(this->owner_->device);
 		}
 		this->destroy_device_objects();
+		this->frame_index_ = 0;
+		this->timeline_value_ = 0;
 		this->recording_ = false;
 		this->submitted_ = false;
 	}
@@ -536,20 +539,20 @@ namespace labrador
 
 	void DeviceResources::set_scene_target(bool wanted)
 	{
-		this->scene_wanted_ = wanted;
-
 		// Before a colour target, the flag is all there is: the colour
 		// target's creation makes the scene with it.
 		if (this->device() == VK_NULL_HANDLE ||
 			this->colour_.image == VK_NULL_HANDLE ||
 			wanted == this->has_scene_target())
 		{
+			this->scene_wanted_ = wanted;
 			return;
 		}
 
 		if (wanted)
 		{
 			this->create_scene_image();
+			this->scene_wanted_ = true;
 			return;
 		}
 
@@ -558,40 +561,55 @@ namespace labrador
 		// flight.
 		this->wait_for_gpu();
 		this->destroy_tracked_image(this->scene_);
+		this->scene_wanted_ = false;
 	}
 
-	VkSurfaceFormatKHR DeviceResources::choose_swapchain_format() const
+	bool DeviceResources::choose_swapchain_format(VkSurfaceFormatKHR& out,
+		bool allow_device_lost) const
 	{
 		uint32_t formats = 0;
-		check_vk(vkGetPhysicalDeviceSurfaceFormatsKHR(
-			this->owner_->physical_device, this->surface_, &formats, nullptr),
+		const VkResult count_result = vkGetPhysicalDeviceSurfaceFormatsKHR(
+			this->owner_->physical_device, this->surface_, &formats, nullptr);
+		if (count_result == VK_ERROR_DEVICE_LOST && allow_device_lost)
+		{
+			return false;
+		}
+		check_vk(count_result,
 			"This window's Vulkan surface formats could not be listed");
 		std::vector<VkSurfaceFormatKHR> surface_formats(formats);
-		check_vk(vkGetPhysicalDeviceSurfaceFormatsKHR(
-			this->owner_->physical_device, this->surface_, &formats,
-			surface_formats.data()),
-			"This window's Vulkan surface formats could not be listed");
+		if (formats > 0u)
+		{
+			const VkResult list_result = vkGetPhysicalDeviceSurfaceFormatsKHR(
+				this->owner_->physical_device, this->surface_, &formats,
+				surface_formats.data());
+			if (list_result == VK_ERROR_DEVICE_LOST && allow_device_lost)
+			{
+				return false;
+			}
+			check_vk(list_result,
+				"This window's Vulkan surface formats could not be listed");
+			surface_formats.resize(formats);
+		}
+
+		if (surface_formats.empty() ||
+			(surface_formats.size() == 1u &&
+				surface_formats[0].format == VK_FORMAT_UNDEFINED))
+		{
+			out = VkSurfaceFormatKHR{ VK_FORMAT_B8G8R8A8_UNORM,
+				VK_COLOR_SPACE_SRGB_NONLINEAR_KHR };
+			return true;
+		}
 
 		// B8G8R8A8_UNORM if it is offered, which on Win32 it always is, and the
 		// first thing offered otherwise.
-		//
-		// NOT THE _SRGB ONE, and the difference is the whole pixel contract. An
-		// sRGB swapchain format makes the presentation engine convert what it
-		// is handed, so the same bytes would come out lighter here than on the
-		// four backends whose buffers are UNORM - and read_back_buffer would
-		// still hand back the unconverted colour target, so nothing in
-		// RenderPixelTests could see it. It would be visible only on screen,
-		// only next to another backend.
-		VkSurfaceFormatKHR chosen = surface_formats.empty()
-			? VkSurfaceFormatKHR{ VK_FORMAT_B8G8R8A8_UNORM,
-				VK_COLOR_SPACE_SRGB_NONLINEAR_KHR }
-			: surface_formats[0];
+		VkSurfaceFormatKHR chosen = surface_formats[0];
 		for (const VkSurfaceFormatKHR& candidate : surface_formats)
 		{
 			if (candidate.format == VK_FORMAT_B8G8R8A8_UNORM &&
 				candidate.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
 			{
-				return candidate;
+				out = candidate;
+				return true;
 			}
 		}
 		for (const VkSurfaceFormatKHR& candidate : surface_formats)
@@ -599,7 +617,8 @@ namespace labrador
 			if (candidate.format == VK_FORMAT_R8G8B8A8_UNORM &&
 				candidate.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
 			{
-				return candidate;
+				out = candidate;
+				return true;
 			}
 		}
 		for (const VkSurfaceFormatKHR& candidate : surface_formats)
@@ -607,10 +626,12 @@ namespace labrador
 			if (candidate.format == VK_FORMAT_B8G8R8A8_UNORM ||
 				candidate.format == VK_FORMAT_R8G8B8A8_UNORM)
 			{
-				return candidate;
+				out = candidate;
+				return true;
 			}
 		}
-		return chosen;
+		out = chosen;
+		return true;
 	}
 
 	VkCompositeAlphaFlagBitsKHR DeviceResources::choose_composite_alpha(
@@ -660,11 +681,18 @@ namespace labrador
 	bool DeviceResources::create_swapchain()
 	{
 		VkDevice device = this->owner_->device;
+		VkSwapchainKHR previous = this->swapchain_;
+		const bool had_previous = previous != VK_NULL_HANDLE;
 
 		VkSurfaceCapabilitiesKHR capabilities = {};
-		check_vk(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
-			this->owner_->physical_device, this->surface_, &capabilities),
-			"This window's Vulkan surface could not be described");
+		const VkResult caps_result = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
+			this->owner_->physical_device, this->surface_, &capabilities);
+		if (caps_result == VK_ERROR_DEVICE_LOST && had_previous)
+		{
+			this->destroy_swapchain();
+			return false;
+		}
+		check_vk(caps_result, "This window's Vulkan surface could not be described");
 
 		if ((capabilities.supportedUsageFlags &
 			VK_IMAGE_USAGE_TRANSFER_DST_BIT) == 0u)
@@ -720,7 +748,12 @@ namespace labrador
 			return true;
 		}
 
-		const VkSurfaceFormatKHR chosen = this->choose_swapchain_format();
+		VkSurfaceFormatKHR chosen = {};
+		if (!this->choose_swapchain_format(chosen, had_previous))
+		{
+			this->destroy_swapchain();
+			return false;
+		}
 		const VkCompositeAlphaFlagBitsKHR composite_alpha =
 			this->choose_composite_alpha(capabilities);
 
@@ -730,8 +763,6 @@ namespace labrador
 		{
 			images = capabilities.maxImageCount;
 		}
-
-		VkSwapchainKHR previous = this->swapchain_;
 
 		VkSwapchainCreateInfoKHR description = {};
 		description.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
@@ -750,7 +781,12 @@ namespace labrador
 		// set_vsync asked for none and the surface offers another -
 		// choose_present_mode. FIFO is vsync-locked, the same answer both
 		// Direct3D backends give by presenting with a sync interval of 1.
-		const VkPresentModeKHR present_mode = this->choose_present_mode();
+		VkPresentModeKHR present_mode = VK_PRESENT_MODE_FIFO_KHR;
+		if (!this->choose_present_mode(present_mode, had_previous))
+		{
+			this->destroy_swapchain();
+			return false;
+		}
 		description.presentMode = present_mode;
 		description.clipped = VK_TRUE;
 		description.oldSwapchain = previous;
@@ -764,68 +800,84 @@ namespace labrador
 		// legal thing left is to destroy it.
 		this->destroy_swapchain();
 
-		// AND A REMOVAL THAT SURFACES HERE IS ANSWERED RATHER THAN THROWN,
-		// which is the second half of the recovery
-		// create_window_size_dependent_resources' comment describes: a device
-		// loss can land between the wait and this call, and this path runs
-		// inside a window procedure, where a throw closes the window.
-		//
-		// ONLY WHEN THERE WAS ONE TO REPLACE: recovery re-enters this function
-		// with a fresh device and no previous swapchain, so a device that is
-		// dead in a way a rebuild cannot fix throws on the second attempt
-		// instead of recursing.
-		if (created == VK_ERROR_DEVICE_LOST && previous != VK_NULL_HANDLE)
+		if (created == VK_ERROR_DEVICE_LOST && had_previous)
 		{
 			return false;
 		}
 		check_vk(created, "The swapchain could not be created");
 
-		this->present_mode_ = present_mode;
-		this->present_mode_stale_ = false;
 		this->swapchain_ = fresh;
 		this->swapchain_format_ = chosen.format;
 		this->swapchain_extent_ = extent;
 
-		uint32_t count = 0;
-		check_vk(vkGetSwapchainImagesKHR(device, this->swapchain_, &count,
-			nullptr), "The swapchain's images could not be listed");
-		this->swapchain_images_.resize(count);
-		check_vk(vkGetSwapchainImagesKHR(device, this->swapchain_, &count,
-			this->swapchain_images_.data()),
-			"The swapchain's images could not be listed");
+		try
+		{
+			uint32_t count = 0;
+			check_vk(vkGetSwapchainImagesKHR(device, this->swapchain_, &count,
+				nullptr), "The swapchain's images could not be listed");
+			this->swapchain_images_.resize(count);
+			check_vk(vkGetSwapchainImagesKHR(device, this->swapchain_, &count,
+				this->swapchain_images_.data()),
+				"The swapchain's images could not be listed");
+			this->swapchain_images_.resize(count);
 
-		this->create_present_semaphores(count);
+			this->create_present_semaphores(count);
+			this->present_mode_ = present_mode;
+			this->present_mode_stale_ = false;
+		}
+		catch (...)
+		{
+			this->destroy_swapchain();
+			throw;
+		}
 
 		return true;
 	}
 
-	VkPresentModeKHR DeviceResources::choose_present_mode() const
+	bool DeviceResources::choose_present_mode(VkPresentModeKHR& out,
+		bool allow_device_lost) const
 	{
 		if (this->vsync_)
 		{
-			return VK_PRESENT_MODE_FIFO_KHR;
+			out = VK_PRESENT_MODE_FIFO_KHR;
+			return true;
 		}
 
 		uint32_t count = 0;
-		check_vk(vkGetPhysicalDeviceSurfacePresentModesKHR(
-			this->owner_->physical_device, this->surface_, &count, nullptr),
+		const VkResult count_result = vkGetPhysicalDeviceSurfacePresentModesKHR(
+			this->owner_->physical_device, this->surface_, &count, nullptr);
+		if (count_result == VK_ERROR_DEVICE_LOST && allow_device_lost)
+		{
+			return false;
+		}
+		check_vk(count_result,
 			"This window's Vulkan present modes could not be listed");
 		std::vector<VkPresentModeKHR> modes(count);
-		check_vk(vkGetPhysicalDeviceSurfacePresentModesKHR(
-			this->owner_->physical_device, this->surface_, &count,
-			modes.data()),
-			"This window's Vulkan present modes could not be listed");
-		modes.resize(count);
+		if (count > 0u)
+		{
+			const VkResult list_result = vkGetPhysicalDeviceSurfacePresentModesKHR(
+				this->owner_->physical_device, this->surface_, &count,
+				modes.data());
+			if (list_result == VK_ERROR_DEVICE_LOST && allow_device_lost)
+			{
+				return false;
+			}
+			check_vk(list_result,
+				"This window's Vulkan present modes could not be listed");
+			modes.resize(count);
+		}
 
 		for (const VkPresentModeKHR wanted :
 			{ VK_PRESENT_MODE_MAILBOX_KHR, VK_PRESENT_MODE_IMMEDIATE_KHR })
 		{
 			if (std::find(modes.begin(), modes.end(), wanted) != modes.end())
 			{
-				return wanted;
+				out = wanted;
+				return true;
 			}
 		}
-		return VK_PRESENT_MODE_FIFO_KHR;
+		out = VK_PRESENT_MODE_FIFO_KHR;
+		return true;
 	}
 
 	void DeviceResources::set_vsync(bool vsync) noexcept
@@ -868,13 +920,12 @@ namespace labrador
 			return false;
 		}
 
-		// The swapchain deciding is answered in create_swapchain with the
-		// colour target's size - never zero, because that is clamped to at
-		// least one in each direction. So a surface that says it is asking
-		// has area by construction.
+		// On Wayland a minimized surface may report currentExtent = UINT32_MAX
+		// with maxImageExtent = {0, 0}.
 		if (capabilities.currentExtent.width == extent_chosen_by_swapchain)
 		{
-			return true;
+			return capabilities.maxImageExtent.width != 0u &&
+				capabilities.maxImageExtent.height != 0u;
 		}
 
 		return capabilities.currentExtent.width != 0u &&
@@ -892,7 +943,13 @@ namespace labrador
 		// present is queued work the timeline does not cover, so a swapchain
 		// image the presentation engine is still reading is not something
 		// wait_for_gpu can see.
-		std::ignore = vkDeviceWaitIdle(this->owner_->device);
+		const VkResult idle = vkDeviceWaitIdle(this->owner_->device);
+		if (idle == VK_ERROR_DEVICE_LOST)
+		{
+			this->handle_device_lost();
+			return false;
+		}
+		check_vk(idle, "Waiting for the device before rebuilding the swapchain failed");
 
 		if (!this->create_swapchain())
 		{
@@ -953,7 +1010,13 @@ namespace labrador
 			// Stronger than the timeline wait above, and it has to be: a
 			// present is queued work the timeline does not cover, and a
 			// swapchain image it is still reading cannot be destroyed.
-			std::ignore = vkDeviceWaitIdle(this->owner_->device);
+			const VkResult idle = vkDeviceWaitIdle(this->owner_->device);
+			if (idle == VK_ERROR_DEVICE_LOST)
+			{
+				this->handle_device_lost();
+				return;
+			}
+			check_vk(idle, "Waiting for the device before resizing failed");
 		}
 
 		this->abandon_commands();
@@ -1017,8 +1080,20 @@ namespace labrador
 		this->frame_index_ = 0;
 		this->timeline_value_ = 0;
 
-		this->create_device_resources();
-		this->create_window_size_dependent_resources();
+		try
+		{
+			this->create_device_resources();
+			this->create_window_size_dependent_resources();
+		}
+		catch (...)
+		{
+			if (this->notify_ != nullptr)
+			{
+				this->notify_->on_device_lost();
+			}
+			this->teardown_device();
+			throw;
+		}
 
 		if (this->notify_ != nullptr)
 		{
@@ -1030,7 +1105,7 @@ namespace labrador
 
 	VkCommandBuffer DeviceResources::commands()
 	{
-		Frame& frame = this->frame();
+		Frame* frame = &this->frame();
 
 		if (!this->recording_ && this->submitted_)
 		{
@@ -1038,15 +1113,18 @@ namespace labrador
 			// has been to the queue already and is not in the state
 			// vkBeginCommandBuffer takes; only a pool reset puts it back there,
 			// and a pool may not be reset while anything from it is still
-			// executing. The wait is on the value this frame's own submit
-			// recorded, so it is exactly as long as it has to be - and it is
-			// usually free, because the one caller that gets here is
-			// read_back_buffer's, which has already waited for the whole queue.
-			this->wait_for_frame();
-			check_vk(vkResetCommandPool(this->owner_->device,
-				frame.command_pool, 0),
-				"The frame's command pool could not be reset");
-			this->submitted_ = false;
+			// executing.
+			if (!this->wait_for_frame())
+			{
+				frame = &this->frame();
+			}
+			else
+			{
+				check_vk(vkResetCommandPool(this->owner_->device,
+					frame->command_pool, 0),
+					"The frame's command pool could not be reset");
+				this->submitted_ = false;
+			}
 		}
 
 		if (!this->recording_)
@@ -1055,12 +1133,12 @@ namespace labrador
 			begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 			begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
 
-			check_vk(vkBeginCommandBuffer(frame.commands, &begin),
+			check_vk(vkBeginCommandBuffer(frame->commands, &begin),
 				"The frame's command buffer could not be begun");
 			this->recording_ = true;
 		}
 
-		return frame.commands;
+		return frame->commands;
 	}
 
 	bool DeviceResources::execute(VkSemaphore wait,
@@ -1286,35 +1364,16 @@ namespace labrador
 		this->frame_index_ = (this->frame_index_ + 1) % frame_count;
 	}
 
-	bool DeviceResources::acquire_swapchain_image(uint32_t& image)
+	bool DeviceResources::acquire_swapchain_image(uint32_t& image,
+		bool& suboptimal)
 	{
-		// A SWAPCHAIN MADE FOR THE OTHER VSYNC IS ANSWERED AS AN OUT-OF-DATE
-		// ONE, by the branch below and without asking it for an image first:
-		// the present mode is fixed at creation, and the frame being presented
-		// is in the colour target, which a swapchain rebuild keeps.
-		VkResult acquired = this->present_mode_stale_
-			? VK_ERROR_OUT_OF_DATE_KHR
-			: vkAcquireNextImageKHR(this->owner_->device,
-				this->swapchain_, UINT64_MAX, this->frame().acquired,
-				VK_NULL_HANDLE, &image);
-
-		if (acquired == VK_ERROR_OUT_OF_DATE_KHR)
+		suboptimal = false;
+		if (this->present_mode_stale_)
 		{
-			// THE NEWS THE SEAM HAS NO DOOR FOR, AND IT NEEDS NONE. A
-			// presentation engine can declare its images stale with no window
-			// message anywhere near it - docs/port/android.md calls this the
-			// term this backend exists to stress - and what it invalidates
-			// is the swapchain, which is not what the seam calls the back
-			// buffer. So it is answered here, in full, and
-			// Renderer::window_size_changed never hears about it.
 			if (!this->rebuild_swapchain())
 			{
 				return false;
 			}
-
-			// A window that went away between the acquire and the rebuild -
-			// minimised, most often. Reachable because create_swapchain
-			// releases the swapchain it declines to replace.
 			if (this->swapchain_ == VK_NULL_HANDLE)
 			{
 				if (this->execute())
@@ -1324,22 +1383,53 @@ namespace labrador
 				}
 				return false;
 			}
-
-			acquired = vkAcquireNextImageKHR(this->owner_->device,
-				this->swapchain_, UINT64_MAX, this->frame().acquired,
-				VK_NULL_HANDLE, &image);
 		}
 
-		if (acquired == VK_ERROR_DEVICE_LOST)
+		static constexpr int max_acquire_retries = 3;
+		for (int attempt = 0; attempt <= max_acquire_retries; ++attempt)
 		{
-			this->handle_device_lost();
-			return false;
-		}
-		if (acquired != VK_SUCCESS && acquired != VK_SUBOPTIMAL_KHR)
-		{
+			const VkResult acquired = vkAcquireNextImageKHR(
+				this->owner_->device, this->swapchain_, UINT64_MAX,
+				this->frame().acquired, VK_NULL_HANDLE, &image);
+			if (acquired == VK_SUCCESS)
+			{
+				return true;
+			}
+			if (acquired == VK_SUBOPTIMAL_KHR)
+			{
+				suboptimal = true;
+				return true;
+			}
+			if (acquired == VK_ERROR_DEVICE_LOST)
+			{
+				this->handle_device_lost();
+				return false;
+			}
+			if (acquired == VK_ERROR_OUT_OF_DATE_KHR)
+			{
+				if (attempt == max_acquire_retries)
+				{
+					this->present_without_swapchain();
+					return false;
+				}
+				if (!this->rebuild_swapchain())
+				{
+					return false;
+				}
+				if (this->swapchain_ == VK_NULL_HANDLE)
+				{
+					if (this->execute())
+					{
+						this->frame_index_ =
+							(this->frame_index_ + 1) % frame_count;
+					}
+					return false;
+				}
+				continue;
+			}
 			check_vk(acquired, "No swapchain image could be acquired");
 		}
-		return true;
+		return false;
 	}
 
 	void DeviceResources::record_present_transfer(VkCommandBuffer commands,
@@ -1438,28 +1528,52 @@ namespace labrador
 			return;
 		}
 
+		VkCommandBuffer commands = this->commands();
 		uint32_t image = 0;
-		if (!this->acquire_swapchain_image(image))
+		bool suboptimal = false;
+		if (!this->acquire_swapchain_image(image, suboptimal))
 		{
 			return;
 		}
 
 		Frame& current = this->frame();
-		VkCommandBuffer commands = this->commands();
-		this->record_present_transfer(commands, image);
-
-		// THE WAIT STAGE IS THE ONE THE to_destination BARRIER ABOVE NAMES AS
-		// ITS SOURCE, and the argument for why is up there. Changing this one
-		// without changing that one puts the transition back outside the
-		// acquire's ordering.
-		if (!this->execute(current.acquired, VK_PIPELINE_STAGE_TRANSFER_BIT,
-			this->presentable_[static_cast<size_t>(image)]))
+		try
 		{
-			// The device went away inside that submit and everything has been
-			// rebuilt, which includes the swapchain the image index below names
-			// and the semaphore the present would wait on. There is nothing
-			// left of this frame to present.
-			return;
+			this->record_present_transfer(commands, image);
+
+			// THE WAIT STAGE IS THE ONE THE to_destination BARRIER ABOVE NAMES AS
+			// ITS SOURCE, and the argument for why is up there. Changing this one
+			// without changing that one puts the transition back outside the
+			// acquire's ordering.
+			if (!this->execute(current.acquired, VK_PIPELINE_STAGE_TRANSFER_BIT,
+				this->presentable_[static_cast<size_t>(image)]))
+			{
+				return;
+			}
+		}
+		catch (...)
+		{
+			if (this->owner_ && this->owner_->device != VK_NULL_HANDLE)
+			{
+				VkDevice device = this->owner_->device;
+				std::ignore = vkDeviceWaitIdle(device);
+				this->abandon_commands();
+				this->destroy_swapchain();
+				if (current.acquired != VK_NULL_HANDLE)
+				{
+					vkDestroySemaphore(device, current.acquired, nullptr);
+					current.acquired = VK_NULL_HANDLE;
+				}
+				VkSemaphoreCreateInfo semaphore = {};
+				semaphore.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+				VkSemaphore fresh = VK_NULL_HANDLE;
+				if (vkCreateSemaphore(device, &semaphore, nullptr, &fresh) ==
+					VK_SUCCESS)
+				{
+					current.acquired = fresh;
+				}
+			}
+			throw;
 		}
 
 		VkPresentInfoKHR presentation = {};
@@ -1479,17 +1593,13 @@ namespace labrador
 			this->handle_device_lost();
 			return;
 		}
-		if (presented == VK_ERROR_OUT_OF_DATE_KHR ||
+		if (suboptimal || presented == VK_ERROR_OUT_OF_DATE_KHR ||
 			presented == VK_SUBOPTIMAL_KHR)
 		{
 			// Rebuilt for the next frame rather than for this one, which has
 			// already been presented into an image the engine says is stale.
-			// One frame at the old size is what a resize costs everywhere else
-			// in this tree too.
 			if (!this->rebuild_swapchain())
 			{
-				// handle_device_lost has put the frame index back to zero, so
-				// this must not move it on.
 				return;
 			}
 		}
@@ -1503,16 +1613,23 @@ namespace labrador
 
 	// --- The timeline ---------------------------------------------------------
 
-	void DeviceResources::wait_for_frame()
+	bool DeviceResources::wait_for_frame()
 	{
 		const uint64_t target = this->frame().timeline_value;
 		if (target == 0 || this->timeline_ == VK_NULL_HANDLE)
 		{
-			return;
+			return true;
 		}
 
-		check_vk(this->wait_for_value(target),
+		const VkResult result = this->wait_for_value(target);
+		if (result == VK_ERROR_DEVICE_LOST)
+		{
+			this->handle_device_lost();
+			return false;
+		}
+		check_vk(result,
 			"The wait for this frame's previous pass did not finish");
+		return true;
 	}
 
 	void DeviceResources::wait_for_gpu()
@@ -1673,7 +1790,15 @@ namespace labrador
 			check_vk(vkCreateDescriptorPool(this->owner_->device,
 				&description, nullptr, &fresh),
 				"A frame's descriptor pool could not be created");
-			frame.descriptor_pools.push_back(fresh);
+			try
+			{
+				frame.descriptor_pools.push_back(fresh);
+			}
+			catch (...)
+			{
+				vkDestroyDescriptorPool(this->owner_->device, fresh, nullptr);
+				throw;
+			}
 			frame.descriptor_sets_taken = 0;
 		}
 

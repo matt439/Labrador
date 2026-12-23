@@ -120,6 +120,14 @@ TEST_SUITE("RegistryTests")
 		const Registry<Resource>::handle unresolved;
 		CHECK_FALSE(unresolved.valid());
 		CHECK_THROWS_AS(registry.get(unresolved), std::out_of_range);
+		CHECK(registry.find(unresolved) == nullptr);
+		CHECK(registry.find(Handle<Resource>(99)) == nullptr);
+
+		const Handle<Resource> first = registry.resolve("first");
+		REQUIRE(registry.find(first) != nullptr);
+		CHECK(registry.find(first)->id == 1);
+		registry.release(first);
+		CHECK(registry.find(first) == nullptr);
 	}
 
 	// A handle names a slot rather than its current object. Releasing and

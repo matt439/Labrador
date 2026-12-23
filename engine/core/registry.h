@@ -130,6 +130,19 @@ namespace labrador
 			return this->get(this->resolve(name));
 		}
 
+		// Non-throwing lookup for callers that treat unresolved or already
+		// released handles as absent rather than an error.
+		Resource* find(handle resource_handle) const noexcept
+		{
+			const size_t index = static_cast<size_t>(resource_handle.index());
+			if (!resource_handle.valid() || index >= this->entries_.size())
+			{
+				return nullptr;
+			}
+			return RegistryStorage<Storage>::pointer(
+				this->entries_[index].resource);
+		}
+
 		// True only if the name currently holds a resource. Missing names and
 		// empty or released slots answer false. A released name keeps its slot
 		// and can still resolve to its handle; get() throws until it is refilled.

@@ -610,3 +610,25 @@ TEST_CASE("Vulkan names a refused command pool reset rather than beginning on it
 	CHECK_NOTHROW(fixture.renderer.begin_frame());
 	CHECK_NOTHROW(fixture.renderer.submit());
 }
+
+TEST_CASE("Vulkan read_back_buffer before create_device, idempotent release_texture, and re-created device")
+{
+	using namespace labrador;
+	Renderer uninitialized;
+	std::vector<unsigned char> pixels;
+	CHECK_THROWS_AS(uninitialized.read_back_buffer(pixels), std::logic_error);
+
+	render_tests::DeviceFixture fixture;
+	add_texture_asset(fixture.renderer, fixture.resources, "idempotent_release",
+		render_tests::flat_texture(255, 255, 255));
+	const TextureHandle handle = fixture.resources.resolve_texture("idempotent_release");
+	CHECK_NOTHROW(fixture.resources.release_texture(handle));
+	CHECK_NOTHROW(fixture.resources.release_texture(handle));
+
+	fixture.renderer.create_device(fixture.window.handle(), 64, 64, 1);
+	CHECK_NOTHROW(fixture.renderer.begin_frame());
+	CHECK_NOTHROW(fixture.renderer.submit());
+	CHECK_NOTHROW(fixture.renderer.read_back_buffer(pixels));
+	CHECK(pixels.size() == 64u * 64u * 4u);
+	fixture.renderer.end_frame();
+}
