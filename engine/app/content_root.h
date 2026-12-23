@@ -58,10 +58,10 @@ namespace labrador
 	// trailing path separator, creating it if it does not yet exist. All path
 	// strings are UTF-8.
 	//
-	// - Windows: %LOCALAPPDATA%\<app_name>\
-	// - Linux: $XDG_DATA_HOME/<app_name>/ or $HOME/.local/share/<app_name>/
-	// - macOS: $HOME/Library/Application Support/<app_name>/
-	// - WebAssembly: /save/<app_name>/ in browser builds (temp dir under Node)
+	// - Windows: `%LOCALAPPDATA%\<app_name>\`
+	// - Linux: `$XDG_DATA_HOME/<app_name>/` or `$HOME/.local/share/<app_name>/`
+	// - macOS: `$HOME/Library/Application Support/<app_name>/`
+	// - WebAssembly: `/save/<app_name>/` in browser builds (temp dir under Node)
 	//
 	// Throws std::invalid_argument if `app_name` is empty, ".", "..", ends
 	// with a space or dot, is a reserved Windows device name (CON, PRN, AUX,
