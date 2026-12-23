@@ -42,10 +42,11 @@ namespace labrador::detail
 		int read_interleaved_stereo_float(float* out_stereo, int max_frames);
 
 		// Like read_interleaved_stereo_float(), but when `looping` is true and
-		// the stream reaches EOF, rewinds once and retries. Sets `rewound` to
-		// true if a rewind occurred.
+		// the stream reaches a clean EOF (last_error() == 0), rewinds once and
+		// retries. A mid-stream decode error leaves last_error() intact and
+		// returns 0 without rewinding.
 		int read_looping_stereo_float(float* out_stereo, int max_frames,
-			bool looping, bool& rewound);
+			bool looping);
 
 		// Last stb_vorbis error code observed when decoding returned 0 frames
 		// (0 means clean EOF or no error).

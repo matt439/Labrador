@@ -132,6 +132,17 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-23 — Harden audio streaming, decoder invariants, and wave-bank contracts (T10)
+
+**Silent behaviour changes and minor internal contract tightening.**
+- SDL3 `AudioDevice::play_stream()` now rewinds a stopped stream before transitioning its mixer slot to `SoundState::playing`, leaving the stream stopped if `rewind()` fails instead of wedging without EOF.
+- `OggVorbisStream::read_looping_stereo_float()` drops its unused `bool& rewound` out-parameter and now rewinds only on a clean EOF (`last_error() == 0`), preserving mid-stream decode errors instead of looping early.
+- Web Audio `Impl::pump_stream()` now allocates all three scratch vectors into locals before committing them together, and `audio_stream_library.js` `schedule_stream_chunk()` rejects non-finite buffer durations, offsets, and context times so `stream.next_time` cannot be poisoned with `NaN`.
+- `read_xwb_file()` now rejects zero-frame PCM and MS-ADPCM entries with `std::runtime_error` naming the path and entry, decodes only the MS-ADPCM blocks needed for `duration`, releases excess capacity after trimming, and accounts `max(size, capacity)` against the 256 MiB bank memory budget.
+- SDL3 `AudioDevice::open_wave_bank()` now reports wave validation refusals as `std::runtime_error` naming the container path (matching `audio_device.h` and optional-bank fallback), while `open_memory_bank()` avoids repeating `validate_wave_bank_data()`.
+- SDL3 `detail::StreamDecoder` now owns its scratch-buffer sizing through `initialize()` and `ensure_scratch()`, covered by 24/44.1/96 kHz resampling tests.
+- `SoundBank::SoundBank()` now throws `std::invalid_argument` on null `AudioDevice*` and `std::out_of_range` on invalid `WaveBankHandle`, matching `MusicStream` and `sound_bank.h` (`SoundBank::silent()` uses a private `SilentTag` constructor).
+
 ### 2026-12-23 — Harden D3D11, OpenGL/WebGL2, and Null render backend parity and lifecycle (T9)
 
 **Silent behaviour changes and lifecycle hardening.**

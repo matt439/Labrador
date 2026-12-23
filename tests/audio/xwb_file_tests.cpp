@@ -389,7 +389,23 @@ TEST_CASE("MS-ADPCM arithmetic, one block at a time")
 		Entry entry = { "a", mini_format(tag_adpcm, 1, 8000, 0, false),
 			adpcm_block(0, 16, 0, 0, {}, mono_block) };
 		entry.duration = 5;
-		CHECK(read_bank(build_bank({ entry })).waves[0].frames() == 5);
+		const WaveBankData trimmed = read_bank(build_bank({ entry }));
+		CHECK(trimmed.waves[0].frames() == 5);
+		CHECK(trimmed.waves[0].samples.capacity() == 5);
+
+		// A multi-block entry trimmed into the first block releases excess
+		// capacity and does not retain all blocks against the memory budget.
+		std::vector<unsigned char> two_blocks =
+			adpcm_block(0, 16, 0, 0, {}, mono_block);
+		const std::vector<unsigned char> bad_second =
+			adpcm_block(9, 16, 0, 0, {}, mono_block);
+		two_blocks.insert(two_blocks.end(), bad_second.begin(), bad_second.end());
+		Entry multi = { "b", mini_format(tag_adpcm, 1, 8000, 0, false),
+			two_blocks };
+		multi.duration = 5;
+		const WaveBankData multi_trimmed = read_bank(build_bank({ multi }));
+		CHECK(multi_trimmed.waves[0].frames() == 5);
+		CHECK(multi_trimmed.waves[0].samples.capacity() == 5);
 
 		// A duration the blocks cannot hold says nothing usable.
 		entry.duration = 33;
@@ -633,6 +649,24 @@ TEST_CASE("a bank this engine cannot play says which way")
 		const Entry wide = { "tone", mini_format(tag_pcm, 3, 8000, 6, true),
 			std::vector<unsigned char>(6, 0) };
 		CHECK(contains(refusal(build_bank({ wide })), "3 channels"));
+	}
+
+	SUBCASE("zero-frame PCM entry")
+	{
+		const Entry empty = { "empty_pcm", mini_format(tag_pcm, 1, 8000, 2, true),
+			{} };
+		const std::string message = refusal(build_bank({ empty }));
+		CHECK(contains(message, "empty_pcm"));
+		CHECK(contains(message, "no audio frames"));
+	}
+
+	SUBCASE("zero-frame MS-ADPCM entry")
+	{
+		const Entry empty = { "empty_adpcm", mini_format(tag_adpcm, 1, 8000, 0, false),
+			{} };
+		const std::string message = refusal(build_bank({ empty }));
+		CHECK(contains(message, "empty_adpcm"));
+		CHECK(contains(message, "no audio frames"));
 	}
 
 	SUBCASE("slice-aliasing bank exceeding decoded PCM memory budget")

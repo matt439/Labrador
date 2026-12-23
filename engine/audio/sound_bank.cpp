@@ -21,13 +21,25 @@ namespace labrador
 		wave_bank_(wave_bank),
 		effects_(std::move(effects))
 	{
+		if (device == nullptr)
+		{
+			throw std::invalid_argument(
+				"SoundBank requires a non-null AudioDevice.");
+		}
+		if (!wave_bank.valid())
+		{
+			throw std::out_of_range(
+				"SoundBank requires a valid WaveBankHandle.");
+		}
+	}
 
+	SoundBank::SoundBank(SilentTag) noexcept
+	{
 	}
 
 	std::unique_ptr<SoundBank> SoundBank::silent()
 	{
-		return std::unique_ptr<SoundBank>(new SoundBank(nullptr,
-			AudioDevice::WaveBankHandle(), Registry<SoundEffect>("SoundEffect")));
+		return std::unique_ptr<SoundBank>(new SoundBank(SilentTag{}));
 	}
 
 	bool SoundBank::audible() const

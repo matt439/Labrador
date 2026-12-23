@@ -68,13 +68,42 @@ TEST_CASE("Web Audio non-looping music stream reaches stopped at EOF and support
 	CHECK(device.stream_state(music) == SoundState::playing);
 	CHECK_FALSE(device.is_stream_looping(music));
 	test_send_key(0);
+	// Schedule initial chunks (tone.ogg is ~0.35 s, > 4096 frames at 48 kHz),
+	// pause and resume mid-stream, then advance the fake clock to natural EOF.
+	device.update();
+	REQUIRE(test_source_count() >= 2);
+	device.pause_stream(music);
+	CHECK(device.stream_state(music) == SoundState::paused);
+	device.resume_stream(music);
+	CHECK(device.stream_state(music) == SoundState::playing);
 	for (int tick = 0; tick < 64 && device.stream_state(music) == SoundState::playing; ++tick)
 	{
+		test_advance_clock(0.1);
+		test_finish_ended_sources();
 		device.update();
 	}
-	device.pause_stream(music);
-	device.resume_stream(music);
+	CHECK(device.stream_state(music) == SoundState::stopped);
 	device.stop_stream(music);
 	CHECK(device.stream_state(music) == SoundState::stopped);
+	CHECK(test_non_finite_levels() == 0);
+}
+
+TEST_CASE("Web Audio stream ignores chunks with NaN duration without stalling later chunks")
+{
+	const FakeWebAudio fake;
+	AudioDevice device;
+	const AudioDevice::StreamHandle music =
+		device.open_music_stream("./content/tone.ogg");
+	device.play_stream(music, true, 0.5f);
+	test_send_key(0);
+
+	// First pump sees a NaN AudioBuffer.duration; the chunk must be skipped
+	// without poisoning stream.next_time so a later valid chunk still schedules.
+	test_set_nan_buffer_duration(1);
+	device.update();
+	test_set_nan_buffer_duration(0);
+	CHECK(test_source_count() == 0);
+	device.update();
+	CHECK(test_source_count() >= 1);
 	CHECK(test_non_finite_levels() == 0);
 }

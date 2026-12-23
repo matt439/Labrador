@@ -25,6 +25,8 @@ namespace labrador::detail
 		std::vector<float> output_scratch;
 
 		std::size_t carry_frames() const noexcept;
+		void initialize(OggVorbisStream stream, int ring_frames);
+		void ensure_scratch();
 		void reset_stream_state() noexcept;
 		void release() noexcept;
 		void refill_source_carry(bool looping);

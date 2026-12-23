@@ -41,8 +41,12 @@ addToLibrary({
 		}
 
 		function schedule_stream_chunk(context, stream, buffer, offset) {
-			const remaining = Math.max(0, buffer.duration - offset);
-			if (remaining <= 0) {
+			if (!buffer || !Number.isFinite(buffer.duration) ||
+				!Number.isFinite(offset) || !Number.isFinite(context.currentTime)) {
+				return;
+			}
+			const remaining = buffer.duration - offset;
+			if (!Number.isFinite(remaining) || remaining <= 0) {
 				return;
 			}
 			const source = new AudioBufferSourceNode(context, {
@@ -53,7 +57,8 @@ addToLibrary({
 				loopEnd: 0,
 			});
 			source.connect(stream.gain);
-			const start_time = Math.max(context.currentTime + 0.01, stream.next_time);
+			const base_next = Number.isFinite(stream.next_time) ? stream.next_time : 0;
+			const start_time = Math.max(context.currentTime + 0.01, base_next);
 			stream.next_time = start_time + remaining;
 			const entry = {
 				source: source,

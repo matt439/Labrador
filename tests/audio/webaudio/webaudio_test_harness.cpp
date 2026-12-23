@@ -17,6 +17,7 @@ EM_JS(void, test_install_fake_web_audio, (), {
 		listeners: [],
 		non_finite: 0,
 		refuse_buffer_at: -1,
+		nan_duration: false,
 	};
 	class FakeParam {
 		constructor(value) {
@@ -65,6 +66,12 @@ EM_JS(void, test_install_fake_web_audio, (), {
 				fake.refuse_buffer_at = -1;
 				throw new RangeError("recording AudioBuffer refused");
 			}
+			this.length = options.length;
+			this.sampleRate = options.sampleRate;
+			this.numberOfChannels = options.numberOfChannels;
+			this.duration = fake.nan_duration
+				? Number.NaN
+				: (options.sampleRate > 0 ? options.length / options.sampleRate : 0);
 			this.channels = [];
 			for (let channel = 0; channel < options.numberOfChannels; channel++) {
 				this.channels.push(new Float32Array(options.length));
@@ -88,6 +95,7 @@ EM_JS(void, test_install_fake_web_audio, (), {
 			fake.sources.push(this);
 		}
 		start(when, offset) {
+			this.started_at = when === undefined ? fake.now : when;
 			this.offset = offset === undefined ? 0 : offset;
 		}
 		stop() {
@@ -160,6 +168,28 @@ EM_JS(void, test_send_key, (int escape), {
 // Moves the fake context's clock on.
 EM_JS(void, test_advance_clock, (double seconds), {
 	globalThis.labradorFakeAudio.now += seconds;
+});
+
+// Fires onended for non-looping, non-stopped sources whose scheduled end has
+// passed under the fake context clock.
+EM_JS(void, test_finish_ended_sources, (), {
+	const fake = globalThis.labradorFakeAudio;
+	for (const node of fake.sources.slice()) {
+		if (node.stopped || node.loop || typeof node.onended !== "function") {
+			continue;
+		}
+		const duration = node.buffer?.duration;
+		const remaining = Number.isFinite(duration) ? Math.max(0, duration - node.offset) : Number.NaN;
+		if (Number.isFinite(remaining) && (node.started_at ?? 0) + remaining <= fake.now) {
+			const ended = node.onended;
+			node.onended = null;
+			ended();
+		}
+	}
+});
+
+EM_JS(void, test_set_nan_buffer_duration, (int enabled), {
+	globalThis.labradorFakeAudio.nan_duration = enabled !== 0;
 });
 
 EM_JS(int, test_source_count, (), {
