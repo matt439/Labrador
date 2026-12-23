@@ -631,8 +631,8 @@ it needed neither a deadzone nor a repeat. Nine obvious lines. Adding the stick
 is what makes the other two thirds appear, and that is where the mechanism
 earned its place rather than being guessed at (T1).
 
-What it costs here now is `pad_direction(gamepads()->state(0))` and one
-`DirectionRepeat` member. The deadzone is radial and behind the call, the
+What it costs here now is scanning connected gamepad slots `0..Gamepads::max_count`
+with `pad_direction(gamepads()->state(slot))` and one `DirectionRepeat` member. The deadzone is radial and behind the call, the
 quadrant test is behind it, and the repeat is a long delay then a short
 interval — the third being the one every client writes wrong, in one of three
 recognisable ways `engine/input/direction.h` lists. The keyboard is still read

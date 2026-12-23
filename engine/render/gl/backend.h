@@ -23,7 +23,7 @@
 // This is that include. Every client of it is in this folder - every .cpp
 // beside it, the context files included, and nothing else. sprite_shader.h and
 // post_shader.h are not: they include nothing, being raw-string GLSL constants
-// under a #pragma once, and renderer.cpp includes all three headers. And
+// under a #pragma once, included by renderer.cpp and post_stage.cpp. And
 // cmake/check_engine_includes.cmake fails the build for any engine file outside
 // the folder that names any header in it.
 //
@@ -35,10 +35,9 @@
 // compiles exactly one of them. Each defines Renderer::Impl::Context and the
 // members below that touch it. Apart from gl_functions.h, which includes a
 // different GL header for each, nothing else in the folder knows which context
-// it is in. So the folder holds the three translation units every backend has
-// and both context files, and a build compiles four: the rule that a backend
-// adds at most one translation unit to the three is amended for this folder
-// by D1 rather than satisfied by counting per build. What the contexts
+// it is in. The backend splits drawing, post-processing, resources, textures
+// and context setup across its .cpp files, with one context file selected
+// per build (amending the old single-extra-TU rule under D1). What the contexts
 // disagree about is what they report - whether S3TC is there, which GLSL
 // dialect to compile, how a frame reaches the screen - and those are fields
 // the context fills in, not branches in the drawing code.

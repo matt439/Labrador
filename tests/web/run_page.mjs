@@ -22,8 +22,8 @@
 //
 // ctest's command for RenderPixelTests and RenderContextLossTests in the
 // wasm-* presets (tests/render/CMakeLists.txt), for WebWindowTests
-// (tests/app/CMakeLists.txt), and for each sample's development page (the
-// root CMakeLists.txt). A browser build's other tests run under Node, which
+// (tests/app/CMakeLists.txt), and for each sample's development page
+// (cmake/web_page_tests.cmake). A browser build's other tests run under Node, which
 // has no WebGL and no DOM; this is how the ones that need either get a
 // browser instead.
 //

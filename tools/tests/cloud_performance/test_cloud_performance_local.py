@@ -66,7 +66,7 @@ def capture(samples: list[dict], *, run: str = "local-0123456789ab-vulkan-1",
         "measurement_class": "hardware_raster",
         "render_device": {
             "device_name": device_name, "vendor_id": vendor_id, "device_id": 0x164E,
-            "kind": "hardware", "api": "Vulkan" if backend == "vulkan" else "Direct3D 12",
+            "kind": "hardware", "api": "Vulkan" if backend == "vulkan" else "Direct3D 11",
             "present_mode": presentation[0], "requested_swap_interval": presentation[1],
             "reported_swap_interval": presentation[2],
         },

@@ -53,8 +53,9 @@ namespace linesweeper
 
 	private:
 		// Held arrows take priority in up/down/left/right order. Without one,
-		// pad_direction supplies slot zero's d-pad/stick direction; repeat_
-		// turns the held direction into navigation events.
+		// pad_direction scans connected gamepad slots 0..Gamepads::max_count
+		// for d-pad/stick direction; repeat_ turns the held direction into
+		// navigation events.
 		labrador::Direction held_direction() const;
 
 		// Whether the confirm or the cancel button went down this frame.

@@ -729,8 +729,8 @@ namespace labrador
 
 		// FIFO, WHICH IS THE ONLY MODE EVERY IMPLEMENTATION MUST HAVE, unless
 		// set_vsync asked for none and the surface offers another -
-		// choose_present_mode. FIFO is vsync-locked, the same answer both
-		// Direct3D backends give by presenting with a sync interval of 1.
+		// choose_present_mode. FIFO is vsync-locked, the same answer the
+		// Direct3D 11 backend gives by presenting with a sync interval of 1.
 		VkPresentModeKHR present_mode = VK_PRESENT_MODE_FIFO_KHR;
 		if (!this->choose_present_mode(present_mode, had_previous))
 		{
@@ -1198,8 +1198,9 @@ namespace labrador
 
 		// RESET, NOT EXECUTED, AND WHOEVER CALLS THIS HAS ALREADY WAITED. A
 		// command pool may not be reset while anything allocated from it is
-		// still executing: begin_frame has run wait_for_frame, and the resize
-		// path a full device wait. There is no third caller.
+		// still executing: begin_frame has run wait_for_frame, the resize
+		// path a full device wait, and execute()'s failure paths run only
+		// after recording/end or submit fails before advancing to a new frame.
 		//
 		// CHECKED, because the flags below say the buffer is back in its
 		// initial state, and a reset that ran out of memory has not put it
@@ -1266,7 +1267,7 @@ namespace labrador
 		//
 		// RECORDING THE WHOLE FRAME INTO ONE COMMAND BUFFER means
 		// open_frame's clear is not executed until submit/present, so
-		// abandon_commands must restore submitted_layout_ explicitly.
+		// abandon_commands must restore layout_submitted explicitly.
 		//
 		// AND THE SCENE TARGET THE SAME, for the same reason: a frame's clear
 		// and its views' pass move it too, and missing it here is the hazard
@@ -1413,11 +1414,11 @@ namespace labrador
 		layers.layerCount = 1;
 
 		// A COPY WHEN THE TWO AGREE AND A BLIT WHEN THEY DO NOT, which is the
-		// same distinction DXGI_SCALING_STRETCH makes for the Direct3D
-		// backends and makes invisibly. They agree whenever the shell is
+		// same distinction DXGI_SCALING_STRETCH makes for the Direct3D 11
+		// backend and makes invisibly. They agree whenever the shell is
 		// keeping up; the state where they do not is a drag-resize, which
 		// renderer.h's back_buffer_size describes and which this backend can be
-		// in for the same reason those two can.
+		// in for the same reason it can.
 		//
 		// AND "AGREE" IS THE FORMAT AS WELL AS THE EXTENT, which is not a
 		// theoretical term on the platform this backend exists for.

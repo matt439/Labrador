@@ -83,7 +83,7 @@ namespace labrador
 		// How much overlap on the axis of travel still counts as "ahead".
 		//
 		// Requiring a candidate to clear `from` completely is too strict for
-		// real menus: the end-of-match menu spaces its rows 85px apart in a
+		// real menus: a menu that spaces its rows 85px apart in a
 		// 48pt font, and a font whose line spacing came out slightly larger
 		// than the gap would leave every row fractionally overlapping its
 		// neighbour - and navigation would stop entirely rather than

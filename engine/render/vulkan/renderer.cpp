@@ -73,7 +73,7 @@ namespace labrador
 
 		// Pixels to clip space.
 		//
-		// THE SAME FOUR NUMBERS THE DIRECT3D BACKENDS WRITE, AND THAT IS A
+		// THE SAME FOUR NUMBERS THE DIRECT3D 11 BACKEND WRITES, AND THAT IS A
 		// CLAIM ABOUT THE VIEWPORT RATHER THAN ABOUT THE SHADER. Vulkan's clip
 		// space has y increasing DOWN where D3D's and GL's increase up, so this
 		// shader - which is theirs, unchanged - would draw every frame upside

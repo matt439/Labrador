@@ -383,7 +383,7 @@ namespace labrador
 		// EVERY LEVEL IS IN THE VIEW AND ONLY LEVEL ZERO IS EVER SAMPLED, which
 		// is the same pair of facts the other backends state: a chain is read
 		// and uploaded and never sampled from, because renderer.h settles that
-		// beside set_filter and the samplers in renderer.cpp cap maxLod at
+		// beside set_filter and the samplers in pipelines.cpp cap maxLod at
 		// zero.
 		//
 		// ADDED LAST, so the table only ever holds a texture that exists. A

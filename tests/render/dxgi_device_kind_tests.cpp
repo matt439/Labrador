@@ -4,7 +4,7 @@
 
 using namespace labrador;
 
-// How both Direct3D backends classify the adapter they drew on, from the
+// How the Direct3D 11 backend classifies the adapter it drew on, from the
 // values a DXGI_ADAPTER_DESC1 carries. No device is made: the function takes
 // plain integers and a name, so this runs in every configuration.
 //

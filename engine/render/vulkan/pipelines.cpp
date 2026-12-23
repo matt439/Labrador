@@ -3,11 +3,12 @@
 #include "engine/render/sprite_geometry.h"
 #include "engine/render/sprite_vertex.h"
 
-	// The shaders, as bytes this build compiled (cmake/compile_shaders.cmake)
-	// from engine/render/sprite.hlsl - the same source D3D11 compiles, through
-	// a different compiler into a different intermediate. That file says why it
-	// is one file and not duplicated, and compile_shaders.cmake says what
-	// reaching SPIR-V from HLSL cost and which dxc.exe on Windows can do it.
+// The shaders, as bytes this build compiled (cmake/compile_shaders.cmake)
+// from engine/render/sprite.hlsl and the post HLSL shaders - the same sources
+// D3D11 compiles, through a different compiler into a different intermediate.
+// Those files explain why they are shared rather than duplicated, and
+// compile_shaders.cmake says what reaching SPIR-V from HLSL cost and which
+// dxc.exe on Windows can do it.
 #include "engine/render/vulkan/post_crt_pixel_shader.h"
 #include "engine/render/vulkan/post_identity_pixel_shader.h"
 #include "engine/render/vulkan/post_vertex_shader.h"

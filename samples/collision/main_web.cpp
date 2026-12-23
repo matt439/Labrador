@@ -7,9 +7,8 @@
 // which is the browser console, and to the page's Module.onError, because
 // there is no message box. There is no --smoke-test and no capture, because a
 // page has no command line, and CollisionSampleTests already runs the arena
-// headlessly in this build. And the Application is a static rather than a
-// local, because in a browser run() does not return (Application::run says
-// why).
+// headlessly in this build. And labrador::run_app() keeps the Application alive
+// statically across run()'s stack unwind (engine/app/run_app.h).
 
 #include "samples/collision/collision_state.h"
 

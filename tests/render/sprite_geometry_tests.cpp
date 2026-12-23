@@ -186,12 +186,10 @@ TEST_CASE("CONTRACT: rotation turns about the position, clockwise on screen")
 		Colour::white, quarter_turn, Vector2F::zero, SpriteFlip::none,
 		corners);
 
-	// NOTHING PINS THIS ANYWHERE ELSE. RenderPixelTests says in its own header
-	// that rotation is one of the terms it does not cover, because a rotated
-	// glyph or sprite read back at 64x64 is a smear rather than an assertion.
-	// The corner positions are exact, so the direction can be fixed here: a
-	// quarter turn takes the top-right corner from ten pixels right of the
-	// position to ten pixels below it, which is clockwise when y runs down.
+	// Exact corner positions are pinned here, where a rotation has no
+	// rasteriser smear: a quarter turn takes the top-right corner from ten
+	// pixels right of the position to ten pixels below it, which is clockwise
+	// when y runs down.
 	CHECK(corners[1].position.x == doctest::Approx(0.0f).epsilon(0.001));
 	CHECK(corners[1].position.y == doctest::Approx(10.0f).epsilon(0.001));
 

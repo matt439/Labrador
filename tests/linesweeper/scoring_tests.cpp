@@ -78,10 +78,8 @@ namespace
 			CHECK(world.lines == 12);
 			CHECK(world.level == 1);
 
-			// Clear the combo and back-to-back flags with a non-clearing lock,
-			// then score a single-line clear at level 1 and check the 2x multiplier.
-			linesweeper::tick(world, linesweeper::button_none);
-			linesweeper::tick(world, linesweeper::button_hard_drop);
+			// Release hard drop, zero back-to-back and combo directly, then
+			// score a 4-line Tetris at level 1 and check the 2x multiplier.
 			linesweeper::tick(world, linesweeper::button_none);
 			const std::uint32_t score_before = world.score;
 			stack_for_a_tetris(world);

@@ -24,7 +24,7 @@ using namespace webaudio_tests;
 // tests run under Node. There the device has no AudioContext and never will,
 // so these cases are everything engine/audio/webaudio/ answers without a
 // sound: the container read through the engine's reader, the two throws the
-// seam tells apart by type, and DirectXTK's state transitions, which this
+// seam tells apart by type, and the voice state transitions, which this
 // backend keeps on the C++ side so that what a game is told does not wait on
 // the browser. What reaches a speaker needs a page and a person;
 // samples/audio/README.md owns playback.
@@ -108,7 +108,7 @@ TEST_CASE("a wave or a voice the bank does not hold is refused")
 	CHECK_NOTHROW(device.play_wave(bank, 0, 1.0f, 0.5f, -0.5f));
 }
 
-TEST_CASE("a voice moves through DirectXTK's states with no context behind it")
+TEST_CASE("a voice moves through the voice states with no context behind it")
 {
 	const Fixture fixture;
 	const SoundBank::EffectHandle drone =
@@ -129,7 +129,7 @@ TEST_CASE("a voice moves through DirectXTK's states with no context behind it")
 	CHECK(fixture.bank->effect_state(drone) == SoundState::paused);
 
 	// Play on a paused voice resumes it and keeps its loop, whatever loop
-	// it is asked for, which is DirectXTK's Play.
+	// it is asked for, matching the audio seam's voice state contract.
 	fixture.bank->play_effect(drone, false);
 	CHECK(fixture.bank->effect_state(drone) == SoundState::playing);
 	CHECK(fixture.bank->is_effect_looping(drone));

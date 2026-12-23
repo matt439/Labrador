@@ -131,8 +131,6 @@ namespace labrador
 					base + offsetof(SpriteVertex, texcoord)));
 		}
 
-		// A shader's or a program's info log: glGetShaderiv with
-		// glGetShaderInfoLog, or glGetProgramiv with glGetProgramInfoLog. A
 		// Shader compilation, linking, and post-stage ownership live in
 		// post_stage.cpp.
 	}
@@ -143,8 +141,9 @@ namespace labrador
 	//
 	// The members a context has nothing to do with. The ones it does - the
 	// constructor and destructor, every member backend.h marks "Defined by
-	// the context", and the Context they share - are in wgl_context.cpp or
-	// web_context.cpp.
+	// the context", and the Context they share - are in wgl_context.cpp,
+	// sdl_context.cpp or web_context.cpp (with shared desktop entry-point
+	// loading in desktop_gl.cpp).
 
 	GLuint Renderer::Impl::sampler(TextureFilter filter) const
 	{
@@ -308,7 +307,7 @@ namespace labrador
 		// this backend's whole share of the seam's level-zero term and is worth
 		// saying because it reads as an omission. The mipmap spellings are
 		// GL_NEAREST_MIPMAP_NEAREST and friends; these are deliberately not
-		// them. d3d11/renderer.cpp carries the argument for level zero.
+		// them. d3d11/sprite_pipeline.cpp carries the argument for level zero.
 		glGenSamplers(1, &this->point_sampler);
 		glSamplerParameteri(this->point_sampler, GL_TEXTURE_MIN_FILTER,
 			GL_NEAREST);

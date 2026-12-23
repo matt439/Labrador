@@ -15,8 +15,9 @@
 #include <utility>
 #include <vector>
 
-// The Web Audio backend: the browser's AudioContext behind the seam, and the
-// only file in this repository that names it.
+// The Web Audio backend behind the seam; audio_library.js and
+// audio_stream_library.js in engine/audio/webaudio/ own the browser's
+// AudioContext runtime.
 //
 // WHAT THIS FILE OWNS THAT THE SEAM DOES NOT. Five things, the first of them
 // shared with sdl3/ and the rest the browser's:
