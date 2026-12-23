@@ -52,7 +52,7 @@ namespace labrador
 		bool attached = false;
 		bool suspended = false;
 		// Last, so teardown stops can still append to the owned record buffer.
-		VibrationOutput<Transport> vibration{ Transport{ this } };
+		detail::VibrationOutput<Transport> vibration{ Transport{ this } };
 	};
 
 	namespace

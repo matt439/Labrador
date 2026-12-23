@@ -7,6 +7,7 @@
 #include "engine/math/rectanglef.h"
 #include "engine/math/vector2f.h"
 
+#include <cstddef>
 #include <string>
 #include <utility>
 #include <vector>

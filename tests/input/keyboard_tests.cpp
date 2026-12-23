@@ -509,6 +509,21 @@ TEST_SUITE("KeyboardTests")
 		CHECK(key_from_name("digit_1") == Key::digit_1);
 		CHECK(key_from_name("numpad_1") == Key::numpad_1);
 	}
+
+	TEST_CASE("losing and regaining focus between polls suppresses phantom released edge")
+	{
+		Keyboard keyboard;
+		settle(keyboard);
+		keyboard.on_key_down(Key::space);
+		keyboard.poll();
+		REQUIRE(keyboard.held(Key::space));
+
+		keyboard.set_focused(false);
+		keyboard.set_focused(true);
+		keyboard.poll();
+		CHECK_FALSE(keyboard.held(Key::space));
+		CHECK_FALSE(keyboard.released(Key::space));
+	}
 }
 
 TEST_CASE("existing key tokens retain their published numeric order")
@@ -785,20 +800,5 @@ TEST_SUITE("KeyboardLabelTests")
 			CHECK(key_name(Key::international_backslash) == "international_backslash");
 			CHECK_FALSE(key_from_name(label).has_value());
 		}
-	}
-
-	TEST_CASE("losing and regaining focus between polls suppresses phantom released edge")
-	{
-		Keyboard keyboard;
-		settle(keyboard);
-		keyboard.on_key_down(Key::space);
-		keyboard.poll();
-		REQUIRE(keyboard.held(Key::space));
-
-		keyboard.set_focused(false);
-		keyboard.set_focused(true);
-		keyboard.poll();
-		CHECK_FALSE(keyboard.held(Key::space));
-		CHECK_FALSE(keyboard.released(Key::space));
 	}
 }

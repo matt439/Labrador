@@ -4,6 +4,8 @@
 #include "engine/collision/collision_object.h"
 #include "engine/collision/narrow_phase.h"
 
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace labrador

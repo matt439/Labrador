@@ -42,7 +42,7 @@ namespace labrador
 
 		struct SdlContextToken final : GlContextToken
 		{
-			explicit SdlContextToken(SDL_GLContext ctx) : gl_context(ctx) {}
+			explicit SdlContextToken(SDL_GLContext context) : gl_context(context) {}
 
 			bool is_current() const noexcept override
 			{

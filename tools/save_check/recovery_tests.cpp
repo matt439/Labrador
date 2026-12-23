@@ -2,6 +2,15 @@
 #include "tools/save_check/recovery_settings.h"
 #include "tools/save_check/recovery_io.h"
 
+#if defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#include <unistd.h>
+#elif defined(_WIN32)
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -11,15 +20,6 @@
 #include <stdexcept>
 #include <string>
 #include <system_error>
-
-#if defined(__EMSCRIPTEN__)
-#include <emscripten.h>
-#include <unistd.h>
-#elif defined(_WIN32)
-#include <windows.h>
-#else
-#include <unistd.h>
-#endif
 
 #if defined(__EMSCRIPTEN__)
 // NODERAWFS runs on the host. libc++'s POSIX weakly_canonical cannot parse

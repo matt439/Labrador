@@ -13,14 +13,15 @@
 #include <array>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 namespace labrador
 {
 	namespace
 	{
-		bool is_finite_point(const Vector2F& v)
+		bool is_finite_point(const Vector2F& point)
 		{
-			return std::isfinite(v.x) && std::isfinite(v.y);
+			return std::isfinite(point.x) && std::isfinite(point.y);
 		}
 
 		bool is_finite_rectangle(const RectangleF& rectangle)
@@ -40,11 +41,6 @@ namespace labrador
 				}
 			}
 			return true;
-		}
-
-		bool is_valid_hit_point(const Point2F& point)
-		{
-			return std::isfinite(point.x) && std::isfinite(point.y);
 		}
 
 		std::optional<ShapeHit> cast_rectangle(const Point2F& start,
@@ -74,16 +70,16 @@ namespace labrador
 			double t_max = 1.0;
 			Vector2F hit_normal = Vector2F::zero;
 
-			const auto test_axis = [&](double p, double dp, double slab_min,
+			const auto test_axis = [&](double position, double delta, double slab_min,
 				double slab_max, const Vector2F& negative_normal,
 				const Vector2F& positive_normal) -> bool
 			{
-				if (dp == 0.0)
+				if (delta == 0.0)
 				{
-					return p >= slab_min && p <= slab_max;
+					return position >= slab_min && position <= slab_max;
 				}
-				double t1 = (slab_min - p) / dp;
-				double t2 = (slab_max - p) / dp;
+				double t1 = (slab_min - position) / delta;
+				double t2 = (slab_max - position) / delta;
 				Vector2F normal = negative_normal;
 				if (t1 > t2)
 				{
@@ -123,7 +119,7 @@ namespace labrador
 				static_cast<float>(start_x + delta_x * t_min),
 				static_cast<float>(start_y + delta_y * t_min));
 			const float fraction = static_cast<float>(t_min);
-			if (!is_valid_hit_point(hit_point) || !std::isfinite(fraction))
+			if (!is_finite_point(hit_point) || !std::isfinite(fraction))
 			{
 				return std::nullopt;
 			}
@@ -187,14 +183,14 @@ namespace labrador
 			const Point2F hit_point(
 				static_cast<float>(hit_x), static_cast<float>(hit_y));
 			const float fraction = static_cast<float>(t);
-			const double nx = hit_x - center_x;
-			const double ny = hit_y - center_y;
-			const double nlen = std::hypot(nx, ny);
-			const Vector2F normal = (nlen > 0.0 && std::isfinite(nlen))
-				? Vector2F(static_cast<float>(nx / nlen),
-					static_cast<float>(ny / nlen))
+			const double normal_x = hit_x - center_x;
+			const double normal_y = hit_y - center_y;
+			const double normal_length = std::hypot(normal_x, normal_y);
+			const Vector2F normal = (normal_length > 0.0 && std::isfinite(normal_length))
+				? Vector2F(static_cast<float>(normal_x / normal_length),
+					static_cast<float>(normal_y / normal_length))
 				: Vector2F::zero;
-			if (!is_valid_hit_point(hit_point) || !is_valid_hit_point(normal) ||
+			if (!is_finite_point(hit_point) || !is_finite_point(normal) ||
 				!std::isfinite(fraction))
 			{
 				return std::nullopt;
@@ -269,8 +265,8 @@ namespace labrador
 					continue;
 				}
 
-				const double denom = side_a - side_b;
-				const double t = side_a / denom;
+				const double denominator = side_a - side_b;
+				const double t = side_a / denominator;
 				if (!std::isfinite(t))
 				{
 					return std::nullopt;
@@ -281,12 +277,12 @@ namespace labrador
 					{
 						t_first = t;
 						entered = true;
-						const double nx = edge_y * orientation;
-						const double ny = -edge_x * orientation;
-						const double nlen = std::hypot(nx, ny);
-						hit_normal = (nlen > 0.0 && std::isfinite(nlen))
-							? Vector2F(static_cast<float>(nx / nlen),
-								static_cast<float>(ny / nlen))
+						const double normal_x = edge_y * orientation;
+						const double normal_y = -edge_x * orientation;
+						const double normal_length = std::hypot(normal_x, normal_y);
+						hit_normal = (normal_length > 0.0 && std::isfinite(normal_length))
+							? Vector2F(static_cast<float>(normal_x / normal_length),
+								static_cast<float>(normal_y / normal_length))
 							: Vector2F::zero;
 					}
 				}
@@ -309,7 +305,7 @@ namespace labrador
 				static_cast<float>(start_x + (end_x - start_x) * t_first),
 				static_cast<float>(start_y + (end_y - start_y) * t_first));
 			const float fraction = static_cast<float>(t_first);
-			if (!is_valid_hit_point(hit_point) || !is_valid_hit_point(hit_normal) ||
+			if (!is_finite_point(hit_point) || !is_finite_point(hit_normal) ||
 				!std::isfinite(fraction))
 			{
 				return std::nullopt;

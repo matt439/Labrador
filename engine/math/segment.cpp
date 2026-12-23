@@ -1,7 +1,5 @@
 #include "engine/math/segment.h"
 
-#include <cmath>
-
 namespace labrador
 {
 

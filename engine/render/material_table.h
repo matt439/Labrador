@@ -4,6 +4,7 @@
 #include "engine/render/post_effect.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 

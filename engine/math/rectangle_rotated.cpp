@@ -3,7 +3,6 @@
 #include "engine/math/rectanglef.h"
 #include "engine/math/quad.h"
 #include "engine/math/scalar.h"
-#include "engine/math/ericson_math.h"
 
 #include <array>
 #include <cmath>

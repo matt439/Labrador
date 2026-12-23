@@ -80,7 +80,8 @@ namespace labrador
 		//
 		// What reaches a motor is the pad API's affair and is not verified by
 		// any test in this tree. engine/input/vibration_output.h holds the
-		// lifetime rules both backends share, and InputTests holds those.
+		// lifetime rules SDL3, Web and ScriptedGamepadSource share, and
+		// InputTests holds those.
 		bool vibrate(int slot, const Vibration& vibration);
 		void stop_vibration(int slot);
 

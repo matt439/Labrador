@@ -126,7 +126,7 @@ namespace labrador
 
 		// After the slots it reads, so it is destroyed first and its last
 		// stop still knows which pad each slot holds.
-		VibrationOutput<WebVibration> vibration{ WebVibration{ &this->slots } };
+		detail::VibrationOutput<WebVibration> vibration{ WebVibration{ &this->slots } };
 	};
 
 	GamepadReader::GamepadReader() :
@@ -214,7 +214,7 @@ namespace labrador
 		// to rather than on whichever arrived.
 		GamepadSlots next = impl.slots;
 		assign_gamepad_slots(next, impl.present);
-		const double now = vibration_clock_seconds();
+		const double now = detail::vibration_clock_seconds();
 		for (int slot = 0; slot < Gamepads::max_count; ++slot)
 		{
 			impl.vibration.sampled(slot,
@@ -281,7 +281,7 @@ namespace labrador
 
 		check_vibration(vibration);
 		return this->impl_->vibration.start(slot, vibration,
-			vibration_clock_seconds());
+			detail::vibration_clock_seconds());
 	}
 
 	void GamepadReader::stop_vibration(int slot)

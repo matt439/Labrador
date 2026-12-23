@@ -2,6 +2,7 @@
 
 #include "engine/math/vector2f.h"
 
+#include <cstddef>
 #include <memory>
 #include <stdexcept>
 #include <string>

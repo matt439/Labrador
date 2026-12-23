@@ -6,10 +6,11 @@
 #include <chrono>
 #include <utility>
 
-namespace labrador
+namespace labrador::detail
 {
-	// The lifetime of every vibration request, shared by both input backends,
-	// which supply only the call that reaches their pad API.
+	// The lifetime of every vibration request, shared by the SDL3, Web and
+	// ScriptedGamepadSource transports, which supply only the call that
+	// reaches their pad API or recorder.
 	//
 	// `Transport` has two members: send(slot, vibration), answering whether
 	// the pad API took the request, and stop(slot), a best-effort stop that
@@ -27,8 +28,8 @@ namespace labrador
 	//   - destruction stops every slot that has a request.
 	//
 	// Not a public type: Gamepads::vibrate is the game's way in. A template in
-	// a header because the transport is one of two structs known at build
-	// time, and the tests need a third.
+	// a header because the transport is one of the SDL3, Web or
+	// ScriptedGamepadSource structs, and the tests supply a fourth.
 	template <typename Transport>
 	class VibrationOutput
 	{

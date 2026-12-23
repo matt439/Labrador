@@ -321,7 +321,7 @@ export const UNPUBLISHED_HEADERS: [source: string, reason: string][] = [
 	],
 	[
 		'engine/input/vibration_output.h',
-		'The lifetime rules both input backends share behind Gamepads::vibrate, private to them; the reference documents what a game calls, in gamepads.h and gamepad.h.',
+		'The lifetime rules the SDL3, Web and ScriptedGamepadSource transports share behind Gamepads::vibrate, private to them; the reference documents what a game calls, in gamepads.h and gamepad.h.',
 	],
 	[
 		'engine/app/modifier_sides.h',

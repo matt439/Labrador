@@ -1,6 +1,6 @@
-#include "engine/app/sdl3/touch_tracker.h"
-
 #include <doctest/doctest.h>
+
+#include "engine/app/sdl3/touch_tracker.h"
 
 #include <cstdint>
 

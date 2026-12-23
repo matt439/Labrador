@@ -2,6 +2,7 @@
 #include "engine/core/file_path.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
