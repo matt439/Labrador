@@ -132,6 +132,13 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-23 — Harden SDL3 windowing, Application lifecycle, and save-directory safety (T5)
+
+**Silent behaviour changes and lifecycle guards.**
+- Under the SDL3 window backend, hidden fullscreen windows now keep `options.client_size` until `enter_fullscreen()` is called; touch motion/up/cancel dispatch for tracked contacts even when `windowID` differs and tracked touches clear on minimize and focus loss; `size_to_monitor_bounds()` throws on missing/invalid display bounds; failed fullscreen entry notifies `on_fullscreen_changed(false)`; `report_pixel_size()` teardown runs consistently across `resize_client()`, `enter_fullscreen()`, and `frame_completed()`; display scale changes reapply minimum window size and cursor confinement; teardown filters only events for the destroyed window ID instead of flushing process-wide events; key label validation reuses `detail::is_key_label_control()` and rejects ill-formed UTF-8; and on Windows, `window_icon_resource` now loads and applies executable icons via `LoadIconW` and `WM_SETICON` (documented as ignored on Linux, macOS, and browser builds).
+- `Application::initialize()` now throws `std::logic_error` on any retry after a prior attempt or `on_closed()`, guards `CoInitializeEx` against duplicate initialization, and suspends `gamepad_reader_` whenever `!(foreground_ && shown_)` (leaving `audio_device_->suspend()` gated on `!shown_`).
+- `user_save_directory()` now frees `SHGetKnownFolderPath` buffers via RAII on throw, rejects `<`, `>`, `"`, `|`, `?`, and `*` uniformly, and documents its trailing separator and validation rules; `sync_user_save_directory()` logs non-null IDBFS sync errors.
+
 ### 2026-12-23 — Harden font/asset parsing, bounds checks, and JSON serialization safety (T2)
 
 **Silent behaviour changes and stricter validation.**

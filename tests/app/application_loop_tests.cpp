@@ -607,3 +607,17 @@ TEST_CASE("a minimised window keeps its updates at their rate and draws nothing"
 	CHECK(app.frame_timings().first_completed_frame_utc ==
 		observation.first_frame_at_minimize_utc);
 }
+
+TEST_CASE("Application::initialize cannot be retried after initialization or failure")
+{
+	ApplicationOptions options = hidden_options(L"NoReinitLoopTestWindow");
+	Application app(std::move(options));
+	app.initialize();
+	CHECK_THROWS_AS(app.initialize(), std::logic_error);
+
+	ApplicationOptions bad_options = hidden_options(L"NoReinitAfterFailTestWindow");
+	bad_options.window_icon_resource = L"";
+	Application failed_app(std::move(bad_options));
+	CHECK_THROWS_AS(failed_app.initialize(), std::invalid_argument);
+	CHECK_THROWS_AS(failed_app.initialize(), std::logic_error);
+}

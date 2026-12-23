@@ -234,7 +234,12 @@ namespace labrador
 			for (char character : app_name)
 			{
 				const unsigned char byte = static_cast<unsigned char>(character);
-				if (byte < 0x20u || byte == 0x7Fu || character == '/' || character == '\\' || character == ':')
+				if (byte < 0x20u || byte == 0x7Fu ||
+					character == '/' || character == '\\' ||
+					character == '<' || character == '>' ||
+					character == ':' || character == '"' ||
+					character == '|' || character == '?' ||
+					character == '*')
 				{
 					throw std::invalid_argument(
 						"user_save_directory - app_name contains an invalid path character.");
@@ -255,7 +260,11 @@ namespace labrador
 		EM_JS(void, labrador_sync_idbfs_save, (), {
 			if (typeof FS !== 'undefined' && typeof IDBFS !== 'undefined' &&
 				FS.analyzePath('/save').exists) {
-				FS.syncfs(false, function () {});
+				FS.syncfs(false, function (err) {
+					if (err) {
+						console.error("Labrador IDBFS sync failed:", err);
+					}
+				});
 			}
 		});
 #endif
@@ -279,17 +288,23 @@ namespace labrador
 		PWSTR raw = nullptr;
 		const HRESULT hr = SHGetKnownFolderPath(FOLDERID_LocalAppData,
 			KF_FLAG_CREATE, nullptr, &raw);
+		struct CoTaskMemGuard
+		{
+			PWSTR ptr = nullptr;
+			~CoTaskMemGuard()
+			{
+				if (this->ptr != nullptr)
+				{
+					CoTaskMemFree(this->ptr);
+				}
+			}
+		} raw_guard{ raw };
 		if (FAILED(hr) || raw == nullptr)
 		{
-			if (raw != nullptr)
-			{
-				CoTaskMemFree(raw);
-			}
 			throw std::runtime_error(
 				"user_save_directory - SHGetKnownFolderPath(FOLDERID_LocalAppData) failed.");
 		}
 		base = std::filesystem::path(raw);
-		CoTaskMemFree(raw);
 #elif defined(__APPLE__)
 		const char* home = std::getenv("HOME");
 		if (home == nullptr || *home == '\0')

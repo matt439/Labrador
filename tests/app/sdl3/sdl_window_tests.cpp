@@ -147,4 +147,37 @@ TEST_SUITE("SdlWindowTests")
 		CHECK_NOTHROW(window.set_cursor_shape(static_cast<CursorShape>(99)));
 		CHECK(window.cursor_shape() == CursorShape::hand);
 	}
+
+	TEST_CASE("SDL3 hidden fullscreen window keeps client_size and validates icon resource")
+	{
+		Window* window_ptr = nullptr;
+		ClosingNotify notify(&window_ptr);
+
+		WindowOptions hidden_fullscreen;
+		hidden_fullscreen.window_title = L"SDL3 Hidden Fullscreen Test";
+		hidden_fullscreen.client_size = Vector2I(400, 300);
+		hidden_fullscreen.visible = false;
+		hidden_fullscreen.fullscreen = true;
+		Window window(hidden_fullscreen, &notify);
+		SDL_Window* const sdl_window = static_cast<SDL_Window*>(window.handle());
+		int pixel_width = 0;
+		int pixel_height = 0;
+		REQUIRE(SDL_GetWindowSizeInPixels(sdl_window, &pixel_width, &pixel_height));
+		CHECK(pixel_width == 400);
+		CHECK(pixel_height == 300);
+
+		WindowOptions empty_icon = hidden_fullscreen;
+		empty_icon.window_icon_resource = L"";
+		CHECK_THROWS_AS(Window(empty_icon, &notify), std::invalid_argument);
+
+		WindowOptions nul_icon = hidden_fullscreen;
+		nul_icon.window_icon_resource = std::wstring(L"a\0b", 3u);
+		CHECK_THROWS_AS(Window(nul_icon, &notify), std::invalid_argument);
+
+#if defined(_WIN32)
+		WindowOptions missing_icon = hidden_fullscreen;
+		missing_icon.window_icon_resource = L"LABRADOR_MISSING_ICON_RESOURCE";
+		CHECK_THROWS_AS(Window(missing_icon, &notify), std::runtime_error);
+#endif
+	}
 }

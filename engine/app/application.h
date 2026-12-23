@@ -116,8 +116,8 @@ namespace labrador
 		ScriptedGamepadSource* scripted_gamepad_source = nullptr;
 
 		// Explicit optional icon in the process executable. Same lookup,
-		// ownership and failure contract as WindowOptions::window_icon_resource;
-		// a browser ignores it and leaves the host's favicon alone.
+		// ownership, platform and failure contract as
+		// WindowOptions::window_icon_resource.
 		std::optional<std::wstring> window_icon_resource = std::nullopt;
 
 		// No explicit choice keeps the native arrow or the page's canvas style.
@@ -588,6 +588,7 @@ namespace labrador
 		bool shown_ = true;
 		bool has_keyboard_ = true;
 		bool initialized_ = false;
+		bool initialize_attempted_ = false;
 
 		// Brings the pads, the fed devices and the stack into line with the
 		// three facts above. Touch follows the first two alone, as the pads
