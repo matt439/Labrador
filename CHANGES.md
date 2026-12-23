@@ -132,6 +132,15 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-23 — Harden Vulkan device lifecycle, synchronization, and resource safety (T1)
+
+**Silent behaviour changes and lifecycle hardening.**
+- Added non-throwing `Registry::find(handle)` and updated Vulkan `RenderResources::release_texture()` to use it so releasing an already-released texture slot is idempotent, matching the other backends.
+- Vulkan `set_post_effects()`, `set_post_material()`, and `DeviceResources::set_scene_target()` now commit state atomically only after scene target creation/destruction succeeds, and `draw_post()` guards against an empty `post_effects` vector.
+- Vulkan `Renderer::read_back_buffer()` now throws `std::logic_error` when called without an initialized device and non-zero colour target, and waits idle on the buffer's captured owning device in its catch block instead of retrying a failed timeline wait.
+- Vulkan `Renderer::create_device()` now waits idle and destroys existing device-dependent resources, frame state, and the prior device before re-creating; `teardown_device()` waits idle (after the timeline wait) and resets `frame_index_` and `timeline_value_`.
+- Vulkan `create_swapchain()`, `rebuild_swapchain()`, `create_window_size_dependent_resources()`, `handle_device_lost()`, `present()`, `acquire_swapchain_image()`, `wait_for_frame()`, `allocate_descriptor_set()`, `surface_has_area()`, `choose_swapchain_format()`, and `device_setup.cpp` now guard partial failures, `vkDeviceWaitIdle` results, `VK_ERROR_DEVICE_LOST` from surface queries and frame waits, post-acquire present exceptions, descriptor pool `push_back` throws, bounded `OUT_OF_DATE` acquire retries with acquire-time `VK_SUBOPTIMAL_KHR` handling, Wayland `maxImageExtent == {0, 0}`, `VK_FORMAT_UNDEFINED`, portability enumeration guards/deduplication, and device-extension query errors.
+
 ### 2026-12-23 — Harden SDL3 windowing, Application lifecycle, and save-directory safety (T5)
 
 **Silent behaviour changes and lifecycle guards.**

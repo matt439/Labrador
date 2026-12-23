@@ -243,7 +243,9 @@ namespace labrador
 		// This waits on the submission's timeline, not on vkAcquireNextImageKHR;
 		// its duration includes any GPU work and semaphore waits delaying that
 		// submission. CPU timing alone cannot distinguish those causes.
-		void wait_for_frame();
+		// Returns false if VK_ERROR_DEVICE_LOST triggered recovery (resetting
+		// frame_index_ to 0), and true otherwise.
+		bool wait_for_frame();
 
 		// Blocks until the queue has finished everything. NOT A FRAME-PATH
 		// CALL: it is what a load, a read-back and a resize use, each of which
@@ -410,18 +412,20 @@ namespace labrador
 		// swapchain rather than kept one it cannot use - which is what makes
 		// present()'s null-swapchain branch reachable at all.
 		bool create_swapchain();
-		VkSurfaceFormatKHR choose_swapchain_format() const;
+		bool choose_swapchain_format(VkSurfaceFormatKHR& out,
+			bool allow_device_lost) const;
 		VkCompositeAlphaFlagBitsKHR choose_composite_alpha(
 			const VkSurfaceCapabilitiesKHR& capabilities) const;
 		void create_present_semaphores(size_t count);
 
 		void present_without_swapchain();
-		bool acquire_swapchain_image(uint32_t& image);
+		bool acquire_swapchain_image(uint32_t& image, bool& suboptimal);
 		void record_present_transfer(VkCommandBuffer commands, uint32_t image);
 
 		// FIFO when vsync is on; otherwise the first of MAILBOX and IMMEDIATE
 		// this surface offers, and FIFO when it offers neither.
-		VkPresentModeKHR choose_present_mode() const;
+		bool choose_present_mode(VkPresentModeKHR& out,
+			bool allow_device_lost) const;
 
 		// Whether the surface has any area to present into, asked of the
 		// surface rather than of the shell. It is how present() notices a

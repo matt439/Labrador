@@ -277,6 +277,22 @@ namespace labrador
 
 		Impl& impl = *this->impl_;
 
+		if (impl.device_resources.device() != VK_NULL_HANDLE)
+		{
+			std::ignore = impl.device_resources.try_wait_for_gpu();
+			std::ignore = vkDeviceWaitIdle(impl.device_resources.device());
+			impl.destroy_device_dependent_resources();
+			impl.device_resources.teardown_device();
+			impl.views.clear();
+			impl.frame_begun = false;
+			impl.frame_submitted = false;
+			impl.view_count = 0;
+			impl.overlay_start = -1;
+			impl.cleared_targets.clear();
+			impl.device_info = {};
+			impl.texture_limit.reset();
+		}
+
 		try
 		{
 			impl.device_resources.set_window(native_window, width, height);
@@ -364,6 +380,8 @@ namespace labrador
 		// abandons the commands itself, in that order.
 		const bool restart = impl.frame_begun;
 		impl.reset_views();
+		impl.frame_begun = false;
+		impl.frame_submitted = false;
 
 		const bool rebuilt =
 			impl.device_resources.window_size_changed(width, height);
@@ -401,7 +419,7 @@ namespace labrador
 		// which is the whole of what this backend adds to the seam's frame:
 		// wait until the frame slot being reused has finished on the GPU.
 		// Nothing above the seam knows or needs to.
-		impl.device_resources.wait_for_frame();
+		std::ignore = impl.device_resources.wait_for_frame();
 
 		// A FRAME BEGUN AND NEVER SUBMITTED CONTRIBUTES NOTHING TO THE NEXT ONE
 		// (renderer.h). Here that is a vector per view and a command pool, both
@@ -1005,6 +1023,13 @@ namespace labrador
 		DeviceResources& device_resources = impl.device_resources;
 
 		const VkExtent2D extent = device_resources.colour_extent();
+		if (device_resources.device() == VK_NULL_HANDLE ||
+			device_resources.colour_target() == VK_NULL_HANDLE ||
+			extent.width == 0 || extent.height == 0)
+		{
+			throw std::logic_error(
+				"Renderer::read_back_buffer requires an initialized device and back buffer.");
+		}
 		const size_t width = static_cast<size_t>(extent.width);
 		const size_t height = static_cast<size_t>(extent.height);
 		pixels.resize(width * height * 4);
@@ -1015,7 +1040,9 @@ namespace labrador
 		// Recovery can replace the coordinating device before returning or
 		// throwing. ScopedVulkanBuffer keeps this buffer's creating generation
 		// alive and releases it through that device on every way out.
-		const ScopedVulkanBuffer readback(device_resources.shared_device(),
+		const std::shared_ptr<VulkanDevice> original_device =
+			device_resources.shared_device();
+		const ScopedVulkanBuffer readback(original_device,
 			static_cast<VkDeviceSize>(pixels.size()),
 			VK_BUFFER_USAGE_TRANSFER_DST_BIT,
 			VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
@@ -1092,7 +1119,10 @@ namespace labrador
 		}
 		catch (...)
 		{
-			std::ignore = device_resources.try_wait_for_gpu();
+			if (original_device && original_device->device != VK_NULL_HANDLE)
+			{
+				std::ignore = vkDeviceWaitIdle(original_device->device);
+			}
 			throw;
 		}
 

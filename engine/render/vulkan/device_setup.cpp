@@ -143,6 +143,8 @@ namespace labrador
 		extensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
 #endif
 
+#if defined(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) && \
+	defined(VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR)
 		bool portability_enumeration = false;
 		uint32_t available_ext_count = 0u;
 		if (vkEnumerateInstanceExtensionProperties(nullptr,
@@ -166,8 +168,22 @@ namespace labrador
 		}
 		if (portability_enumeration)
 		{
-			extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+			bool already_listed = false;
+			for (const char* existing : extensions)
+			{
+				if (std::strcmp(existing,
+					VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) == 0)
+				{
+					already_listed = true;
+					break;
+				}
+			}
+			if (!already_listed)
+			{
+				extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+			}
 		}
+#endif
 
 		std::vector<const char*> layers;
 
@@ -204,10 +220,13 @@ namespace labrador
 
 		VkInstanceCreateInfo description = {};
 		description.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+#if defined(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) && \
+	defined(VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR)
 		if (portability_enumeration)
 		{
 			description.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
 		}
+#endif
 		description.pApplicationInfo = &application;
 		description.enabledExtensionCount =
 			static_cast<uint32_t>(extensions.size());
@@ -292,6 +311,7 @@ namespace labrador
 		// the first candidate at each priority wins ties.
 		int best_score = -1;
 		VkResult presentation_error = VK_SUCCESS;
+		VkResult extension_error = VK_SUCCESS;
 		std::string refusals;
 
 		for (VkPhysicalDevice candidate : devices)
@@ -376,12 +396,28 @@ namespace labrador
 			uint32_t ext_count = 0u;
 			bool has_swapchain = false;
 			bool has_portability_subset = false;
-			if (vkEnumerateDeviceExtensionProperties(candidate, nullptr,
-					&ext_count, nullptr) == VK_SUCCESS && ext_count > 0u)
+			const VkResult ext_count_result = vkEnumerateDeviceExtensionProperties(
+				candidate, nullptr, &ext_count, nullptr);
+			if (ext_count_result != VK_SUCCESS)
+			{
+				if (extension_error == VK_SUCCESS)
+				{
+					extension_error = ext_count_result;
+				}
+			}
+			else if (ext_count > 0u)
 			{
 				std::vector<VkExtensionProperties> device_exts(ext_count);
-				if (vkEnumerateDeviceExtensionProperties(candidate, nullptr,
-						&ext_count, device_exts.data()) == VK_SUCCESS)
+				const VkResult ext_list_result = vkEnumerateDeviceExtensionProperties(
+					candidate, nullptr, &ext_count, device_exts.data());
+				if (ext_list_result != VK_SUCCESS)
+				{
+					if (extension_error == VK_SUCCESS)
+					{
+						extension_error = ext_list_result;
+					}
+				}
+				else
 				{
 					for (const VkExtensionProperties& ext : device_exts)
 					{
@@ -427,6 +463,8 @@ namespace labrador
 		{
 			check_vk(presentation_error,
 				"The Vulkan device's presentation support could not be queried");
+			check_vk(extension_error,
+				"The Vulkan device's extensions could not be queried");
 			refuse_device_requirement(startup, "No Vulkan device on this machine can run "
 				"this backend:" + refusals);
 		}

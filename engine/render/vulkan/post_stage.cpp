@@ -18,6 +18,10 @@ namespace labrador
 
 		// One material a chain until multi-pass chains exist
 		// (docs/effects.md#13), so the chain's one effect is the pass.
+		if (this->post_effects.empty())
+		{
+			return;
+		}
 		const PostEffect effect = this->post_effects.front();
 		const PostValues& values = this->materials.has_selection()
 			? this->materials.values()
@@ -127,10 +131,10 @@ namespace labrador
 	{
 		check_post_chain(effects, this->impl_->frame_begun);
 
-		this->impl_->post_effects.assign(effects.begin(), effects.end());
+		std::vector<PostEffect> next(effects.begin(), effects.end());
+		this->impl_->device_resources.set_scene_target(!next.empty());
+		this->impl_->post_effects = std::move(next);
 		this->impl_->materials.clear_selection();
-		this->impl_->device_resources.set_scene_target(
-			!this->impl_->post_effects.empty());
 	}
 
 	void Renderer::set_post_values(PostEffect effect, const PostValues& values)
@@ -165,9 +169,27 @@ namespace labrador
 	{
 		Impl& impl = *this->impl_;
 		std::vector<PostEffect> effects{ PostEffect::identity };
+		const bool had_selection = impl.materials.has_selection();
+		const MaterialHandle previous_selection =
+			had_selection ? impl.materials.selected() : MaterialHandle();
 		impl.materials.select(material, impl.frame_begun);
+		try
+		{
+			impl.device_resources.set_scene_target(true);
+		}
+		catch (...)
+		{
+			if (had_selection)
+			{
+				impl.materials.select(previous_selection, false);
+			}
+			else
+			{
+				impl.materials.clear_selection();
+			}
+			throw;
+		}
 		impl.post_effects = std::move(effects);
-		impl.device_resources.set_scene_target(true);
 	}
 
 	void Renderer::set_post_values(MaterialHandle material,
