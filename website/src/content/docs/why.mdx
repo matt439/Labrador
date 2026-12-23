@@ -280,8 +280,10 @@ emulation, never on a real phone, so the hosted demo gives a phone a poster and 
 the game to tap and watch, not the game itself, until real iPhone checks and the host page's
 phone layout pass. Android remains unverified.
 
-The Vulkan and OpenGL 3.3 renderers alongside the SDL3 window, input, and audio backends reach
-Linux and macOS in CI presets (`linux-*`, `macos-*`), and Vulkan remains the planned graphics
+The OpenGL 3.3 and Vulkan renderers alongside the SDL3 window, input, and audio backends reach
+Linux (`linux-{debug,release}-{gl,vulkan,null}`) and OpenGL 3.3 with SDL3 reaches macOS
+(`macos-{debug,release}-{gl,null}`); the non-required `desktop-portable.yml` workflow exercises
+`linux-debug-null`, `linux-debug-gl`, and `macos-debug-null`. Vulkan remains the planned graphics
 route to Android. The <RepoLink path="docs/port/android.md">Android port plan</RepoLink> is
 scoping: no Android port has been built. It places iOS after Android and ends at "the engine
 runs", with packaging and store work outside its scope.

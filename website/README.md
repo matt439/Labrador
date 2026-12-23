@@ -30,7 +30,7 @@ npm run snapshot:build -- v0.3.0  # verified candidate in dist/snapshot/; no pub
 npm run snapshot:pack -- v0.3.0   # that candidate as release-assets/labrador-docs-v0.3.0.tar.gz, and its manifest entry
 npm run versions:verify -- --base <commit>  # CI's manifest, GitHub release and live-index check; needs history and network
 npm run versions:verify -- --base <commit> --dist dist  # after the build: appended errata link to something that exists
-npm run acceptance:fixture -- <out-dir> [--force] [--repo <checkout>]  # two synthetic releases built from HEAD; prints its dist
+npm run acceptance:fixture -- <out-dir> [--force] [--repo <checkout>]  # three synthetic releases (v0.3.0, v0.4.0, v0.5.0) built from HEAD; prints its dist
 npm run acceptance:serve -- <dist> [port] [host]  # that dist with the host's 404 pages, on 127.0.0.1:4321 by default
 npm run acceptance -- --target chrome|firefox|safari|ios (--serve-dist <dist> | --base <url>) [--driver <path>]  # the selector, release index and notice checks in a real browser
 ```
@@ -38,15 +38,16 @@ npm run acceptance -- --target chrome|firefox|safari|ios (--serve-dist <dist> | 
 The acceptance commands check the documentation-version selector, the release
 index and the arrival notice that
 [docs/website/versioning.md](../docs/website/versioning.md) describes, through
-W3C WebDriver against a fixture with two releases. They need the browser's
+W3C WebDriver against a fixture with three releases. They need the browser's
 driver (`chromedriver`, `geckodriver` or `safaridriver`) on `PATH`, in the
 folder `CHROMEWEBDRIVER` or `GECKOWEBDRIVER` names, or given with `--driver`;
 Chrome and Firefox run headless. `acceptance/suite.mjs` explains each check,
 and `acceptance/browsers.mjs` each target. The engine's browser page runners
-import from this folder too: `tests/web/run_safari.mjs` drives Safari
-with `webdriver.mjs`'s client and `browsers.mjs`'s driver start, and all three
-runners serve with `server.mjs`'s `CONTENT_TYPES`, so a change to those
-exports is checked by `BrowserProtocolTests` as well.
+import from this folder too: `tests/web/run_safari.mjs`,
+`tests/web/safari_protocol.mjs`, and `tests/web/safari_window.mjs` use
+`webdriver.mjs` and `browsers.mjs`, while `tests/web/chromium_process.mjs` and
+`tests/web/page_harness.mjs` serve with `server.mjs`'s `CONTENT_TYPES`, so a
+change to those exports is checked by `BrowserProtocolTests` as well.
 
 ## It reads the rest of the repository
 
@@ -277,9 +278,7 @@ The default build labels every page development documentation and shows its sour
 A preview with local changes says so, including changes to the website itself.
 [The versioning policy](../docs/website/versioning.md) defines complete,
 commit-bound snapshots. The owner chose `v0.3.0` as the first snapshot;
-`v0.1.0` and `v0.2.0` are not backfilled. Implement and verify versioning before
-`v0.3.0` is cut, while keeping the current site as development documentation.
-No release date is set. The release index at `/versions/` and the version
+`v0.1.0` and `v0.2.0` are not backfilled. The release index at `/versions/` and the version
 selector exist; `published-versions.json` currently lists the published
 releases (`v0.3.0`, `v0.4.0` and `v0.5.0`).
 

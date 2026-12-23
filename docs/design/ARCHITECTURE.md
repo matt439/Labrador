@@ -34,12 +34,11 @@ engine\scene\scene.cpp(1): fatal error C1083: Cannot open include file:
 'game/objects/level.h': No such file or directory
 ```
 
-The check stays anyway, and not out of sentiment. The compiler only
-enforces the rule when this repository is built **standalone**. A client
-consuming the engine as a subdirectory builds it from a tree that very
-likely does have a `game/` in it, and that client's include roots are not
-the engine's business — there, the grep is the only thing holding the
-line. It runs on every build and fails with the offending file and line.
+The check stays anyway, and not out of sentiment. Standalone top-level builds
+and CI's `lint` job run `cmake/check_engine_includes.cmake` inside
+`if(PROJECT_IS_TOP_LEVEL)` in the root `CMakeLists.txt`. External subdirectory
+consumers intentionally skip that repo check so they do not pay for or depend
+on it.
 
 ```mermaid
 flowchart TD
@@ -252,6 +251,7 @@ being load-bearing.
 │                           decisions behind it
 ├── tests/                  module tests and sample behavior tests; collision
 │   ├── app/                and audio examples keep theirs beside the sample
+│   ├── asan/               AddressSanitizer detection probe
 │   ├── assets/
 │   ├── audio/
 │   ├── collision/
@@ -263,6 +263,7 @@ being load-bearing.
 │   │                       needs no device
 │   ├── local_multiplayer/  input ownership, cameras and per-view drawing
 │   ├── math/
+│   ├── minimal/            minimal sample smoke/state checks
 │   ├── render/
 │   ├── scene/
 │   ├── ui/
@@ -459,17 +460,21 @@ position in it (`'./levels/turbulence.json': collision_objects[17] has no
 reject what it read — an unknown colour name is a content mistake exactly
 like a missing key.
 
-**The backend is three translation units, and all of them are in its folder.**
+**A backend keeps its implementation files inside its own folder.**
 A backend supplies `renderer.cpp`, `render_resources.cpp` and
 `texture_factory.cpp`, plus the part of its API that is not about drawing: one
 file, or for `render/gl/` one per platform it reaches (`wgl_context.cpp` for a
 Win32 window, `sdl_context.cpp` for SDL3, `web_context.cpp` for a WebGL2
 canvas), of which a build compiles exactly one, plus whatever it needs to build
-its shader. A backend may add private owners of API objects whose lifetime its
-renderer still coordinates, such as `d3d11/sprite_pipeline.{h,cpp}`,
-`d3d11/post_stage.{h,cpp}`, and `vulkan/pipelines.{h,cpp}`.
-`render/gl/` is one backend with two contexts rather than two backends because everything that
-draws is the same on both, which `docs/port/web.md` argues as D1.
+its shader. A backend may split out private helpers and owners of API objects
+whose lifetime its renderer still coordinates, such as
+`d3d11/sprite_pipeline.{h,cpp}`, `d3d11/post_stage.{h,cpp}`,
+`d3d11/draw_list.cpp`, `gl/post_stage.{h,cpp}`, `gl/draw_list.cpp`,
+`vulkan/pipelines.{h,cpp}`, `vulkan/vulkan_device.{h,cpp}`,
+`vulkan/device_setup.{h,cpp}`, `vulkan/draw_list.cpp`, and
+`vulkan/post_stage.cpp` (non-exhaustive).
+`render/gl/` is one backend with three contexts rather than three backends because everything that
+draws is the same across them, which `docs/port/web.md` argues as D1.
 `texture_factory.cpp` is there because exactly one step of loading content names a graphics
 type — turning already-decoded bytes into a texture. Working out the path and
 reading the file are `render/resource_factory.cpp` and the readers beside it,

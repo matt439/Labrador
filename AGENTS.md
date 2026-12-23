@@ -119,10 +119,11 @@ standalone policy and consumer boundary.
 Use `LABRADOR_TEST_BROWSER` for Chromium and `LABRADOR_TEST_FIREFOX` for
 Firefox. The registrations are independent. On rasterizing builds, the
 eleven `Firefox*` entries cover six samples, the window, the bundle and
-three pixel variants. Safari uses a separate hosted workflow job. Linux and
-macOS also define SDL3 GL/null presets (`linux-debug-gl`, `linux-release-gl`,
-`linux-debug-null`, `macos-debug-gl`, `macos-release-gl`, `macos-debug-null`)
-exercised by the non-required `.github/workflows/desktop-portable.yml` workflow.
+three pixel variants. Safari uses a separate hosted workflow job. Linux
+defines `linux-{debug,release}-{gl,vulkan,null}` and macOS defines
+`macos-{debug,release}-{gl,null}`; the non-required
+`.github/workflows/desktop-portable.yml` workflow exercises `linux-debug-null`,
+`linux-debug-gl`, and `macos-debug-null`.
 See
 [the browser build and host contract](docs/port/web.md) and
 [the browser verification ledger](docs/port/web-to-be-tested.md).

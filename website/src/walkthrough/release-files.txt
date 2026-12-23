@@ -19,3 +19,5 @@ notices/Labrador.txt  Labrador's licence, MIT.
 notices/Labrador-NOTICE.txt  Labrador's NOTICE: the code in the engine that is not Labrador's to license, Microsoft's sample code and Ericson's collision routines.
 notices/rapidjson.txt  rapidjson's licence, MIT.
 notices/SDL3.txt  SDL3's licence notices (zlib and bundled MIT/Apache-2.0/BSD-3-Clause terms).
+notices/stb.txt  stb's licence (MIT or public domain), included for the MIT option.
+notices/lodepng.txt  lodepng's licence (zlib).

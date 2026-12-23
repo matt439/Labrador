@@ -210,8 +210,9 @@ local suite and the passing hosted run `49733616593` on 2026-12-16. It does not
 replace the release/driver sweep below.
 
 The separate [portable desktop workflow](.github/workflows/desktop-portable.yml)
-builds and tests the SDL3 GL/null presets on Linux (`ubuntu-latest`) and macOS
-(`macos-latest`). It is also non-required and outside the required PR contexts.
+builds and tests `linux-debug-null`, `linux-debug-gl` (`ubuntu-latest`), and
+`macos-debug-null` (`macos-latest`). It is also non-required and outside the
+required PR contexts.
 
 **A merge is tested once, by its pull request.** On a push to `master`, both
 workflows run [tools/ci/ci_tested_tree.py](tools/ci/ci_tested_tree.py) first. When

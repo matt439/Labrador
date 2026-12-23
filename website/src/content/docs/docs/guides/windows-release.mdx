@@ -46,7 +46,7 @@ cmake --install out\build\x64-release --prefix C:\dev\mygame-release
 ```
 
 On a fast desktop the first configure, build and tests took 17 seconds, and the install under a
-second, printing 18 `-- Installing:` lines: one for each of the 17 files and one for the `fonts`
+second, printing 20 `-- Installing:` lines: one for each of the 19 files and one for the `fonts`
 folder. `--prefix` is the folder to fill. Install into an empty folder: the install adds and
 replaces files, but it never deletes one, so a file left from an earlier release would stay. The
 `rmdir` line empties it first, without asking, so check its path. Then check that the folder
@@ -77,7 +77,7 @@ tar -a -c -f C:\dev\mygame-release.zip -C C:\dev mygame-release
 <SourceFile
 	path="website/src/walkthrough/game-CMakeLists.txt"
 	from="# The release folder a player gets"
-	to="DESTINATION notices RENAME SDL3.txt)"
+	to="DESTINATION notices RENAME lodepng.txt)"
 	title="game/CMakeLists.txt"
 />
 
@@ -117,8 +117,8 @@ startup and the runtime setter refuse embedded NUL instead of silently truncatin
 A browser page keeps ownership of its document title and favicon; these native operations
 do not change either.
 
-The current development template includes `game_icon.rc` and an optional `GAME_ICON_FILE`
-recipe. They are absent from the `v0.3.0` starter. To use the new runtime methods or copied
+The template includes `game_icon.rc` and an optional `GAME_ICON_FILE`
+recipe (`v0.4.0` and later; absent from the `v0.3.0` starter). To use the new runtime methods or copied
 template code, first follow [Move a starter project to a newer Labrador](/docs/guides/starter-update/)
 or [Move your engine pin](/docs/guides/move-pin/) with an engine containing the additions.
 Updating the engine alone does not replace your copied `game` files; the
@@ -283,7 +283,7 @@ The OpenGL renderer has a few rarer refusals the table leaves out: a window that
 
 ### Catch a graphics requirement refusal separately
 
-**Development after v0.3.0.** Include `engine/render/device_unavailable.h`
+**Added in `v0.4.0` and later.** Include `engine/render/device_unavailable.h`
 to catch `labrador::RenderDeviceUnavailable` before the template's existing
 `std::exception` handler. It derives from `std::runtime_error`, and `what()`
 retains the backend reason and any native error code. For example, replace
@@ -359,7 +359,7 @@ per-monitor aware on a 100% display. Nobody has yet looked at the template at 15
 
 **Windows.** 64-bit Windows 10, version 1607 or later, or Windows 11. The engine's window calls
 `GetDpiForWindow`, `GetDpiForSystem`, `AdjustWindowRectExForDpi`, `AreDpiAwarenessContextsEqual`
-and `GetWindowDpiAwarenessContext` (<RepoLink path="engine/app/win32/window.cpp">engine/app/win32/window.cpp</RepoLink>),
+and `GetWindowDpiAwarenessContext` (<RepoLink path="engine/app/win32/window_geometry.cpp">engine/app/win32/window_geometry.cpp</RepoLink> and <RepoLink path="engine/app/win32/window.cpp">window.cpp</RepoLink>),
 which Windows 10 added in version 1607, and the program links them directly, so an earlier
 Windows refuses to start it, naming the missing function. The game is built for x64 only. The engine is
 tested on Windows 11 and on GitHub's Windows Server runner; Windows 10 and Windows on Arm have not
@@ -373,7 +373,7 @@ been tried.
 | --- | --- | --- |
 | Direct3D 11 | Direct3D feature level 10_0 | The device is made at the highest of 11_1 down to the floor, 10_0, the last level `device_resources.cpp` lists (<RepoLink path="engine/render/d3d11/device_resources.h">d3d11/device_resources.h</RepoLink>, <RepoLink path="engine/render/d3d11/device_resources.cpp">device_resources.cpp</RepoLink>). The shaders are compiled for `4_0_level_9_1`, below it (<RepoLink path="engine/CMakeLists.txt">engine/CMakeLists.txt</RepoLink>). |
 | OpenGL | GL 3.3 core, with `WGL_EXT_swap_control` | The context asked of WGL (<RepoLink path="engine/render/gl/wgl_context.cpp">gl/wgl_context.cpp</RepoLink>) |
-| Vulkan | Vulkan 1.2, with timeline semaphores | `min_api_version` and the `timelineSemaphore` check (<RepoLink path="engine/render/vulkan/device_resources.cpp">vulkan/device_resources.cpp</RepoLink>) |
+| Vulkan | Vulkan 1.2, with timeline semaphores | `min_api_version` and the `timelineSemaphore` check (<RepoLink path="engine/render/vulkan/device_setup.cpp">vulkan/device_setup.cpp</RepoLink>) |
 
 These are the floors the code refuses below. How fast a game runs on hardware near them has not
 been measured: the engine is meant for low-end machines, and its timings so far are from a fast

@@ -2,8 +2,9 @@
 
 SM-92 records the reviewed upstream Action sources and an independent
 repository-settings change. The required hosted workflows and master
-watch have run on the new selectors. The scheduled workflows and the
-optional starter browser recipe still await hosted execution.
+watch have run on the new selectors. Both scheduled workflows have passed on
+the reviewed pins (see the 2026-12-15 and 2026-12-16 updates below); only the
+optional starter browser recipe still awaits hosted execution.
 
 ## Selected sources, 17 November 2026
 

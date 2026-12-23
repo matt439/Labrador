@@ -3,9 +3,9 @@
 A small, readable **C++20 2D game engine** with explicit lifetimes, a `const`
 `draw()` contract, built-in split-screen multi-view rendering, and zero-window
 deterministic rules testing. Built from source with CMake and vcpkg for
-**Windows** (Direct3D 11, OpenGL 3.3, Vulkan), **Linux and macOS** (OpenGL 3.3
-and Vulkan via SDL3), and **desktop browsers** (WebGL2 + Web Audio via
-Emscripten). MIT-licensed.
+**Windows** (Direct3D 11, OpenGL 3.3, Vulkan), **Linux** (OpenGL 3.3 and
+Vulkan via SDL3), **macOS** (OpenGL 3.3 via SDL3), and **desktop browsers**
+(WebGL2 + Web Audio via Emscripten). MIT-licensed.
 
 - **Website & API reference:** [labradorengine.com](https://labradorengine.com/)
 - **Quick start:** [Get Started](https://labradorengine.com/docs/get-started/)
@@ -174,9 +174,12 @@ Why each backend exists is in [ARCHITECTURE](docs/design/ARCHITECTURE.md),
   at `<VS install>\VC\vcpkg` if you have no other.
 - **Linux and macOS** use CMake, Ninja, a C++20 compiler, `VCPKG_ROOT`, and
   SDL3's system build dependencies (see `.github/workflows/desktop-portable.yml`).
-  Those platforms provide SDL3 `-gl` and `-null` presets (`linux-debug-gl`,
-  `linux-release-gl`, `linux-debug-null`, `macos-debug-gl`, `macos-release-gl`,
-  `macos-debug-null`), not `-vulkan` presets.
+  `CMakePresets.json` defines `linux-debug-gl`, `linux-release-gl`,
+  `linux-debug-vulkan`, `linux-release-vulkan`, `linux-debug-null`,
+  `linux-release-null`, `macos-debug-gl`, `macos-release-gl`, `macos-debug-null`,
+  and `macos-release-null` (no macOS Vulkan presets). The non-required
+  `.github/workflows/desktop-portable.yml` workflow exercises `linux-debug-null`,
+  `linux-debug-gl`, and `macos-debug-null`.
 
 Games may also write custom **post-processing shaders** in HLSL. Built-in
 effects use the tools above; authoring a material for GL or WebGL2 additionally
@@ -210,9 +213,9 @@ ctest --preset x64-debug
 
 Each Windows backend has a Debug and a Release preset: the unqualified pair
 selects Direct3D 11, and `-gl`, `-vulkan` and `-null` select the other three.
-On Linux and macOS, replace `x64-` with `linux-` or `macos-` for the `-gl` and
-`-null` presets (`linux-debug-gl`, `linux-release-gl`, `linux-debug-null`,
-`macos-debug-gl`, `macos-release-gl`, `macos-debug-null`).
+On Linux, replace `x64-` with `linux-` for `-gl`, `-vulkan` and `-null` presets
+(`linux-{debug,release}-{gl,vulkan,null}`). On macOS, replace `x64-` with
+`macos-` for `-gl` and `-null` presets (`macos-{debug,release}-{gl,null}`).
 The `-null` pair takes no graphics API and no audio API, so it runs end to end
 on a machine with neither. A backend is chosen at compile time, so asking for
 one that was not built is a missing symbol at link.
@@ -394,10 +397,10 @@ Standalone, that is now the compiler's own error — there is no `game/` beside
 fatal error C1083: Cannot open include file: 'game/objects/level.h'
 ```
 
-`cmake/check_engine_includes.cmake` runs on every build anyway, because the
-compiler only enforces it standalone. Build Labrador as a subdirectory of a
-project that *does* have a `game/` and the grep is the only thing left holding
-the line.
+`cmake/check_engine_includes.cmake` runs on standalone top-level builds
+(`if(PROJECT_IS_TOP_LEVEL)`) and in CI's `lint` job, and is intentionally
+skipped for external subdirectory consumer builds so consumers do not pay for
+or depend on an internal repository check.
 
 ## Tests and benchmarks
 
