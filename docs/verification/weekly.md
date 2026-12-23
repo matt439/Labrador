@@ -70,7 +70,7 @@ software-device setup, the twenty required contexts and ASan separation.
 ordinary required CI, independently of this weekly coverage.
 
 ```text
-python -m unittest tools.tests.test_weekly_configurations tools.tests.ci.test_required_checks tools.tests.test_check_ctest_inventory tools.tests.test_ci_gap_report
+python -m unittest tools.tests.ci.test_weekly_configurations tools.tests.ci.test_required_checks tools.tests.checks.test_check_ctest_inventory tools.tests.ci.test_ci_gap_report
 python tools/ci/ci_gap_report.py
 ```
 

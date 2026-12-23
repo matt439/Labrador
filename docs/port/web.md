@@ -642,7 +642,7 @@ with `dirty` false, and the served `linesweeper.js`, `linesweeper.wasm`,
 `NOTICE.txt` and `poster.png` matched its SHA-256 values; headers were not
 re-checked. `tools/web_bundle/check_live.mjs` checks the headers, sizes,
 hashes and commit after each deploy; its first live run is `WEB#12`
-([web-to-be-tested.md](web-to-be-tested.md#the-live-demo-m5-checked-2026-10-13)). `LineSweeperBundlePageTests` tests the
+([web-to-be-tested.md](web-to-be-tested.md#archived-check-logs), *archived at tag `archive/evidence-2026`*). `LineSweeperBundlePageTests` tests the
 bundle's example page. `LineSweeperHostPageTests` tests the site's own page
 script, driving the page and the module a host checkout holds after
 `sync-demo` through the same steps: the recording in place of Play for a
@@ -941,7 +941,7 @@ recording's size on 2026-10-27 (`BDP-20`, then 4.3 MB; the regeneration for
 It is `LineSweeperCapture`'s footage that the site copies in with
 `sync-demo --video` rather than the bundle carrying it, and the Worker answers
 byte ranges on it, which Safari needs to play a video. It still fetches no
-module. [The live-demo ledger](web-to-be-tested.md#the-live-demo-m5-checked-2026-10-13)
+module. [The live-demo ledger](web-to-be-tested.md#archived-check-logs) (*archived at tag `archive/evidence-2026`*)
 records the emulated no-download check and the remaining real-phone check.
 
 ---
@@ -1043,7 +1043,7 @@ the landing evidence, and the [acceptance ledger](web-to-be-tested.md)
 tracks the checks still due.
 
 - **M3:** Hosted Chromium, Firefox and desktop Safari exercise the samples.
-  The [November 20 comparison](web-to-be-tested.md#browser-comparison-and-window-checks-2026-11-20)
+  The [November 20 comparison](web-to-be-tested.md#archived-check-logs) (*archived at tag `archive/evidence-2026`*)
   records Firefox's three pixel variants, Safari readback and WebWindow
   runs. The Air's brief Safari play on November 3 and hosted Safari runs
   are recorded. The owner's remaining informal play and R5's physical
@@ -1051,7 +1051,7 @@ tracks the checks still due.
 - **M4:** Automated pad mapping and foreground tests have run. Physical
   pad play remains open.
 - **M5:** The owner's separately deployed demo is live. The
-  [live-host checks](web-to-be-tested.md#the-live-demo-m5-checked-2026-10-13)
+  [live-host checks](web-to-be-tested.md#archived-check-logs) (*archived at tag `archive/evidence-2026`*)
   record the original Chrome play and brief Safari play. A live Firefox
   play and the next deploy's receipt remain open.
 - **M7a and M7b:** Windows injection and browser emulation have driven

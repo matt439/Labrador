@@ -25,7 +25,7 @@ using namespace labrador;
 
 namespace
 {
-	// The gallery's layout (gallery_state.cpp), in its 1280x720 world units.
+	// The gallery's layout (gallery/gallery_state.cpp), in its 1280x720 world units.
 	constexpr float label_x = 160.0f;
 	constexpr float value_x = 480.0f;
 	constexpr float track_width = 300.0f;

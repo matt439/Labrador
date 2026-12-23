@@ -5,13 +5,13 @@ import { drive_touch_controls } from './touch_controls_input.mjs';
 // against the built development page in Chromium. Each step dispatches
 // input over the DevTools protocol at the CSS position of a row, worked out
 // from the canvas's own box, and reads what changed from the console line
-// main_web.cpp writes for every status the gallery shows.
+// gallery/main_web.cpp writes for every status the gallery shows.
 //
 // What it shows is that the page's pointer rules survive a browser's actual
 // geometry and events: the drag, the tap on a value's left half, a release
 // off the row that pressed, and a tap on Quit. ComponentsTests holds each
 // rule with a hidden window under native null render and audio
-// (gallery_pointer_tests.cpp). Touch here is Chromium's emulation, not a
+// (tests/gallery_pointer_tests.cpp). Touch here is Chromium's emulation, not a
 // touchscreen: what a phone's browser delivers is the open check in
 // docs/port/web-to-be-tested.md.
 
@@ -50,7 +50,7 @@ export async function prepare(page) {
 	await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
 }
 
-// The gallery's layout (gallery_state.cpp), in its 1280x720 world units.
+// The gallery's layout (gallery/gallery_state.cpp), in its 1280x720 world units.
 // Each upper-case name mirrors the lower-case constant of that name there,
 // except TRACK_MIDDLE, which is worked out from two of them.
 const LABEL_X = 160;

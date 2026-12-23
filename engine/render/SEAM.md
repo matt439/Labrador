@@ -13,7 +13,7 @@ should trip over it.
 **It changes by amendment in the same commit as the change that fights it.**
 That is the rule `docs/design/` keeps, and prose one directory away from its
 subject needs it more, not less — the twenty-eight claims in
-`docs/review/backend-equivalence/DRIFT.md` were believed to be a live list for
+`docs/review/backend-equivalence/DRIFT.md` *(archived at tag `archive/reviews-2026`)* were believed to be a live list for
 nine months and were not.
 
 ---

@@ -1,7 +1,7 @@
 # LineSweeperFrameBench with IPO off and on, 2026-11-13
 
 The measurement step of `REV#36`
-([finding](../review/2026-11-10/FINDINGS.md#rev36)): `Vector2F`'s operators
+(`REV#36`, `docs/review/2026-11-10/FINDINGS.md`, *archived at tag `archive/reviews-2026`*): `Vector2F`'s operators
 are defined out of line in `engine/math/vector2f.cpp`, and no preset enables
 interprocedural optimisation, so the finding asked what the frame bench's
 update phase costs with IPO off and on before anyone decides. This record

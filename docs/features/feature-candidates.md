@@ -57,23 +57,23 @@ concrete client need.
 
 | id | proposal | priority | size | selection or prerequisite |
 |---|---|---|---|---|
-| `IDEA#1` | A single-line typed-text component | could | M | Landed 2026-11-17 as [OCA-109](../product/BACKLOG.md#oca-109): copyable desktop field with length/font checks and conversion on edits |
-| `IDEA#2` | A game-owned keyboard rebinding screen | could | M | Completed 2026-11-17 as [OCA-110](../product/BACKLOG.md#oca-110): duplicate refusal, opener-release handling and protected navigation; the game owns actions and stable binding tokens |
-| `IDEA#3` | Versioned saves with recovery | could | M | Closed 2026-11-17 as [OCA-112](../product/BACKLOG.md#oca-112): copyable game-owned two-slot recovery, checked native publication and reported browser sync; originals preserved |
-| `IDEA#4` | A bounded, dead-zone camera-follow component | could | S | Landed 2026-11-17 as [OCA-103](../product/BACKLOG.md#oca-103): copyable per-player tracking, world bounds and explicit resize/small-world policy |
-| `IDEA#5` | A grid sprite-sheet authoring command | could | S | Implemented through [OCA-104](../product/BACKLOG.md#oca-104), 2026-11-17: deterministic standard-library command, existing schema, native/wasm loader proof |
+| `IDEA#1` | A single-line typed-text component | could | M | Landed 2026-11-17 as `OCA-109` (*archived at tag `archive/evidence-2026`*): copyable desktop field with length/font checks and conversion on edits |
+| `IDEA#2` | A game-owned keyboard rebinding screen | could | M | Completed 2026-11-17 as `OCA-110` (*archived at tag `archive/evidence-2026`*): duplicate refusal, opener-release handling and protected navigation; the game owns actions and stable binding tokens |
+| `IDEA#3` | Versioned saves with recovery | could | M | Closed 2026-11-17 as `OCA-112` (*archived at tag `archive/evidence-2026`*): copyable game-owned two-slot recovery, checked native publication and reported browser sync; originals preserved |
+| `IDEA#4` | A bounded, dead-zone camera-follow component | could | S | Landed 2026-11-17 as `OCA-103` (*archived at tag `archive/evidence-2026`*): copyable per-player tracking, world bounds and explicit resize/small-world policy |
+| `IDEA#5` | A grid sprite-sheet authoring command | could | S | Implemented through `OCA-104` (*archived at tag `archive/evidence-2026`*), 2026-11-17: deterministic standard-library command, existing schema, native/wasm loader proof |
 | `IDEA#6` | Pointer interaction in the components gallery | could | S | Selected 2026-11-04 as OCA-83 and landed |
 | `IDEA#7` | Circle collision in the narrow phase | should | S | Selected 2026-11-04 as OCA-80 and landed |
 | `IDEA#8` | Scene queries: segment hit and region overlap | could | M | Deferred 2026-11-16 until a concrete hitscan or region-query caller supplies the need and semantics |
 | `IDEA#9` | Contact begin and end edges | could | S | Deferred 2026-11-16 until a second client needs contact edges beyond the collision sample's existing pattern |
 | `IDEA#10` | Arbitrary client sizes | should | S | Selected 2026-11-04 as OCA-81 and landed; enumeration later |
-| `IDEA#11` | Sounds from WAV files and from memory | could | M | Landed 2026-11-17 as [OCA-105](../product/BACKLOG.md#oca-105), bounded PCM WAV and owned banks on all three backends; listening remains separate |
+| `IDEA#11` | Sounds from WAV files and from memory | could | M | Landed 2026-11-17 as `OCA-105` (*archived at tag `archive/evidence-2026`*), bounded PCM WAV and owned banks on all three backends; listening remains separate |
 | `IDEA#12` | Animation sequences with named frames and durations | could | M | Deferred 2026-11-16 until a client needs nonuniform timing or exported named-frame animation |
-| `IDEA#13` | A pointer hit test over a focus group's bounds | could | S | Implemented 2026-11-17 as [OCA-106](../product/BACKLOG.md#oca-106), narrowed to page-authored rectangles; capture, focus and expansion stay with each page |
+| `IDEA#13` | A pointer hit test over a focus group's bounds | could | S | Implemented 2026-11-17 as `OCA-106` (*archived at tag `archive/evidence-2026`*), narrowed to page-authored rectangles; capture, focus and expansion stay with each page |
 | `IDEA#14` | Present interval and render-rate control | could | M | Vsync control landed; unfocused visible-window cap deferred 2026-11-16 until measured cost or client need |
-| `IDEA#15` | Display refresh rate in the device report | could | S | Closed 2026-11-17 through [SM-86](../product/BACKLOG.md#sm-86), nominal window-monitor metadata and combined app qualification; no measured-pacing claim |
-| `IDEA#16` | Window title at run time, and a diagnosed window icon | could | S | Closed 2026-11-17 through [OCA-107](../product/BACKLOG.md#oca-107), native title/icon contracts and combined app qualification; physical artwork/scaling remains separate |
-| `IDEA#17` | Cursor shapes | could | S | Closed 2026-11-17 through [OCA-113](../product/BACKLOG.md#oca-113), system/CSS choices and page-owned gallery cues; combined app checks passed |
+| `IDEA#15` | Display refresh rate in the device report | could | S | Closed 2026-11-17 through `SM-86` (*archived at tag `archive/evidence-2026`*), nominal window-monitor metadata and combined app qualification; no measured-pacing claim |
+| `IDEA#16` | Window title at run time, and a diagnosed window icon | could | S | Closed 2026-11-17 through `OCA-107` (*archived at tag `archive/evidence-2026`*), native title/icon contracts and combined app qualification; physical artwork/scaling remains separate |
+| `IDEA#17` | Cursor shapes | could | S | Closed 2026-11-17 through `OCA-113` (*archived at tag `archive/evidence-2026`*), system/CSS choices and page-owned gallery cues; combined app checks passed |
 | `IDEA#18` | A side-by-side two-player layout | could | XS | Deferred 2026-11-16 until a selected game or guide needs left and right panes |
 | `IDEA#19` | Rectangle intersection and shortest-arc angle helpers | could | XS | Deferred 2026-11-16: rectangle intersection follows GAP#5 clipping; angle helpers need an aiming/turning caller |
 
@@ -84,7 +84,7 @@ below is the original proposed bound, not a final public API.
 ## IDEA#1. A single-line typed-text component
 
 **Result, 2026-11-16:** selected as
-[OCA-109](../product/BACKLOG.md#oca-109), a desktop copyable text field with
+`OCA-109` (*archived at tag `archive/evidence-2026`*), a desktop copyable text field with
 explicit font-coverage and length checks. Reuse the existing text-widening
 conversion when an edit changes the displayed text, rather than converting
 it on every draw. Mobile text entry and new composition machinery remain
@@ -112,7 +112,7 @@ OCA-42; this is interaction, not another localisation story.
 ## IDEA#2. A game-owned keyboard rebinding screen
 
 **Result, 2026-11-16:** selected as
-[OCA-110](../product/BACKLOG.md#oca-110). The game-owned example refuses a
+`OCA-110` (*archived at tag `archive/evidence-2026`*). The game-owned example refuses a
 duplicate binding with a clear error, ignores the opener until release,
 protects menu navigation, and supports cancel and reset. Bindings use the
 existing stable key tokens; persistence is optional and is not an engine
@@ -140,7 +140,7 @@ A native/browser run exercises it; synthetic key input is identified as such.
 ## IDEA#3. Versioned saves with recovery
 
 **Result, 2026-11-16:** selected as
-[OCA-112](../product/BACKLOG.md#oca-112), a game-owned recovery example. Failed
+`OCA-112` (*archived at tag `archive/evidence-2026`*), a game-owned recovery example. Failed
 writes and migrations preserve the previous valid save; malformed or
 future-version files remain intact rather than being overwritten as a repair.
 Native replacement and browser persistence have separate, explicit durability
@@ -177,11 +177,11 @@ future data intact until the selected policy permits replacement.
 ## IDEA#4. A bounded, dead-zone camera-follow component
 
 **Result, 2026-11-17:** landed as
-[OCA-103](../product/BACKLOG.md#oca-103), a copyable local-multiplayer example
+`OCA-103` (*archived at tag `archive/evidence-2026`*), a copyable local-multiplayer example
 with game-owned follow policy, independent per-player state and const queries.
 World bounds override the zone at edges, smaller axes are centred and resize
 preserves the old world-space view centre before constraints. The
-[verification record](../review/2026-11-12-work-audit/2026-11-17-camera-follow.md)
+verification record (`docs/review/2026-11-12-work-audit/2026-11-17-camera-follow.md`, *archived at tag `archive/reviews-2026`*)
 retains native/null/wasm tests, browser pages and presentation captures.
 The original proposal below is preserved as context; smoothing and rotation
 are not selected by this result.
@@ -203,7 +203,7 @@ player cameras. Review the native/browser sample and keep `draw()` const.
 ## IDEA#5. A grid sprite-sheet authoring command
 
 **Result, 2026-11-17:** implemented through
-[OCA-104](../product/BACKLOG.md#oca-104) by `tools/dev/grid_sheet.py`, with the
+`OCA-104` (*archived at tag `archive/evidence-2026`*) by `tools/dev/grid_sheet.py`, with the
 [authoring contract](grid-sheets.md). Sixteen offline fixtures, native-null
 and wasm-null reader/resource/example checks and the website gate passed.
 The delivered animation JSON is reproduced without changing its pixels.
@@ -228,7 +228,7 @@ reproduce the animation example without manual rectangle arithmetic.
 ## IDEA#6. Pointer interaction in the components gallery
 
 **Result:** selected by the owner on 2026-11-04 as
-[OCA-83](../product/BACKLOG.md#oca-83), and landed. The evidence below is as the
+`OCA-83` (*archived at tag `archive/evidence-2026`*), and landed. The evidence below is as the
 proposal found it.
 
 **Present evidence:** OCA-50 already owns the pointer-menu guide and lists
@@ -251,7 +251,7 @@ Identify emulated touch separately from a physical touchscreen session.
 ## IDEA#7. Circle collision in the narrow phase
 
 **Result:** selected by the owner on 2026-11-04 as
-[OCA-80](../product/BACKLOG.md#oca-80), and landed. The evidence below is as the
+`OCA-80` (*archived at tag `archive/evidence-2026`*), and landed. The evidence below is as the
 proposal found it.
 
 **Present evidence:** [narrow_phase.h](../../engine/collision/narrow_phase.h)
@@ -346,7 +346,7 @@ or the proposal records that the sample pattern is enough and closes.
 ## IDEA#10. Arbitrary client sizes
 
 **Result:** selected by the owner on 2026-11-04 as
-[OCA-81](../product/BACKLOG.md#oca-81), and landed without monitor-mode
+`OCA-81` (*archived at tag `archive/evidence-2026`*), and landed without monitor-mode
 enumeration. The evidence below is as the proposal found it.
 
 **Present evidence:** [application.h](../../engine/app/application.h)'s
@@ -374,7 +374,7 @@ custom size; CHANGES.md records the addition.
 ## IDEA#11. Sounds from WAV files and from memory
 
 **Result, 2026-11-16:** selected as
-[OCA-105](../product/BACKLOG.md#oca-105), a bounded PCM WAV and in-memory source
+`OCA-105` (*archived at tag `archive/evidence-2026`*), a bounded PCM WAV and in-memory source
 path on XAudio2, Web Audio and null. Existing XWB support stays; compressed
 formats and streaming remain separate. The earlier PNG prerequisite has
 landed. The original proposal below is context.
@@ -433,7 +433,7 @@ forms; CHANGES.md records the schema addition.
 ## IDEA#13. A pointer hit test over a focus group's bounds
 
 **Result, 2026-11-16:** selected, narrowed, as
-[OCA-106](../product/BACKLOG.md#oca-106): a pure query over page-supplied target
+`OCA-106` (*archived at tag `archive/evidence-2026`*): a pure query over page-supplied target
 rectangles. Pages keep padding, coordinate conversion, focus, capture and
 activation policy. A raw FocusGroup-bounds query is not the selected
 replacement for both call sites. This scope supersedes the proposed query
@@ -443,7 +443,7 @@ below.
 `engine/ui/pointer_target.h` share only the pure arithmetic. The gallery and
 pause menu retain their expanded bands, transforms and interaction policy.
 Portable, native-null state and browser pointer tests qualify the bounded
-scope; [OCA-106](../product/BACKLOG.md#oca-106) records the results and limits.
+scope; `OCA-106` (*archived at tag `archive/evidence-2026`*) records the results and limits.
 
 **Present evidence:** [navigation.h](../../engine/ui/navigation.h) is arithmetic
 over widget bounds and [focus.h](../../engine/ui/focus.h) holds the reachable set.
@@ -498,7 +498,7 @@ document states which settings its numbers assume.
 ## IDEA#15. Display refresh rate in the device report
 
 **Result, 2026-11-17:** implemented under
-[SM-86](../product/BACKLOG.md#sm-86) through the platform-window seam, with
+`SM-86` (*archived at tag `archive/evidence-2026`*) through the platform-window seam, with
 on-demand monitor/mode queries, explicit unknown fields and before/after
 frame-benchmark snapshots. A native null renderer still has a real Win32
 window's supported OS fact; browser and windowless queries remain unknown.
@@ -528,7 +528,7 @@ it; the pacing method cites it in place of the operator's note.
 ## IDEA#16. Window title at run time, and a diagnosed window icon
 
 **Result, 2026-11-17:** implemented through
-[OCA-107](../product/BACKLOG.md#oca-107): native title updates and an explicit
+`OCA-107` (*archived at tag `archive/evidence-2026`*): native title updates and an explicit
 named icon request, with shared-handle ownership and missing-resource failure
 defined. Defaults remain optional and the browser host retains its metadata.
 The owner-supplied icon recipe, hidden tests, portable resource checks and
@@ -559,7 +559,7 @@ desktop; the release guide's step is followed in a copied project.
 ## IDEA#17. Cursor shapes
 
 **Result, 2026-11-16:** selected as
-[OCA-113](../product/BACKLOG.md#oca-113), a small set of native system and browser
+`OCA-113` (*archived at tag `archive/evidence-2026`*), a small set of native system and browser
 CSS cursor shapes, with the components gallery as the first caller. Preserve
 pointer hiding and confinement contracts. Custom cursor images remain outside
 the selected scope. Implementation landed 2026-11-17; the subsequent

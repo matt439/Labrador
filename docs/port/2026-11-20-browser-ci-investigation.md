@@ -40,4 +40,4 @@ node --test tests/web/firefox_protocol.test.mjs tests/web/safari_protocol.test.m
 ctest --test-dir out/build/wasm-release -R "^(FirefoxWebWindowTests|WebWindowTests|FirefoxCollisionPageTests|LineSweeperBundlePageTests)$" --output-on-failure
 ```
 
-The [hosted comparison record](web-to-be-tested.md#browser-comparison-and-window-checks-2026-11-20) closes REV#151. REV#159 stays open for the bundle-session observation window. Review every executed attempt through November 24 at 09:54 Brisbane time, including retries. The November 20 WebWindow failures happened after session creation. Skipped jobs and local replays provide no hosted observation time.
+The [hosted comparison record](web-to-be-tested.md#archived-check-logs) (*archived at tag `archive/evidence-2026`*) closes REV#151. REV#159 stays open for the bundle-session observation window. Review every executed attempt through November 24 at 09:54 Brisbane time, including retries. The November 20 WebWindow failures happened after session creation. Skipped jobs and local replays provide no hosted observation time.
