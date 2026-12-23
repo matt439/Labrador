@@ -50,7 +50,7 @@ namespace native_process_observation
 		// Split before converting: wasm's microsecond clock can overflow a
 		// signed 100 ns duration_cast at an extreme endpoint.
 		const std::chrono::seconds whole = std::chrono::duration_cast<std::chrono::seconds>(duration);
-		const std::uint64_t room = std::numeric_limits<std::uint64_t>::max() - epoch_offset;
+		const std::uint64_t room = (std::numeric_limits<std::uint64_t>::max)() - epoch_offset;
 		const std::uint64_t seconds = static_cast<std::uint64_t>(whole.count());
 		if (seconds > room / ticks_per_second)
 		{

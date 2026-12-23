@@ -47,6 +47,7 @@ ENGINE_ROOT_FILES = frozenset({
     "samples/audio/content/sounds/tones.json",
     "samples/audio/content/sounds/tones.xwb",
     "tools/dev/grid_sheet.py",
+    "tools/lib/native_process_observation.h",
     "tools/verify/hold_key.ps1",
     "tools/web_bundle/Microsoft-LICENSE.txt",
     "tools/web_bundle/bundle.mjs",

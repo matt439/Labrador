@@ -41,6 +41,7 @@ FIXTURE = {
     "samples/minimal/CMakeLists.txt": b"the sample's own build\n",
     "samples/minimal/README.md": b"# Minimal sample\nThe original template change list.\n",
     "samples/minimal/content/greeting.json": b'{"text": "samples/minimal/"}\n',
+    "tools/lib/native_process_observation.h": b"#pragma once\n",
     "website/src/walkthrough/root-CMakeLists.txt": b"root\n",
     "website/src/walkthrough/game-CMakeLists.txt": b"game\n",
     "website/src/walkthrough/game-README.md": b"# MyGame\nEdit game/.\n",

@@ -158,16 +158,22 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           EVENT_BEFORE: ${{ github.event.before }}
           EVENT_HEAD: ${{ github.sha }}
+          EVENT_FORCED: ${{ github.event.forced }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
+          $hasBefore = $false
+          if ($env:EVENT_NAME -eq 'push' -and $env:EVENT_BEFORE -and $env:EVENT_BEFORE -notmatch '^0+$' -and $env:EVENT_FORCED -ne 'true') {
+            git cat-file -e "$env:EVENT_BEFORE^{commit}" 2>$null
+            $hasBefore = ($LASTEXITCODE -eq 0)
+          }
           if ($env:EVENT_NAME -eq 'pull_request') {
             python tools/checks/check_golden_reviews.py --base "$env:PR_BASE" --head "$env:PR_HEAD"
-          } elseif ($env:EVENT_NAME -eq 'push' -and $env:EVENT_BEFORE -and $env:EVENT_BEFORE -notmatch '^0+$') {
+          } elseif ($hasBefore) {
             python tools/checks/check_golden_reviews.py --base "$env:EVENT_BEFORE" --head "$env:EVENT_HEAD"
           } elseif ($env:EVENT_NAME -in @('schedule', 'workflow_dispatch') -or
-                    ($env:EVENT_NAME -eq 'push' -and $env:EVENT_BEFORE -match '^0+$')) {
-            Write-Output 'No PR/push comparison base: checking only the event head commit, not ancestor/new-branch history.'
+                    ($env:EVENT_NAME -eq 'push' -and ($env:EVENT_BEFORE -match '^0+$' -or $env:EVENT_FORCED -eq 'true' -or ($env:EVENT_BEFORE -and -not $hasBefore)))) {
+            Write-Output 'No reachable PR/push comparison base: checking only the event head commit, not ancestor/new-branch history.'
             python tools/checks/check_golden_reviews.py --commit "$env:EVENT_HEAD"
           } else {
             throw 'No supported golden-review scope; refusing to guess a comparison range.'
@@ -184,16 +190,22 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           EVENT_BEFORE: ${{ github.event.before }}
           EVENT_HEAD: ${{ github.sha }}
+          EVENT_FORCED: ${{ github.event.forced }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
+          $hasBefore = $false
+          if ($env:EVENT_NAME -eq 'push' -and $env:EVENT_BEFORE -and $env:EVENT_BEFORE -notmatch '^0+$' -and $env:EVENT_FORCED -ne 'true') {
+            git cat-file -e "$env:EVENT_BEFORE^{commit}" 2>$null
+            $hasBefore = ($LASTEXITCODE -eq 0)
+          }
           if ($env:EVENT_NAME -eq 'pull_request') {
             python tools/checks/check_changes_rule.py --base "$env:PR_BASE" --head "$env:PR_HEAD"
-          } elseif ($env:EVENT_NAME -eq 'push' -and $env:EVENT_BEFORE -and $env:EVENT_BEFORE -notmatch '^0+$') {
+          } elseif ($hasBefore) {
             python tools/checks/check_changes_rule.py --base "$env:EVENT_BEFORE" --head "$env:EVENT_HEAD"
           } elseif ($env:EVENT_NAME -in @('schedule', 'workflow_dispatch') -or
-                    ($env:EVENT_NAME -eq 'push' -and $env:EVENT_BEFORE -match '^0+$')) {
-            Write-Output 'No PR/push comparison base: checking only the event head commit, not ancestor/new-branch history.'
+                    ($env:EVENT_NAME -eq 'push' -and ($env:EVENT_BEFORE -match '^0+$' -or $env:EVENT_FORCED -eq 'true' -or ($env:EVENT_BEFORE -and -not $hasBefore)))) {
+            Write-Output 'No reachable PR/push comparison base: checking only the event head commit, not ancestor/new-branch history.'
             python tools/checks/check_changes_rule.py --commit "$env:EVENT_HEAD"
           } else {
             throw 'No supported CHANGES.md rule scope; refusing to guess a comparison range.'
@@ -371,7 +383,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/AppData/Local/vcpkg/archives
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}-${{ env.IMAGE_VERSION }}
+          key: vcpkg-${{ runner.os }}-${{ matrix.preset == 'x64-debug-gl' && 'materials-' || '' }}${{ hashFiles('vcpkg.json') }}-${{ env.IMAGE_VERSION }}
           restore-keys: vcpkg-${{ runner.os }}-
 
       # Only for the preset that needs it. CMake's own FindVulkan reads
@@ -410,6 +422,7 @@ jobs:
         if: needs.changes.outputs.build == 'true'
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           cmake --preset ${{ matrix.preset }} -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ${{ matrix.preset == 'x64-debug-gl' && '-DVCPKG_MANIFEST_FEATURES=materials' || '' }} ${{ matrix.d3d_software_test && '-DLABRADOR_D3D_SOFTWARE_TEST=ON' || '' }}
 
       # The ordinary Release refusal is built independently of the WARP
@@ -419,6 +432,7 @@ jobs:
         if: needs.changes.outputs.build == 'true' && matrix.refusal_preset != ''
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           cmake --preset ${{ matrix.refusal_preset }} -B out/build/${{ matrix.preset }}-default-refusal -DLABRADOR_D3D_SOFTWARE_TEST=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DVCPKG_MANIFEST_INSTALL=OFF "-DVCPKG_INSTALLED_DIR=${{ github.workspace }}/out/build/${{ matrix.preset }}/vcpkg_installed" || exit /b 1
           python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build out/build/${{ matrix.preset }}-default-refusal --target RenderPixelTests || exit /b 1
           python tools\verify\d3d_software_check.py --mode default-refusal --executable out/build/${{ matrix.preset }}-default-refusal/tests/render/RenderPixelTests.exe --compile-commands out/build/${{ matrix.preset }}-default-refusal/compile_commands.json --report out/d3d-default-${{ matrix.preset }}.json
@@ -432,6 +446,7 @@ jobs:
         if: needs.changes.outputs.build == 'true'
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset ${{ matrix.preset }}
 
       # ctest passes with whatever is registered, so a CMake change that drops
@@ -440,6 +455,7 @@ jobs:
         if: needs.changes.outputs.build == 'true'
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           python tools\checks\check_ctest_inventory.py --configuration ${{ matrix.preset }} --build-dir out\build\${{ matrix.preset }}
 
       # Each sample's program embeds samples/minimal/dpi_aware.manifest, so
@@ -457,6 +473,7 @@ jobs:
         if: needs.changes.outputs.build == 'true' && matrix.probes != ''
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset ${{ matrix.preset }} --target ${{ matrix.probes }}
 
       # THE REGISTRY VALUE AS WELL AS THE VARIABLE, because the Vulkan loader
@@ -482,6 +499,7 @@ jobs:
         if: needs.changes.outputs.build == 'true'
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           ctest --preset ${{ matrix.preset }}
 
       # A green above says nothing about what drew. ctest shows a passing
@@ -599,7 +617,9 @@ jobs:
       - name: Configure
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           cmake --preset wasm-release -DLABRADOR_FIREFOX_SOFTWARE_WEBGL=ON -DVCPKG_MANIFEST_FEATURES=materials
 
       # The statistics are the evidence the cache is doing its job: a warm run
@@ -607,8 +627,11 @@ jobs:
       - name: Build
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           "%EM_COMPILER_WRAPPER%" -z
+          if errorlevel 1 exit /b %errorlevel%
           cmake --build --preset wasm-release || exit /b 1
           "%EM_COMPILER_WRAPPER%" -s
 
@@ -617,12 +640,15 @@ jobs:
       - name: Check that every expected test is registered
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           python tools\checks\check_ctest_inventory.py --configuration wasm-release --build-dir out\build\wasm-release
 
       - name: Test
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           ctest --preset wasm-release -j 4 -E "RenderPixelTests|RenderContextLoss|WebWindowTests|PageTests"
 
       # THE PIXEL CONTRACT IN A BROWSER, as a step of its own so that a failure
@@ -651,7 +677,9 @@ jobs:
       - name: Test the pixel contract in headless Chrome
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           ctest --preset wasm-release -j 3 -R "^(RenderPixelTests|RenderContextLoss)" --no-tests=error -V
 
       # THE WEB WINDOW, DRIVEN: WebWindowTests is a page in the same Chrome,
@@ -663,7 +691,9 @@ jobs:
       - name: Drive the web window in headless Chrome
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           ctest --preset wasm-release -R "WebWindowTests" -E "^Firefox" --no-tests=error --output-on-failure
 
       # WHAT A BROWSER BUILD SHIPS, LOADED: each sample's built page, served
@@ -674,7 +704,9 @@ jobs:
       - name: Load and quit each sample's page in headless Chrome
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           ctest --preset wasm-release -j 3 -R "PageTests" -E "^Firefox" --no-tests=error --output-on-failure
 
       # The eleven Firefox entries use a disposable profile and ANGLE/WARP.
@@ -690,6 +722,7 @@ jobs:
           if errorlevel 1 exit /b 1
           node --test tests/web/firefox_job.test.mjs || exit /b 1
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           ctest --preset wasm-release -R "^Firefox" --no-tests=error -V
 
       # WHAT A HOST SERVES: the build writes LineSweeper's bundle to
@@ -885,26 +918,34 @@ jobs:
       - name: Configure
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           cmake --preset wasm-release -B out/build/wasm-release-null -DLABRADOR_RENDER_BACKEND=null -DLABRADOR_AUDIO_BACKEND=null
 
       - name: Build
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           "%EM_COMPILER_WRAPPER%" -z
+          if errorlevel 1 exit /b %errorlevel%
           cmake --build out/build/wasm-release-null || exit /b 1
           "%EM_COMPILER_WRAPPER%" -s
 
       - name: Check that every expected test is registered
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           python tools\checks\check_ctest_inventory.py --configuration wasm-release-null --build-dir out\build\wasm-release-null
 
       - name: Test
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           ctest --test-dir out/build/wasm-release-null -j 3 --output-on-failure
 
   # THE PROJECT GET STARTED TEACHES, AS A PAGE: the consumer job's project,
@@ -972,15 +1013,20 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           cmake --preset wasm-release
 
       - name: Build
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           "%EM_COMPILER_WRAPPER%" -z
+          if errorlevel 1 exit /b %errorlevel%
           cmake --build --preset wasm-release || exit /b 1
           "%EM_COMPILER_WRAPPER%" -s
 
@@ -988,7 +1034,9 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           ctest --preset wasm-release
 
       # THE FIRST WEBGL PAGE A FRESH RUNNER LOADS LOSES ITS CONTEXT ONCE, and
@@ -1003,21 +1051,27 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           "%EMSDK_NODE%" "%GITHUB_WORKSPACE%\tests\web\run_page.mjs" --browser "%CHROME%" --page out\build\wasm-release\game\MyGame.html --quit-keys Escape,Enter --timeout 60
 
       - name: Load and quit the game's page in headless Chrome
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           "%EMSDK_NODE%" "%GITHUB_WORKSPACE%\tests\web\run_page.mjs" --browser "%CHROME%" --page out\build\wasm-release\game\MyGame.html --quit-keys Escape,Enter --timeout 60
 
       - name: Script pads beside the shipping browser input library
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           python "%GITHUB_WORKSPACE%\tools\consumer_check\scripted_pad_fixture.py" . --source "%GITHUB_WORKSPACE%" || exit /b 1
           cmake --preset wasm-release || exit /b 1
           cmake --build --preset wasm-release --target ScriptedPadConsumerTests || exit /b 1
@@ -1029,7 +1083,9 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           python "%GITHUB_WORKSPACE%\tools\consumer_check\material_fixture.py" . --host-tools || exit /b 1
           cmake --preset wasm-release || exit /b 1
           cmake --build --preset wasm-release || exit /b 1
@@ -1039,21 +1095,27 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           "%EMSDK_NODE%" "%GITHUB_WORKSPACE%\tests\web\run_page.mjs" --browser "%CHROME%" --page out\build\wasm-release\game\MyGame.html --quit-keys Escape,Enter --timeout 60
 
       - name: Check the game shader's compiler diagnostics
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           python "%GITHUB_WORKSPACE%\tools\consumer_check\material_fixture.py" . --check-invalid-shader out\build\wasm-release
 
       - name: Check game-owned save recovery and real browser reload
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           call C:\emsdk\emsdk_env.bat
+          if errorlevel 1 exit /b %errorlevel%
           python "%GITHUB_WORKSPACE%\tools\consumer_check\save_fixture.py" . --source "%GITHUB_WORKSPACE%" || exit /b 1
           cmake --preset wasm-release || exit /b 1
           cmake --build --preset wasm-release --target MyGameSaveTests MyGameSavePage || exit /b 1
@@ -1146,12 +1208,14 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           cmake --preset x64-debug
 
       - name: Build
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset x64-debug
 
       # The consumer's root calls enable_testing() and its game registers two
@@ -1166,6 +1230,7 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           ctest -N --test-dir out\build\x64-debug > out\ctest-list.txt || exit /b 1
           type out\ctest-list.txt
           findstr /B /C:"Total Tests: 2" out\ctest-list.txt >nul || (echo The project's ctest should list the game's two tests and nothing else. & exit /b 1)
@@ -1180,6 +1245,7 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           ctest --preset x64-debug
 
       - name: Run the starter's optional native command helpers
@@ -1203,18 +1269,21 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           cmake --preset x64-release -DLABRADOR_D3D_SOFTWARE_TEST=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
       - name: Build the release
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset x64-release
 
       - name: Install the release folder and check what is in it
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           cmake --install out\build\x64-release --prefix C:\dev\mygame-release || exit /b 1
           python "%GITHUB_WORKSPACE%\tools\consumer_check\check_release.py" C:\dev\mygame-release
 
@@ -1249,6 +1318,7 @@ jobs:
       - name: Rename the game as the guide says, then build and test it
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           python tools\consumer_check\rename_check.py C:\dev\hopper --from C:\dev\mygame
 
       # Three independent numbered guide procedures, applied from the pages'
@@ -1258,6 +1328,7 @@ jobs:
       - name: Compile the rules, screens and collision guide pilot
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           python tools\consumer_check\guide_check.py C:\dev\guide-pilot --from C:\dev\mygame --check-broken
 
       - name: Keep compiled-guide sources, timing and command logs
@@ -1273,6 +1344,7 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           python "%GITHUB_WORKSPACE%\tools\consumer_check\icon_fixture.py" . || exit /b 1
           cmake --preset x64-release -DLABRADOR_D3D_SOFTWARE_TEST=ON "-DGAME_ICON_FILE=C:/dev/mygame/game/icon fixture/consumer.test.ico" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON || exit /b 1
           python "%GITHUB_WORKSPACE%\tools\consumer_check\icon_fixture.py" . --check-configured out\build\x64-release || exit /b 1
@@ -1285,6 +1357,7 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           python "%GITHUB_WORKSPACE%\tools\consumer_check\scripted_pad_fixture.py" . --source "%GITHUB_WORKSPACE%" || exit /b 1
           cmake --preset x64-debug || exit /b 1
           python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset x64-debug --target ScriptedPadConsumerTests || exit /b 1
@@ -1294,6 +1367,7 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           python "%GITHUB_WORKSPACE%\tools\consumer_check\material_fixture.py" . || exit /b 1
           cmake --preset x64-debug || exit /b 1
           python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset x64-debug || exit /b 1
@@ -1303,12 +1377,14 @@ jobs:
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           python "%GITHUB_WORKSPACE%\tools\consumer_check\material_fixture.py" . --check-invalid-shader out\build\x64-debug
 
       - name: Check game-owned save recovery beside the shipping engine
         working-directory: C:\dev\mygame
         run: |
           call "%VCVARS%"
+          if errorlevel 1 exit /b %errorlevel%
           python "%GITHUB_WORKSPACE%\tools\consumer_check\save_fixture.py" . --source "%GITHUB_WORKSPACE%" || exit /b 1
           cmake --preset x64-debug || exit /b 1
           python "%GITHUB_WORKSPACE%\tools\ci\ci_build_retry.py" cmake --build --preset x64-debug --target MyGameSaveTests || exit /b 1

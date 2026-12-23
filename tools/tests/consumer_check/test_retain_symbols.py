@@ -62,6 +62,15 @@ class RetainSymbolsTests(unittest.TestCase):
             self.retain(self.source / "private")
         self.assertFalse((self.source / "private").exists())
 
+    def test_source_out_root_is_rejected_so_staging_stays_inside_out(self):
+        clean_source = self.root / "clean-project"
+        (clean_source / "game").mkdir(parents=True)
+        (clean_source / "game/main.cpp").write_bytes(b"int main() { return 0; }\n")
+        with self.assertRaisesRegex(ValueError, "excluded out/"):
+            capture.retain(self.exe, self.pdb, clean_source, clean_source / "out")
+        self.assertFalse((clean_source / "out").exists())
+        self.assertFalse((clean_source / "out.partial").exists())
+
     def test_missing_or_misnamed_symbols_are_rejected_before_output(self):
         wrong = self.pdb.with_name("AnotherGame.pdb")
         wrong.write_bytes(b"other symbols")

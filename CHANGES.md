@@ -132,6 +132,13 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-23 — Harden CI workflows, CMake packaging, and consumer starter integrity (T11)
+
+**Silent behaviour changes in consumer CMake helpers and starter packaging.**
+- `cmake/add_game.cmake`: `labrador_add_game(... INSTALL_RELEASE)` now fails loudly on Emscripten as well as Linux and macOS (matching its Windows-only contract), removes the redundant `if(WIN32)` install wrapper, and no longer installs `notices/SDL3.txt` when `SDL3::SDL3` is not linked.
+- `cmake/add_material.cmake`: `labrador_add_material()` now evaluates its `LABRADOR_MATERIAL_<name>` reuse and signature-collision guard before creating `${CMAKE_CURRENT_BINARY_DIR}/materials/<name>` or writing `pixel.hlsl`.
+- `tools/consumer_check/assemble.py` now packages `tools/lib/native_process_observation.h` with the engine tree so the starter's `game/native_process_report.h` compiles when opted in, and `native_process_observation.h` parenthesizes `(std::numeric_limits<std::uint64_t>::max)()` so it compiles without `NOMINMAX`.
+
 ### 2026-12-23 — Stop Web Audio pump_stream spin when a stream chunk cannot be scheduled
 
 **Silent behaviour change.**

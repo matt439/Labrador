@@ -31,7 +31,7 @@ class Response(io.BytesIO):
 
 
 class FailingResponse(Response):
-    def __init__(self, failure: Exception):
+    def __init__(self, failure: BaseException):
         super().__init__(b"partial", length=100)
         self.failure = failure
         self.reads = 0
@@ -235,6 +235,16 @@ class CiDownloadTests(unittest.TestCase):
         self.assertTrue(response.closed)
         self.assertEqual(self.urlopen.call_count, 1)
         self.sleep.assert_not_called()
+        self.assert_preserved()
+
+    def test_keyboard_interrupt_removes_owned_temporary_file(self):
+        interrupt = KeyboardInterrupt("cancelled")
+        response = FailingResponse(interrupt)
+        self.urlopen.side_effect = [response]
+        with self.assertRaises(KeyboardInterrupt) as raised:
+            ci_download.download(URL, self.output)
+        self.assertIs(raised.exception, interrupt)
+        self.assertTrue(response.closed)
         self.assert_preserved()
 
     def test_short_declared_body_is_not_published_or_retried(self):

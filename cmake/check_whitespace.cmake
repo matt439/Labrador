@@ -13,6 +13,8 @@
 #
 # Run with: cmake -DREPO_DIR=<path> -P cmake/check_whitespace.cmake
 
+cmake_minimum_required(VERSION 3.26)
+
 if(NOT DEFINED REPO_DIR)
     message(FATAL_ERROR "check_whitespace.cmake: REPO_DIR is not set")
 endif()
@@ -28,12 +30,22 @@ foreach(folder IN ITEMS engine samples tests bench tools)
         "${REPO_DIR}/${folder}/*.mjs")
     list(APPEND tab_indented ${found})
 endforeach()
-list(FILTER tab_indented EXCLUDE REGEX "/node_modules/|/out/")
-list(FILTER tab_indented EXCLUDE REGEX
-    "/engine/core/step_timer\\.h$|/engine/render/throw_if_failed\\.h$|/engine/render/d3d11/device_resources\\.(h|cpp)$")
+
+set(filtered_sources "")
+foreach(source IN LISTS tab_indented)
+    file(RELATIVE_PATH rel "${REPO_DIR}" "${source}")
+    if(rel MATCHES "(^|/)node_modules/|(^|/)out/"
+        OR rel MATCHES "^engine/core/step_timer\\.h$|^engine/render/throw_if_failed\\.h$|^engine/render/d3d11/device_resources\\.(h|cpp)$")
+        continue()
+    endif()
+    list(APPEND filtered_sources "${source}")
+endforeach()
+if(NOT filtered_sources)
+    message(FATAL_ERROR "check_whitespace.cmake: no source files found under ${REPO_DIR}")
+endif()
 
 set(offenders "")
-foreach(source IN LISTS tab_indented)
+foreach(source IN LISTS filtered_sources)
     # A checkout with autocrlf hands every line a trailing carriage return,
     # which is the platform's line ending and not trailing whitespace.
     file(STRINGS "${source}" hits ENCODING UTF-8 REGEX "^ |[ \t]\r?$")

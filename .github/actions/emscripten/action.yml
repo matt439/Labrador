@@ -69,11 +69,15 @@ runs:
       run: |
         $name = "ccache-$env:CCACHE_VERSION-windows-x86_64"
         $zip = Join-Path $env:RUNNER_TEMP "$name.zip"
-        Invoke-WebRequest -Uri "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/$name.zip" -OutFile $zip
+        $uri = "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/$name.zip"
+        python tools/ci/ci_download.py --url "$uri" --output "$zip"
+        if ($LASTEXITCODE -ne 0) {
+          throw "Failed to download $name.zip."
+        }
         if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:CCACHE_SHA256) {
           throw "$name.zip does not match CCACHE_SHA256."
         }
-        Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+        Expand-Archive -Force $zip -DestinationPath $env:RUNNER_TEMP
         echo "EM_COMPILER_WRAPPER=$env:RUNNER_TEMP\$name\ccache.exe" >> $env:GITHUB_ENV
         echo "CCACHE_COMPILERCHECK=string:emsdk-$env:EMSDK_VERSION" >> $env:GITHUB_ENV
 
