@@ -2,7 +2,7 @@
 
 Small pieces a game copies into its own tree, rather than links. Each is a
 header and a source file, small enough to read in one sitting, with its tests
-beside it. The gallery shows menu rows, two animation previews and a desktop
+under `tests/` and the gallery app under `gallery/`. The gallery shows menu rows, two animation previews and a desktop
 name field and a keyboard binding row on one screen, plus an internal held-touch
 controls page entered with F2 or its separate clickable heading.
 
@@ -28,8 +28,8 @@ controls page entered with F2 or its separate clickable heading.
 3. Change anything you like. The copy is yours: nothing here promises to stay
    compatible with it, and nothing in the engine knows it exists.
 
-The tests (`*_tests.cpp`, with their in-memory content helpers and
-`test_main.cpp`) come too if you want them, in a test target of the game's that
+The tests (`tests/*_tests.cpp`, with their in-memory content helpers and
+`tests/test_main.cpp`) come too if you want them, in a test target of the game's that
 links the engine, because the components use its widgets and drawing types. The
 website's *Copy the components into your game* guide does this for the option
 row and the slider as an optional last step, with a `MyGameComponentTests`
@@ -162,12 +162,12 @@ commands. Holding Backspace does not add repetition.
 State deactivation, keyboard focus loss observed by the next update, or a press
 outside Name cancels the draft. A pending release cannot reopen an edit ended
 by a keyboard command in the same poll. The page owns that policy in
-`gallery_text.cpp`; the component reads no device or focus group. The desktop
+`gallery/gallery_text.cpp`; the component reads no device or focus group. The desktop
 browser test feeds real canvas keydown/focus events; it is not an IME or phone
 test.
 
 To copy the field, take `text_field.h`, `text_field.cpp` and optionally
-`text_field_tests.cpp`. Rewrite their `samples/components/text_field.h` include
+`tests/text_field_tests.cpp`. Rewrite their `samples/components/text_field.h` include
 to your new path, and add each copied `.cpp` to its game/test target. The tests'
 font fixture is inside that test file; no delivered font, window or device is
 needed. Gallery integration and null-recorder cases belong to this sample and
@@ -184,7 +184,7 @@ focus and do not change the settings row order.
 
 ## Capturing a keyboard binding
 
-The gallery owns two keyboard actions in `gallery_bindings.h/.cpp`:
+The gallery owns two keyboard actions in `gallery/gallery_bindings.h/.cpp`:
 restart the animation previews (default token `r`) and reset the example
 difficulty (default `d`). It accepts letters and number-row positions only;
 menu navigation, confirmation, cancellation, reset and every other key stay
@@ -224,10 +224,10 @@ resolves `white_texture_name` once and toggles its overlay with O. Which
 objects to show, their colour, thickness and circle quality stay with the game.
 Nothing in the engine starts an overlay or changes the collision state.
 
-Copy `shape_outline.h`, `shape_outline.cpp` and `shape_outline_tests.cpp`,
-along with `test_main.cpp` if the game's engine-linked test target has no
+Copy `shape_outline.h`, `shape_outline.cpp` and `tests/shape_outline_tests.cpp`,
+along with `tests/test_main.cpp` if the game's engine-linked test target has no
 doctest main. Repoint the `samples/components/` includes and namespace, and
-list the sources in the game's CMake files. `shape_outline_null_tests.cpp`
+list the sources in the game's CMake files. `tests/shape_outline_null_tests.cpp`
 also comes over when that test target selects the null render backend; it
 records actual quads with an in-memory white texel, without a device or files.
 The game does not link this folder's `ComponentsExample` target.
@@ -388,7 +388,7 @@ Chromium's touch emulation through the canvas's CSS box
 (`web/pointer_input.mjs`): it drags the music slider from the track's middle
 past its end, lets go of a press on another row, taps the left half of the
 difficulty's value and checks it stepped once, and taps Quit. It reads each
-change from the console line `main_web.cpp` writes for every status. It also
+change from the console line `gallery/main_web.cpp` writes for every status. It also
 opens the internal touch page and checks simultaneous emulated contacts,
 stable ownership, outside movement, individual cancel, focus loss, resize,
 mouse preview and return navigation (`web/touch_controls_input.mjs`). Native-null

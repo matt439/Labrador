@@ -88,7 +88,7 @@ timeout or error policy was relaxed to make those runs pass.
 
 ## Boundaries
 
-The [November 13 rehearsal](../review/2026-11-10/2026-11-13-cross-origin-iframe.md)
+The November 13 rehearsal (`docs/review/2026-11-10/2026-11-13-cross-origin-iframe.md`, *archived at tag `archive/reviews-2026`*)
 remains unchanged. This regression qualifies the local headless Chromium route,
 not every Chromium version or external host. Firefox and Safari iframe runs,
 headed fullscreen and Escape, HTTPS hosting, physical pads, phones and audible

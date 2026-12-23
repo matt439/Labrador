@@ -41,8 +41,10 @@ or previews behind the editor.
 
 ## Take the code
 
-Copy `binding_row.h/.cpp` and `gallery_bindings.h/.cpp` from
-<RepoLink path="samples/components">`samples/components`</RepoLink>, change their namespace
+Copy `binding_row.h/.cpp` from
+<RepoLink path="samples/components">`samples/components/`</RepoLink> and
+`gallery_bindings.h/.cpp` from
+<RepoLink path="samples/components/gallery">`samples/components/gallery/`</RepoLink>, change their namespace
 and includes, and list each `.cpp` in your game's CMake target. The row needs the engine's UI
 widgets and a loaded font, as the other [copied components](/docs/guides/your-components/) do.
 Its tests can be copied into an engine-linked test target too.

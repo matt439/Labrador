@@ -20,7 +20,7 @@ registration, result and source revision.
 | `wasm-release-null` | 34/34 |
 | Total | 198/198 |
 
-The [starter desktop record](../review/2026-11-10-first-run/2026-11-17-starter-helpers.md#ordinary-prompt-desktop-run-2026-11-20)
+The starter desktop record (`docs/review/2026-11-10-first-run/2026-11-17-starter-helpers.md`, *archived at tag `archive/reviews-2026`*)
 retains its separate ordinary-prompt build, test and visible launch. The game
 showed its quit confirmation and the launcher subsequently returned zero.
 The final input was unobserved.
@@ -64,7 +64,7 @@ stay with their existing owner rows.
 SM-92 and REV#151 still needed hosted execution at this local checkpoint.
 The later [Action qualification](../ops/action-runtime-updates.md#hosted-qualification-2026-11-20)
 records the required workflows and remaining optional runs. The hosted
-[browser comparison and window checks](../port/web-to-be-tested.md#browser-comparison-and-window-checks-2026-11-20)
+[browser comparison and window checks](../port/web-to-be-tested.md#archived-check-logs) (*archived at tag `archive/evidence-2026`*)
 closed REV#151. REV#159's separate Safari stability window remains open.
 
 Ignored local receipts for the combined source are under

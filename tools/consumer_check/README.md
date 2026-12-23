@@ -197,7 +197,7 @@ needs no compiler. The folder must be new or empty, and as short as
 `C:\dev\mygame`. It does not make the guide's edits by hand, the window's
 title, the error box and the page's title, and it renames neither the release
 folder nor the browser build; the guide's *What was checked* records those
-runs. The offline tests (`tools/tests/test_consumer_check_rename.py`, in CI's
+runs. The offline tests (`tools/tests/consumer_check/test_consumer_check_rename.py`, in CI's
 `lint` job) run the guide's line on the walkthrough's build files on Windows
 and hold the guide's count to them, so a guide or walkthrough change that
 breaks the rename fails before anything is built. A guide whose step 2 no
@@ -275,7 +275,7 @@ still quits with `Escape,Enter`. `assemble.py` includes `bundle.mjs`,
 `page_wait.mjs` and the sibling modules the page runner imports from
 `tests/web/` and `tests/render/web/webgl_extension.mjs` and `website/acceptance/server.mjs`.
 
-`python -m unittest tools.tests.test_consumer_browser_ci` runs the offline
+`python -m unittest tools.tests.consumer_check.test_consumer_browser_ci` runs the offline
 workflow and real-command packaging fixtures, including missing-input
 failures. On 2026-11-16 the assembled consumer's Release build and Node test
 passed locally with Emscripten 6.0.12, and its packaged page quit in Chrome
@@ -374,7 +374,7 @@ whose current folder is the project, `build.cmd` configures/builds,
 startup check. The manual commands above remain the underlying route.
 
 The existing consumer CI job exercises all three helpers before changing the
-project for its extra fixtures. `tools/tests/test_starter_helpers.py` uses
+project for its extra fixtures. `tools/tests/consumer_check/test_starter_helpers.py` uses
 isolated native executable stand-ins to pin Visual Studio discovery,
 non-default tool paths, project paths with spaces and shell characters,
 environment activation, both output streams, renamed-game selection and
@@ -475,7 +475,7 @@ The browser configuration registers `MyGameTests` and `MyGameWaveTests`; its
 page still quits through `Module.onQuit`. Trusted Space activates Web Audio
 and asks the game's compiled update to play the direct WAV before quitting.
 The page runner must report the real quit callback without page complaints.
-`python -m unittest tools.tests.test_consumer_wav_fixture` checks preparation,
+`python -m unittest tools.tests.consumer_check.test_consumer_wav_fixture` checks preparation,
 guide-block drift, old-engine refusal and non-overwriting boundaries offline.
 These fixtures are source preparation and protocol checks; retain actual
 revision/toolchain/native/browser results when running them. No fixture or
@@ -518,5 +518,5 @@ python tools\consumer_check\fetchcontent_check.py --execute
 `--dry-run` writes the project and prints the planned CMake and CTest commands
 without invoking a compiler. `--execute` configures, builds, checks that
 `ctest -N` lists only `FetchSmokeSmokeTests` (zero leaked engine tests or
-samples), and runs `ctest`. `tools/tests/test_fetchcontent_check.py` covers
+samples), and runs `ctest`. `tools/tests/consumer_check/test_fetchcontent_check.py` covers
 generation, manifest derivation, and inventory rejection offline.

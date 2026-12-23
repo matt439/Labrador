@@ -333,12 +333,13 @@ the bucket's reviewed lifecycle policy.
 The tests create no AWS resource and make no network call:
 
 ```powershell
-python -m unittest discover -s tools/tests -p "test_cloud_performance_*.py"
+python -m unittest discover -s tools/tests/cloud_performance -p "test_cloud_performance_*.py"
 ```
 
-Config, Infrastructure, Release, Analysis and Dispatch each have a subject
-module under `tools/tests/`. For one subject, for example, run
-`python -m unittest tools.tests.test_cloud_performance_analysis`. Shared
+Config, Infrastructure, Release, Analysis (split into `statistics`, `evidence`,
+and `local` modules) and Dispatch each have subject modules under
+`tools/tests/cloud_performance/`. For one subject, for example, run
+`python -m unittest tools.tests.cloud_performance.test_cloud_performance_statistics tools.tests.cloud_performance.test_cloud_performance_evidence tools.tests.cloud_performance.test_cloud_performance_local`. Shared
 synthetic declarations live in `cloud_performance_fixtures.py`; no production
 module imports fixtures through a test. Infrastructure includes a Windows
 PowerShell worker fixture, which must be permitted before that module's full
@@ -397,5 +398,5 @@ The wrapper's failure and ownership paths can be exercised without administrator
 rights or an ETW session using fake subprocesses:
 
 ```powershell
-python -m unittest tools.tests.test_trace_benchmark
+python -m unittest tools.tests.cloud_performance.test_trace_benchmark
 ```

@@ -140,7 +140,7 @@ website lockfile match `146ad579` byte for byte.
 
 The published [weekly workflow](../verification/weekly.md) and
 [sanitizer workflow](../verification/asan.md#scheduled-execution) had zero
-hosted runs when checked. The [optional starter browser recipe](../product/BACKLOG.md#oca-116)
+hosted runs when checked. The optional starter browser recipe (`OCA-116`, *archived at tag `archive/evidence-2026`*)
 still needs a hosted run of the copied workflow. The required wasm consumer
 job tests the assembled consumer and its page. The optional recipe has its
 own trigger, build and artifact steps.

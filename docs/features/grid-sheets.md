@@ -72,7 +72,7 @@ This writes the same canonical JSON as
 image, four 16 by 16 cells, one looping strip and one ending strip. No art is
 regenerated. Text comparisons normalize checkout CRLF to LF.
 
-`tools/tests/test_grid_sheet.py` checks the actual command output, deterministic
+`tools/tests/verify/test_grid_sheet.py` checks the actual command output, deterministic
 bytes, boundary/refusal cases and that delivered example. The generated
 `tests/assets/grid_sheet/grid.json` passes through the real reader in
 `AssetsTests`; null render also loads the existing delivered atlas through

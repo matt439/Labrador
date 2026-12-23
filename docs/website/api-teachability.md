@@ -369,7 +369,7 @@ paths; it does not award the whole API a beginner-usability pass.
 ## Failed criteria and disposition
 
 All three findings are filed in
-[SRL-22](../product/BACKLOG.md#srl-22), which owns the exact repair and checks.
+`SRL-22` (*archived at tag `archive/evidence-2026`*), which owns the exact repair and checks.
 They are source-contract defects under T4/T10, not new runtime failures.
 
 | Finding | Evidence at the audited revision | Caller effect and disposition |

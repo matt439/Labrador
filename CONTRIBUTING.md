@@ -258,7 +258,7 @@ counts alone establish no flakiness or failure rate.
 updates the branch protection in the same change**, and this list with it. A removed or
 renamed context leaves every later pull request waiting on a check that never
 reports; an added one that is not required can fail and still merge.
-[test_required_checks.py](tools/tests/test_required_checks.py), in the `lint`
+[test_required_checks.py](tools/tests/ci/test_required_checks.py), in the `lint`
 job's offline tooling tests, derives the check names from both workflows,
 expanding matrix names, and fails when this list leaves one out or names one
 no job reports. It cannot read GitHub's settings, so the `gh api` comparison

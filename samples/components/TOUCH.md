@@ -31,9 +31,9 @@ copy "%LABRADOR_TOUCH_SOURCE%\touch_button.h" game\touch\
 copy "%LABRADOR_TOUCH_SOURCE%\touch_button.cpp" game\touch\
 copy "%LABRADOR_TOUCH_SOURCE%\touch_stick.h" game\touch\
 copy "%LABRADOR_TOUCH_SOURCE%\touch_stick.cpp" game\touch\
-copy "%LABRADOR_TOUCH_SOURCE%\touch_button_tests.cpp" game\touch\
-copy "%LABRADOR_TOUCH_SOURCE%\touch_stick_tests.cpp" game\touch\
-copy "%LABRADOR_TOUCH_SOURCE%\test_main.cpp" game\touch\main.cpp
+copy "%LABRADOR_TOUCH_SOURCE%\tests\touch_button_tests.cpp" game\touch\
+copy "%LABRADOR_TOUCH_SOURCE%\tests\touch_stick_tests.cpp" game\touch\
+copy "%LABRADOR_TOUCH_SOURCE%\tests\test_main.cpp" game\touch\main.cpp
 ```
 
 Change each copied `.cpp`'s component include from
@@ -85,7 +85,7 @@ tests can also build under the browser preset and run in Node.
 
 ## Let the page route contacts
 
-Read `TouchDemoState::update_touch()` in `touch_demo_state.cpp` for the
+Read `TouchDemoState::update_touch()` in `gallery/touch_demo_state.cpp` for the
 sample's complete routing loop. Each update does these in order:
 
 1. For every owned id, find that id in `touch.state()`. Pass its converted

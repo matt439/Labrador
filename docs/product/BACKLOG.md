@@ -96,14 +96,16 @@ completed story detail blocks archived at tag `archive/evidence-2026`; see
 - [ ] **[BDP-07](STORIES.md#bdp-07)** Could · M · The Browser and Phone Demo Player · **Owner**: Smooth play on the displays visitors actually use — after SM-08
 - [ ] **[OCA-66](STORIES.md#oca-66)** Could · S · The Outside Adopter: Declare per-monitor DPI awareness and review the template at 150% scaling
 - [ ] **[PI-11](STORIES.md#pi-11)** Could · M · The Pinned Submodule Integrator: Stage the runtime files the engine makes my game need, without hand-keeping that list — after PI-10, OCA-60
-- [ ] **[PI-21](#pi-21)** Should · M · The Pinned Submodule Integrator: Send controller vibration through the engine's input seam — [scope and acceptance](../review/colourwars-reports/vibration.md)
+- [ ] **[PI-21](../review/colourwars-reports/vibration.md)** Should · M · The Pinned Submodule Integrator: Send controller vibration through the engine's input seam
 - [ ] **[SM-30](STORIES.md#sm-30)** Could · S · The Sole Owner-Maintainer: Converge the approved website build settings after reading current state — after SM-29
 - [ ] **[OCA-108](#oca-108)** Should · L · The Outside Adopter: Use a qualified non-Xbox controller layer on Windows — blocked until a real non-Xbox pad is available
 - [ ] **[SM-92](#sm-92)** Should · M · The Sole Owner-Maintainer: Audit current dependency alerts and qualify selected action-runtime updates
 - [ ] **[OCA-119](#oca-119)** Could · S · The Outside Adopter: Know what Escape does when the browser owns full screen
 - [ ] **[SM-97](#sm-97)** Could · M · The Sole Owner-Maintainer: Invoke an iOS Simulator game pilot without adding a recurring acceptance lane
 
-### OCA-108. Qualify a bought non-Xbox controller layer with a real pad
+<a id="oca-108"></a>
+
+### OCA-108. Qualify the landed SDL3 non-Xbox controller layer with a real pad
 
 Selected from `GAP#1` in
 [the engine comparison](../survey/2026-10-27.md).
@@ -114,16 +116,16 @@ pad results do not close it.
 
 **Acceptance**
 
-- Select a bought platform controller layer, such as an appropriate Windows
-  controller API or SDL's gamepad layer, behind the existing input seam.
-  Use its mapping rather than hand-writing per-device controller mappings.
-- Qualify the selected non-Xbox controller's axes, buttons, connection changes
+- Qualify the landed `engine/input/sdl3/` gamepad backend (XInput was retired
+  in v0.5.0) using its platform mapping rather than hand-writing per-device
+  controller mappings.
+- Exercise the selected non-Xbox controller's axes, buttons, connection changes
   and supported vibration through the shipping reader and Application path.
   Retain the existing four-slot contract and document identity/mapping and
   unsupported-feature behaviour.
-- Preserve the XInput and web paths and their contracts; update selected
-  backend/dependency build guidance, notices, public contracts and CHANGES.md
-  in the implementation that adds the layer.
+- Preserve the web gamepad path and contract; update backend/dependency build
+  guidance, notices, public contracts and CHANGES.md for any defect or
+  follow-up found during qualification.
 
 **Boundaries and verification:** more than four native pads requires a
 separate concrete caller and is not selected here. No game action map or
@@ -134,15 +136,15 @@ Follow the input/app verification owners and affected consumer, dependency,
 lint and website checks. This planning decision purchases no hardware,
 installs no dependency and changes no live configuration.
 
-The following twelve stories are the fourth decision batch selected on
-2026-11-16. Implementation and qualification remain open; OCA-111 and SM-89
-also wait for their named earlier stories.
+The following open stories remain from the fourth decision batch selected on
+2026-11-16 (completed batch stories are archived at tag
+`archive/evidence-2026`).
 
-<a id="oca-109"></a>
+<a id="sm-92"></a>
 
 ### SM-92. Audit dependency alerts and qualify action-runtime updates
 
-Selected from [`REV#69`](../review/2026-11-10/FINDINGS.md#rev69).
+Selected from `REV#69` (`docs/review/2026-11-10/FINDINGS.md`, *archived at tag `archive/reviews-2026`*).
 
 **Acceptance**
 
@@ -176,11 +178,11 @@ passing run (`49205954310`) was added to that record, and on 2026-12-16 the
 sanitizer workflow's passing run (`49733616593`) was added as well; retain a
 hosted run of the optional starter browser recipe before closing this story.
 
-<a id="sm-93"></a>
+<a id="oca-119"></a>
 
 ### OCA-119. Observe actual Escape behaviour in browser full screen
 
-Selected from [`REV#93`](../review/2026-11-10/FINDINGS.md#rev93).
+Selected from `REV#93` (`docs/review/2026-11-10/FINDINGS.md`, *archived at tag `archive/reviews-2026`*).
 
 **Acceptance**
 
@@ -211,11 +213,11 @@ input from DevTools keys. The observer prototype is not a qualified test.
 Acceptance still awaits a qualified trusted-key route or informal human
 browser observation; the story remains unchecked.
 
-<a id="sm-94"></a>
+<a id="sm-97"></a>
 
 ### SM-97. Invoke an iOS Simulator game pilot
 
-Selected from [`REV#152`](../review/2026-11-12-work-audit/FINDINGS.md#rev152).
+Selected from `REV#152` (`docs/review/2026-11-12-work-audit/FINDINGS.md`, *archived at tag `archive/reviews-2026`*).
 
 **Acceptance**
 
@@ -240,15 +242,12 @@ retains the protocol fixtures and Windows refusal. Play, quit and lifecycle
 qualification require an available iPhone Simulator with SafariDriver on a
 Mac with Xcode. That run remains the acceptance gate.
 
-The final acceptance batch of 2026-11-16 selected the following three stories.
-v0.4.0 ships OCA-120's public exception type. The
-November 17 handoff (`2026-11-17-overnight-handoff.md#completed-isolated-scopes-awaiting-integration`, *archived at tag `archive/evidence-2026`*)
-identifies the retained backend mappings, mutable-contact commits and
-Direct3D software-selection draft. The
+Completed stories from the final 2026-11-16 acceptance batch are archived
+at tag `archive/evidence-2026`; the
 [November 20 integration](../verification/2026-11-20-todo-integration.md)
-records the combined local qualification and the remaining hosted evidence.
+records the combined local qualification and remaining hosted evidence.
 
-<a id="sm-98"></a>
+<a id="oca-84"></a>
 
 ### OCA-84. Write a post-processing shader in my game
 
@@ -291,8 +290,6 @@ from full browser suites, whose fullscreen and Firefox-startup failures also
 reproduce on unchanged November 13 artifacts. The CI workflow retains the
 material checks; its remote matrix and Release/device acceptance remain unrun
 for this change.
-
-<a id="sm-75"></a>
 
 ## Won't this time
 

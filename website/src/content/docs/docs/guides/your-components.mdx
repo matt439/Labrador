@@ -457,7 +457,9 @@ cd /d C:\dev\mygame
 
    Open each file with `notepad game\components\option_row_tests.cpp` and
    `notepad game\components\slider_tests.cpp`, change `samples/components/` to
-   `game/components/` in lines 3 and 4, and save. For the same reason as in step 2, the tests
+   `game/components/` on line 3 and `samples/components/tests/` to
+   `game/components/` on line 4 (so line 4 becomes
+   `#include "game/components/test_content.h"`), and save. For the same reason as in step 2, the tests
    build without this change, but they test the engine's copy of the header rather than yours.
    Run the `findstr` line again; it now prints nothing.
 

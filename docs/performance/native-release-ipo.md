@@ -3,7 +3,7 @@
 `LABRADOR_NATIVE_RELEASE_IPO` enables CMake's Release-only interprocedural
 optimization (IPO) for the targets created inside Labrador's directory tree.
 Fresh standalone native MSVC Release configurations enable it by default,
-following [SM-81](../product/BACKLOG.md#sm-81)'s
+following `SM-81`'s (*archived at tag `archive/evidence-2026`*)
 [native qualification](2026-11-16-native-release-ipo.md). Explicit selection
 is also supported:
 

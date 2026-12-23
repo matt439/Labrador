@@ -62,7 +62,8 @@ What the readers do, and what the tree has tests for:
   `tests/render/dds_file_tests.cpp`, `tests/render/png_file_tests.cpp`,
   `tests/render/sprite_font_file_tests.cpp`,
   `tests/render/truetype_font_file_tests.cpp`, `tests/audio/xwb_file_tests.cpp`,
-  `tests/audio/wav_file_tests.cpp`, `tests/audio/ogg_vorbis_stream_tests.cpp`,
+  `tests/audio/wav_file_tests.cpp`, `tests/audio/ogg_vorbis_tests.cpp`,
+  `tests/audio/music_stream_tests.cpp`,
   `tests/assets/json_tests.cpp` and `tests/assets/asset_manifest_loader_tests.cpp`
   feed the readers missing, truncated, mislabelled and inconsistent files and
   check that each is refused, and some of them that the message names the file

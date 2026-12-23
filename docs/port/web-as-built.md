@@ -243,7 +243,7 @@ and the vendor and renderer names. What it met and where it departed:
   and restoration and drew again, took each page's keys and quit, and played,
   quit and replayed the bundle; `RENDERER` read `WebKit WebGL` and the
   extension unmasked `Apple GPU`. The
-  [Safari section](web-to-be-tested.md#safari-sample-checks-web1) of the
+  [Safari section](web-to-be-tested.md#archived-check-logs) (*archived at tag `archive/evidence-2026`*) of the
   to-be-tested list has the run and what it does not prove. The owner's
   current MacBook Air runs macOS 27.0.1 and Safari 27.0.1 (About Safari, read
   by the owner on 2026-11-03), above the 18.4 that dropping legacy wasm
@@ -262,7 +262,7 @@ and the vendor and renderer names. What it met and where it departed:
 minimal, collision, audio, local_multiplayer and components, and
 `WebWindowTests`' input sequence, with its offline transport, control and
 input-translation cases in the existing `BrowserProtocolTests` entry. The
-[method and results](web-to-be-tested.md#firefox-sample-checks-web4) own
+[method and results](web-to-be-tested.md#archived-check-logs) (*archived at tag `archive/evidence-2026`*) own
 what the runs prove. The offline cases are runner verification, not a Firefox
 rendering, listening or device result. On 2026-10-28 all five pages, built at
 commit `0fcf3a7`, passed that runner in headless Firefox 158.0.1, and so did
@@ -275,7 +275,7 @@ registers all eight runs as `Firefox*` ctest entries where it finds a
 Firefox. All eight passed in headless Firefox 159.0.1 on the desktop. At
 that checkpoint CI's wasm job ran only the window's entry, because Firefox's
 default settings on the runner gave pages no WebGL2 context. The
-[record](web-to-be-tested.md#firefox-sample-checks-web4) gives the counts and
+[record](web-to-be-tested.md#archived-check-logs) (*archived at tag `archive/evidence-2026`*) gives the counts and
 what the bundle run leaves to Chromium, along with later coverage.
 
 **M6's first item is done: `RenderPixelTests` runs in headless Chrome
@@ -425,7 +425,7 @@ restore came back drawing. A resize of the CSS box changed the drawing
 buffer, and unlike LineSweeper this sample also re-laid out both panes,
 because it rebuilds its views every tick. Escape reached `Module.onQuit`.
 Headless Firefox has driven this page through the
-[BiDi runner](web-to-be-tested.md#firefox-sample-checks-web4) (draw calls,
+[BiDi runner](web-to-be-tested.md#archived-check-logs) (*archived at tag `archive/evidence-2026`*) (draw calls,
 keys, quit; no pixels looked at). Safari has not been checked for this
 sample. Neither has a physical pad, for the same reason M4 is open.
 
@@ -545,7 +545,7 @@ drone sounded while playing and was silent while paused and after S, and the
 screen read playing, paused and stopped in turn. Escape reached
 `Module.onQuit`. The console logged nothing but the scratch server's missing
 favicon. Nobody has listened to it. Headless Firefox has driven the page
-through the [BiDi runner](web-to-be-tested.md#firefox-sample-checks-web4)
+through the [BiDi runner](web-to-be-tested.md#archived-check-logs) (*archived at tag `archive/evidence-2026`*)
 (draw calls, keys, quit; no pixels, no listening), and Safari and a phone
 have not run it.
 
@@ -652,7 +652,7 @@ walked through the zero-mask rectangle, stopped at the solid wall, and went
 around it into the trigger, which counted one entry and turned the player
 green. Escape reached `Module.onQuit`. The only console error was the scratch
 server's missing favicon. Headless Firefox has driven the page through the
-[BiDi runner](web-to-be-tested.md#firefox-sample-checks-web4) (draw calls,
+[BiDi runner](web-to-be-tested.md#archived-check-logs) (*archived at tag `archive/evidence-2026`*) (draw calls,
 keys, quit; no pixels looked at). Safari and a pad have not been tried on it.
 
 **Each sample's page is a ctest entry**, because until then nothing loaded

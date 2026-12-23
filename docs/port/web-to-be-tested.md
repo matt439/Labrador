@@ -60,7 +60,7 @@ with plain engine files, passed its
 in the dedicated public repository after account, target and payload review.
 The guides retain that result and the remaining browser-form/sign-in limits.
 This proof pushed no Labrador work branch, deployed no site and created no
-recurring publication bot; [BACKLOG.md](../product/BACKLOG.md#oca-79) owns its receipt.
+recurring publication bot; `OCA-79` (*archived at tag `archive/evidence-2026`*) owns its receipt.
 
 `SM-30` is `BLOCKED` on [read access to Workers Builds](../../website/README.md#sm-30-access-check-2026-11-16).
 Once access is available, reconcile only differences from
@@ -112,7 +112,7 @@ certify a current client release, physical pad, audible audio or Radeon run.
       the components gallery in desktop Safari: drawing, keys, quit, context loss and restore.
       Moving off legacy wasm exceptions needs Safari 18.4 on every browser the
       demo claims. Checked 2026-11-05 in Safari 26.6.2 on GitHub's hosted
-      `macos-26-arm64` runner; the [Safari section](#safari-sample-checks-web1)
+      `macos-26-arm64` runner; the [Safari section](#archived-check-logs) (*archived at tag `archive/evidence-2026`*)
       has the run. The owner's current MacBook Air (macOS 27.0.1, Safari
       27.0.1, 2026-11-03) has loaded and briefly played the live demo; play
       there stays informal (SM-09).
@@ -122,8 +122,8 @@ certify a current client release, physical pad, audible audio or Radeon run.
       `Apple GPU` from `Apple Inc.`.
 
 *Amended 2026-11-03:* re-planned as an automated safaridriver run on
-`macos-latest` ([`WEB#1`](#safari-sample-checks-web1)) plus the owner's
-informal play on the Air. The [November 20 hosted evidence](#browser-comparison-and-window-checks-2026-11-20)
+`macos-latest` ([`WEB#1`](#archived-check-logs), *archived at tag `archive/evidence-2026`*) plus the owner's
+informal play on the Air. The [November 20 hosted evidence](#archived-check-logs) (*archived at tag `archive/evidence-2026`*)
 also covers Safari pixel readback and supported WebWindow inputs.
 
 ## Needs real displays (R5)
@@ -180,7 +180,7 @@ its illegible HUD needs no fix. Zoom down to 67% stays readable.
 - [ ] A pen still drives the mouse.
 - [ ] Firefox and Safari touch on the web path. Chrome's emulation and
       Firefox's synthetic BiDi touches (the
-      [Firefox section](#firefox-sample-checks-web4)) have driven it; a real
+      [Firefox section](#archived-check-logs), *archived at tag `archive/evidence-2026`*) have driven it; a real
       finger, a cancel the browser makes and Safari have not.
 - [ ] The components gallery by finger, natively and in a browser: a tap on a
       row's value steps it once, a drag sets a slider and clamps past its
@@ -235,7 +235,7 @@ gate. It stays closed until both are complete. No Android phone is available;
 ## Archived check logs
 
 Historical dated run logs from October–November 2026 (`The live demo (M5), checked 2026-10-13`,
-`Repeated play (BDP-18), measured 2026-10-29`, `Firefox sample checks (WEB#4)`, and
-`Safari sample checks (WEB#1)`) are preserved at Git tag `archive/evidence-2026`
+`Repeated play (BDP-18), measured 2026-10-29`, `Firefox sample checks (WEB#4)`,
+`Safari sample checks (WEB#1)`, and `Browser comparison and window checks, 2026-11-20`) are preserved at Git tag `archive/evidence-2026`
 (`git show archive/evidence-2026:docs/port/web-to-be-tested.md`).
 Concise milestone outcomes remain in [web-as-built.md](web-as-built.md).
