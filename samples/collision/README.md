@@ -153,8 +153,8 @@ repository has these to deal with:
   components README describes, repoints the includes/source line, or removes
   the overlay and O binding. It does not link `ComponentsExample`.
 - `../minimal/dpi_aware.manifest`, the template's per-monitor DPI awareness
-  declaration, compiled into the Windows executable by the `elseif(WIN32)`
-  `add_executable` in `CMakeLists.txt`. A copy takes the file into its own
+  declaration, compiled into the Windows executable by the `else()` /
+  `if(WIN32)` `add_executable` in `CMakeLists.txt`. A copy takes the file into its own
   folder and repoints that one path, or removes that path from the
   `add_executable` call and lets Windows stretch the window on a scaled
   display.

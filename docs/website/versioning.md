@@ -349,8 +349,8 @@ GitHub release's.
 [website/acceptance/](../../website/acceptance) checks the selector, the release
 index and the arrival notice in real browsers through W3C WebDriver, on every
 run of the website workflow. `fixture.mjs` clones the checkout's `HEAD`, builds
-and packs a `v0.3.0` snapshot, adds one guide, builds and packs `v0.4.0`, and
-assembles both into the development site with one erratum on `v0.3.0`. It
+and packs three synthetic snapshots (`v0.3.0`, `v0.4.0`, and `v0.5.0`), and
+assembles them into the development site with one erratum on `v0.3.0`. It
 names no real release and needs no network beyond npm. `suite.mjs` serves that
 build with the host's 404 behaviour and runs fifteen checks: a shared page and
 heading kept across every switch; a page `v0.3.0` lacks leading to its overview
@@ -479,11 +479,13 @@ enabled them on 27 October 2026.
    `gh release create vX.Y.Z --verify-tag --draft ...`, then attach the asset,
    `gh release upload vX.Y.Z release-assets/labrador-docs-vX.Y.Z.tar.gz`.
    Attach the starter ZIP to the same draft, made and checked by
-   [CONTRIBUTING's *Attach the starter ZIP*](../../CONTRIBUTING.md#cutting-a-release).
+   [CONTRIBUTING's *Attach the starter ZIP*](../../CONTRIBUTING.md#cutting-a-release),
+   and attach the optional prebuilt Windows samples ZIP
+   (`labrador-samples-windows-x64-vX.Y.Z.zip`) when shipping it.
    An immutable release accepts no asset after publication, and an asset is
-   never replaced: never use `--clobber`. `versions:verify` refuses a release
-   with any asset but these two, so attach nothing else.
-4. Check that the draft lists exactly those two assets,
+   never replaced: never use `--clobber`. `versions:verify` allows the docs
+   tarball, starter ZIP, and optional samples ZIP, and refuses any other asset.
+4. Check that the draft lists only those expected assets,
    `gh release view vX.Y.Z --json assets --jq ".assets[].name"`, then publish
    the release: `gh release edit vX.Y.Z --draft=false`.
 5. On a branch from `master`, append the printed entry to

@@ -78,14 +78,15 @@ followed it you can go straight to [Start a sample](#start-a-sample).
    ```text title="Output"
    -- Configuring done
    -- Generating done
-   -- Build files have been written to: C:/dev/mygame/external/labrador/out/build/x64-debug
+   -- Build files have been written to: C:/dev/Labrador/out/build/x64-debug
    ```
 
    CMake also prints a time in brackets after each `done`. If it ends with `Configuring
    incomplete, errors occurred!`, the messages are the same as the ones in
    [Build Labrador's If something fails](/docs/get-started/build-labrador/#if-something-fails).
-   Those fixes are written for a clone: where they say `C:\dev\Labrador` or the `Labrador`
-   folder, use `C:\dev\mygame\external\labrador`, whose prompt ends `external\labrador>`.
+   Those fixes are written for a clone at `C:\dev\Labrador`. If you are building inside a Git
+   submodule checkout instead, use `C:\dev\mygame\external\labrador`, whose prompt ends
+   `external\labrador>`.
 
 3. **Build everything:**
 
@@ -176,9 +177,9 @@ On the same desktop the three took 21 seconds, and the last ends
 
 ## Changing a sample
 
-The samples are yours to change and break: your game's build does not compile anything in
-`external\labrador\samples`. Before you change one, keep a copy of them all. In the engine's
-folder:
+The samples are yours to change and break: if you use Labrador as a Git submodule, your game's
+build does not compile anything in `external\labrador\samples`. Before you change one, keep a
+copy of them all. In the engine's folder:
 
 ```bat
 xcopy samples C:\dev\samples-backup /E /I /Q
@@ -196,13 +197,14 @@ copy /y "C:\dev\samples-backup\%FILE:samples\=%" "%FILE%" && copy /b "%FILE%" +,
 
 It prints `1 file(s) copied.` twice; then build again.
 
-Changes to a sample stay in this project's `external\labrador` only.
+Changes to a sample stay in that checkout only (`C:\dev\Labrador`, or `external\labrador` if
+using a Git submodule).
 [Put your project in Git](/docs/guides/starter-to-git/) and
-[Move a starter project to a newer Labrador](/docs/guides/starter-update/) both replace that
-folder, so keep anything you want from a sample somewhere else first.
+[Move a starter project to a newer Labrador](/docs/guides/starter-update/) replace a project's
+`external\labrador` folder, so keep anything you want from a sample somewhere else first.
 
-Do not edit files in `external\labrador\engine`. That folder is the engine your game builds, so
-a change there changes your game too.
+Do not edit files in `engine\` (or `external\labrador\engine` in a submodule). That folder is
+the engine your game builds, so a change there changes your game too.
 
 ## Getting the space back
 
@@ -214,8 +216,9 @@ rmdir /s /q out
 ```
 
 `rmdir /s /q` deletes the folder and everything in it without asking, so check that the prompt
-ends `external\labrador>` first. It deletes only what this page's build made. Your game, its
-build and the engine's source are untouched, and the build steps above make it again.
+ends `Labrador>` (or `external\labrador>` in a submodule) first. It deletes only what this page's
+build made. Your game, its build and the engine's source are untouched, and the build steps above
+make it again.
 
 ## If something fails
 
@@ -225,16 +228,18 @@ to the full clone (or Git submodule) with `cd /d C:\dev\Labrador`, then configur
 there as in [Build them](#build-them).
 </Aside>
 
-<Aside type="caution" title="Error: C:/dev/mygame/external/labrador/out/build/x64-debug is not a directory">
+<Aside type="caution" title="Error: C:/dev/Labrador/out/build/x64-debug is not a directory">
 The build ran before the engine's build was configured, or after a configure that failed. Run
-`cmake --preset x64-debug` in the engine's folder, as in step 2 of [Build them](#build-them),
-until it ends `-- Build files have been written to:`, then build again.
+`cmake --preset x64-debug` in the engine's folder (`C:\dev\Labrador`, or `external\labrador` in a
+submodule), as in step 2 of [Build them](#build-them), until it ends `-- Build files have been
+written to:`, then build again.
 </Aside>
 
 <Aside type="caution" title="The system cannot find the path specified.">
 Starting a sample gave this, or `is not recognized as an internal or external command`. Either
 the prompt is not in the engine's folder, or the build has not finished. Check the prompt ends
-`external\labrador>`, run `cmake --build --preset x64-debug` again and read its last lines.
+`Labrador>` (or `external\labrador>` in a submodule), run `cmake --build --preset x64-debug` again
+and read its last lines.
 </Aside>
 
 <Aside type="caution" title="'cmake' is not recognized as an internal or external command">
@@ -263,10 +268,15 @@ and configure, build and test the browser build, a separate `out\build\wasm-debu
 the Windows one:
 
 ```bat
-cmake --preset wasm-debug
+cmake --preset wasm-debug -DVCPKG_MANIFEST_FEATURES=materials
 cmake --build --preset wasm-debug
 ctest --preset wasm-debug
 ```
+
+Standalone configures build the engine's tests by default, including authored-material fixtures
+that need host `dxc` and `spirv-cross`. Pass `-DVCPKG_MANIFEST_FEATURES=materials` unless those
+tools are already installed from the Vulkan SDK (or pass `-DLABRADOR_BUILD_TESTS=OFF` if you only
+want to build the samples without tests).
 
 For `wasm-debug`, `ctest` registers **41** entries with Chromium (or **42** on `wasm-release`),
 11 more when Firefox is found, and **20** without either browser. The configure also prints the

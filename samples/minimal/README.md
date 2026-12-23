@@ -70,6 +70,12 @@ carry it.
   software CI and installed-game checks. Diagnostics identify the selected
   software device. Standard Debug builds may fall back to WARP.
 
+- **2026-11-20, `4aa01bca`.** The native and optional browser CI recipes use reviewed
+  Action commits for the Node 24 runtime, with explicit checkout, cache and
+  artifact inputs. A copied workflow can take the current recipe from
+  `website/src/walkthrough/`. The selected Actions require Runner 2.327.1 or
+  newer. Fresh hosted results for the new selectors are pending.
+
 - **2026-11-17, `986c12cb`.** `GAME_ICON_FILE` optionally embeds an icon supplied by the
   game owner. Copy `game_icon.rc`, the native CMake block and main.cpp's
   `GAME_HAS_ICON_RESOURCE` block together; the latter explicitly selects
@@ -130,12 +136,6 @@ carry it.
   so a missing dependency names the game's manifest obligation alongside
   CMake's discovery details. A copy can replace `find_package(doctest CONFIG REQUIRED)`
   with that line after moving its engine pin; the ordinary CMake call still works.
-
-- **2026-11-20, `4aa01bca`.** The native and optional browser CI recipes use reviewed
-  Action commits for the Node 24 runtime, with explicit checkout, cache and
-  artifact inputs. A copied workflow can take the current recipe from
-  `website/src/walkthrough/`. The selected Actions require Runner 2.327.1 or
-  newer. Fresh hosted results for the new selectors are pending.
 
 - **2026-11-16, `742a00de`.** Development starter ZIPs include an optional
   `labrador.vsconfig` at the project root. A copy can download the same file

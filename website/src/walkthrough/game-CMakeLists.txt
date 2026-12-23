@@ -160,3 +160,7 @@ install(FILES "${labrador_engine_dir}/../external/rapidjson/license.txt"
     DESTINATION notices RENAME rapidjson.txt)
 install(FILES "${vcpkg_share}/sdl3/copyright"
     DESTINATION notices RENAME SDL3.txt)
+install(FILES "${vcpkg_share}/stb/copyright"
+    DESTINATION notices RENAME stb.txt)
+install(FILES "${vcpkg_share}/lodepng/copyright"
+    DESTINATION notices RENAME lodepng.txt)

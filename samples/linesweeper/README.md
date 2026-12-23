@@ -219,7 +219,10 @@ records passing Windows `x64-debug`, `x64-debug-null`, `x64-debug-gl`,
 `x64-debug-d3d12`, `x64-debug-vulkan` and `x64-release` runs, and
 `wasm-debug`/`wasm-release` tests under Node from a Windows host. Those are
 historical results, not a fresh qualification of every current configuration.
-The native presets are Windows-only. The wasm presets were built once on
+`CMakePresets.json` also defines 10 Linux/macOS SDL3 native presets
+(`linux-{debug,release}-{gl,vulkan,null}`, `macos-{debug,release}-{gl,null}`);
+`.github/workflows/desktop-portable.yml` exercises `linux-debug-null`,
+`linux-debug-gl`, and `macos-debug-null`. The wasm presets were built once on
 WSL 2 Ubuntu, where their Node tests passed and no page ran
 (`docs/review/2026-11-10/2026-11-13-wsl-wasm-build.md`, archived at tag `archive/reviews-2026`); no CI
 job builds there, and macOS remains unverified. Having no wasm host

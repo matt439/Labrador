@@ -24,9 +24,9 @@ fragment of a sample's own header rather than a file in its own right:
   elapsed time information"
 - `engine/render/throw_if_failed.h` — `com_exception` and `ThrowIfFailed`,
   which DirectXTK's samples carry inside their own headers. It is a separate
-  file here because `device_resources` is not its only caller — and since a
-  second Direct3D backend landed, not even its only folder of callers, which
-  is what decided where it lives.
+  file here because `device_resources` is not its only caller; historically a
+  retired second Direct3D backend also shared it, which is what decided where
+  it lives.
 
 Copyright (c) Microsoft Corporation. Licensed under the MIT License.
 Source: https://github.com/microsoft/DirectXTK
@@ -39,9 +39,9 @@ departures from upstream are written down:
   moved since: `device_resources` into the D3D11 backend folder when the
   renderer seam was cut, and `throw_if_failed.h` out of `engine/core/` and into
   `engine/render/`, because the one module everything may lean on was carrying
-  `<Windows.h>` and an `HRESULT` for the sole benefit of the two Direct3D
-  backends. It is in neither backend's folder because both call it and a
-  backend's headers are its own; the file itself carries that argument.
+  `<Windows.h>` and an `HRESULT` for the sole benefit of the Direct3D 11
+  backend (and, before its removal, a second Direct3D backend). It sits outside
+  `d3d11/` for that historical sharing; the file itself carries that argument.
 - `device_resources.h` renames upstream's `IDeviceNotify` to
   `D3DDeviceNotify`, because `DeviceNotify` is now the engine seam's name in
   `engine/render/renderer.h` and is what a game implements.
@@ -103,11 +103,9 @@ beside it. Copyright (c) 2015 THL A29 Limited, a Tencent company, and Milo Yip.
 `vcpkg.json` names these; they are fetched at configure time and are not in
 this repository.
 
-- **DirectX Tool Kit for DX11** (`directxtk`) — MIT, Microsoft Corporation.
-- **DirectXMath**, which `directxtk` brings — MIT, Microsoft Corporation.
-- **The XAudio2 redistributable** (`xaudio2redist`, `directxtk`'s feature) —
-  the Microsoft Software License Terms for it, which vcpkg installs as
-  `share/xaudio2redist/copyright`.
+- **SDL3** (`sdl3`, features `vulkan` and on Linux `alsa`) — zlib, with
+  bundled MIT, Apache-2.0 and BSD-3-Clause notices; vcpkg installs
+  `share/sdl3/copyright`, which releases ship as `notices/SDL3.txt`.
 - **doctest** — MIT, Viktor Kirilov.
 - **lodepng** — zlib, Lode Vandevenne. The engine decodes PNG textures with
   it (`engine/render/png_file.cpp`), and `RenderPixelTests` reads and writes
@@ -165,7 +163,7 @@ carried in this source tree. Builds run the tools and link the platform import
 libraries named below. They are listed so that "what does this repository need
 that it does not ship" has one answer.
 
-- **The Windows 10/11 SDK** — `fxc`, for the two Direct3D backends' shader, and
+- **The Windows 10/11 SDK** — `fxc`, for the Direct3D 11 backend's shader, and
   the Direct3D and DXGI headers and import libraries.
 - **The Vulkan SDK** (LunarG) — for the Vulkan backend only, and it is the one
   dependency here that does not arrive with Visual Studio or with Windows. The

@@ -13,7 +13,8 @@ cmake --build --preset x64-release --parallel 2
 ctest --preset x64-release
 ```
 
-The default covers the five single-configuration native Release presets.
+The default covers the four single-configuration native MSVC Release presets
+(Linux/macOS non-MSVC Release presets are excluded).
 Debug, other configurations, browser, other compiler and subdirectory builds
 keep their prior defaults. Existing CMake cache selections persist; configure
 `ON` explicitly to move an existing cache that already selected `OFF`.

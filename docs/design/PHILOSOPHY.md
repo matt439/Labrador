@@ -180,7 +180,7 @@ platform-edge library behind `Window`, `GamepadReader` and `AudioDevice` to
 unlock native Windows, Linux and macOS desktop builds, non-Xbox controllers
 and zero-DLL audio (retiring `DirectXTK` and `xaudio2redist`). `render/d3d12` has been removed so the active render backend roster is four
 (Direct3D 11, OpenGL 3.3 / WebGL2, Vulkan, Null). Phase 3 landed in `v0.5.0`
-with Linux and macOS SDL3 GL/null builds verified in
+with `linux-debug-null`, `linux-debug-gl`, and `macos-debug-null` verified in
 `.github/workflows/desktop-portable.yml`.
 
 ### T10. One language over a scripting layer
@@ -255,8 +255,8 @@ from needing a paragraph to explain it.
 The rule that outlived the move: a review finding that holds *client*
 code to T11 is filed against a client, and the honest answer to it is
 either "the engine's API made that awkward, fix the API" or nothing at
-all. `docs/review/` is still here and still contains findings written
-when the paint-shooter was in this tree — read them with that in mind.
+all. The early review rounds written when the paint-shooter was in this tree
+are archived at tag `archive/reviews-2026` — read them with that in mind.
 The distinction was never academic: a client is where the engine gets to
 be *used* rather than exemplified, and one that had to obey the engine's
 internal style would be proving nothing about the boundary.
@@ -347,9 +347,10 @@ The disk layout mirrors the targets — `engine/math/`, `engine/core/`,
 `engine/render/`, `engine/collision/`, `engine/input/`, `engine/audio/` —
 and every file picks its home the day it is created. An engine file
 including a client's header fails to compile, because no client's tree is
-a sibling of `engine/` any more; it *also* fails a check that runs every
-build (T5), which is what still holds when a client builds the engine as
-a subdirectory of its own tree — ARCHITECTURE.md, The targets, says why.
+a sibling of `engine/` any more; standalone top-level builds and CI's `lint`
+job also run `cmake/check_engine_includes.cmake` (T5), which is skipped for
+external subdirectory consumers (`if(PROJECT_IS_TOP_LEVEL)` in the root
+`CMakeLists.txt`).
 Tests link libraries, never `#include` implementation files.
 
 Platform-specific code — rendering backend, input devices, audio backend,
@@ -418,10 +419,12 @@ and blits it into a swapchain image at present, so what the presentation engine
 declares stale is not what the seam calls the back buffer. Whether the list of
 untested claims is empty now is not a thing this document should assert twice.
 
-**And the fifth is the first backend that is about a platform.** The other
-three all run on Windows through the same Win32 window, and the paragraph here
-used to close by saying so and calling cross-platform an eventual goal rather
-than a current work item. Vulkan runs on Windows too, and it is the single API
+**And Vulkan is the first backend that is about a platform.** Historically,
+when it landed as a fifth backend alongside the retired Direct3D 12 backend,
+the others all ran on Windows through the same Win32 window, and the paragraph
+here used to close by saying so and calling cross-platform an eventual goal
+rather than a current work item. Vulkan runs on Windows too (and on Linux via
+SDL3), and it is the single API
 meant to carry the engine to Android, Linux and — through MoltenVK — the Apple
 platforms, so what it changes is the *cost* of the goal rather than its status:
 `docs/port/android.md` costs the rest of such a port, and the renderer is not
@@ -443,8 +446,9 @@ the way textures answered it: the engine reads the format itself.
 **The second platform is the browser**, through Emscripten and WebGL2
 (`docs/port/web.md`), and it is the first test of "an addition, not a
 rewrite" made by building one rather than by costing one. **It held where the
-seams were**: WebGL2 is the GL backend's own dialect with a second context
-translation unit beside WGL's rather than a sixth backend; the gamepad seam's
+seams were**: WebGL2 is the GL backend's own dialect with its own context
+translation unit (`web_context.cpp`, beside `wgl_context.cpp` and now
+`sdl_context.cpp`) rather than a separate backend; the gamepad seam's
 pull shape is the browser's; the window became one neutral header over a
 `win32/` and a `web/` folder, though not by the move ARCHITECTURE had
 described, which the include check rejected; and LineSweeper's rules, asserted rather than
