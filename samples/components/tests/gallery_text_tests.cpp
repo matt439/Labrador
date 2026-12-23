@@ -3,8 +3,10 @@
 #include "samples/components/gallery/gallery_state.h"
 
 #include "engine/app/application.h"
+#include "engine/input/gamepads.h"
 #include "engine/input/keyboard.h"
 #include "engine/input/mouse.h"
+#include "engine/input/scripted_gamepad_source.h"
 #include "engine/input/touch.h"
 #include "engine/math/rectanglef.h"
 #include "engine/math/vector2i.h"
@@ -156,4 +158,54 @@ TEST_CASE("the gallery owns text editing, opener suppression, command precedence
 	tick(app, gallery);
 	CHECK(heard.back() == L"Name saved: Player!X");
 	CHECK_FALSE(IsWindowVisible(static_cast<HWND>(app.window())));
+}
+
+TEST_CASE("gallery name editing responds to confirm and cancel from non-zero gamepad slots")
+{
+	ScriptedGamepadSource source;
+	ApplicationOptions options;
+	options.window_class_name = L"ComponentsTextPadTestWindow";
+	options.visible = false;
+	options.view_capacity = 1;
+	options.max_threads = 1;
+	options.scripted_gamepad_source = &source;
+	Application app(std::move(options));
+	app.initialize();
+	app.load_manifest("manifest.json");
+	std::vector<std::wstring> heard;
+	GalleryState gallery(&app,
+		[&heard](const std::wstring& text) { heard.push_back(text); });
+	gallery.init();
+	app.mouse()->set_focused(true);
+	app.touch()->set_focused(true);
+	app.keyboard()->set_focused(true);
+	auto poll_and_tick = [&]()
+	{
+		app.gamepads()->poll();
+		tick(app, gallery);
+	};
+	GamepadState pad;
+	pad.connected = true;
+	source.set_state(2, pad);
+	poll_and_tick();
+	click(app, gallery, Vector2F(980.0f, 510.0f));
+	REQUIRE(heard.back() == L"Name editing: Player");
+	app.keyboard()->on_text(U'!');
+	poll_and_tick();
+	CHECK(heard.back() == L"Name editing: Player!");
+	pad.buttons = gamepad_button_bit(GamepadButton::b);
+	source.set_state(2, pad);
+	poll_and_tick();
+	CHECK(heard.back() == L"Name kept: Player");
+	pad.buttons = 0;
+	source.set_state(2, pad);
+	poll_and_tick();
+	click(app, gallery, Vector2F(980.0f, 510.0f));
+	REQUIRE(heard.back() == L"Name editing: Player");
+	app.keyboard()->on_text(U'2');
+	poll_and_tick();
+	pad.buttons = gamepad_button_bit(GamepadButton::a);
+	source.set_state(2, pad);
+	poll_and_tick();
+	CHECK(heard.back() == L"Name saved: Player2");
 }

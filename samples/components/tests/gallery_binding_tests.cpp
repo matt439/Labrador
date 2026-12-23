@@ -405,3 +405,34 @@ TEST_CASE("gallery layout label refresh and font fallback never remap the saved 
 	fixture.press(Key::r);
 	CHECK(fixture.heard.back() == L"Both animation previews restarted.");
 }
+
+TEST_CASE("gallery keyboard capture honours opener release and cancel on a non-zero gamepad slot")
+{
+	GalleryFixture fixture;
+	fixture.focus_binding();
+	GamepadState pad;
+	pad.connected = true;
+	fixture.source.set_state(2, pad);
+	fixture.tick();
+	pad.buttons = gamepad_button_bit(GamepadButton::a);
+	fixture.source.set_state(2, pad);
+	fixture.tick();
+	REQUIRE(fixture.status_begins(L"Binding capture:"));
+	const std::size_t opened = fixture.heard.size();
+	fixture.press(Key::t);
+	CHECK(fixture.heard.size() == opened);
+	pad.buttons = 0;
+	fixture.source.set_state(2, pad);
+	fixture.tick();
+	fixture.press(Key::u);
+	REQUIRE(fixture.heard.back() == L"Binding saved: restart_previews=u");
+
+	pad.buttons = gamepad_button_bit(GamepadButton::a);
+	fixture.source.set_state(2, pad);
+	fixture.tick();
+	REQUIRE(fixture.status_begins(L"Binding capture:"));
+	pad.buttons = gamepad_button_bit(GamepadButton::b);
+	fixture.source.set_state(2, pad);
+	fixture.tick();
+	CHECK(fixture.heard.back() == L"Binding capture cancelled.");
+}

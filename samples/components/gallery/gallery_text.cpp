@@ -1,4 +1,5 @@
 #include "samples/components/gallery/gallery_text.h"
+#include "samples/components/gallery/gallery_pad.h"
 
 #include "engine/render/text_encoding.h"
 
@@ -61,7 +62,7 @@ namespace components
 		const Gamepads& pads, bool field_focused)
 	{
 		if (!keyboard.focused() || !field_focused ||
-			keyboard.pressed(Key::escape) || pads.pressed(0, GamepadButton::b))
+			keyboard.pressed(Key::escape) || any_pad_pressed(pads, GamepadButton::b))
 		{
 			return this->cancel();
 		}
@@ -112,7 +113,7 @@ namespace components
 		case TextEdit::inactive:
 			return false;
 		}
-		if (keyboard.pressed(Key::enter) || pads.pressed(0, GamepadButton::a))
+		if (keyboard.pressed(Key::enter) || any_pad_pressed(pads, GamepadButton::a))
 		{
 			std::ignore = this->field_->confirm();
 			this->set_status(L"Name saved: " + widen(this->field_->value()));

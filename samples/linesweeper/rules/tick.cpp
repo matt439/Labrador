@@ -230,6 +230,7 @@ namespace linesweeper
 
 			if (!place(world, incoming))
 			{
+				world.current = Piece{};
 				world.topped_out = 1;
 				return;
 			}

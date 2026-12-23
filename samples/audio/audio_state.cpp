@@ -63,7 +63,7 @@ namespace audio
 	void AudioState::update(float dt)
 	{
 		const Keyboard& keyboard = *this->app_->keyboard();
-		if (keyboard.pressed(Key::escape)) { this->app_->quit(); }
+		if (keyboard.pressed(Key::escape)) { this->app_->quit(); return; }
 		if (keyboard.pressed(Key::digit_1)) { this->board_->play_ping(); }
 		if (keyboard.pressed(Key::digit_2)) { this->board_->play_chime(); }
 		if (keyboard.pressed(Key::digit_3)) { this->board_->start_loop(); }

@@ -213,7 +213,7 @@ namespace linesweeper
 	{
 		const Piece& current = this->world_->current;
 
-		if (current.kind == Kind::none)
+		if (this->world_->topped_out != 0 || current.kind == Kind::none)
 		{
 			return;
 		}
