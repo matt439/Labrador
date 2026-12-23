@@ -451,8 +451,8 @@ export class Context {
 	async hideSidebar() {
 		if (!(await this.script(MENU_OPEN))) return;
 		const menu = await this.session.findElement('button.sl-menu-button');
-		await this.activate(menu);
-		await waitUntil(async () => !(await this.script(MENU_OPEN)), { message: 'the phone menu to close' });
+		const closed = await this.tapUntil(menu, async () => !(await this.script(MENU_OPEN)), 'the phone menu to close');
+		if (!closed) throw new Error('Tapping the menu button did not close the phone menu.');
 	}
 
 	// Opens the selector by clicking or tapping its summary and waits until

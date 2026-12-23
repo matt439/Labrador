@@ -38,8 +38,12 @@ export function serve(directory) {
 			response.writeHead(404).end();
 		}
 	});
-	return new Promise((ready) => {
-		server.listen(0, '127.0.0.1', () => ready(server));
+	return new Promise((ready, refused) => {
+		server.once('error', refused);
+		server.listen(0, '127.0.0.1', () => {
+			server.off('error', refused);
+			ready(server);
+		});
 	});
 }
 

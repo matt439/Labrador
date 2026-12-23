@@ -13,15 +13,23 @@ export async function startIndexProxy(upstream, mode) {
 	const waiting = [];
 	let heldCount = 0;
 	let released = false;
+	let closed = false;
 	const forward = (request, response) => {
+		if (closed || request.destroyed || response.destroyed || response.writableEnded) return;
 		const outgoing = client.request({
 			protocol: target.protocol, hostname: target.hostname, port: target.port, method: request.method, path: request.url,
 			headers: { ...request.headers, host: target.host },
 		}, (answer) => {
+			if (closed || response.destroyed || response.writableEnded) {
+				answer.resume();
+				return;
+			}
 			response.writeHead(answer.statusCode, answer.headers);
 			answer.pipe(response);
 		});
-		outgoing.on('error', () => response.destroy());
+		outgoing.on('error', () => {
+			if (!response.destroyed) response.destroy();
+		});
 		if (request.method === 'GET' || request.method === 'HEAD') outgoing.end();
 		else request.pipe(outgoing);
 	};
@@ -34,7 +42,13 @@ export async function startIndexProxy(upstream, mode) {
 			}
 			if (!released) {
 				heldCount += 1;
-				waiting.push(() => forward(request, response));
+				const entry = () => forward(request, response);
+				waiting.push(entry);
+				response.once('close', () => {
+					if (response.writableFinished) return;
+					const index = waiting.indexOf(entry);
+					if (index >= 0) waiting.splice(index, 1);
+				});
 				return;
 			}
 		}
@@ -49,7 +63,6 @@ export async function startIndexProxy(upstream, mode) {
 		server.once('error', reject);
 		server.listen(0, '127.0.0.1', resolve);
 	});
-	let closed = false;
 	return {
 		url: `http://127.0.0.1:${server.address().port}/`,
 		held: () => heldCount,
@@ -65,6 +78,7 @@ export async function startIndexProxy(upstream, mode) {
 		async close() {
 			if (closed) return;
 			closed = true;
+			waiting.length = 0;
 			await new Promise((resolve) => {
 				server.close(() => resolve());
 				for (const socket of sockets) socket.destroy();

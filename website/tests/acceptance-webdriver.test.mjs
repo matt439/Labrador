@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import {
-	chooseIosDevice, driverArguments, findDriver, resolveDriver, safariTabsToLinks, targetCapabilities, TARGETS,
+	chooseIosDevice, driverArguments, findDriver, resolveDriver, safariTabsToLinks, startDriver, targetCapabilities, TARGETS,
 } from '../acceptance/browsers.mjs';
 import {
 	ELEMENT_KEY, Keys, WebDriverError, command, keyActions, newSession, pressKeys, tap, waitUntil,
@@ -323,4 +323,13 @@ test('the ios target picks the newest runtime\'s first available iPhone', () => 
 		udid: 'new', name: 'iPhone 17 Pro', state: 'Shutdown', runtime: 'com.apple.CoreSimulator.SimRuntime.iOS-26-5',
 	});
 	assert.equal(chooseIosDevice({ devices: {} }), null);
+});
+
+test('startDriver honors an aborted AbortSignal before spawning', async () => {
+	const controller = new AbortController();
+	controller.abort(new Error('signal aborted'));
+	await assert.rejects(
+		() => startDriver('must-not-be-spawned', 'chrome', { signal: controller.signal }),
+		/signal aborted/,
+	);
 });

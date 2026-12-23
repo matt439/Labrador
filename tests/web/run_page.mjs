@@ -152,7 +152,7 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DevTools, browser_version } from './devtools.mjs';
+import { DevTools, browser_version, is_navigation_race } from './devtools.mjs';
 import { close_server, exited } from './page_harness.mjs';
 import { hide_extension_script } from '../render/web/webgl_extension.mjs';
 import { chromium_arguments, launch, serve } from './chromium_process.mjs';
@@ -183,6 +183,26 @@ export {
 	heap_line,
 	unexcused_browser_complaints,
 };
+
+export async function poll_until_ready(evaluate_fn, expression,
+	{ is_stopped = () => false, wait_fn = wait, interval_ms = 50 } = {}) {
+	while (!is_stopped()) {
+		try {
+			if (await evaluate_fn(expression) === true) {
+				return true;
+			}
+		} catch (error) {
+			if (!is_navigation_race(error)) {
+				throw error;
+			}
+		}
+		if (is_stopped()) {
+			return false;
+		}
+		await wait_fn(interval_ms);
+	}
+	return false;
+}
 
 // The run's options, and the paths and deadline that follow from them: set
 // from the command line at the bottom of this file, before run() starts.
@@ -253,6 +273,9 @@ export function parse_arguments(argv) {
 		fail_usage('--browser-warnings takes one value, "fail"');
 	}
 	if (parsed['quit-keys'] !== undefined) {
+		if (parsed.input !== undefined) {
+			fail_usage('--quit-keys and --input are mutually exclusive; choose one form');
+		}
 		if (parsed.collect !== undefined || parsed['browser-warnings'] !== undefined) {
 			fail_usage('--quit-keys takes neither --collect nor --browser-warnings; ' +
 				'a sample\'s page fails on any warning already');
@@ -434,19 +457,21 @@ async function run() {
 		// would otherwise hold the run past any check made between them.
 		const finished = input_driver?.ready !== undefined ? new Promise(() => {}) : options.keys
 			? (async () => {
-				while (!stopped && await evaluate(devtools, session,
-					`typeof window.labradorRun === 'object' && location.href === ${JSON.stringify(url)}`) !== true) {
-					await wait(50);
-				}
-				if (stopped) { return { abort: 'stopped' }; }
+				const ready = await poll_until_ready(
+					(expression) => evaluate(devtools, session, expression),
+					`typeof window.labradorRun === 'object' && location.href === ${JSON.stringify(url)}`,
+					{ is_stopped: () => stopped },
+				);
+				if (!ready) { return { abort: 'stopped' }; }
 				return run_sample(devtools, session, options, sample_complaints, () => stopped);
 			})()
 			: (async () => {
-				while (!stopped && await evaluate(devtools, session,
-					`typeof window.labradorExit === 'object' && location.href === ${JSON.stringify(url)}`) !== true) {
-					await wait(50);
-				}
-				if (stopped) { return { abort: 'stopped' }; }
+				const ready = await poll_until_ready(
+					(expression) => evaluate(devtools, session, expression),
+					`typeof window.labradorExit === 'object' && location.href === ${JSON.stringify(url)}`,
+					{ is_stopped: () => stopped },
+				);
+				if (!ready) { return { abort: 'stopped' }; }
 				return evaluate(devtools, session, 'window.labradorExit', true);
 			})();
 		// Settled after a timeout has already won, it has nobody to tell.
@@ -459,11 +484,12 @@ async function run() {
 		const driven = options.input === undefined ? new Promise(() => {}) :
 			(async () => {
 				const ready = input_driver.ready ?? "typeof window.labradorExit === 'object'";
-				while (!stopped && await evaluate(devtools, session,
-					`(${ready}) && location.href === ${JSON.stringify(url)}`) !== true) {
-					await wait(50);
-				}
-				if (stopped) { return { abort: 'stopped' }; }
+				const loaded = await poll_until_ready(
+					(expression) => evaluate(devtools, session, expression),
+					`(${ready}) && location.href === ${JSON.stringify(url)}`,
+					{ is_stopped: () => stopped },
+				);
+				if (!loaded) { return { abort: 'stopped' }; }
 				await input_driver.default(page_api);
 				return { code: 0 };
 			})().catch((error) => ({ failed: error.stack ?? String(error) }));

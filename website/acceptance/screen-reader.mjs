@@ -28,7 +28,7 @@
 // with full capture, which hears NVDA read the new page as it opens, notice
 // included. Everything heard is printed; --screenshot saves the final
 // viewport.
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compareTags } from '../scripts/published-versions.mjs';
@@ -101,8 +101,7 @@ async function main() {
 		// msedgedriver takes chromedriver's command line. A driver that cannot
 		// start throws here, and the finally below still stops NVDA.
 		driver = await startDriver(findDriver(entry, { driver: options.driver }), 'chrome', {
-			log: (line) => process.stderr.write(`${line}
-`),
+			log: (line) => process.stderr.write(`${line}\n`),
 		});
 		const browserOptions = { args: ['--force-renderer-accessibility', '--start-maximized', '--no-first-run', '--no-default-browser-check'] };
 		if (options.binary) browserOptions.binary = options.binary;
@@ -176,7 +175,12 @@ async function main() {
 		}
 	} finally {
 		if (session && options.screenshot) {
-			await session.screenshot().then((png) => writeFileSync(options.screenshot, png)).catch(() => {});
+			try {
+				mkdirSync(path.dirname(path.resolve(options.screenshot)), { recursive: true });
+				writeFileSync(options.screenshot, await session.screenshot());
+			} catch (error) {
+				process.stderr.write(`screen-reader: could not write screenshot ${options.screenshot}: ${error instanceof Error ? error.message : String(error)}\n`);
+			}
 		}
 		if (session) await session.deleteSession().catch(() => {});
 		if (driver) await killDriver(driver.child);

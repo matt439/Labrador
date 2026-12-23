@@ -55,10 +55,11 @@ export function artifacts(build) {
 
 export function budget(seconds, now = Date.now, signal) {
 	const deadline = now() + seconds * 1000;
-	return () => {
-		if (signal?.aborted) throw new Error('iOS pilot stopped by its caller.');
+	return (what) => {
+		const context = what ? ` while waiting for ${what}` : '';
+		if (signal?.aborted) throw new Error(`iOS pilot stopped by its caller${context}.`);
 		const left = deadline - now();
-		if (left <= 0) throw new Error('iOS pilot overall deadline expired.');
+		if (left <= 0) throw new Error(`iOS pilot overall deadline expired${context}.`);
 		return left;
 	};
 }
@@ -140,17 +141,17 @@ async function systemIdentity(remaining, udid) {
 }
 
 export async function drivePilot(session, url, { expectedCommit, remaining, record, screenshot, wait = pause } = {}) {
-	const evaluate = expression => session.send('POST', '/execute/sync', { script: `return (${expression});`, args: [] }, { timeoutMs: Math.min(10000, remaining()) });
-	const snapshot = () => evaluate(SNAPSHOT);
+	const evaluate = (expression, what) => session.send('POST', '/execute/sync', { script: `return (${expression});`, args: [] }, { timeoutMs: Math.min(10000, remaining(what)) });
+	const snapshot = (what) => evaluate(SNAPSHOT, what);
 	const until = async (check, what) => {
 		for (;;) {
-			remaining();
-			const state = await snapshot();
+			remaining(what);
+			const state = await snapshot(what);
 			if (state.heard?.errors?.length) throw new Error(`Module.onError: ${state.heard.errors.join('; ')}`);
-			const complaints = await evaluate('window.labradorComplaints ?? []');
+			const complaints = await evaluate('window.labradorComplaints ?? []', what);
 			if (complaints.length) throw new Error(`Page complaints: ${complaints.join('; ')}`);
 			if (check(state)) return state;
-			await wait(Math.min(100, remaining()));
+			await wait(Math.min(100, remaining(what)));
 		}
 	};
 	const step = async (name, action) => {
@@ -229,7 +230,7 @@ export async function runPilot(options, dependencies = {}) {
 	mkdirSync(options.output);
 	const started = Date.now();
 	const runBudget = budget(options.timeout, dependencies.now, dependencies.signal);
-	const remaining = () => { if (serverError) throw serverError; return runBudget(); };
+	const remaining = (what) => { if (serverError) throw serverError; return runBudget(what); };
 	remaining.signal = dependencies.signal;
 	let browser, service, serverError;
 	report.started_at = new Date().toISOString();

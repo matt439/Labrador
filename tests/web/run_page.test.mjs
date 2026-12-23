@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-import { NETWORK_PROFILES, USAGE, UsageError, activate_page, chromium_arguments, cleanup_input_driver, driver_page_api, heap_line, page_diagnostic, parse_arguments, unexcused_browser_complaints } from './run_page.mjs';
-import { prepare as prepare_iframe } from './iframe_input.mjs';
+import { NETWORK_PROFILES, USAGE, UsageError, activate_page, chromium_arguments, cleanup_input_driver, driver_page_api, heap_line, page_diagnostic, parse_arguments, poll_until_ready, unexcused_browser_complaints } from './run_page.mjs';
+import { current_frame, prepare as prepare_iframe } from './iframe_input.mjs';
 
 const page = join('build', 'samples', 'minimal', 'MinimalSample.html');
 const sample = ['--browser', 'chrome', '--page', page, '--quit-keys', 'Escape,Enter'];
@@ -95,6 +95,84 @@ test('the iframe is paused until its diagnostics, prelude and factory observatio
 		'Page.addScriptToEvaluateOnNewDocument', 'Fetch.enable', 'Runtime.runIfWaitingForDebugger']);
 });
 
+test('iframe handle is deferred until resume and suppressed when detached mid-setup', async () => {
+	let attached;
+	let resume;
+	const resume_gate = new Promise((resolve) => { resume = resolve; });
+	const child = {
+		send: async (method) => {
+			if (method === 'Runtime.runIfWaitingForDebugger') await resume_gate;
+		},
+		on() {},
+	};
+	await prepare_iframe({
+		on: (listener) => { attached = listener; },
+		child_session: () => child,
+		send: async () => {},
+	});
+	attached({ method: 'Target.attachedToTarget', params: { sessionId: 'child-1', targetInfo: { type: 'iframe' } } });
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(current_frame(), undefined);
+	resume();
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(current_frame()?.id, 'child-1');
+
+	let detach_resume;
+	const detach_gate = new Promise((resolve) => { detach_resume = resolve; });
+	const detached_child = {
+		send: async (method) => {
+			if (method === 'Runtime.runIfWaitingForDebugger') await detach_gate;
+		},
+		on() {},
+	};
+	await prepare_iframe({
+		on: (listener) => { attached = listener; },
+		child_session: () => detached_child,
+		send: async () => {},
+	});
+	attached({ method: 'Target.attachedToTarget', params: { sessionId: 'child-2', targetInfo: { type: 'iframe' } } });
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(current_frame(), undefined);
+	attached({ method: 'Target.detachedFromTarget', params: { sessionId: 'child-2' } });
+	detach_resume();
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(current_frame(), undefined);
+});
+
+test('poll_until_ready retries navigation-race errors and propagates other failures', async () => {
+	let calls = 0;
+	let waits = 0;
+	const races = [
+		new Error('Execution context was destroyed'),
+		new Error('Cannot find default execution context'),
+		new Error('Inspected target navigated'),
+	];
+	const ready = await poll_until_ready(
+		async () => {
+			if (calls < races.length) throw races[calls++];
+			return ++calls === races.length + 2;
+		},
+		'ready',
+		{ wait_fn: async () => { waits++; }, interval_ms: 1 },
+	);
+	assert.equal(ready, true);
+	assert.equal(calls, 5);
+	assert.equal(waits, 4);
+
+	await assert.rejects(
+		() => poll_until_ready(async () => { throw new Error('syntax error'); }, 'ready', { wait_fn: async () => {} }),
+		/syntax error/,
+	);
+
+	let stopped = false;
+	const aborted = await poll_until_ready(
+		async () => { stopped = true; throw new Error('Execution context was destroyed'); },
+		'ready',
+		{ is_stopped: () => stopped, wait_fn: async () => { throw new Error('must not wait'); } },
+	);
+	assert.equal(aborted, false);
+});
+
 test('only Windows headless profiles disable native-window occlusion tracking', () => {
 	const flag = '--disable-features=CalculateNativeWinOcclusion';
 	const windows = chromium_arguments('disposable-profile', [], 'win32');
@@ -166,6 +244,11 @@ test('a browser activation refusal propagates instead of navigating an inactive 
 	};
 	await assert.rejects(activate_page(send, 'page-session'), (error) => error === refused);
 	assert.deepEqual(commands, ['Page.enable', 'Page.bringToFront']);
+});
+
+test('--quit-keys and --input are mutually exclusive', () => {
+	assert.throws(() => parse_arguments([...sample, '--input', 'driver.mjs']),
+		(error) => error instanceof UsageError && /--quit-keys and --input are mutually exclusive/.test(error.message));
 });
 
 test('a sample\'s command line gives its keys, media, paths and deadline', () => {

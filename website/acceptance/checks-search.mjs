@@ -299,8 +299,8 @@ export async function indexUnavailable(context) {
 			`${attempt} opening: the list is ${JSON.stringify(state.links)}, not the static link to /versions/.`);
 		context.expect(state.items.length === 1, `${attempt} opening: the list has ${state.items.length} items.`);
 		const summary = await context.session.findElement('[data-version-select] summary');
-		await context.activate(summary);
-		await waitUntil(async () => !(await context.selector()).open, { message: 'the selector to close' });
+		const closed = await context.tapUntil(summary, async () => !(await context.selector()).open, 'the selector to close');
+		if (!closed) throw new Error('Tapping the selector summary did not close the selector.');
 	}
 	await context.openSelector({ staticOnly: true });
 	const link = await context.session.findElement('[data-version-select] .version-choices a');
@@ -316,11 +316,10 @@ export async function indexLoading(context) {
 		const before = await context.countOpenings();
 		await context.revealSidebar();
 		const summary = await context.session.findElement('[data-version-select] summary');
-		await context.activate(summary);
-		const loading = await waitUntil(async () => {
+		const loading = await context.tapUntil(summary, async () => {
 			const state = await context.selector();
 			return state?.open && state.openings > before && state.checking ? state : null;
-		}, { message: 'the list to show that it is checking versions' }).catch(() => null);
+		}, 'the list to show that it is checking versions');
 		if (context.expect(loading, 'the list never showed that it was checking versions.')) {
 			context.expect(loading.busy, 'the list showing "Checking versions" is not aria-busy="true".');
 			context.expect(loading.checking === 'Checking versions…', `the status reads "${loading.checking}".`);
