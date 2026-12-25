@@ -44,6 +44,7 @@ public:
 
 private:
 	void ask_to_quit();
+	void refresh_view();
 
 	labrador::Application* app_ = nullptr;
 

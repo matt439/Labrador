@@ -142,20 +142,21 @@ namespace collision
 			}
 			// The overlay keeps the world's camera so its labels resize with
 			// the arena, in the same fitted 1280x720 coordinates.
-			const auto line = [this, &draw_list](const std::wstring& text,
+			const auto line = [this, &draw_list](std::string_view text,
 				float x, float y, const Colour& tint)
 			{
 				draw_list.draw_text(this->font_, text, Vector2F(x, y), tint,
 					1.0f, 0.0f, Vector2F::zero, 0.0f);
 			};
-			line(L"COLLISION / move, resolve, observe", 40.0f, 30.0f, Colour::white);
-			line(L"WASD / arrows / left stick: move    R / Y: reset    O: outlines    Esc / B: quit",
+			line("COLLISION / move, resolve, observe", 40.0f, 30.0f, Colour::white);
+			line("WASD / arrows / left stick: move    R / Y: reset    O: outlines    Esc / B: quit",
 				40.0f, 60.0f, Colour(180, 195, 215));
-			line(this->status_, 40.0f, 94.0f, Colour::white);
-			line(L"MASK = 0", 348.0f, 276.0f, Colour(190, 150, 225));
-			line(L"SOLID", 600.0f, 246.0f, Colour(175, 195, 215));
-			line(L"TRIGGER", 914.0f, 276.0f, Colour(90, 235, 145));
-			line(L"Blue: player   Gold: wall contact   Green: inside trigger",
+			draw_list.draw_text(this->font_, this->status_, Vector2F(40.0f, 94.0f),
+				Colour::white, 1.0f, 0.0f, Vector2F::zero, 0.0f);
+			line("MASK = 0", 348.0f, 276.0f, Colour(190, 150, 225));
+			line("SOLID", 600.0f, 246.0f, Colour(175, 195, 215));
+			line("TRIGGER", 914.0f, 276.0f, Colour(90, 235, 145));
+			line("Blue: player   Gold: wall contact   Green: inside trigger",
 				40.0f, 682.0f, Colour(180, 195, 215));
 		});
 	}

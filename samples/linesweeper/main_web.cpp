@@ -131,6 +131,9 @@ int main()
 		"./manifest.json",
 		[](std::string_view message)
 		{
+#if defined(LABRADOR_DEVELOPMENT_PACING)
+			linesweeper::stop_observing_pacing();
+#endif
 			running = nullptr;
 			// T6 on a web page: the reason, where the player can see it.
 			samples::report_web_error("startup failure", message);

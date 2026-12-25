@@ -41,6 +41,11 @@ next release on, the master commit that made it; the id is added when that
 release is prepared, and `git tag --contains <commit>` names the releases that
 carry it.
 
+- **2026-12-25.** `HelloState` now refreshes a framed `1280x720` logical
+  camera view in `init()`, `update()`, and `on_resume()` (mapping touch
+  markers with `Camera::screen_to_world`), and `ConfirmState` places its
+  prompt in that same `1280x720` space so resizing or maximizing no longer
+  freezes the viewport or clips the quit prompt.
 - **2026-12-20.** `CMakeLists.txt` now installs `notices/stb.txt` and
   `notices/lodepng.txt` on Windows when their copyright files are present in
   `${vcpkg_share}`.

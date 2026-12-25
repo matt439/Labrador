@@ -245,6 +245,9 @@ namespace linesweeper
 				case PauseChoice::restart:
 					// Assignment preserves all presentation loans into world_.
 					this->world_ = World{};
+					this->last_tick_ = {};
+					this->board_->update(0.0f);
+					this->particles_->update(0.0f);
 					break;
 
 				case PauseChoice::quit:
@@ -264,6 +267,10 @@ namespace linesweeper
 		// The buffer may have changed shape under the menu, and the gate
 		// below reads the touch controls where they are now.
 		this->arrange_screen();
+		this->show_hints();
+		this->controls_->set(this->arrangement_,
+			controls_held(this->arrangement_, this->app_->touch()->points()),
+			this->touch_seen_);
 
 		// StateContext invokes this before the result callback, so the same
 		// held-input gate also protects a World replaced by RESTART.

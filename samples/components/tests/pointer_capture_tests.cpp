@@ -252,3 +252,14 @@ TEST_CASE("a page's cancel drops the contact, so its release does nothing")
 	devices.mouse.on_button_up(MouseButton::left);
 	check(devices.tick(), PointerPhase::none);
 }
+
+TEST_CASE("a release and re-press between polls emits released instead of swallowing it")
+{
+	Devices devices;
+	devices.mouse.on_button_down(MouseButton::left);
+	check(devices.tick(), PointerPhase::pressed);
+	devices.mouse.on_button_up(MouseButton::left);
+	devices.mouse.on_button_down(MouseButton::left);
+	check(devices.tick(), PointerPhase::released);
+	CHECK_FALSE(devices.capture.active());
+}

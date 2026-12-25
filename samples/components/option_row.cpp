@@ -87,8 +87,8 @@ namespace components
 			return false;
 		}
 
-		this->index_ = next;
 		this->value_.set_text(this->choices_[next]);
+		this->index_ = next;
 
 		if (this->on_change_)
 		{
@@ -128,8 +128,8 @@ namespace components
 			return;
 		}
 
-		this->index_ = index;
 		this->value_.set_text(this->choices_[index]);
+		this->index_ = index;
 	}
 
 	const UiText& OptionRow::label() const

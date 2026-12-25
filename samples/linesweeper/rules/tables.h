@@ -191,11 +191,17 @@ namespace linesweeper
 	//
 	// Column three puts the three-wide boxes over columns 3-5 and I's
 	// four-wide box over 3-6, which is where the guideline spawns them, and
-	// row zero puts every piece wholly inside the two buffer rows. tick.cpp
-	// then drops it one row if it can, so the player sees the new piece on the
-	// frame it appears rather than a tick later.
+	// row zero puts every piece wholly inside the two buffer rows. O uses a
+	// two-wide local box, so spawn_x_for() places it at column four (columns
+	// 4-5). tick.cpp then drops it one row if it can, so the player sees the
+	// new piece on the frame it appears rather than a tick later.
 	inline constexpr std::int8_t spawn_x = 3;
 	inline constexpr std::int8_t spawn_y = 0;
+
+	constexpr std::int8_t spawn_x_for(Kind kind) noexcept
+	{
+		return kind == Kind::o ? static_cast<std::int8_t>(4) : spawn_x;
+	}
 
 	// --- The wall kicks ---
 	//
@@ -244,7 +250,7 @@ namespace linesweeper
 		// 0>>R
 		{{ {0, 0}, {-2, 0}, {1, 0}, {-2, -1}, {1, 2} }},
 		// 0>>L
-		{{ {0, 0}, {1, 0}, {-2, 0}, {1, -2}, {-2, 1} }},
+		{{ {0, 0}, {-1, 0}, {2, 0}, {-1, 2}, {2, -1} }},
 		// R>>2
 		{{ {0, 0}, {-1, 0}, {2, 0}, {-1, 2}, {2, -1} }},
 		// R>>0
@@ -254,7 +260,7 @@ namespace linesweeper
 		// 2>>R
 		{{ {0, 0}, {1, 0}, {-2, 0}, {1, -2}, {-2, 1} }},
 		// L>>0
-		{{ {0, 0}, {-1, 0}, {2, 0}, {-1, 2}, {2, -1} }},
+		{{ {0, 0}, {1, 0}, {-2, 0}, {1, -2}, {-2, 1} }},
 		// L>>2
 		{{ {0, 0}, {-2, 0}, {1, 0}, {-2, -1}, {1, 2} }},
 	}};
@@ -315,6 +321,41 @@ namespace linesweeper
 	static_assert(kicks_jlstz[kick_row(1, false)][1].x == 1);
 	static_assert(kicks_i[kick_row(0, true)][1].x == -2);
 	static_assert(kicks_i[kick_row(1, false)][1].x == 2);
+
+	// Verify all eight rows of the published I-piece SRS kick table,
+	// catching swaps such as 0>>L vs L>>0.
+	static_assert(kicks_i_published[kick_row(0, true)][1].x == -2 &&
+		kicks_i_published[kick_row(0, true)][2].x == 1 &&
+		kicks_i_published[kick_row(0, true)][3].y == -1 &&
+		kicks_i_published[kick_row(0, true)][4].y == 2);
+	static_assert(kicks_i_published[kick_row(0, false)][1].x == -1 &&
+		kicks_i_published[kick_row(0, false)][2].x == 2 &&
+		kicks_i_published[kick_row(0, false)][3].y == 2 &&
+		kicks_i_published[kick_row(0, false)][4].y == -1);
+	static_assert(kicks_i_published[kick_row(1, true)][1].x == -1 &&
+		kicks_i_published[kick_row(1, true)][2].x == 2 &&
+		kicks_i_published[kick_row(1, true)][3].y == 2 &&
+		kicks_i_published[kick_row(1, true)][4].y == -1);
+	static_assert(kicks_i_published[kick_row(1, false)][1].x == 2 &&
+		kicks_i_published[kick_row(1, false)][2].x == -1 &&
+		kicks_i_published[kick_row(1, false)][3].y == 1 &&
+		kicks_i_published[kick_row(1, false)][4].y == -2);
+	static_assert(kicks_i_published[kick_row(2, true)][1].x == 2 &&
+		kicks_i_published[kick_row(2, true)][2].x == -1 &&
+		kicks_i_published[kick_row(2, true)][3].y == 1 &&
+		kicks_i_published[kick_row(2, true)][4].y == -2);
+	static_assert(kicks_i_published[kick_row(2, false)][1].x == 1 &&
+		kicks_i_published[kick_row(2, false)][2].x == -2 &&
+		kicks_i_published[kick_row(2, false)][3].y == -2 &&
+		kicks_i_published[kick_row(2, false)][4].y == 1);
+	static_assert(kicks_i_published[kick_row(3, true)][1].x == 1 &&
+		kicks_i_published[kick_row(3, true)][2].x == -2 &&
+		kicks_i_published[kick_row(3, true)][3].y == -2 &&
+		kicks_i_published[kick_row(3, true)][4].y == 1);
+	static_assert(kicks_i_published[kick_row(3, false)][1].x == -2 &&
+		kicks_i_published[kick_row(3, false)][2].x == 1 &&
+		kicks_i_published[kick_row(3, false)][3].y == -1 &&
+		kicks_i_published[kick_row(3, false)][4].y == 2);
 
 	// The flip happened, and only to y. If the negation is ever deleted these
 	// two fire and the whole kick set is upside down.

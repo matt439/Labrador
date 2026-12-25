@@ -410,4 +410,30 @@ namespace
 			CHECK(linesweeper::identical(world, finished));
 		}
 	}
+
+	TEST_CASE("O-piece spawns centered at columns 4-5 and I-piece 0>>L / L>>0 kicks follow SRS")
+	{
+		CHECK(linesweeper::spawn_x_for(Kind::o) == 4);
+		CHECK(linesweeper::spawn_x_for(Kind::i) == 3);
+		CHECK(linesweeper::spawn_x_for(Kind::t) == 3);
+
+		// Vertical I in state L (column 10-wide well, cell at x+1) against
+		// the right wall rotating clockwise (L>>0) must kick left by 2.
+		World right_wall;
+		right_wall.current = Piece{ Kind::i, 3, 8, 5 };
+		right_wall.hold_available = 1;
+		linesweeper::tick(right_wall, linesweeper::button_rotate_clockwise);
+		CHECK(right_wall.current.rotation == 0);
+		CHECK(right_wall.current.x == 6);
+
+		// Horizontal I in state 0 on the floor rotating counter-clockwise
+		// (0>>L) uses test 3 (-1, +2 published -> -1, -2 screen).
+		World floor;
+		floor.current = Piece{ Kind::i, 0, 3, linesweeper::well_rows - 2 };
+		floor.hold_available = 1;
+		// Block vertical I without kick by placing a cell directly below (x=4).
+		floor.cells[(linesweeper::well_rows - 1) * linesweeper::well_columns + 4] = 1;
+		linesweeper::tick(floor, linesweeper::button_rotate_anticlockwise);
+		CHECK(floor.current.rotation == 3);
+	}
 }

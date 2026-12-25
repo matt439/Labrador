@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 using namespace labrador;
@@ -64,6 +65,14 @@ namespace components
 			{
 				throw std::invalid_argument(
 					"nine_slice: the source or destination has a negative size");
+			}
+			if (static_cast<long long>(source.x) + source.width >
+					std::numeric_limits<int>::max() ||
+				static_cast<long long>(source.y) + source.height >
+					std::numeric_limits<int>::max())
+			{
+				throw std::invalid_argument(
+					"nine_slice: source bounds overflow int range");
 			}
 			if (static_cast<long long>(border.left) + border.right > source.width ||
 				static_cast<long long>(border.top) + border.bottom > source.height)

@@ -146,12 +146,28 @@ namespace components
 		if (!this->mouse_active_) return false;
 		this->stick_.move(mouse_contact, position);
 		for (TouchButton* button : { &this->a_, &this->b_, &this->back_ }) button->move(mouse_contact, position);
+		if (mouse.released(MouseButton::left))
+		{
+			const bool back = this->back_.held();
+			this->stick_.end(mouse_contact);
+			for (TouchButton* button : { &this->a_, &this->b_, &this->back_ }) button->end(mouse_contact);
+			this->mouse_active_ = false;
+			if (back)
+			{
+				return true;
+			}
+			if (mouse.held(MouseButton::left))
+			{
+				this->mouse_active_ = this->begin_contact(mouse_contact, position);
+				this->mouse_epoch_ = mouse.state().button_epoch;
+			}
+			return false;
+		}
 		if (mouse.held(MouseButton::left)) return false;
-		const bool back = mouse.released(MouseButton::left) && this->back_.held();
 		this->stick_.end(mouse_contact);
 		for (TouchButton* button : { &this->a_, &this->b_, &this->back_ }) button->end(mouse_contact);
 		this->mouse_active_ = false;
-		return back;
+		return false;
 	}
 
 	void TouchDemoState::update(float /*dt*/)

@@ -38,6 +38,28 @@ namespace multiplayer
 		this->arena_ = this->scene_->add(std::make_unique<Arena>(this->white_));
 		this->scene_->end_tick();
 		this->app_->viewport_manager()->set_layout(ScreenLayout::two_player);
+		for (size_t player = 0; player < Arena::player_count; ++player)
+		{
+			if (this->smoke_test_)
+			{
+				this->titles_[player] = player == 0 ?
+					"PLAYER 1  |  WASD / pad slot 0" :
+					"PLAYER 2  |  Arrows / pad slot 1";
+			}
+			else
+			{
+				const std::wstring wide = L"PLAYER " +
+					std::to_wstring(player + 1) + L"  |  " +
+					source_name(this->sources_[player]);
+				std::string narrow;
+				narrow.reserve(wide.size());
+				for (wchar_t ch : wide)
+				{
+					narrow.push_back(static_cast<char>(ch));
+				}
+				this->titles_[player] = std::move(narrow);
+			}
+		}
 		this->rebuild_views();
 	}
 
@@ -115,19 +137,9 @@ namespace multiplayer
 			// instructions over it when the title cannot fit.
 			if (reserved >= hud_height)
 			{
-				// The smoke test joins no one, so its titles are fixed text, which
-				// its capture shows; a match names the source each player joined
-				// with.
-				std::wstring title = player == 0 ?
-					L"PLAYER 1  |  WASD / pad slot 0" : L"PLAYER 2  |  Arrows / pad slot 1";
-				if (!this->smoke_test_)
-				{
-					title = L"PLAYER " + std::to_wstring(player + 1) + L"  |  " +
-						source_name(this->sources_[player]);
-				}
-				list.draw_text(this->font_, title, Vector2F(18.0f, 12.0f),
+				list.draw_text(this->font_, this->titles_[player], Vector2F(18.0f, 12.0f),
 					Arena::player_colour(player), 1.0f, 0.0f, Vector2F::zero, 0.0f);
-				list.draw_text(this->font_, L"One world, two cameras. Meet at the purple cross.  Esc / B: quit",
+				list.draw_text(this->font_, "One world, two cameras. Meet at the purple cross.  Esc / B: quit",
 					Vector2F(18.0f, 38.0f), Colour::white, 1.0f, 0.0f, Vector2F::zero, 0.0f);
 			}
 			if (world_view.height > 4.0f)

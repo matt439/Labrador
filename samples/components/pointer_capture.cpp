@@ -51,16 +51,17 @@ namespace components
 				this->cancel();
 				return { PointerPhase::released, position };
 			}
+			if (mouse.released(MouseButton::left))
+			{
+				this->owner_ = Owner::none;
+				return { PointerPhase::released, mouse.position() };
+			}
 			if (mouse.held(MouseButton::left))
 			{
 				return { PointerPhase::held, mouse.position() };
 			}
 
 			this->owner_ = Owner::none;
-			if (mouse.released(MouseButton::left))
-			{
-				return { PointerPhase::released, mouse.position() };
-			}
 			return { PointerPhase::cancelled, Vector2I() };
 		}
 

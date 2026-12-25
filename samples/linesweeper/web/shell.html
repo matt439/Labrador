@@ -141,12 +141,15 @@
     },
     onAbort: loadFailed,
     onContextLost: function () {
+      if (this.contextLost) { return; }
+      this.contextLost = true;
       shownBeforeLoss = statusLine.textContent;
       statusLine.className = "error";
       statusLine.textContent =
         "The browser took the game's graphics context away. Waiting for it to come back...";
     },
     onContextRestored: function () {
+      this.contextLost = false;
       statusLine.className = "";
       statusLine.textContent = shownBeforeLoss;
     },

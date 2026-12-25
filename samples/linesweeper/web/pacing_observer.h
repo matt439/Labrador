@@ -58,4 +58,8 @@ namespace linesweeper
 	// A separate rAF callback, not a fixed-step update or a draw worker. The
 	// page deduplicates completed frame ids and retains observed gaps.
 	void observe_pacing(labrador::Application& app, const PacingSnapshot& snapshot);
+
+	// Disarms the active observer so a startup unwind destroying Application
+	// cannot leave the rAF callback dereferencing a dangling pointer.
+	void stop_observing_pacing();
 }

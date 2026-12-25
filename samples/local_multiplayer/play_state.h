@@ -60,5 +60,6 @@ namespace multiplayer
 		std::array<labrador::Viewport, Arena::player_count> panes_;
 		labrador::TextureHandle white_;
 		labrador::FontHandle font_;
+		std::array<std::string, Arena::player_count> titles_;
 	};
 }
