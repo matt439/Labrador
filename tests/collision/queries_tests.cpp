@@ -418,4 +418,54 @@ TEST_SUITE("CollisionQueriesTests")
 		CHECK_FALSE(shape_intersects_rectangle(RectangleRotated(), origin_region));
 		CHECK_FALSE(shape_intersects_rectangle(Triangle(), origin_region));
 	}
+
+	TEST_CASE("queries reject ShapeType::none on live layer-matching objects and CollisionObject::bounds defaults to shape box")
+	{
+		class MinimalCollider final : public CollisionObject
+		{
+		public:
+			explicit MinimalCollider(const RectangleF& rect) : rect_(rect) {}
+			void update(float) override {}
+			void draw(DrawList&) const override {}
+			const Shape* shape() const override { return &this->rect_; }
+			CollisionLayer layer() const override { return 1u; }
+			CollisionMask mask() const override { return all_collision_layers; }
+			CollisionTag tag() const override { return 0; }
+			void on_contact(CollisionObject&, const Vector2F&, float) override {}
+			bool for_deletion() const override { return false; }
+
+		private:
+			RectangleF rect_;
+		};
+
+		const MinimalCollider box(RectangleF(12.0f, 34.0f, 56.0f, 78.0f));
+		CHECK(box.bounds() == RectangleF(12.0f, 34.0f, 56.0f, 78.0f));
+
+		class NoneShapeCollider final : public StubCollider
+		{
+		public:
+			NoneShapeCollider() :
+				StubCollider(RectangleF(0.0f, 0.0f, 10.0f, 10.0f), 1u, all_collision_layers, 0)
+			{
+			}
+			const Shape* shape() const override { return &this->none_; }
+
+		private:
+			NoneShape none_;
+		};
+
+		NoneShapeCollider none_obj;
+		const std::vector<CollisionObject*> objects = { &none_obj };
+		std::vector<CollisionObject*> results;
+
+		CHECK_THROWS_AS(
+			segment_cast(objects, Point2F(0.0f, 5.0f), Point2F(20.0f, 5.0f), 1u),
+			std::invalid_argument);
+		CHECK_THROWS_AS(
+			raycast(objects, Point2F(0.0f, 5.0f), Vector2F(1.0f, 0.0f), 20.0f, 1u),
+			std::invalid_argument);
+		CHECK_THROWS_AS(
+			query_region(objects, RectangleF(0.0f, 0.0f, 20.0f, 20.0f), results, 1u),
+			std::invalid_argument);
+	}
 }

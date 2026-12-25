@@ -108,6 +108,11 @@ namespace labrador
 		// in init() to learn whether it entered an inactive context.
 		bool active() const;
 
+		// Reports a client pixel size change to every live state, top first,
+		// including covered states beneath modal overlays. Ignores non-positive
+		// dimensions. Stack operations wait until the walk finishes.
+		void notify_window_size_changed(int width, int height);
+
 		// Asks the current top state's on_close_requested(), or allows closure
 		// when the stack is empty. Does not close a window itself. Stack changes
 		// wait until the callback returns, preserving its state and captures;

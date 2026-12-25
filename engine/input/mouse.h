@@ -3,6 +3,8 @@
 #include "engine/math/vector2i.h"
 
 #include <cstdint>
+#include <optional>
+#include <string_view>
 
 namespace labrador
 {
@@ -115,6 +117,12 @@ namespace labrador
 
 	static_assert(static_cast<unsigned int>(MouseButton::count) <= 8,
 		"MouseState::buttons is one byte. More buttons than that need more.");
+
+	// File-format tokens for saved mouse bindings, mirroring key_name and
+	// key_from_name in engine/input/keyboard.h. Empty for none/count/invalid.
+	std::string_view mouse_button_name(MouseButton button) noexcept;
+	std::optional<MouseButton> mouse_button_from_name(
+		std::string_view name) noexcept;
 
 	// The edges delivered in now or implied by a change in held state.
 	// Both pressed and released may be true for a click completed between

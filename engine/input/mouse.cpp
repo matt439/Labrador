@@ -235,4 +235,35 @@ namespace labrador
 	{
 		return labrador::just_unfocused(this->current_, this->previous_);
 	}
+
+	std::string_view mouse_button_name(MouseButton button) noexcept
+	{
+		switch (button)
+		{
+		case MouseButton::none:
+		case MouseButton::count:
+			return {};
+		case MouseButton::left: return "left";
+		case MouseButton::right: return "right";
+		case MouseButton::middle: return "middle";
+		case MouseButton::x1: return "x1";
+		case MouseButton::x2: return "x2";
+		}
+		return {};
+	}
+
+	std::optional<MouseButton> mouse_button_from_name(
+		std::string_view name) noexcept
+	{
+		for (unsigned int index = static_cast<unsigned int>(MouseButton::left);
+			index < static_cast<unsigned int>(MouseButton::count); ++index)
+		{
+			const MouseButton button = static_cast<MouseButton>(index);
+			if (mouse_button_name(button) == name)
+			{
+				return button;
+			}
+		}
+		return std::nullopt;
+	}
 }

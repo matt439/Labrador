@@ -20,6 +20,14 @@ namespace labrador
 			const Vector2F& half_extents);
 		RectangleRotated(const Segment& center_line, float thickness);
 
+		// Builds an oriented rectangle from its centre, full width/height, and
+		// clockwise angle in radians in y-down screen coordinates:
+		// x_axis = (cos(angle), sin(angle)), y_axis = (-sin(angle), cos(angle)),
+		// matching DrawList::draw_sprite rotation. Throws std::invalid_argument
+		// for non-finite angle, center, or non-positive/non-finite dimensions.
+		static RectangleRotated from_angle(const Point2F& center,
+			float width, float height, float angle_radians);
+
 		RectangleF bounding_box() const override;
 		ShapeType shape_type() const override;
 		void offset(const Vector2F& amount) override;
@@ -51,6 +59,10 @@ namespace labrador
 		// Throws std::invalid_argument unless the pair is orthonormal, and
 		// commits nothing when it does.
 		void set_axes(const Vector2F& x_axis, const Vector2F& y_axis);
+		// Sets both orthonormal axes from a clockwise y-down angle in radians,
+		// matching from_angle() and DrawList::draw_sprite rotation. Throws
+		// std::invalid_argument for non-finite angle and commits nothing.
+		void set_angle(float angle_radians);
 		void set_x_axis(const Vector2F& x_axis);
 		void set_y_axis(const Vector2F& y_axis);
 		void set_half_extents(const Vector2F& half_extents);

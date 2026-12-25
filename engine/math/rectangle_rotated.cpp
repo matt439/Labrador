@@ -176,6 +176,23 @@ namespace labrador
 		}
 	}
 
+	RectangleRotated RectangleRotated::from_angle(const Point2F& center,
+		float width, float height, float angle_radians)
+	{
+		if (!std::isfinite(center.x) || !std::isfinite(center.y) ||
+			!std::isfinite(angle_radians) ||
+			not_positive(width) || not_positive(height))
+		{
+			throw std::invalid_argument("RectangleRotated::from_angle is not valid");
+		}
+		const float cosine = std::cos(angle_radians);
+		const float sine = std::sin(angle_radians);
+		return RectangleRotated(center,
+			Vector2F(cosine, sine),
+			Vector2F(-sine, cosine),
+			Vector2F(width * 0.5f, height * 0.5f));
+	}
+
 	RectangleF RectangleRotated::bounding_box() const
 	{
 		return RectangleF::bounding_box_of(this->points_);
@@ -322,6 +339,16 @@ namespace labrador
 		this->x_axis_ = new_x;
 		this->y_axis_ = new_y;
 		this->points_ = candidate_points;
+	}
+	void RectangleRotated::set_angle(float angle_radians)
+	{
+		if (!std::isfinite(angle_radians))
+		{
+			throw std::invalid_argument("Angle is not valid");
+		}
+		const float cosine = std::cos(angle_radians);
+		const float sine = std::sin(angle_radians);
+		this->set_axes(Vector2F(cosine, sine), Vector2F(-sine, cosine));
 	}
 	void RectangleRotated::set_x_axis(const Vector2F& x_axis)
 	{

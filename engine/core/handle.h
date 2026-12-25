@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstddef>
+#include <functional>
+
 namespace labrador
 {
 	// A name that has already been resolved.
@@ -37,3 +40,12 @@ namespace labrador
 		int index_ = -1;
 	};
 }
+
+template <typename Resource>
+struct std::hash<labrador::Handle<Resource>>
+{
+	std::size_t operator()(labrador::Handle<Resource> handle) const noexcept
+	{
+		return std::hash<int>{}(handle.index());
+	}
+};

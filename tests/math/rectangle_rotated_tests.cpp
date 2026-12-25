@@ -225,4 +225,33 @@ TEST_SUITE("RectangleRotated")
 		CHECK_THROWS_AS([&] { far.inflate(-9.9f); }(), std::invalid_argument);
 		CHECK(far.is_valid());
 	}
+
+	TEST_CASE("from_angle and set_angle use clockwise y-down axes and validate inputs")
+	{
+		const float quarter = pi_over_2;
+		RectangleRotated rect = RectangleRotated::from_angle(
+			Point2F(10.0f, 20.0f), 40.0f, 10.0f, 0.0f);
+		CHECK(rect.is_valid());
+		CHECK(rect.center() == Point2F(10.0f, 20.0f));
+		CHECK(rect.half_extents() == Vector2F(20.0f, 5.0f));
+		CHECK(rect.x_axis().x == doctest::Approx(1.0f));
+		CHECK(rect.x_axis().y == doctest::Approx(0.0f));
+		CHECK(rect.y_axis().x == doctest::Approx(0.0f));
+		CHECK(rect.y_axis().y == doctest::Approx(1.0f));
+
+		rect.set_angle(quarter);
+		CHECK(rect.x_axis().x == doctest::Approx(0.0f).epsilon(1.0e-5f));
+		CHECK(rect.x_axis().y == doctest::Approx(1.0f).epsilon(1.0e-5f));
+		CHECK(rect.y_axis().x == doctest::Approx(-1.0f).epsilon(1.0e-5f));
+		CHECK(rect.y_axis().y == doctest::Approx(0.0f).epsilon(1.0e-5f));
+		CHECK(rect.angle() == doctest::Approx(quarter).epsilon(1.0e-5f));
+
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		CHECK_THROWS_AS(RectangleRotated::from_angle(
+			Point2F(0.0f, 0.0f), 10.0f, 10.0f, nan), std::invalid_argument);
+		CHECK_THROWS_AS(RectangleRotated::from_angle(
+			Point2F(0.0f, 0.0f), 0.0f, 10.0f, 0.0f), std::invalid_argument);
+		CHECK_THROWS_AS(rect.set_angle(nan), std::invalid_argument);
+		CHECK(rect.is_valid());
+	}
 }

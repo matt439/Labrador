@@ -30,6 +30,11 @@ namespace labrador
 		// remain valid for the collision queries using it.
 		virtual const Shape* shape() const = 0;
 
+		// Defaults to shape()->bounding_box() (or RectangleF::zero if null) so
+		// subclasses whose drawn bounds match their collision shape need not
+		// duplicate it. Override when visual bounds extend past the collider.
+		RectangleF bounds() const override;
+
 		// Throws std::invalid_argument when shape() is null, has no supported
 		// type, or its defining coordinates/extents contain a NaN or infinity.
 		// The message names this object's tag, shape kind and offending field.

@@ -10,6 +10,7 @@ add_library(LabradorMath STATIC
     intersects.cpp
     matrix3x2f.cpp
     quad.cpp
+    random.cpp
     rectangle_rotated.cpp
     rectanglef.cpp
     rectanglei.cpp

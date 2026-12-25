@@ -1,6 +1,7 @@
 #include "engine/scene/scene.h"
 
 #include "engine/collision/collision_object.h"
+#include "engine/core/diagnostic.h"
 #include "engine/core/partitioner.h"
 #include "engine/core/thread_pool.h"
 #include "engine/render/renderer.h"
@@ -304,10 +305,27 @@ namespace labrador
 		{
 			this->collidables_.push_back(object.get());
 		}
+
+#ifndef NDEBUG
+		this->warned_unadmitted_draw_.store(false, std::memory_order_relaxed);
+#endif
 	}
 
 	void Scene::draw(Renderer& renderer, const ViewOverlay& overlay) const
 	{
+#ifndef NDEBUG
+		if (this->objects_.empty() && this->collision_objects_.empty() &&
+			(!this->pending_objects_.empty() ||
+				!this->pending_collision_objects_.empty()) &&
+			!this->warned_unadmitted_draw_.exchange(
+				true, std::memory_order_relaxed))
+		{
+			report_diagnostic(
+				"Scene::draw: objects are queued in pending additions with "
+				"none admitted yet; call Scene::end_tick() after Scene::add() "
+				"in init().");
+		}
+#endif
 		const int count = static_cast<int>(this->views_.size());
 		if (count == 0) return;
 		const int current_views = renderer.view_count();

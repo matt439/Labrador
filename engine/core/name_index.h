@@ -1,8 +1,10 @@
 #pragma once
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace labrador::detail
 {
@@ -13,9 +15,9 @@ namespace labrador::detail
 	{
 	public:
 		// The slot `name` holds, or nothing for a name never claimed.
-		std::optional<int> find(const std::string& name) const
+		std::optional<int> find(std::string_view name) const
 		{
-			const std::map<std::string, int>::const_iterator found =
+			const std::map<std::string, int, std::less<>>::const_iterator found =
 				this->indices_.find(name);
 			if (found == this->indices_.end())
 			{
@@ -30,7 +32,7 @@ namespace labrador::detail
 		template <typename Store>
 		void claim(const std::string& name, int index, Store store)
 		{
-			const std::map<std::string, int>::iterator inserted =
+			const std::map<std::string, int, std::less<>>::iterator inserted =
 				this->indices_.emplace(name, index).first;
 			try
 			{
@@ -44,6 +46,6 @@ namespace labrador::detail
 		}
 
 	private:
-		std::map<std::string, int> indices_;
+		std::map<std::string, int, std::less<>> indices_;
 	};
 }

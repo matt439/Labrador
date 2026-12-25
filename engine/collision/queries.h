@@ -47,8 +47,8 @@ namespace labrador
 	// Casts [start, end] against every live object in `objects` whose layer
 	// intersects `layer_mask`, returning the earliest hit (ties broken by
 	// object order). Throws std::invalid_argument for non-finite endpoints, or
-	// if a live, layer-matching object returns shape() == nullptr (null,
-	// retired, and masked-out objects are skipped first).
+	// if a live, layer-matching object returns shape() == nullptr or
+	// ShapeType::none (null, retired, and masked-out objects are skipped first).
 	std::optional<RayHit> segment_cast(
 		std::span<CollisionObject* const> objects,
 		const Point2F& start,
@@ -58,7 +58,8 @@ namespace labrador
 	// Casts a ray from `origin` along `direction` up to `max_distance` against
 	// `objects`. Throws std::invalid_argument for non-finite inputs, zero
 	// direction, negative max_distance, an overflowed ray end point, or a
-	// live, layer-matching object with shape() == nullptr (via segment_cast).
+	// live, layer-matching object with shape() == nullptr or ShapeType::none
+	// (via segment_cast).
 	std::optional<RayHit> raycast(
 		std::span<CollisionObject* const> objects,
 		const Point2F& origin,
@@ -71,8 +72,8 @@ namespace labrador
 	// `results`' capacity so steady-state calls allocate nothing. Throws
 	// std::invalid_argument if `region` is non-finite (including overflowed
 	// right()/bottom()), or if a live, layer-matching object returns
-	// shape() == nullptr (skipped for negative-extent regions and null,
-	// retired, or masked-out objects).
+	// shape() == nullptr or ShapeType::none (skipped for negative-extent
+	// regions and null, retired, or masked-out objects).
 	void query_region(
 		std::span<CollisionObject* const> objects,
 		const RectangleF& region,

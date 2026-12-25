@@ -107,6 +107,12 @@ namespace labrador
 		// forced process/session termination cannot be vetoed here.
 		virtual bool on_close_requested() { return true; }
 
+		// Broadcast top-down to every live state on the stack when the window
+		// client pixel size changes (width > 0 && height > 0), including
+		// covered states beneath modal overlays. Stack operations issued inside
+		// this callback wait until the walk finishes.
+		virtual void on_window_size_changed(int /*width*/, int /*height*/) {}
+
 		void set_context(StateContext* context);
 	protected:
 		StateContext* context() const;

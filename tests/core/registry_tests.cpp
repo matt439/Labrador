@@ -249,6 +249,24 @@ TEST_SUITE("RegistryTests")
 		CHECK_THROWS_AS(registry.release(Handle<Resource>(99)), std::out_of_range);
 	}
 
+	TEST_CASE("size, empty, string_view lookup, and std::hash<Handle> work")
+	{
+		Registry<Resource> registry("Resource");
+		CHECK(registry.empty());
+		CHECK(registry.size() == 0u);
+
+		registry.add("alpha", make(7));
+		CHECK_FALSE(registry.empty());
+		CHECK(registry.size() == 1u);
+
+		const std::string_view view = "alpha";
+		CHECK(registry.contains(view));
+		const Handle<Resource> handle = registry.resolve(view);
+		CHECK(registry.get(view)->id == 7);
+		CHECK(std::hash<Handle<Resource>>{}(handle) ==
+			std::hash<int>{}(handle.index()));
+	}
+
 	// A handle carries the resource type, so this is a compile-time
 	// property rather than a runtime one - but the registry alias is what
 	// callers actually spell, so pin that it is the type it should be, where
