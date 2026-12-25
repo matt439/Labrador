@@ -78,6 +78,12 @@ namespace labrador
 		SoundBank(const AudioDevice* device,
 			AudioDevice::WaveBankHandle wave_bank,
 			Registry<SoundEffect> effects);
+		~SoundBank() noexcept;
+
+		SoundBank(const SoundBank&) = delete;
+		SoundBank& operator=(const SoundBank&) = delete;
+		SoundBank(SoundBank&&) = delete;
+		SoundBank& operator=(SoundBank&&) = delete;
 
 		// A bank with nothing in it, for content that is not there.
 		//
@@ -132,9 +138,10 @@ namespace labrador
 		// Load-time. Puts a wave or an effect in a sound group of the
 		// AudioResources this bank was added to, and from then on every level
 		// sent to the device for it is multiplied by that group's volume
-		// (audio_resources.h). Assigning again moves it; nothing takes one out.
-		// An effect takes its group's volume at its next play_effect,
-		// set_effect_volume or group volume change.
+		// (audio_resources.h). Assigning again moves it; clear_wave_group() /
+		// clear_effect_group() remove it. Setting or clearing an effect's
+		// group immediately pushes the updated volume if playing or paused
+		// (matching MusicStream::set_group).
 		// If storing an effect's first group assignment throws, its previous
 		// group is unchanged and the call can be retried.
 		//
@@ -145,6 +152,8 @@ namespace labrador
 		// validates and discards: it has no record to keep an assignment on.
 		void set_wave_group(WaveHandle wave, SoundGroupHandle group);
 		void set_effect_group(EffectHandle effect, SoundGroupHandle group);
+		void clear_wave_group(WaveHandle wave);
+		void clear_effect_group(EffectHandle effect);
 
 		// Fire-and-forget: a new voice each time, with no handle on it
 		// afterwards. This is the one for a jump, a hit, a menu click. It

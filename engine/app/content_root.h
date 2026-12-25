@@ -2,6 +2,7 @@
 
 #include "engine/assets/asset_manifest.h"
 
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -69,7 +70,32 @@ namespace labrador
 	// separator, `<`, `>`, `:`, `"`, `|`, `?`, `*`, NUL, or control character.
 	std::string user_save_directory(std::string_view app_name);
 
+	enum class SaveSyncState
+	{
+		idle,
+		syncing,
+		succeeded,
+		failed,
+		unavailable
+	};
+
+	struct SaveSyncStatus
+	{
+		SaveSyncState state = SaveSyncState::idle;
+		std::string error;
+	};
+
+	// Returns the current status of browser IDBFS save synchronization.
+	SaveSyncStatus save_sync_status();
+
 	// Flushes pending browser save writes when an IDBFS mount exists at /save.
-	// No-op on desktop builds and headless Node test runs.
+	// On browser builds without an IDBFS mount, reports a one-shot diagnostic
+	// and sets status to SaveSyncState::unavailable. No-op on desktop builds
+	// and headless Node test runs.
 	void sync_user_save_directory();
+
+	// As above, invoking `on_complete(succeeded, error)` when synchronization
+	// finishes (or synchronously on desktop / Node / unavailable mounts).
+	void sync_user_save_directory(
+		std::function<void(bool succeeded, std::string_view error)> on_complete);
 }

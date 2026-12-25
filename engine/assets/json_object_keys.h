@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <initializer_list>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -46,21 +47,7 @@ namespace labrador::detail
 	inline void reject_unknown_keys(const JsonValue& object,
 		std::initializer_list<std::string_view> allowed)
 	{
-		const std::vector<std::string> keys = object.keys();
-		for (size_t index = 0; index < keys.size(); ++index)
-		{
-			const std::string& key = keys[index];
-			if (std::find(allowed.begin(), allowed.end(), std::string_view(key)) == allowed.end())
-			{
-				throw std::runtime_error(object.where() + " has unknown key '" +
-					json_key_label(key) + "'.");
-			}
-			if (std::find(keys.begin(), keys.begin() + static_cast<std::ptrdiff_t>(index),
-				key) != keys.begin() + static_cast<std::ptrdiff_t>(index))
-			{
-				throw std::runtime_error(object.where() + " repeats key '" +
-					json_key_label(key) + "'.");
-			}
-		}
+		object.reject_unknown_keys(std::span<const std::string_view>(
+			allowed.begin(), allowed.size()));
 	}
 }

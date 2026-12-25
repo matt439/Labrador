@@ -366,6 +366,7 @@ namespace
 		{
 			*this->destroyed_ = true;
 			*this->services_alive_ = this->app_->renderer() != nullptr &&
+				this->app_->audio_device() != nullptr &&
 				this->app_->audio_resources() != nullptr &&
 				this->app_->keyboard() != nullptr;
 		}
@@ -405,6 +406,7 @@ TEST_CASE("on_closed releases the states, then every service but the window")
 	CHECK(app.depth() == 0);
 	CHECK(app.renderer() == nullptr);
 	CHECK(app.render_resources() == nullptr);
+	CHECK(app.audio_device() == nullptr);
 	CHECK(app.audio_resources() == nullptr);
 	CHECK(app.resource_loader() == nullptr);
 	CHECK(app.resolution_manager() == nullptr);

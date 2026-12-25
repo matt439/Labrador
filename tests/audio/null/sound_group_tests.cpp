@@ -300,3 +300,39 @@ TEST_CASE("an audible bank refuses a group handle above everything else")
 		SoundBank::EffectHandle(9), fixture.music), std::out_of_range);
 	CHECK(fixture.played().empty());
 }
+
+TEST_CASE("set_effect_group pushes volume immediately and clear helpers detach groups")
+{
+	GroupFixture fixture;
+	const SoundBank::WaveHandle shot = fixture.first->resolve_wave("shot");
+	const SoundBank::EffectHandle theme =
+		fixture.first->resolve_effect("theme_loop");
+	fixture.resources.set_group_volume(fixture.music, 0.5f);
+	fixture.resources.set_group_volume(fixture.effects, 0.25f);
+
+	fixture.first->play_effect(theme, true, 0.8f);
+	fixture.first->set_effect_group(theme, fixture.music);
+	fixture.first->clear_effect_group(theme);
+
+	const std::vector<RecordedSound>& played = fixture.played();
+	REQUIRE(played.size() == 3);
+	CHECK(played[0].call == SoundCall::play_voice);
+	CHECK(played[0].volume == doctest::Approx(0.8f));
+	CHECK(played[1].call == SoundCall::set_voice_volume);
+	CHECK(played[1].volume == doctest::Approx(0.4f));
+	CHECK(played[2].call == SoundCall::set_voice_volume);
+	CHECK(played[2].volume == doctest::Approx(0.8f));
+
+	fixture.first->set_wave_group(shot, fixture.effects);
+	fixture.first->play_wave(shot, 0.8f);
+	fixture.first->clear_wave_group(shot);
+	fixture.first->play_wave(shot, 0.8f);
+	REQUIRE(played.size() == 5);
+	CHECK(played[3].volume == doctest::Approx(0.2f));
+	CHECK(played[4].volume == doctest::Approx(0.8f));
+
+	CHECK_THROWS_AS(fixture.first->clear_wave_group(SoundBank::WaveHandle{}),
+		std::out_of_range);
+	CHECK_THROWS_AS(fixture.first->clear_effect_group(SoundBank::EffectHandle{}),
+		std::out_of_range);
+}

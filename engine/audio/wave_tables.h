@@ -46,6 +46,7 @@ namespace labrador::detail
 				throw std::length_error("Audio bank table exceeds the handle index range.");
 			}
 			this->banks_.reserve(this->banks_.size() + 1);
+			this->bank_closed_.reserve(this->bank_closed_.size() + 1);
 		}
 
 		// Keeps a bank's wave names, in the order whose index wave_index
@@ -53,8 +54,38 @@ namespace labrador::detail
 		AudioDevice::WaveBankHandle add_bank(std::vector<std::string> names)
 		{
 			this->banks_.push_back(std::move(names));
+			this->bank_closed_.push_back(false);
 			return AudioDevice::WaveBankHandle(
 				static_cast<int>(this->banks_.size()) - 1);
+		}
+
+		// Marks `bank` closed and closes every voice that references it.
+		// Returns false if the valid handle was already closed.
+		bool close_bank(AudioDevice::WaveBankHandle bank)
+		{
+			const size_t index = static_cast<size_t>(bank.index());
+			if (!bank.valid() || index >= this->banks_.size())
+			{
+				throw std::out_of_range(
+					"A wave bank was reached through an unresolved handle.");
+			}
+			if (this->bank_closed_[index])
+			{
+				return false;
+			}
+			this->bank_closed_[index] = true;
+			this->banks_[index].clear();
+			this->banks_[index].shrink_to_fit();
+			for (size_t i = 0; i < this->voices_.size(); ++i)
+			{
+				if (!this->voice_closed_[i] && this->voices_[i].bank == bank)
+				{
+					this->voices_[i].state = SoundState::stopped;
+					this->voices_[i].looping = false;
+					this->voice_closed_[i] = true;
+				}
+			}
+			return true;
 		}
 
 		// The index of `wave_name` in the bank, or -1 for a name the bank
@@ -107,19 +138,42 @@ namespace labrador::detail
 				throw std::length_error("Audio voice table exceeds the handle index range.");
 			}
 			this->voices_.reserve(this->voices_.size() + 1);
+			this->voice_closed_.reserve(this->voice_closed_.size() + 1);
 		}
 
 		// Keeps a voice's state and returns the index it was kept at.
 		int add_voice(const VoiceRecord& voice)
 		{
 			this->voices_.push_back(voice);
+			this->voice_closed_.push_back(false);
 			return static_cast<int>(this->voices_.size()) - 1;
+		}
+
+		// Marks `handle` closed. Returns false if the valid handle was already
+		// closed.
+		bool close_voice(AudioDevice::VoiceHandle handle)
+		{
+			const size_t index = static_cast<size_t>(handle.index());
+			if (!handle.valid() || index >= this->voices_.size())
+			{
+				throw std::out_of_range(
+					"A voice was reached through an unresolved handle.");
+			}
+			if (this->voice_closed_[index])
+			{
+				return false;
+			}
+			this->voices_[index].state = SoundState::stopped;
+			this->voices_[index].looping = false;
+			this->voice_closed_[index] = true;
+			return true;
 		}
 
 		VoiceRecord& voice(AudioDevice::VoiceHandle handle)
 		{
 			const size_t index = static_cast<size_t>(handle.index());
-			if (!handle.valid() || index >= this->voices_.size())
+			if (!handle.valid() || index >= this->voices_.size() ||
+				this->voice_closed_[index])
 			{
 				throw std::out_of_range(
 					"A voice was reached through an unresolved handle.");
@@ -132,7 +186,8 @@ namespace labrador::detail
 			AudioDevice::WaveBankHandle handle) const
 		{
 			const size_t index = static_cast<size_t>(handle.index());
-			if (!handle.valid() || index >= this->banks_.size())
+			if (!handle.valid() || index >= this->banks_.size() ||
+				this->bank_closed_[index])
 			{
 				throw std::out_of_range(
 					"A wave bank was reached through an unresolved handle.");
@@ -142,7 +197,9 @@ namespace labrador::detail
 
 	private:
 		std::vector<std::vector<std::string>> banks_;
+		std::vector<bool> bank_closed_;
 		std::vector<VoiceRecord> voices_;
+		std::vector<bool> voice_closed_;
 
 		bool holds(AudioDevice::WaveBankHandle bank, int wave_index) const
 		{

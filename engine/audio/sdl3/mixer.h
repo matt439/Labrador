@@ -36,8 +36,10 @@ namespace labrador::detail
 	public:
 		void reserve_bank();
 		int add_bank(MixerBank bank);
+		void close_bank(int bank_index);
 		void reserve_voice();
 		int add_voice(int bank_index, int wave_index);
+		void destroy_voice(int voice_index);
 
 		void play_one_shot(int bank_index, int wave_index, float volume,
 			float pitch, float pan);
@@ -87,6 +89,7 @@ namespace labrador::detail
 			int wave_index = -1;
 			SoundState state = SoundState::stopped;
 			bool looping = false;
+			bool closed = false;
 			double cursor = 0.0;
 			float volume = 1.0f;
 			float pitch = 0.0f;

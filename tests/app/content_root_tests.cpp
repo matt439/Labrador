@@ -265,5 +265,17 @@ TEST_CASE("user_save_directory rejects invalid app names and creates a writable 
 	const std::vector<unsigned char> read_back = labrador::read_file_bytes(
 		labrador::path_to_utf8(probe));
 	CHECK(std::string(read_back.begin(), read_back.end()) == "saved");
-	labrador::sync_user_save_directory();
+	bool called = false;
+	bool ok = false;
+	std::string error;
+	labrador::sync_user_save_directory([&](bool succeeded, std::string_view message)
+		{
+			called = true;
+			ok = succeeded;
+			error = std::string(message);
+		});
+	CHECK(called);
+	CHECK(ok);
+	CHECK(error.empty());
+	CHECK(labrador::save_sync_status().state == labrador::SaveSyncState::succeeded);
 }

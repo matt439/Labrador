@@ -12,6 +12,7 @@ namespace labrador::detail
 		decltype(&::MonitorFromWindow) monitor_from_window = ::MonitorFromWindow;
 		decltype(&::GetMonitorInfoW) monitor_info = ::GetMonitorInfoW;
 		decltype(&::EnumDisplaySettingsExW) display_settings = ::EnumDisplaySettingsExW;
+		decltype(&::GetDpiForWindow) dpi_for_window = ::GetDpiForWindow;
 	};
 
 	// A null/closed handle makes no platform call. Each query selects the

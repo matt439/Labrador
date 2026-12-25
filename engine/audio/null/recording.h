@@ -88,12 +88,15 @@ namespace labrador
 		float pan = 0.0f;
 	};
 
-	// Everything asked of `device` since it was constructed, in call order.
+	// Everything asked of `device` since it was constructed or last cleared,
+	// in call order.
 	//
-	// The device owns the vector; adding a call may invalidate references to
-	// its entries. There is no clearing verb or frame boundary: construct a new
-	// device for an empty recording.
+	// The device owns the vector; adding a call or calling
+	// clear_recorded_audio() may invalidate references to its entries.
 	const std::vector<RecordedSound>& recorded_sounds(const AudioDevice& device);
+
+	// Clears recorded audio calls without closing banks, voices, or streams.
+	void clear_recorded_audio(AudioDevice& device);
 
 	// The supplied wave names, in definition order; these indices are the
 	// answers wave_index returns. The bank handle must resolve on this device.

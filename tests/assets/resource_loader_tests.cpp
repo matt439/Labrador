@@ -208,7 +208,7 @@ TEST_SUITE("ResourceLoaderTests")
 		CHECK(calls.empty());
 	}
 
-	TEST_CASE("a second manifest replaces what a restore replays")
+	TEST_CASE("multiple manifests accumulate and matching entries override in place")
 	{
 		std::vector<Call> calls;
 		ResourceLoader loader(nullptr, nullptr, nullptr, nullptr);
@@ -216,19 +216,24 @@ TEST_SUITE("ResourceLoaderTests")
 			"texture_like"));
 
 		loader.load_manifest(manifest_of({
-			entry("texture_like", "menu") }));
+			entry("texture_like", "menu"),
+			entry("texture_like", "shared") }));
+		AssetEntry override_shared = entry("texture_like", "shared");
+		override_shared.directory = "./override/";
+		override_shared.optional = true;
 		loader.load_manifest(manifest_of({
+			override_shared,
 			entry("texture_like", "level") }));
 		calls.clear();
 
 		loader.reload_device_resources();
 
-		// resource_loader.h states this rather than leaving it to be
-		// discovered: a game with more than one manifest loads them as one,
-		// because the second is what a restore replays and the first is
-		// gone.
-		REQUIRE(calls.size() == 1);
-		CHECK(calls[0].name == "level");
+		REQUIRE(calls.size() == 3);
+		CHECK(calls[0].name == "menu");
+		CHECK(calls[1].name == "shared");
+		CHECK(calls[1].directory == "./override/");
+		CHECK(calls[1].optional);
+		CHECK(calls[2].name == "level");
 	}
 
 	TEST_CASE("a manifest that named a kind nobody registered is not "

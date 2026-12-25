@@ -950,6 +950,11 @@ namespace labrador
 				info.nominal_refresh_hz = hz;
 			}
 		}
+		const float scale = SDL_GetWindowDisplayScale(this->impl_->window);
+		if (std::isfinite(scale) && scale > 0.0f)
+		{
+			info.content_scale = scale;
+		}
 		return info;
 	}
 
