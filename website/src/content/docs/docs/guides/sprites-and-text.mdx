@@ -465,7 +465,10 @@ actual rendered-frame review.
 ## Solid rectangles
 
 `DrawList::draw_rect(destination, colour, rotation, origin)` draws a solid rectangle using the
-engine's built-in 1×1 white texture (`engine:white`). You can also resolve that texture yourself
+engine's built-in 1×1 white texture (`engine:white`). For whole textures you can also call the
+convenience overloads `DrawList::draw_sprite(texture, destination, ...)` or
+`DrawList::draw_sprite(texture, position, ...)` instead of passing `RectangleI(0, 0, width, height)`
+manually, and scale RGB with alpha via `Colour::premultiplied()`. You can also resolve that texture yourself
 with `white_texture_name`, from `engine/render/resource_factory.h`, when drawing a rectangle as
 a sprite (as [Colours, the window and the background](/docs/guides/your-window/#a-colour-behind-everything)
 and the collision sample do):
@@ -532,12 +535,13 @@ objects drawn after it in the view stay blocky. In the `Picture` class from
 ```cpp
 void draw(labrador::DrawList& draw_list) const override
 {
+	const labrador::TextureFilter previous = draw_list.filter();
 	draw_list.set_filter(labrador::TextureFilter::linear);
 	draw_list.draw_sprite(this->texture_,
 		labrador::RectangleI(0, 0, this->width_, this->height_),
 		this->bounds(), labrador::Colour::white, 0.0f,
 		labrador::Vector2F::zero, labrador::SpriteFlip::none, 0.0f);
-	draw_list.set_filter(labrador::TextureFilter::point);
+	draw_list.set_filter(previous);
 }
 ```
 

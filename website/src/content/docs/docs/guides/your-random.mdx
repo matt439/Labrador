@@ -127,8 +127,10 @@ cd /d C:\dev\mygame
    ```
 
    Save and close Notepad. Do not change `MyGameRules`' libraries: it still links
-   `LabradorMath` and `labrador_settings`. Random is in `LabradorEngine`, which the
-   game's states already link. Keeping it out of this rule preserves that boundary.
+   `LabradorMath` and `labrador_settings`. `Random` also lives in `LabradorMath`
+   (`engine/math/random.h`), so rules libraries can use it directly when needed;
+   keeping the roll as a plain parameter still makes rule tests deterministic
+   and easy to read.
 
 4. **Give the state its own Random.** Open `game\states\hello_state.h`. Add this include
    beside its other `engine/core/` includes:

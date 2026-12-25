@@ -21,10 +21,13 @@ name begins `labrador-starter-`, take [the Git route](#if-you-use-git) in place 
 It needs Git, which [Install the tools](/docs/get-started/prerequisites/) then asks you to
 install.</StarterGate>
 
-Labrador builds on Windows, and the game it builds runs on Windows and in a desktop browser
-through WebGL2. This path builds for Windows; [Build for the browser](/docs/guides/browser/)
-adds the browser build to the project it ends with, and [Running them](/examples/#running-them)
-on the Examples page says how a sample becomes a page instead.
+Labrador builds on **Windows** (primary walkthrough below, full hardware and CI qualification) and
+targets **desktop browsers** (WebGL2). It also supports source builds on **Linux and macOS** via
+SDL3, with `linux-*` and `macos-*` presets included in the starter's `CMakePresets.json`
+(source-build CI tier; physical Linux/macOS hardware qualification and installers are still ahead).
+[Build for the browser](/docs/guides/browser/) adds the browser build to the project it ends with,
+and [Running them](/examples/#running-them) on the Examples page says how a sample becomes a page
+instead.
 
 There is no editor to install. A game is C++ you write in your own IDE, its content is JSON in a
 text editor, and the tools that convert images and fonts run from the command line; if you were
@@ -53,13 +56,14 @@ anything.
 
 ### If you use Git
 
-The starter project is the same project the Git route builds by hand. If you already use Git,
-or want to see each step, take this route in place of step 2. It clones Labrador and builds it
-on its own first, then makes your project as a repository with Labrador as a submodule. If you
-already manage dependencies with CMake, [Start your own project](/docs/get-started/your-project/#alternative-cmake-fetchcontent)
-also shows how to consume Labrador via CMake `FetchContent`. Both
-routes end at [Make a first change](/docs/get-started/first-change/), and a starter project can
-be [put in Git](/docs/guides/starter-to-git/) at any time.
+The starter project is the same project the Git route builds by hand. You can also start from the
+[GitHub template repository](https://github.com/matt439/labrador-starter-template), or take this
+route in place of step 2 to clone Labrador and build it on its own first, then make your project as
+a repository with Labrador as a submodule. If you already manage dependencies with CMake,
+[Start your own project](/docs/get-started/your-project/#alternative-cmake-fetchcontent) provides a
+complete 4-file CMake `FetchContent` recipe. All routes end at
+[Make a first change](/docs/get-started/first-change/), and a starter project can be
+[put in Git](/docs/guides/starter-to-git/) at any time.
 
 <LinkCard title="Build Labrador" description="Clone the engine, build it, and run its tests." href="/docs/get-started/build-labrador/" />
 <LinkCard title="Run the minimal sample" description="See the smallest game on the engine, and know what you are looking at." href="/docs/get-started/run-minimal/" />
@@ -67,32 +71,22 @@ be [put in Git](/docs/guides/starter-to-git/) at any time.
 
 ## What you need to know already
 
-Very little. These pages are written so that someone who has hardly programmed can follow them
-to a game of their own that runs, and then play around with it. Every command is in a box with
-a copy button, nothing has to be worked out, and each step says what you should see and what to
-do when you see something else.
-[Typing the commands](/docs/get-started/prerequisites/#typing-the-commands) says how to run
-them. If you already use Visual Studio, Git and a command prompt, skim the explanations and run
-the boxes.
+Labrador is designed for C++20 developers who want explicit ownership, standard CMake builds, and
+readable engine source. If you already use Visual Studio (or Clang/GCC), Git, and a command prompt,
+skim the explanations and copy the commands. The step-by-step guides remain self-contained so newer
+programmers can follow every edit too.
 
 The [first change](/docs/get-started/first-change/) and the step-by-step guides explain their
 edits as you make them. [Read your starter's C++](/docs/concepts/read-your-code/) follows the
-three main files in order and explains the syntax they use, for the same beginner audience.
+three main files in order and explains the syntax they use.
 [Reading the C++ in minimal](/docs/concepts/reading-minimal/) is the optional programmer
-companion for readers who already write small functions and classes.
-
-These focused guides are not a general C++ course. To learn C++ itself, use a language
-introduction alongside your project. Practise with a
-small console program: use variables, a loop, a function and a class, then change and rebuild
-it. Learn what pointers and references refer to and when an object is destroyed. If you have
-not programmed before, choose an introduction that teaches programming fundamentals too. The
-[companion introduction's status](#companion-introduction-status) is below.
+companion covering ownership and rendering terms in more detail.
 
 ### Companion introduction status
 
-The companion C++ introduction is not yet available to watch. These guides do not depend on
-it, and it is not a prerequisite for the first-change or beginner reading route.
-The [design philosophy](/docs/design/philosophy/) describes the engine API's teaching goals.
+The written guides, runnable samples, and generated API reference are the primary learning path;
+the earlier planned video series is retired as an acceptance bar (see the dated amendment in
+[Philosophy](/docs/design/philosophy/#the-public-face)).
 
 ## What it was checked against
 

@@ -1,0 +1,82 @@
+---
+title: Profiling and GPU debugging
+description: Read FrameTimings and RenderFrameStats, emit GPU debug markers for RenderDoc/PIX/Nsight, and benchmark scaling class with LabradorBench and LineSweeperFrameBench.
+---
+
+import RepoLink from '~/components/RepoLink.astro';
+
+Labrador keeps performance observability lightweight and explicit: per-frame CPU phase timings from
+`Application`, renderer submission counters from `Renderer`, optional GPU debug markers forwarded
+to your graphics API, and separate complexity-class and hardware-cadence benchmarks.
+
+## Per-frame timings (`FrameTimings`)
+
+`Application::frame_timings()` returns a snapshot of the last completed frame:
+
+- `frame` — monotonically increasing completed frame index.
+- `update_seconds` — total time spent inside fixed `update(dt)` steps for that frame.
+- `draw_seconds` — time spent recording draw lists in `State::draw()`.
+- `submit_seconds` — time spent submitting recorded draw lists to the graphics API.
+- `present_seconds` — time spent waiting in present / swap.
+- `frame_seconds` — total wall duration of the completed frame.
+
+```cpp
+const labrador::FrameTimings timings = this->app_->frame_timings();
+const double cpu_ms =
+	(timings.update_seconds + timings.draw_seconds + timings.submit_seconds) * 1000.0;
+```
+
+Read `frame_timings()` once per update when showing a debug HUD, and only rebuild the displayed
+text when a value changes meaningfully (or every fraction of a second) so the HUD itself does not
+re-measure glyphs every frame.
+
+## Renderer counters (`RenderFrameStats`)
+
+`Renderer::frame_stats()` reports submission totals collected between `begin_frame()` and
+`submit()`:
+
+- `draw_calls` — backend draw calls issued.
+- `flushes` — batch flushes caused by texture, filter, clip-rect, or render-target switches.
+- `sprites` — sprite quads emitted.
+- `triangles` — triangles submitted (sprites plus filled triangle/polygon primitives).
+- `render_target_switches` — offscreen/back-buffer target binds.
+- `clip_changes` — scissor clip-rect updates.
+
+A spike in `flushes` usually means draws alternate textures, `set_filter()` values, or
+`set_clip_rect()` rectangles. Grouping draws by texture, filter, and clip region keeps batches
+merged without changing any engine code.
+
+## GPU debug markers
+
+`DrawList` exposes three annotation helpers so captures in RenderDoc, PIX, or Nsight Graphics show
+named passes:
+
+```cpp
+draw_list.begin_marker("World");
+// ... draw world sprites ...
+draw_list.set_marker("Particles");
+// ... draw particles ...
+draw_list.end_marker();
+```
+
+Backend support:
+
+- **Direct3D 11:** forwards to `ID3DUserDefinedAnnotation`.
+- **Desktop OpenGL:** forwards to `GL_KHR_debug` when advertised by the driver.
+- **Vulkan:** forwards to `VK_EXT_debug_utils` when advertised; unclosed markers are automatically
+  popped before `vkEndCommandBuffer()`.
+- **WebGL2 and null:** no-op.
+
+Launch your Debug or Release executable under RenderDoc, PIX, or Nsight Graphics, trigger a frame
+capture, and inspect the labelled event regions beside the draw calls and pixel outputs.
+
+## Complexity-class benchmarks and hardware cadence
+
+- **`LabradorBench`** (`ctest --preset x64-debug -R "^Benchmarks$"`) asserts **complexity class**
+  rather than wall-clock duration, catching accidental O(N²) regressions when object counts
+  quadruple.
+- **`LineSweeperFrameBench`** is a standalone Release hardware measurement outside `ctest` that
+  records raw CPU update/draw/submit phases and frame-start cadence for the full falling-block game
+  and 9,600-particle top-out. Follow
+  <RepoLink path="docs/performance/local-frame-bench.md">the local frame-bench procedure</RepoLink>
+  before running or interpreting results.

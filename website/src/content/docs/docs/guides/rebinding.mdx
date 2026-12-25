@@ -111,7 +111,11 @@ helper bounds label conversion to 256 bytes; the gallery reserves 120 units for 
 <SourceFile path="samples/components/binding_label.cpp" from="BindingKeyLabel binding_key_label(" to="return { std::move(wide), BindingLabelSource::layout };" />
 
 On Windows, the shell queries the current thread's input layout, caching labels until the
-layout changes or the window activates again. Character queries use a neutral modifier state
+layout changes or the window activates again. On SDL3 desktop builds (Linux, macOS, and Windows
+with `LABRADOR_WINDOW_BACKEND=sdl3`), `Keyboard::label()` queries `SDL_GetKeyFromScancode` and
+`SDL_GetKeyName` as well. For persisting mouse or gamepad bindings alongside keyboard tokens, use
+`mouse_button_name()` / `mouse_button_from_name()` (`engine/input/mouse.h`) and
+`gamepad_button_name()` / `gamepad_button_from_name()` (`engine/input/gamepad.h`). Character queries use a neutral modifier state
 and [`ToUnicodeEx`'s no-state-change flag](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-tounicodeex)
 within Labrador's Windows 10 version 1607 floor. Dead,
 ambiguous or failed character translations are unavailable; named controls can have localized

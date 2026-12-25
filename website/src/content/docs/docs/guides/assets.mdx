@@ -36,7 +36,12 @@ The manifest document accepts only `assets`. Each group accepts `kind`,
 are refused with the file, group index and unexpected spelling, so `optionl`
 cannot silently make a bank required. Correct a typo or remove an unsupported
 field. Kinds and resource names are values your game chooses, including kinds
-you register yourself.
+you register yourself. Built-in kinds include `texture`, `sprite_sheet`, `font`,
+`truetype_font`, `sound_bank`, `wave`, and `music`. `ResourceLoader::load_manifest()`
+accumulates successful manifests so calling it more than once preserves
+device-loss reload for every loaded manifest. For game-owned JSON dictionaries,
+`JsonValue` also offers 64-bit integer/double accessors, `is_*()` predicates,
+`*_or()` default helpers, and `reject_unknown_keys()`.
 
 ## Getting content beside the executable
 

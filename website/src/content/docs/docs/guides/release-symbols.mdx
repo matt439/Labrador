@@ -139,6 +139,42 @@ and variables, and fold identical functions: one verified breakpoint does not pr
 every line or local is inspectable. Symbols for third-party DLLs require their own matching
 files. This recipe adds no dump writer, upload, signing or automatic publication.
 
+## Capturing a Windows crash minidump
+
+To capture a `.dmp` file on unhandled crashes and open it directly in Visual Studio against your
+archived PDB, register a small SEH filter in your Windows entry point (linking `dbghelp.lib`):
+
+```cpp
+#if defined(_WIN32)
+#include <Windows.h>
+#include <DbgHelp.h>
+#pragma comment(lib, "dbghelp.lib")
+
+LONG WINAPI write_crash_dump(EXCEPTION_POINTERS* info)
+{
+	const HANDLE file = CreateFileW(L"crash.dmp", GENERIC_WRITE, 0, nullptr,
+		CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (file != INVALID_HANDLE_VALUE)
+	{
+		MINIDUMP_EXCEPTION_INFORMATION mei{};
+		mei.ThreadId = GetCurrentThreadId();
+		mei.ExceptionPointers = info;
+		mei.ClientPointers = FALSE;
+		MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file,
+			MiniDumpNormal, &mei, nullptr, nullptr);
+		CloseHandle(file);
+	}
+	return EXCEPTION_EXECUTE_HANDLER;
+}
+
+// In wWinMain, before run_app():
+// SetUnhandledExceptionFilter(write_crash_dump);
+#endif
+```
+
+Open `crash.dmp` in Visual Studio beside your archived executable and matching PDB to inspect the
+call stack.
+
 ## What was checked
 
 On 17 November 2026 an assembled consumer built and passed its two native tests with symbols

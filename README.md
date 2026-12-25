@@ -95,14 +95,17 @@ paint-shooter that consumes this repository as a Git submodule (nothing in this
 repository depends on it — see [The wall](#the-wall)).
 
 Six samples ship in this repository:
-- `samples/minimal` — starter template (~860 lines of C++ including rules
+- `samples/minimal` — starter template (~960 lines of C++ including rules
   tests, smoke test, and WebGL2 entry point).
 - `samples/linesweeper` — complete falling-block game with a zero-dependency
   rules library tested byte-for-byte in `ctest` ([README](samples/linesweeper/README.md)).
 - `samples/collision`, `samples/audio`, `samples/local_multiplayer` — focused
-  examples for collision layers/contacts, sound banks, and split-screen views.
-- `samples/components` — copyable UI/input components (option row, slider,
-  nine-slice panel, animation preview, text field, touch controls) with tests
+  examples for collision layers/contacts, XWB/WAV/streamed Ogg Vorbis music +
+  `SoundGroup` mixing, and split-screen views.
+- `samples/components` — eleven copyable UI/input components (option row, slider,
+  text field, pointer capture, binding row/label, touch button/stick, nine-slice,
+  animation preview, shape outline) plus a gallery demonstrating `set_clip_rect()`
+  and `JsonWriter` + `user_save_directory()` persistence
   ([README](samples/components/README.md)).
 
 ```
@@ -150,36 +153,42 @@ Why each backend exists is in [ARCHITECTURE](docs/design/ARCHITECTURE.md),
 
 ### Prerequisites
 
+#### Windows (primary, full hardware & CI qualification)
+
 - **Visual Studio 2022 or newer**, with the "Desktop development with C++"
   workload. Ninja and CMake come with it.
 - **The Windows 10/11 SDK**, for `d3d11.h` and friends, and for `fxc` — the
-  Direct3D 11 backend compiles its shaders at build time and the build fails
-  without it. OpenGL's built-in shaders need no offline compiler.
+  Direct3D 11 backend compiles its shaders at build time (CMake auto-locates
+  `fxc.exe` from installed Windows SDK folders as well as `PATH`). OpenGL's
+  built-in shaders need no offline compiler.
 - **The [Vulkan SDK](https://vulkan.lunarg.com/)**, with `VULKAN_SDK` set, and
-  **only for the two Vulkan presets**. It does not come with Visual Studio or
-  with Windows. That backend compiles the same
-  `sprite.hlsl` to SPIR-V, and the `dxc` that can do it is the SDK's rather
-  than the Windows SDK's — `cmake/compile_shaders.cmake` says how to tell them
-  apart, because both are called `dxc.exe` and only one of them will work.
-- **[Emscripten](https://emscripten.org/)**, with `EMSDK` set, and **only for
-  the two `wasm-*` presets**: the compiler, the toolchain file vcpkg chains to,
-  and the Node the tests run under. It does not come with Visual Studio either,
-  and Visual Studio is still what puts CMake and Ninja on the path for it. The
-  pixel tests, the window's input test and the samples' pages there also
-  want Chrome, or another
-  Chromium named by `LABRADOR_TEST_BROWSER`, and are left out of `ctest` where
-  there is none.
+  **only for the two Vulkan presets**. That backend compiles `sprite.hlsl` to
+  SPIR-V using the SDK's `dxc` (not the Windows SDK's) —
+  `cmake/compile_shaders.cmake` says how to tell them apart.
 - **vcpkg**, with `VCPKG_ROOT` set. `CMakePresets.json` reads it for the
   toolchain file, and configuring fails without it. Visual Studio ships a copy
   at `<VS install>\VC\vcpkg` if you have no other.
-- **Linux and macOS** use CMake, Ninja, a C++20 compiler, `VCPKG_ROOT`, and
-  SDL3's system build dependencies (see `.github/workflows/desktop-portable.yml`).
-  `CMakePresets.json` defines `linux-debug-gl`, `linux-release-gl`,
-  `linux-debug-vulkan`, `linux-release-vulkan`, `linux-debug-null`,
-  `linux-release-null`, `macos-debug-gl`, `macos-release-gl`, `macos-debug-null`,
-  and `macos-release-null` (no macOS Vulkan presets). The non-required
-  `.github/workflows/desktop-portable.yml` workflow exercises `linux-debug-null`,
-  `linux-debug-gl`, and `macos-debug-null`.
+
+#### Linux and macOS (SDL3 source-build tier)
+
+- CMake 3.26+, Ninja, a C++20 compiler, `VCPKG_ROOT`, and SDL3's system build
+  dependencies (see `.github/workflows/desktop-portable.yml`).
+- `CMakePresets.json` defines `linux-{debug,release}-{gl,vulkan,null}` and
+  `macos-{debug,release}-{gl,null}` (no macOS Vulkan presets).
+- `.github/workflows/desktop-portable.yml` (non-required CI) builds and tests
+  `linux-debug-null`, `linux-debug-gl`, and `macos-debug-null`. Physical
+  Linux/macOS hardware qualification and desktop installers remain ahead.
+
+#### Browser builds (Emscripten / WebGL2)
+
+- **[Emscripten](https://emscripten.org/)**, with `EMSDK` set, and **only for
+  the `wasm-*` presets**: the compiler, the toolchain file vcpkg chains to,
+  and the Node the tests run under. On Windows, Visual Studio still puts CMake
+  and Ninja on the path; on Linux/macOS, install CMake and Ninja via your
+  package manager.
+- The pixel tests, window input test, and sample page tests also want Chrome
+  (or another Chromium named by `LABRADOR_TEST_BROWSER`) and are omitted from
+  `ctest` when no browser is found.
 
 Games may also write custom **post-processing shaders** in HLSL. Built-in
 effects use the tools above; authoring a material for GL or WebGL2 additionally
@@ -301,14 +310,16 @@ Five things worth knowing:
   directory above `yourgame/` on the include path. Labrador publishes its root,
   not yours.
 - **Optional boilerplate helpers.** `cmake/add_game.cmake` provides
-  `labrador_add_game(...)` to declare native and WebGL2 game targets, content
-  mirroring/embedding, smoke tests, and Release staging in one call;
-  `engine/app/run_app.h` provides `labrador::run_app(...)` to wrap
-  `Application` lifetime (stack on native, static on Emscripten) and startup
-  error handling.
+  `labrador_add_game(...)` (cross-platform `INSTALL_RELEASE`, `ICON_FILE`,
+  `WEB_PRELOAD_DIR`, `WEB_IDBFS_SAVES`) and `labrador_bundle_web(...)` for
+  Emscripten release bundles; `engine/app/run_app.h` provides
+  `labrador::run_app(...)`, `report_startup_error()`, `has_smoke_test_flag()`,
+  and `wrap_smoke_test_state()`.
 
-`add_subdirectory` or `FetchContent` alone does not configure. A consuming
-project also needs:
+See the complete 4-file `FetchContent` recipe in
+[Start your own project](https://labradorengine.com/docs/get-started/your-project/#alternative-cmake-fetchcontent)
+(verified by `tools/consumer_check/fetchcontent_check.py`). `add_subdirectory`
+or `FetchContent` alone does not configure. A consuming project also needs:
 
 - **A top-level `vcpkg.json` naming the engine's dependencies.** vcpkg reads
   the manifest of the top-level project only, so Labrador's own

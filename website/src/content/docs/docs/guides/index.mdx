@@ -19,9 +19,10 @@ When a build fails after you change your game,
 ## Step by step in your starter project
 
 These pages are in a suggested order, and each one says at its top how long it takes and which
-pages it needs done first. Animate a sprite sheet (for DDS), Fonts and text and Play sounds from an
-XWB bank need [Install the content tools](/docs/guides/content-tools/) first. Put a picture in your
-game and Play a sound in your game work directly with PNG and WAV files without extra tools.
+pages it needs done first. PNG textures, TrueType `.ttf` fonts, standalone PCM `.wav` sounds, and
+streamed Ogg Vorbis `.ogg` music work without extra tools.
+[Install the content tools](/docs/guides/content-tools/) is optional and only needed if you want
+DDS/BC-compressed textures, prebaked `.spritefont` atlases, or packed XWB banks.
 Write a post-processing shader explains the extra tools its browser build uses; the other
 pages need no tools beyond the ones you already installed.
 
@@ -228,6 +229,11 @@ explains the parts behind it.
 		href="/docs/guides/sprites-and-text/"
 	/>
 	<LinkCard
+		title="Render targets and scissor clipping"
+		description="Offscreen render targets, custom clear colours, back-buffer clip rects and RAII state scopes."
+		href="/docs/guides/render-targets-and-clipping/"
+	/>
+	<LinkCard
 		title="Input"
 		description="Changing a key in the starter project, then keyboard, gamepads, vibration and mouse; held versus pressed; deadzones; typed text."
 		href="/docs/guides/input/"
@@ -276,6 +282,11 @@ explains the parts behind it.
 		title="Test your game"
 		description="A rules library tested with no window, a start-up check, and adding tests of your own."
 		href="/docs/guides/testing/"
+	/>
+	<LinkCard
+		title="Profiling and GPU debugging"
+		description="FrameTimings, RenderFrameStats, GPU debug markers and complexity-class benchmarks."
+		href="/docs/guides/profiling/"
 	/>
 	<LinkCard
 		title="Check your game in CI"

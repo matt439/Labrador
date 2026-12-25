@@ -323,8 +323,9 @@ and none of Labrador's. To check every push in GitHub Actions, copy the workflow
 
 ## Alternative: CMake FetchContent
 
-If you prefer not to keep Labrador as a Git submodule, you can pull a tagged release directly
-with CMake's `FetchContent` module and declare your executable with `labrador_add_game`:
+If you prefer not to keep Labrador as a Git submodule, copy these four files to pull a tagged
+release with CMake's `FetchContent` module and declare your executable with `labrador_add_game`
+and `labrador::run_app`. (This mirrors `tools/consumer_check/fetchcontent_check.py`.)
 
 ```cmake title="CMakeLists.txt"
 cmake_minimum_required(VERSION 3.26)
@@ -347,7 +348,103 @@ labrador_add_game(MyGame
 )
 ```
 
-You still need your own top-level `vcpkg.json` (copying Labrador's dependencies and
+```json title="CMakePresets.json"
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "fetch-debug",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/out/build/fetch-debug",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    }
+  ],
+  "buildPresets": [{ "name": "fetch-debug", "configurePreset": "fetch-debug" }],
+  "testPresets": [
+    {
+      "name": "fetch-debug",
+      "configurePreset": "fetch-debug",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}
+```
+
+```json title="vcpkg.json"
+{
+  "name": "mygame",
+  "version-string": "0.1.0",
+  "dependencies": [
+    { "name": "sdl3", "features": ["vulkan"], "platform": "windows | osx" },
+    { "name": "sdl3", "features": ["vulkan", "alsa"], "platform": "linux" },
+    "lodepng",
+    "stb",
+    "doctest"
+  ],
+  "builtin-baseline": "<copy builtin-baseline from Labrador's vcpkg.json>"
+}
+```
+
+```cpp title="main.cpp"
+#include "engine/app/run_app.h"
+#include "engine/core/state.h"
+
+#if defined(_WIN32)
+#include <Windows.h>
+#endif
+
+#include <memory>
+
+namespace
+{
+	class FirstState final : public labrador::State
+	{
+	public:
+		void init() override {}
+		void update(float /*dt*/) override {}
+		void draw(labrador::Renderer& /*renderer*/) const override {}
+	};
+
+	int start_game(bool smoke_test)
+	{
+		labrador::ApplicationOptions options;
+		options.window_class_name = L"MyGameWindowClass";
+		options.window_title = L"MyGame";
+		options.resolution = labrador::ScreenResolution::s_1280_720;
+		options.visible = !smoke_test;
+		options.vsync = !smoke_test;
+		options.view_capacity = 1;
+
+		return labrador::run_app(
+			std::move(options),
+			[smoke_test](labrador::Application& app) -> std::unique_ptr<labrador::State>
+			{
+				std::unique_ptr<labrador::State> state = std::make_unique<FirstState>();
+				if (smoke_test)
+				{
+					return labrador::wrap_smoke_test_state(app, std::move(state), 5);
+				}
+				return state;
+			});
+	}
+}
+
+#if defined(_WIN32)
+int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR command_line, int)
+{
+	return start_game(command_line != nullptr &&
+		labrador::has_smoke_test_flag(command_line));
+}
+#else
+int main(int argc, char** argv)
+{
+	return start_game(labrador::has_smoke_test_flag(argc, argv));
+}
+#endif
+```
+
+You still need your own top-level `vcpkg.json` (copying Labrador's dependencies and exact
 `builtin-baseline`) and a `CMakePresets.json` chaining the vcpkg toolchain file, because vcpkg
 reads only the top-level manifest. As with `add_subdirectory`, Labrador's own tests, samples,
 and benchmarks stay behind `PROJECT_IS_TOP_LEVEL`, so only your project's targets appear in

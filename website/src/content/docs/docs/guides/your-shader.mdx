@@ -152,10 +152,14 @@ When building the engine repository's own material tests instead of a consumer p
 enable its optional vcpkg feature with `-DVCPKG_MANIFEST_FEATURES=materials` at configure.
 
 If you already have both tools, you can use them instead of adding the vcpkg dependencies.
-The build checks the host tools vcpkg installed, then the Vulkan SDK's `Bin` folder and
-`PATH`. To choose exact executables, pass `-DLABRADOR_MATERIAL_DXC=C:/path/to/dxc.exe` and
-`-DLABRADOR_SPIRV_CROSS=C:/path/to/spirv-cross.exe` to the configure command. The selected
-`dxc` must support `-spirv`; the Windows SDK's compiler with the same name may not.
+On Windows, `dxc` is checked in vcpkg's host tools and the Vulkan SDK's `Bin` folder (skipping
+`PATH` so the Windows SDK's non-SPIR-V `dxc.exe` is not picked up by mistake), while `spirv-cross`
+checks vcpkg's host tools, the Vulkan SDK's `Bin` folder, and `PATH`. On Linux and macOS both
+check vcpkg's host tools and `PATH`. To choose exact executables, pass
+`-DLABRADOR_MATERIAL_DXC=C:/path/to/dxc.exe` and `-DLABRADOR_SPIRV_CROSS=C:/path/to/spirv-cross.exe`
+to the configure command. The selected `dxc` must support `-spirv`; the Windows SDK's compiler with
+the same name may not. When passing uniform values from C++, `PostValues::set_slot()` sets a
+4-float slot by index without manual offset arithmetic into `values[32]`.
 
 ## The values and the picture
 

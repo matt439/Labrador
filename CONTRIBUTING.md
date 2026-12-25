@@ -4,6 +4,16 @@ How a change reaches `master`. This is the procedure the owner and every agent
 working in this tree follow; it is written here because a rule that lives only
 in someone's memory cannot be followed by anyone else.
 
+## External contributors: quick start
+
+- Fork the repository and create a branch from `master`.
+- Build and run the `ctest` suite for the preset(s) your change touches.
+- Run `python tools/checks/lint_local.py --base origin/master` (and `npm run gate`
+  in `website/` if you changed documentation or public headers).
+- Open a pull request. CI runs the remaining cross-backend and browser checks;
+  the maintainer handles release tags, owner-attended hardware checks, and
+  branch-protection rules.
+
 Scoped bug fixes, documentation corrections and tests are welcome. Discuss
 larger API, feature or design changes through the
 [issue tracker](https://github.com/matt439/Labrador/issues/new/choose) before

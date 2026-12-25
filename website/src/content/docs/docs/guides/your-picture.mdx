@@ -24,6 +24,12 @@ Before you start:
 
 <GuideVersionNote feature="PNG texture loading and RenderResources::texture_size" firstRelease="v0.4.0" releaseGuide="docs/guides/your-picture/" />
 
+<Aside type="tip" title="Whole-texture drawing shortcut">
+To draw an entire texture without spelling out `RectangleI(0, 0, width, height)`, use the
+`DrawList::draw_sprite(texture, destination)` or `draw_sprite(texture, position)` convenience
+overloads (or the `Sprite` drawable). See [Sprites and text](/docs/guides/sprites-and-text/).
+</Aside>
+
 Every command runs in the x64 Native Tools Command Prompt, in your project's folder:
 
 ```bat
