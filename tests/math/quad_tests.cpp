@@ -2,9 +2,11 @@
 
 #include "engine/math/intersects.h"
 #include "engine/math/quad.h"
+#include "engine/math/rectanglef.h"
 #include "engine/math/vector2f.h"
 
 #include <initializer_list>
+#include <limits>
 #include <stdexcept>
 
 using namespace labrador;
@@ -117,5 +119,18 @@ TEST_SUITE("Quad")
 			CHECK_FALSE(quad_point_intersect(q, Point2F(10.5f, 4.0f)));
 			CHECK_FALSE(quad_point_intersect(q, Point2F(-1.0f, -1.0f)));
 		}
+	}
+	TEST_CASE("Quad rejects infinite and NaN vertices in constructors and setters")
+	{
+		const float inf = std::numeric_limits<float>::infinity();
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		CHECK_THROWS_AS(Quad(Point2F(0.0f, 0.0f), Point2F(10.0f, 1.0f),
+			Point2F(11.0f, 10.0f), Point2F(0.0f, inf)), std::invalid_argument);
+		CHECK_THROWS_AS(Quad(Point2F(0.0f, 0.0f), Point2F(10.0f, 1.0f),
+			Point2F(11.0f, 10.0f), Point2F(0.0f, -inf)), std::invalid_argument);
+		Quad q(RectangleF(0.0f, 0.0f, 10.0f, 10.0f));
+		CHECK_THROWS_AS(q.set_point_3(Point2F(0.0f, inf)), std::invalid_argument);
+		CHECK_THROWS_AS(q.set_point_1(Point2F(nan, 0.0f)), std::invalid_argument);
+		CHECK(q.is_valid());
 	}
 }

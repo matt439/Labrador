@@ -132,6 +132,13 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-25 — Harden math, collision, and StateContext boundary invariants (F001–F012)
+
+**Silent behaviour changes.**
+- `engine/math`: `circle_segment_intersect`, `closest_pt_point_triangle`, `test_circle_triangle`, `point_in_convex_polygon`, `Quad::is_valid`, `test_segment_AABB`, `intersects.cpp` polygon predicates, `Vector2F`, and `closest_pt_point_segment` now reject non-finite or degenerate/invalid inputs upfront and evaluate intermediates in `double` to avoid float32 overflow/underflow. All `RectangleRotated` mutators now reject collapsing edges to zero length when axes and extents are valid.
+- `engine/collision`: `segment_cast_shape` / `segment_cast` / `raycast` eliminate `b*b - a*c` catastrophic cancellation against circles; `narrow_phase` rejects non-positive/non-finite `RectangleF` extents consistently with `test_AABB_AABB`; `shape_intersects_rectangle` and `query_region` reject zero-area `Triangle`, `Quad`, and `RectangleRotated`.
+- `engine/core`: `StateContext::pop()` now counts an in-flight `push()` while its covered state's `on_suspend()` runs, so queueing pops against the post-push stack no longer throws prematurely.
+
 ### 2026-12-23 — Harden CI workflows, CMake packaging, and consumer starter integrity (T11)
 
 **Silent behaviour changes in consumer CMake helpers and starter packaging.**

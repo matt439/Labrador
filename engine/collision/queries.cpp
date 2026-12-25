@@ -43,6 +43,24 @@ namespace labrador
 			return true;
 		}
 
+		bool has_nonzero_area(std::span<const Point2F> vertices)
+		{
+			if (vertices.size() < 3 || !all_finite(vertices))
+			{
+				return false;
+			}
+			const Point2F& origin = vertices[0];
+			double twice_area = 0.0;
+			for (size_t i = 1; i + 1 < vertices.size(); ++i)
+			{
+				twice_area += (static_cast<double>(vertices[i].x) - origin.x) *
+					(static_cast<double>(vertices[i + 1].y) - origin.y) -
+					(static_cast<double>(vertices[i].y) - origin.y) *
+					(static_cast<double>(vertices[i + 1].x) - origin.x);
+			}
+			return std::isfinite(twice_area) && twice_area != 0.0;
+		}
+
 		std::optional<ShapeHit> cast_rectangle(const Point2F& start,
 			const Point2F& end, const RectangleF& rectangle)
 		{
@@ -139,13 +157,13 @@ namespace labrador
 			const double offset_x = static_cast<double>(start.x) - center_x;
 			const double offset_y = static_cast<double>(start.y) - center_y;
 			const double radius = static_cast<double>(circle.radius());
-			const double c = (offset_x * offset_x + offset_y * offset_y) -
-				radius * radius;
-			if (!std::isfinite(c))
+			const double start_distance_sq = offset_x * offset_x + offset_y * offset_y;
+			const double radius_sq = radius * radius;
+			if (!std::isfinite(start_distance_sq) || !std::isfinite(radius_sq))
 			{
 				return std::nullopt;
 			}
-			if (c <= 0.0)
+			if (start_distance_sq <= radius_sq)
 			{
 				return ShapeHit{ start, Vector2F::zero, 0.0f };
 			}
@@ -166,25 +184,39 @@ namespace labrador
 				return std::nullopt;
 			}
 
-			const double discriminant = b * b - a * c;
-			if (!(discriminant >= 0.0) || !std::isfinite(discriminant))
+			// Project the circle center onto the infinite line first to avoid
+			// catastrophic cancellation in b*b - a*c when |start - center| >> radius.
+			const double t_closest = -b / a;
+			if (!std::isfinite(t_closest))
+			{
+				return std::nullopt;
+			}
+			const double closest_offset_x = offset_x + t_closest * delta_x;
+			const double closest_offset_y = offset_y + t_closest * delta_y;
+			const double closest_distance_sq = closest_offset_x * closest_offset_x +
+				closest_offset_y * closest_offset_y;
+			const double half_chord_sq = radius_sq - closest_distance_sq;
+			if (!(half_chord_sq >= 0.0) || !std::isfinite(half_chord_sq))
 			{
 				return std::nullopt;
 			}
 
-			const double t = (-b - std::sqrt(discriminant)) / a;
+			const double half_chord_t = std::sqrt(half_chord_sq / a);
+			const double t = t_closest - half_chord_t;
 			if (!(t >= 0.0 && t <= 1.0) || !std::isfinite(t))
 			{
 				return std::nullopt;
 			}
 
-			const double hit_x = static_cast<double>(start.x) + delta_x * t;
-			const double hit_y = static_cast<double>(start.y) + delta_y * t;
+			// Compute the hit offset directly relative to circle center so long
+			// rays retain full normal and hit-point precision.
+			const double normal_x = closest_offset_x - delta_x * half_chord_t;
+			const double normal_y = closest_offset_y - delta_y * half_chord_t;
+			const double hit_x = center_x + normal_x;
+			const double hit_y = center_y + normal_y;
 			const Point2F hit_point(
 				static_cast<float>(hit_x), static_cast<float>(hit_y));
 			const float fraction = static_cast<float>(t);
-			const double normal_x = hit_x - center_x;
-			const double normal_y = hit_y - center_y;
 			const double normal_length = std::hypot(normal_x, normal_y);
 			const Vector2F normal = (normal_length > 0.0 && std::isfinite(normal_length))
 				? Vector2F(static_cast<float>(normal_x / normal_length),
@@ -392,7 +424,7 @@ namespace labrador
 			const Triangle& triangle = static_cast<const Triangle&>(shape);
 			const std::array<Point2F, 3> vertices = {
 				triangle.point_0(), triangle.point_1(), triangle.point_2() };
-			if (!all_finite(vertices))
+			if (!has_nonzero_area(vertices))
 			{
 				return false;
 			}
@@ -403,7 +435,7 @@ namespace labrador
 			const Quad& quad = static_cast<const Quad&>(shape);
 			const std::array<Point2F, 4> vertices = {
 				quad.point_0(), quad.point_1(), quad.point_2(), quad.point_3() };
-			if (!all_finite(vertices))
+			if (!has_nonzero_area(vertices))
 			{
 				return false;
 			}
@@ -413,7 +445,7 @@ namespace labrador
 		{
 			const RectangleRotated& rotated =
 				static_cast<const RectangleRotated&>(shape);
-			if (!all_finite(rotated.points()))
+			if (!has_nonzero_area(rotated.points()))
 			{
 				return false;
 			}

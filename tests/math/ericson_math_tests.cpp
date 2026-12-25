@@ -679,4 +679,49 @@ TEST_SUITE("EricsonMath")
 			Point2F(-1.0e37f, 1.0e37f + 1.0e32f),
 			Point2F(1.0e37f, -1.0e37f + 1.0e32f)));
 	}
+
+	TEST_CASE("triangle, polygon, segment-AABB, and closest-segment handle non-finite and extreme inputs")
+	{
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		const float inf = std::numeric_limits<float>::infinity();
+		const Point2F untouched(-7.0f, -8.0f);
+
+		// F002: test_circle_triangle rejects NaN/Inf vertices without writing p.
+		Point2F tri_closest = untouched;
+		CHECK_FALSE(test_circle_triangle(Circle(Point2F(5.0f, 0.0f), 1.0f),
+			Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f), Point2F(nan, nan), tri_closest));
+		CHECK(tri_closest == untouched);
+		CHECK_FALSE(test_circle_triangle(Circle(Point2F(-1.0f, -1.0f), 2.0f),
+			Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f), Point2F(0.0f, inf), tri_closest));
+		CHECK(tri_closest == untouched);
+		const Point2F nan_pt = closest_pt_point_triangle(
+			Point2F(5.0f, 0.0f), Point2F(5.0f, 0.0f), Point2F(nan, nan), Point2F(nan, nan));
+		CHECK(std::isnan(nan_pt.x));
+		CHECK(std::isnan(nan_pt.y));
+
+		// F005: point_in_convex_polygon rejects +Inf vertex and succeeds in huge finite triangle.
+		const Point2F inf_tri[3] = {
+			Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f), Point2F(1.0f, inf) };
+		CHECK_FALSE(point_in_convex_polygon(inf_tri, Point2F(2.0f, 5.0f)));
+		const Point2F huge_tri[3] = {
+			Point2F(0.0f, 0.0f), Point2F(1.0e20f, 0.0f), Point2F(0.0f, 1.0e20f) };
+		CHECK(point_in_convex_polygon(huge_tri, Point2F(1.0e19f, 1.0e19f)));
+
+		// F007: test_segment_AABB survives extreme segments and rejects negative-extent boxes.
+		CHECK(test_segment_AABB(Point2F(5.0f, 5.0f), Point2F(1.0e20f, 1.0e20f),
+			RectangleF(0.0f, 0.0f, 10.0f, 10.0f)));
+		CHECK(test_segment_AABB(Point2F(2.0e38f + 5.0f, 5.0f), Point2F(2.0e38f + 5.0f, 5.0f),
+			RectangleF(2.0e38f, 0.0f, 10.0f, 10.0f)));
+		CHECK_FALSE(test_segment_AABB(Point2F(0.0f, 15.0f), Point2F(20.0f, 15.0f),
+			RectangleF(10.0f, 10.0f, -2.0f, 10.0f)));
+
+		// F011: closest_pt_point_segment avoids float32 overflow on long finite segments.
+		float t = 0.0f;
+		Point2F d;
+		closest_pt_point_segment(Point2F(5.0e19f, 0.0f), Point2F(0.0f, 0.0f),
+			Point2F(1.0e20f, 0.0f), t, d);
+		CHECK(t == doctest::Approx(0.5f));
+		CHECK(d.x == doctest::Approx(5.0e19f));
+		CHECK(d.y == doctest::Approx(0.0f));
+	}
 }

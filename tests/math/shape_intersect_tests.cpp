@@ -924,4 +924,50 @@ TEST_SUITE("ShapeIntersect")
 		CHECK_FALSE(circle_segment_intersect(huge,
 			Segment(Point2F(1.0e30f, -10.0f), Point2F(1.0e30f, 10.0f))));
 	}
+	TEST_CASE("predicates reject non-finite vertices/endpoints and invalid default shapes")
+	{
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		const float inf = std::numeric_limits<float>::infinity();
+		const Point2F untouched(-7.0f, -8.0f);
+
+		// F001: circle_segment_intersect rejects NaN/Inf endpoints without writing point.
+		const Circle circle(Point2F(0.0f, 0.0f), 5.0f);
+		Point2F hit = untouched;
+		CHECK_FALSE(circle_segment_intersect(circle,
+			Segment(Point2F(1.0f, 0.0f), Point2F(nan, 0.0f)), hit));
+		CHECK(hit == untouched);
+		CHECK_FALSE(circle_segment_intersect(circle,
+			Segment(Point2F(1.0f, 0.0f), Point2F(inf, 0.0f)), hit));
+		CHECK(hit == untouched);
+		CHECK_FALSE(circle_segment_intersect(circle,
+			Segment(Point2F(-inf, 0.0f), Point2F(1.0f, 0.0f)), hit));
+		CHECK(hit == untouched);
+
+		// F008: NaN in triangle points[1..2] rejected across polygon predicates.
+		const Triangle nan_tri(Point2F(5.0f, 5.0f), Point2F(nan, nan), Point2F(nan, nan));
+		const Triangle good_tri(Point2F(-10.0f, -10.0f), Point2F(10.0f, -10.0f), Point2F(0.0f, 10.0f));
+		const RectangleF box(0.0f, 0.0f, 10.0f, 10.0f);
+		const RectangleRotated rr(Point2F(5.0f, 5.0f),
+			Vector2F::direction_right, Vector2F::direction_down, Vector2F(5.0f, 5.0f));
+		CHECK_FALSE(rectangle_triangle_intersect(box, nan_tri));
+		CHECK_FALSE(triangles_intersect(good_tri, nan_tri));
+		CHECK_FALSE(triangles_intersect(nan_tri, good_tri));
+		CHECK_FALSE(triangle_rectangle_rotated_intersect(nan_tri, rr));
+		const Triangle edge_tri(Point2F(-20.0f, 0.0f), Point2F(20.0f, 0.0f), Point2F(nan, nan));
+		CHECK_FALSE(triangles_intersect(good_tri, edge_tri));
+
+		// F010: default-constructed Quad and RectangleRotated intersect nothing.
+		const Quad invalid_quad;
+		const RectangleRotated invalid_rr;
+		CHECK_FALSE(rectangle_quad_intersect(RectangleF(-5.0f, -5.0f, 10.0f, 10.0f), invalid_quad));
+		CHECK_FALSE(circle_quad_intersect(circle, invalid_quad));
+		CHECK_FALSE(triangle_quad_intersect(good_tri, invalid_quad));
+		CHECK_FALSE(quads_intersect(invalid_quad, Quad(box)));
+		CHECK_FALSE(quad_rectangle_rotated_intersect(invalid_quad, rr));
+		CHECK_FALSE(rectangle_rotated_rectangle_intersect(RectangleF(-5.0f, -5.0f, 10.0f, 10.0f), invalid_rr));
+		CHECK_FALSE(circle_rectangle_rotated_intersect(circle, invalid_rr));
+		CHECK_FALSE(triangle_rectangle_rotated_intersect(good_tri, invalid_rr));
+		CHECK_FALSE(quad_rectangle_rotated_intersect(Quad(box), invalid_rr));
+		CHECK_FALSE(rectangles_rotated_intersect(invalid_rr, rr));
+	}
 }

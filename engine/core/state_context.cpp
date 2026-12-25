@@ -140,6 +140,7 @@ namespace labrador
 			this->pending_.pop_back();
 		}
 		this->deferring_ = false;
+		this->push_in_flight_ = false;
 		if (!this->activation_walk_active_)
 		{
 			this->desired_active_ = this->active_;
@@ -277,10 +278,12 @@ namespace labrador
 
 	void StateContext::pop_frame(std::any result)
 	{
-		// Compute projected depth including pending operations so push/transition
-		// followed by pop from an empty-stack callback succeeds, and excessive
-		// queued pops fail loudly at the call site.
-		size_t projected_depth = this->frames_.size();
+		// Compute projected depth including pending operations (and any
+		// in-flight push whose on_suspend() is currently running) so
+		// push/transition followed by pop succeeds, and excessive queued pops
+		// fail loudly at the call site.
+		size_t projected_depth = this->frames_.size() +
+			(this->push_in_flight_ ? 1u : 0u);
 		for (const PendingOp& pending : this->pending_)
 		{
 			switch (pending.kind)
@@ -395,6 +398,7 @@ namespace labrador
 	{
 		if (!this->frames_.empty())
 		{
+			const Deferral in_flight(this->push_in_flight_);
 			this->frames_.back().state->on_suspend();
 		}
 

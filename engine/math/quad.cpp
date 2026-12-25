@@ -6,6 +6,7 @@
 #include "engine/math/ericson_math.h"
 
 #include <array>
+#include <cmath>
 #include <stdexcept>
 
 namespace labrador
@@ -98,16 +99,36 @@ namespace labrador
 		const Point2F& c = this->points_[2];
 		const Point2F& d = this->points_[3];
 
+		for (const Point2F& point : this->points_)
+		{
+			if (!std::isfinite(point.x) || !std::isfinite(point.y))
+			{
+				return false;
+			}
+		}
+
+		const auto cross_double = [](const Point2F& from, const Point2F& to,
+			const Point2F& target) -> double
+		{
+			return (static_cast<double>(to.x) - from.x) *
+				(static_cast<double>(target.y) - from.y) -
+				(static_cast<double>(to.y) - from.y) *
+				(static_cast<double>(target.x) - from.x);
+		};
+		const auto opposite_sides_double = [](double lhs, double rhs) -> bool
+		{
+			return std::isfinite(lhs) && std::isfinite(rhs) &&
+				((lhs > 0.0 && rhs < 0.0) || (lhs < 0.0 && rhs > 0.0));
+		};
+
 		// a and c on opposite sides of diagonal bd
-		if (!strictly_opposite_sides(Vector2F::cross(d - b, a - b),
-			Vector2F::cross(d - b, c - b)))
+		if (!opposite_sides_double(cross_double(b, d, a), cross_double(b, d, c)))
 		{
 			return false;
 		}
 
 		// b and d on opposite sides of diagonal ac
-		return strictly_opposite_sides(Vector2F::cross(c - a, b - a),
-			Vector2F::cross(c - a, d - a));
+		return opposite_sides_double(cross_double(a, c, b), cross_double(a, c, d));
 	}
 
 	const Point2F& Quad::point_0() const

@@ -394,4 +394,28 @@ TEST_SUITE("CollisionQueriesTests")
 		query_region(objects, RectangleF(0.0f, 0.0f, 20.0f, 20.0f), region_results, 1u);
 		CHECK(region_results.empty());
 	}
+
+	TEST_CASE("cast_circle avoids catastrophic cancellation on long rays and queries reject default invalid shapes")
+	{
+		// F003: long near-miss and true-hit rays against small circles.
+		const Circle unit(Point2F(0.0f, 0.0f), 1.0f);
+		CHECK_FALSE(segment_cast_shape(
+			Point2F(-1.0e8f, 1.4f), Point2F(1.0e8f, 1.4f), unit).has_value());
+		CHECK_FALSE(segment_cast_shape(
+			Point2F(-1.0e20f, 1.0e10f), Point2F(1.0e20f, 1.0e10f),
+			Circle(Point2F(0.0f, 0.0f), 10.0f)).has_value());
+		const std::optional<ShapeHit> hit = segment_cast_shape(
+			Point2F(-1.0e8f, 0.5f), Point2F(1.0e8f, 0.5f), unit);
+		REQUIRE(hit.has_value());
+		CHECK(hit->point.x == doctest::Approx(-std::sqrt(0.75f)).epsilon(1.0e-4f));
+		CHECK(hit->point.y == doctest::Approx(0.5f).epsilon(1.0e-4f));
+		CHECK(hit->normal.x == doctest::Approx(-std::sqrt(0.75f)).epsilon(1.0e-4f));
+		CHECK(hit->normal.y == doctest::Approx(0.5f).epsilon(1.0e-4f));
+
+		// F010: invalid default-constructed Quad, RectangleRotated, and Triangle do not match regions.
+		const RectangleF origin_region(-5.0f, -5.0f, 10.0f, 10.0f);
+		CHECK_FALSE(shape_intersects_rectangle(Quad(), origin_region));
+		CHECK_FALSE(shape_intersects_rectangle(RectangleRotated(), origin_region));
+		CHECK_FALSE(shape_intersects_rectangle(Triangle(), origin_region));
+	}
 }

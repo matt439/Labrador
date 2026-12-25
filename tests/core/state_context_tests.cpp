@@ -860,6 +860,16 @@ TEST_CASE("nested activation in suspend resume and result callbacks cannot reent
 		CHECK(ran_before(log, "overlay:init", "overlay:dtor"));
 		CHECK(ran_before(log, "overlay:dtor", "replacement:init"));
 	}
+	SUBCASE("suspend counts the in-flight push when projecting pop depth")
+	{
+		base_raw->on_suspension([&]()
+			{
+				context.pop();
+				context.pop();
+			});
+		context.push(std::make_unique<RecordingState>("overlay", &log));
+		CHECK(context.depth() == 0);
+	}
 	SUBCASE("resume and result both finish before the resumed state is replaced")
 	{
 		base_raw->on_resumption([&]()

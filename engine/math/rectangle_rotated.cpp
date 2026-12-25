@@ -53,6 +53,47 @@ namespace labrador
 			return true;
 		}
 
+		bool corners_for_mutation_valid(const std::array<Point2F, 4>& points,
+			const Vector2F& x_axis, const Vector2F& y_axis,
+			const Vector2F& half_extents)
+		{
+			if (!corners_and_edges_finite(points))
+			{
+				return false;
+			}
+			if (any_not_positive(half_extents) ||
+				!is_unit(x_axis) || !is_unit(y_axis) ||
+				!are_perpendicular(x_axis, y_axis))
+			{
+				return true;
+			}
+			for (size_t i = 0; i < 4; i++)
+			{
+				const float length = (points[(i + 1) % 4] - points[i]).length();
+				if (!std::isfinite(length) || !(length > 0.0f))
+				{
+					return false;
+				}
+			}
+			const auto cross_double = [](const Point2F& from, const Point2F& to,
+				const Point2F& target) -> double
+			{
+				return (static_cast<double>(to.x) - from.x) *
+					(static_cast<double>(target.y) - from.y) -
+					(static_cast<double>(to.y) - from.y) *
+					(static_cast<double>(target.x) - from.x);
+			};
+			const auto opposite = [](double lhs, double rhs) -> bool
+			{
+				return std::isfinite(lhs) && std::isfinite(rhs) &&
+					((lhs > 0.0 && rhs < 0.0) || (lhs < 0.0 && rhs > 0.0));
+			};
+			return opposite(cross_double(points[1], points[3], points[0]),
+					cross_double(points[1], points[3], points[2])) &&
+				opposite(cross_double(points[0], points[2], points[1]),
+					cross_double(points[0], points[2], points[3]));
+		}
+
 		bool points_are_valid(const std::array<Point2F, 4>& points)
 		{
 			if (!corners_and_edges_finite(points))
@@ -152,7 +193,8 @@ namespace labrador
 		}
 		const std::array<Point2F, 4> candidate_points = this->calculate_points(
 			candidate_center, this->x_axis_, this->y_axis_, this->half_extents_);
-		if (!corners_and_edges_finite(candidate_points))
+		if (!corners_for_mutation_valid(candidate_points,
+			this->x_axis_, this->y_axis_, this->half_extents_))
 		{
 			throw std::invalid_argument("Center is not valid");
 		}
@@ -183,7 +225,8 @@ namespace labrador
 		}
 		const std::array<Point2F, 4> candidate_points = this->calculate_points(
 			this->center_, this->x_axis_, this->y_axis_, inflated);
-		if (!corners_and_edges_finite(candidate_points))
+		if (!corners_for_mutation_valid(candidate_points,
+			this->x_axis_, this->y_axis_, inflated))
 		{
 			throw std::invalid_argument("Half widths are not valid");
 		}
@@ -246,7 +289,8 @@ namespace labrador
 		}
 		const std::array<Point2F, 4> candidate_points = this->calculate_points(
 			center, this->x_axis_, this->y_axis_, this->half_extents_);
-		if (!corners_and_edges_finite(candidate_points))
+		if (!corners_for_mutation_valid(candidate_points,
+			this->x_axis_, this->y_axis_, this->half_extents_))
 		{
 			throw std::invalid_argument("Center is not valid");
 		}
@@ -269,7 +313,8 @@ namespace labrador
 		}
 		const std::array<Point2F, 4> candidate_points = this->calculate_points(
 			this->center_, new_x, new_y, this->half_extents_);
-		if (!corners_and_edges_finite(candidate_points))
+		if (!corners_for_mutation_valid(candidate_points,
+			new_x, new_y, this->half_extents_))
 		{
 			throw std::invalid_argument("Axes are not valid");
 		}
@@ -289,7 +334,8 @@ namespace labrador
 		}
 		const std::array<Point2F, 4> candidate_points = this->calculate_points(
 			this->center_, candidate, this->y_axis_, this->half_extents_);
-		if (!corners_and_edges_finite(candidate_points))
+		if (!corners_for_mutation_valid(candidate_points,
+			candidate, this->y_axis_, this->half_extents_))
 		{
 			throw std::invalid_argument("Axes are not valid");
 		}
@@ -308,7 +354,8 @@ namespace labrador
 		}
 		const std::array<Point2F, 4> candidate_points = this->calculate_points(
 			this->center_, this->x_axis_, candidate, this->half_extents_);
-		if (!corners_and_edges_finite(candidate_points))
+		if (!corners_for_mutation_valid(candidate_points,
+			this->x_axis_, candidate, this->half_extents_))
 		{
 			throw std::invalid_argument("Axes are not valid");
 		}
@@ -324,7 +371,8 @@ namespace labrador
 		}
 		const std::array<Point2F, 4> candidate_points = this->calculate_points(
 			this->center_, this->x_axis_, this->y_axis_, half_extents);
-		if (!corners_and_edges_finite(candidate_points))
+		if (!corners_for_mutation_valid(candidate_points,
+			this->x_axis_, this->y_axis_, half_extents))
 		{
 			throw std::invalid_argument("Half widths are not valid");
 		}
@@ -341,7 +389,8 @@ namespace labrador
 		const Vector2F candidate_extents(half_x_width, this->half_extents_.y);
 		const std::array<Point2F, 4> candidate_points = this->calculate_points(
 			this->center_, this->x_axis_, this->y_axis_, candidate_extents);
-		if (!corners_and_edges_finite(candidate_points))
+		if (!corners_for_mutation_valid(candidate_points,
+			this->x_axis_, this->y_axis_, candidate_extents))
 		{
 			throw std::invalid_argument("Half widths are not valid");
 		}
@@ -358,7 +407,8 @@ namespace labrador
 		const Vector2F candidate_extents(this->half_extents_.x, half_y_width);
 		const std::array<Point2F, 4> candidate_points = this->calculate_points(
 			this->center_, this->x_axis_, this->y_axis_, candidate_extents);
-		if (!corners_and_edges_finite(candidate_points))
+		if (!corners_for_mutation_valid(candidate_points,
+			this->x_axis_, this->y_axis_, candidate_extents))
 		{
 			throw std::invalid_argument("Half widths are not valid");
 		}

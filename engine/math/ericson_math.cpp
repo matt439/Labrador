@@ -94,6 +94,17 @@ namespace labrador
 			const Point2F& a, const Point2F& b, const Point2F& c,
 			double& out_x, double& out_y)
 		{
+			if (!std::isfinite(p.x) || !std::isfinite(p.y) ||
+				!std::isfinite(a.x) || !std::isfinite(a.y) ||
+				!std::isfinite(b.x) || !std::isfinite(b.y) ||
+				!std::isfinite(c.x) || !std::isfinite(c.y))
+			{
+				const double nan = std::numeric_limits<double>::quiet_NaN();
+				out_x = nan;
+				out_y = nan;
+				return;
+			}
+
 			// Evaluate intermediate dot products and barycentric terms in double so
 			// large finite triangles do not overflow to NaN and nearly collinear
 			// triangles do not suffer O(L^4) float cancellation.
@@ -295,9 +306,12 @@ namespace labrador
 	bool test_circle_triangle(const Circle& s, const Point2F& a,
 		const Point2F& b, const Point2F& c, Point2F& p)
 	{
-		// Before p is written, so a rejected circle leaves it unchanged, as
-		// test_circle_AABB does.
-		if (!s.is_valid())
+		// Before p is written, so a rejected circle or non-finite triangle
+		// leaves it unchanged, as test_circle_AABB does.
+		if (!s.is_valid() ||
+			!std::isfinite(a.x) || !std::isfinite(a.y) ||
+			!std::isfinite(b.x) || !std::isfinite(b.y) ||
+			!std::isfinite(c.x) || !std::isfinite(c.y))
 		{
 			return false;
 		}
@@ -322,14 +336,29 @@ namespace labrador
 	bool test_segment_AABB(const Point2F& p0,
 		const Point2F& p1, const AABB& b)
 	{
-		Vector2F b_min = b.top_left();
-		Vector2F b_max = b.bottom_right();
+		if (!std::isfinite(p0.x) || !std::isfinite(p0.y) ||
+			!std::isfinite(p1.x) || !std::isfinite(p1.y) ||
+			!std::isfinite(b.x) || !std::isfinite(b.y) ||
+			!std::isfinite(b.width) || !std::isfinite(b.height) ||
+			!std::isfinite(b.right()) || !std::isfinite(b.bottom()) ||
+			b.width < 0.0f || b.height < 0.0f)
+		{
+			return false;
+		}
 
-		Point2F c = (b_min + b_max) * 0.5f; // Box center-point
-		Vector2F e = b_max - c; // Box halflength extents
-		Point2F m = (p0 + p1) * 0.5f; // Segment midpoint
-		Vector2F d = p1 - m; // Segment halflength vector
-		m = m - c; // Translate box and segment to origin
+		// Evaluate midpoints, half-extents and cross terms in double so
+		// large finite coordinates (> FLT_MAX / 2) and long segments do not
+		// overflow float32 into false negatives.
+		const double e_x = static_cast<double>(b.width) * 0.5;
+		const double e_y = static_cast<double>(b.height) * 0.5;
+		const double c_x = static_cast<double>(b.x) + e_x;
+		const double c_y = static_cast<double>(b.y) + e_y;
+		const double p0_x = static_cast<double>(p0.x);
+		const double p0_y = static_cast<double>(p0.y);
+		const double d_x = (static_cast<double>(p1.x) - p0_x) * 0.5;
+		const double d_y = (static_cast<double>(p1.y) - p0_y) * 0.5;
+		const double m_x = (p0_x + d_x) - c_x;
+		const double m_y = (p0_y + d_y) - c_y;
 
 		// Stated as "overlapping on every axis", not as "not separated on
 		// some axis" - the same form, for the same reason, as
@@ -337,21 +366,23 @@ namespace labrador
 		// comparisons that are all false against NaN, so it would fall through
 		// to `return 1` and a segment with one poisoned endpoint coordinate
 		// would hit every box in the world (11.2.2, pp.436-437).
-		const float adx = std::abs(d.x);
-		const bool overlap_x = std::abs(m.x) <= e.x + adx;
+		const double adx = std::abs(d_x);
+		const bool overlap_x = std::abs(m_x) <= e_x + adx;
 
-		const float ady = std::abs(d.y);
-		const bool overlap_y = std::abs(m.y) <= e.y + ady;
+		const double ady = std::abs(d_y);
+		const bool overlap_y = std::abs(m_y) <= e_y + ady;
 
 		// The epsilon term counteracts arithmetic error when the segment runs
 		// (near) parallel to a coordinate axis (see text for detail). It
 		// belongs to the cross test alone, and is added only after the two
 		// axis tests have been decided.
-		const float adx_e = adx + segment_parallel_epsilon;
-		const float ady_e = ady + segment_parallel_epsilon;
+		const double adx_e = adx + static_cast<double>(segment_parallel_epsilon);
+		const double ady_e = ady + static_cast<double>(segment_parallel_epsilon);
 
-		const bool overlap_cross =
-			std::abs(m.x * d.y - m.y * d.x) <= e.x * ady_e + e.y * adx_e;
+		const double cross_lhs = std::abs(m_x * d_y - m_y * d_x);
+		const double cross_rhs = e_x * ady_e + e_y * adx_e;
+		const bool overlap_cross = std::isfinite(cross_lhs) &&
+			std::isfinite(cross_rhs) && cross_lhs <= cross_rhs;
 
 		// No separating axis found; segment must be overlapping AABB
 		return overlap_x && overlap_y && overlap_cross;
@@ -397,9 +428,16 @@ namespace labrador
 	bool point_in_convex_polygon(std::span<const Point2F> polygon,
 		const Point2F& p)
 	{
-		if (polygon.size() < 3)
+		if (polygon.size() < 3 || !std::isfinite(p.x) || !std::isfinite(p.y))
 		{
 			return false;
+		}
+		for (const Point2F& vertex : polygon)
+		{
+			if (!std::isfinite(vertex.x) || !std::isfinite(vertex.y))
+			{
+				return false;
+			}
 		}
 
 		bool any_left = false;
@@ -411,27 +449,25 @@ namespace labrador
 			const Point2F& from = polygon[i];
 			const Point2F& to = polygon[(i + 1) % polygon.size()];
 
-			// Signed area of the edge and the point. Differences first, so
-			// this stays exact at world coordinates.
-			const float side = Vector2F::cross(to - from, p - from);
+			// Signed area of the edge and the point in double so large finite
+			// polygons do not overflow float32 products to NaN.
+			const double edge_x = static_cast<double>(to.x) - from.x;
+			const double edge_y = static_cast<double>(to.y) - from.y;
+			const double rel_x = static_cast<double>(p.x) - from.x;
+			const double rel_y = static_cast<double>(p.y) - from.y;
+			const double side = edge_x * rel_y - edge_y * rel_x;
 
-			// A NaN is on neither side, and it has to be rejected by a branch
-			// rather than by falling past both of them. This is the same
-			// argument test_AABB_AABB makes at the top of this file: every
-			// comparison against NaN is false, so a test whose accept branch
-			// is the fall-through accepts every poisoned input
-			// (11.2.2, pp.436-437).
-			if (std::isnan(side))
+			if (!std::isfinite(side))
 			{
 				return false;
 			}
 
-			if (side > 0.0f)
+			if (side > 0.0)
 			{
 				any_left = true;
 				any_signed = true;
 			}
-			else if (side < 0.0f)
+			else if (side < 0.0)
 			{
 				any_right = true;
 				any_signed = true;
@@ -618,14 +654,17 @@ namespace labrador
 	void closest_pt_point_segment(const Point2F& c, const Point2F& a,
 		const Point2F& b, float& t, Point2F& d)
 	{
-		const Vector2F ab = b - a;
+		const double ax = static_cast<double>(a.x);
+		const double ay = static_cast<double>(a.y);
+		const double ab_x = static_cast<double>(b.x) - ax;
+		const double ab_y = static_cast<double>(b.y) - ay;
 
-		// The projection, with the divide by dot(ab, ab) deferred. Both clamps
-		// can be decided on the undivided value, so the division happens only
-		// where it is known to be safe - and only in the one case that needs
-		// it (5.1.2, p.129, which supersedes the listing on the page before).
-		const float projection = Vector2F::dot(c - a, ab);
-		if (projection <= 0.0f)
+		// The projection in double, with the divide by dot(ab, ab) deferred.
+		// Evaluating in double prevents float32 squaring overflow on long
+		// finite segments (5.1.2, p.129).
+		const double projection = (static_cast<double>(c.x) - ax) * ab_x +
+			(static_cast<double>(c.y) - ay) * ab_y;
+		if (projection <= 0.0)
 		{
 			t = 0.0f;
 			d = a;
@@ -635,11 +674,8 @@ namespace labrador
 		// Never negative: it is the squared length of ab. Zero exactly when
 		// the segment is a point, and that case has already returned above,
 		// because dot(c - a, (0, 0)) is zero and zero is not greater than
-		// zero. Dividing before that test would hand back (NaN, NaN) for a
-		// degenerate segment, and since NaN fails every comparison, both
-		// clamps would decline to catch it and the caller would read the
-		// result as "no intersection".
-		const float length_squared = Vector2F::dot(ab, ab);
+		// zero.
+		const double length_squared = ab_x * ab_x + ab_y * ab_y;
 		if (projection >= length_squared)
 		{
 			t = 1.0f;
@@ -647,8 +683,10 @@ namespace labrador
 			return;
 		}
 
-		t = projection / length_squared;
-		d = a + t * ab;
+		const double param = projection / length_squared;
+		t = static_cast<float>(param);
+		d = Point2F(static_cast<float>(ax + param * ab_x),
+			static_cast<float>(ay + param * ab_y));
 	}
 
 	void closest_pt_point_OBB(const Point2F& p, const OBB& b, Point2F& q)

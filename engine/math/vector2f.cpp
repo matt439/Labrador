@@ -3,6 +3,7 @@
 #include "engine/math/vector2i.h"
 #include "engine/math/scalar.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace labrador
@@ -59,7 +60,9 @@ namespace labrador
 	}
 	float Vector2F::length() const
 	{
-		return std::sqrtf(this->x * this->x + this->y * this->y);
+		const double vx = static_cast<double>(this->x);
+		const double vy = static_cast<double>(this->y);
+		return static_cast<float>(std::sqrt(vx * vx + vy * vy));
 	}
 	float Vector2F::length_squared() const
 	{
@@ -71,24 +74,30 @@ namespace labrador
 	}
 	Vector2F Vector2F::normalized() const
 	{
-		float length = this->length();
-		if (length == 0.0f)
+		const double vx = static_cast<double>(this->x);
+		const double vy = static_cast<double>(this->y);
+		const double length = std::sqrt(vx * vx + vy * vy);
+		if (length == 0.0)
 		{
 			return Vector2F::zero;
 		}
-		return Vector2F(this->x / length, this->y / length);
+		return Vector2F(
+			static_cast<float>(vx / length),
+			static_cast<float>(vy / length));
 	}
 	void Vector2F::normalize()
 	{
-		float length = this->length();
-		if (length == 0.0f)
+		const double vx = static_cast<double>(this->x);
+		const double vy = static_cast<double>(this->y);
+		const double length = std::sqrt(vx * vx + vy * vy);
+		if (length == 0.0)
 		{
 			this->x = 0.0f;
 			this->y = 0.0f;
 			return;
 		}
-		this->x /= length;
-		this->y /= length;
+		this->x = static_cast<float>(vx / length);
+		this->y = static_cast<float>(vy / length);
 	}
 	float Vector2F::angle() const
 	{
@@ -96,8 +105,13 @@ namespace labrador
 	}
 	float Vector2F::angle_between(const Vector2F& a, const Vector2F& b)
 	{
-		const float lengths = a.length() * b.length();
-		if (lengths == 0.0f)
+		const double ax = static_cast<double>(a.x);
+		const double ay = static_cast<double>(a.y);
+		const double bx = static_cast<double>(b.x);
+		const double by = static_cast<double>(b.y);
+		const double lengths = std::sqrt(ax * ax + ay * ay) *
+			std::sqrt(bx * bx + by * by);
+		if (lengths == 0.0)
 		{
 			// A zero-length vector points nowhere, so there is no angle to
 			// report. Zero is the same answer normalized() gives for the same
@@ -116,10 +130,12 @@ namespace labrador
 		// a few ulps outside, and acos of 1.0000001 is NaN - a domain error
 		// produced by arithmetic that was never wrong by more than a rounding
 		// step (11.1, p.428).
-		const float cosine = labrador::clamp(
-			Vector2F::dot(a, b) / lengths, -1.0f, 1.0f);
+		const double dot = ax * bx + ay * by;
+		const double ratio = dot / lengths;
+		const double cosine = std::isnan(ratio) ? ratio
+			: std::clamp(ratio, -1.0, 1.0);
 
-		return std::acos(cosine);
+		return static_cast<float>(std::acos(cosine));
 	}
 	Vector2F Vector2F::lerp(const Vector2F& a, const Vector2F& b, float t)
 	{
@@ -127,8 +143,9 @@ namespace labrador
 	}
 	float Vector2F::distance(const Vector2F& a, const Vector2F& b)
 	{
-		return std::sqrtf((a.x - b.x) * (a.x - b.x) +
-			(a.y - b.y) * (a.y - b.y));
+		const double dx = static_cast<double>(a.x) - b.x;
+		const double dy = static_cast<double>(a.y) - b.y;
+		return static_cast<float>(std::sqrt(dx * dx + dy * dy));
 	}
 	float Vector2F::distance_squared(const Vector2F& a, const Vector2F& b)
 	{
