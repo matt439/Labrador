@@ -384,9 +384,18 @@ namespace labrador
 	{
 		check_post_chain(effects, this->impl_->frame_begun);
 
+		const std::vector<PostEffect> previous = this->impl_->post_effects;
 		this->impl_->post_effects.assign(effects.begin(), effects.end());
+		try
+		{
+			this->impl_->update_scene_target();
+		}
+		catch (...)
+		{
+			this->impl_->post_effects = previous;
+			throw;
+		}
 		this->impl_->materials.clear_selection();
-		this->impl_->update_scene_target();
 	}
 
 	void Renderer::set_post_values(PostEffect effect, const PostValues& values)
@@ -432,10 +441,25 @@ namespace labrador
 
 	void Renderer::set_post_material(MaterialHandle material)
 	{
+		this->impl_->materials.check_select(material,
+			this->impl_->frame_begun);
 		std::vector<PostEffect> chain{ PostEffect::identity };
+		const std::vector<PostEffect> previous = this->impl_->post_effects;
+		if (previous.empty())
+		{
+			this->impl_->post_effects = chain;
+			try
+			{
+				this->impl_->update_scene_target();
+			}
+			catch (...)
+			{
+				this->impl_->post_effects = previous;
+				throw;
+			}
+		}
 		this->impl_->materials.select(material, this->impl_->frame_begun);
 		this->impl_->post_effects = std::move(chain);
-		this->impl_->update_scene_target();
 	}
 
 	void Renderer::set_post_values(MaterialHandle material,

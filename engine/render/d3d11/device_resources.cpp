@@ -392,8 +392,20 @@ namespace labrador
             return false;
         }
 
+        const RECT previousOutputSize = m_outputSize;
         m_outputSize = newRc;
-        CreateWindowSizeDependentResources();
+        try
+        {
+            CreateWindowSizeDependentResources();
+        }
+        catch (...)
+        {
+            if (!m_d3dRenderTargetView)
+            {
+                m_outputSize = previousOutputSize;
+            }
+            throw;
+        }
         return true;
     }
 
@@ -424,13 +436,25 @@ namespace labrador
         m_d3dDevice.Reset();
         m_dxgiFactory.Reset();
 
-        CreateDeviceResources();
-
-        CreateWindowSizeDependentResources();
-
-        if (m_deviceNotify)
+        try
         {
-            m_deviceNotify->OnDeviceRestored();
+            CreateDeviceResources();
+            CreateWindowSizeDependentResources();
+            if (m_deviceNotify)
+            {
+                m_deviceNotify->OnDeviceRestored();
+            }
+        }
+        catch (...)
+        {
+            m_d3dRenderTargetView.Reset();
+            m_renderTarget.Reset();
+            m_swapChain.Reset();
+            m_d3dContext.Reset();
+            m_d3dAnnotation.Reset();
+            m_d3dDevice.Reset();
+            m_dxgiFactory.Reset();
+            throw;
         }
     }
 

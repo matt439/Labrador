@@ -132,6 +132,15 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-25 — Harden D3D11, OpenGL/WebGL2 recovery, texture upload, and DrawList parity (F025–F035)
+
+**Silent behaviour changes.**
+- `engine/render/d3d11` & `engine/render/gl`: `Renderer::create_device()` now tears down any existing device/context and resets view/frame state on re-entry (and rejects a null `native_window` before tearing down GL). `D3D11` `HandleDeviceLost()`/`OnDeviceRestored()` and `GL` `on_device_lost()`/`on_device_restored()` roll back on secondary failure without leaving partially initialized device handles or stale views.
+- `engine/render/d3d11` & `engine/render/gl`: `set_post_material()` / `set_post_effects()` validate handle and frame state via `MaterialTable::check_select()` before mutating or allocating the scene target and roll back on failure; `D3D11PostStage::create_scene_target()` reuses the existing scene target when active dimensions and format match.
+- `engine/render/gl`: `texture_factory.cpp` swaps BGRA channels per `TextureLevel`, drains queued GL errors before and after uploads while retaining the first error code for diagnostics, and guards `TextureOwner`/`TargetOwner` destructors against dead or non-current contexts. `wgl_context.cpp` masks `0xC0070000u`-packed WGL errors, and both `wgl_context.cpp` and `sdl_context.cpp` commit `swap_interval_stale`/`device_info` only after swap-interval configuration succeeds.
+- `engine/render/{d3d11,gl}`: scissor and viewport Y-flip calculations evaluate in `std::int64_t` and clamp/skip out-of-range coordinates instead of overflowing 32-bit signed integers.
+- `engine/render/{d3d11,gl,vulkan,null}`: `DrawList::draw_triangles()` and `DrawList::draw_polygon()` now throw `std::logic_error` when `Renderer::set_resources` is unset or when sampling the view's own active render target, matching `draw_sprite()`/`draw_text()`.
+
 ### 2026-12-25 — Harden Vulkan device-loss recovery, present error handling, and physical-device scoring (F036–F045)
 
 **Silent behaviour changes.**

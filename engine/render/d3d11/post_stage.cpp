@@ -69,24 +69,33 @@ namespace labrador
 	void D3D11PostStage::create_scene_target(ID3D11Device1* device,
 		DXGI_FORMAT format, const D3D11_VIEWPORT& viewport, bool active)
 	{
-		this->scene_view_.Reset();
-		this->scene_target_.Reset();
-		this->scene_texture_.Reset();
-
-		if (!active || device == nullptr)
+		if (!active || device == nullptr ||
+			viewport.Width <= 0.0f || viewport.Height <= 0.0f)
 		{
+			this->scene_view_.Reset();
+			this->scene_target_.Reset();
+			this->scene_texture_.Reset();
 			return;
 		}
-		if (viewport.Width <= 0.0f || viewport.Height <= 0.0f)
+
+		const UINT width = static_cast<UINT>(viewport.Width);
+		const UINT height = static_cast<UINT>(viewport.Height);
+		if (this->scene_texture_ != nullptr)
 		{
-			return;
+			D3D11_TEXTURE2D_DESC existing = {};
+			this->scene_texture_->GetDesc(&existing);
+			if (existing.Width == width && existing.Height == height &&
+				existing.Format == format)
+			{
+				return;
+			}
 		}
 
 		// The back buffer's format, so the identity material writes back the
 		// byte it read and every golden survives the redirect.
 		D3D11_TEXTURE2D_DESC description = {};
-		description.Width = static_cast<UINT>(viewport.Width);
-		description.Height = static_cast<UINT>(viewport.Height);
+		description.Width = width;
+		description.Height = height;
 		description.MipLevels = 1;
 		description.ArraySize = 1;
 		description.Format = format;

@@ -148,13 +148,18 @@ namespace labrador
 
 	void Renderer::Impl::present()
 	{
+		if (this->context == nullptr)
+		{
+			return;
+		}
 		if (this->swap_interval_stale)
 		{
+			const int requested = this->vsync ? 1 : 0;
+			const std::optional<int> reported =
+				configure_sdl_swap_interval(requested);
+			this->device_info.requested_swap_interval = requested;
+			this->device_info.reported_swap_interval = reported;
 			this->swap_interval_stale = false;
-			this->device_info.requested_swap_interval = this->vsync ? 1 : 0;
-			this->device_info.reported_swap_interval =
-				configure_sdl_swap_interval(
-					*this->device_info.requested_swap_interval);
 		}
 		static_cast<void>(SDL_GL_SwapWindow(this->context->window));
 	}

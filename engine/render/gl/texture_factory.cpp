@@ -83,16 +83,18 @@ namespace labrador
 				"needs it.");
 		}
 
-		// The pixels of a b8g8r8a8 texture, every level, as r8g8b8a8. The
-		// level offsets are unchanged, because the swap moves no byte to
-		// another pixel.
-		std::vector<unsigned char> rgba_from_bgra(
-			const std::vector<unsigned char>& bgra)
+		// The pixels of a b8g8r8a8 texture, every level, as r8g8b8a8. Swapped
+		// per level so non-4-byte-aligned level offsets stay intact.
+		std::vector<unsigned char> rgba_from_bgra(const TextureData& bgra)
 		{
-			std::vector<unsigned char> rgba(bgra);
-			for (std::size_t i = 0; i + 3 < rgba.size(); i += 4)
+			std::vector<unsigned char> rgba(bgra.pixels);
+			for (const TextureLevel& level : bgra.levels)
 			{
-				std::swap(rgba[i], rgba[i + 2]);
+				const std::size_t end = level.offset + level.size;
+				for (std::size_t i = level.offset; i + 3 < end; i += 4)
+				{
+					std::swap(rgba[i], rgba[i + 2]);
+				}
 			}
 			return rgba;
 		}
@@ -115,14 +117,27 @@ namespace labrador
 
 		struct TextureOwner
 		{
-			TextureOwner() = default;
-			~TextureOwner() { glDeleteTextures(1, &name); }
+			const Renderer::Impl* owner = nullptr;
+			std::shared_ptr<GlContextToken> token;
+			GLuint name = 0;
+
+			TextureOwner(const Renderer::Impl* owner,
+				std::shared_ptr<GlContextToken> token, GLuint name)
+				: owner(owner), token(std::move(token)), name(name) {}
+
+			~TextureOwner()
+			{
+				if (this->name != 0 && this->owner != nullptr &&
+					this->owner->context_ready() && this->token &&
+					this->token->alive && this->token->is_current())
+				{
+					glDeleteTextures(1, &this->name);
+				}
+			}
 
 			// One owner per name: a copy would delete it twice.
 			TextureOwner(const TextureOwner&) = delete;
 			TextureOwner& operator=(const TextureOwner&) = delete;
-
-			GLuint name = 0;
 		};
 	}
 
@@ -190,12 +205,14 @@ namespace labrador
 		// allocation failure here both leave GL as they found it.
 		const std::vector<unsigned char> swapped =
 			source.format == TextureFormat::b8g8r8a8_unorm
-			? rgba_from_bgra(source.pixels)
+			? rgba_from_bgra(source)
 			: std::vector<unsigned char>();
 		const std::vector<unsigned char>& pixels =
 			swapped.empty() ? source.pixels : swapped;
 
-		TextureOwner pending;
+		const std::shared_ptr<GlContextToken> token =
+			renderer.impl()->current_context_token();
+		TextureOwner pending{ renderer.impl(), token, 0 };
 		glGenTextures(1, &pending.name);
 		glBindTexture(GL_TEXTURE_2D, pending.name);
 
@@ -244,15 +261,23 @@ namespace labrador
 
 		glBindTexture(GL_TEXTURE_2D, 0);
 
-		if (glGetError() != GL_NO_ERROR)
+		GLenum first_error = GL_NO_ERROR;
+		for (GLenum err = glGetError(); err != GL_NO_ERROR; err = glGetError())
+		{
+			if (first_error == GL_NO_ERROR)
+			{
+				first_error = err;
+			}
+		}
+		if (first_error != GL_NO_ERROR)
 		{
 			throw std::runtime_error("The driver rejected texture '" + name +
-				"' at " + std::to_string(texture.width) + "x" +
-				std::to_string(texture.height) + ".");
+				"' (" + format_name(texture.format) + ") at " +
+				std::to_string(texture.width) + "x" +
+				std::to_string(texture.height) + " with GL error " +
+				std::to_string(static_cast<unsigned int>(first_error)) + ".");
 		}
 
-		const std::shared_ptr<GlContextToken> token =
-			renderer.impl()->current_context_token();
 		std::unique_ptr<GlTexture> owned = std::make_unique<GlTexture>(
 			pending.name, texture.width, texture.height, 0,
 			token, token ? token->generation : 0u);
@@ -282,26 +307,41 @@ namespace labrador
 		const GlOffscreenTarget created = create_gl_offscreen_target(
 			width, height, transparent, label.c_str());
 
+		const std::shared_ptr<GlContextToken> token =
+			impl.current_context_token();
 		struct TargetOwner
 		{
+			const Renderer::Impl* owner = nullptr;
+			std::shared_ptr<GlContextToken> token;
 			GLuint texture = 0;
 			GLuint framebuffer = 0;
+
+			TargetOwner(const Renderer::Impl* owner,
+				std::shared_ptr<GlContextToken> token,
+				GLuint texture, GLuint framebuffer)
+				: owner(owner), token(std::move(token)),
+				  texture(texture), framebuffer(framebuffer) {}
+
 			~TargetOwner()
 			{
-				if (this->framebuffer != 0)
+				const bool can_delete = this->owner != nullptr &&
+					this->owner->context_ready() && this->token &&
+					this->token->alive && this->token->is_current();
+				if (can_delete && this->framebuffer != 0)
 				{
 					glDeleteFramebuffers(1, &this->framebuffer);
 				}
-				if (this->texture != 0)
+				if (can_delete && this->texture != 0)
 				{
 					glDeleteTextures(1, &this->texture);
 				}
 			}
-		};
-		TargetOwner owner{ created.texture, created.framebuffer };
 
-		const std::shared_ptr<GlContextToken> token =
-			impl.current_context_token();
+			TargetOwner(const TargetOwner&) = delete;
+			TargetOwner& operator=(const TargetOwner&) = delete;
+		};
+		TargetOwner owner{ &impl, token, created.texture, created.framebuffer };
+
 		std::unique_ptr<GlTexture> owned = std::make_unique<GlTexture>(
 			owner.texture, width, height, owner.framebuffer,
 			token, token ? token->generation : 0u);

@@ -242,13 +242,18 @@ namespace labrador
 
 	void Renderer::Impl::present()
 	{
+		if (this->context == nullptr)
+		{
+			return;
+		}
 		if (this->swap_interval_stale)
 		{
+			const int requested = this->vsync ? 1 : 0;
+			const std::optional<int> reported = configure_swap_interval(
+				this->context->device_context, requested);
+			this->device_info.requested_swap_interval = requested;
+			this->device_info.reported_swap_interval = reported;
 			this->swap_interval_stale = false;
-			this->device_info.requested_swap_interval = this->vsync ? 1 : 0;
-			this->device_info.reported_swap_interval = configure_swap_interval(
-				this->context->device_context,
-				*this->device_info.requested_swap_interval);
 		}
 		SwapBuffers(this->context->device_context);
 	}
@@ -411,8 +416,11 @@ namespace labrador
 			// be caller state, resource exhaustion or unrelated platform errors.
 			const DWORD invalid_version = 0x2095;
 			const DWORD invalid_profile = 0x2096;
+			const DWORD code = (create_error & 0xFFFF0000u) == 0xC0070000u
+				? (create_error & 0xFFFFu)
+				: create_error;
 			throw_context_requirement(message,
-				create_error == invalid_version || create_error == invalid_profile);
+				code == invalid_version || code == invalid_profile);
 		}
 		if (!wglMakeCurrent(made->device_context, made->gl_context))
 		{

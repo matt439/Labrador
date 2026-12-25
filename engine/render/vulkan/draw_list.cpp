@@ -102,8 +102,13 @@ namespace labrador
 		// Orders nothing; engine/render/SEAM.md#6 says why it is a parameter.
 		std::ignore = layer_depth;
 
+		const RenderResources& resources =
+			this->view_->owner != nullptr && this->view_->owner->resources != nullptr
+			? *this->view_->owner->resources
+			: throw std::logic_error(
+				"DrawList requires Renderer::set_resources to be set before drawing.");
 		const VulkanTexture& device_texture =
-			*this->view_->owner->resources->impl()->texture(texture);
+			*resources.impl()->texture(texture);
 		if (this->view_->target_texture != nullptr &&
 			this->view_->target_texture == &device_texture)
 		{
@@ -120,6 +125,11 @@ namespace labrador
 	void DrawList::draw_rect(const RectangleF& destination,
 		const Colour& colour, float rotation, const Vector2F& origin)
 	{
+		if (this->view_->owner == nullptr || this->view_->owner->resources == nullptr)
+		{
+			throw std::logic_error(
+				"DrawList requires Renderer::set_resources to be set before drawing.");
+		}
 		this->draw_sprite(this->view_->owner->resources->white_texture(),
 			RectangleI(0, 0, 1, 1), destination, colour, rotation, origin,
 			SpriteFlip::none, 0.0f);
@@ -131,9 +141,20 @@ namespace labrador
 		{
 			return;
 		}
+		if (this->view_->owner == nullptr || this->view_->owner->resources == nullptr)
+		{
+			throw std::logic_error(
+				"DrawList requires Renderer::set_resources to be set before drawing.");
+		}
 		const VulkanTexture& white =
 			*this->view_->owner->resources->impl()->texture(
 				this->view_->owner->resources->white_texture());
+		if (this->view_->target_texture != nullptr &&
+			this->view_->target_texture == &white)
+		{
+			throw std::logic_error(
+				"DrawList::draw_triangles - a view cannot sample the render target it is drawing into.");
+		}
 		record_triangles(*this->view_, white, vertices);
 	}
 
@@ -144,14 +165,36 @@ namespace labrador
 		{
 			return;
 		}
+		if (this->view_->owner == nullptr || this->view_->owner->resources == nullptr)
+		{
+			throw std::logic_error(
+				"DrawList requires Renderer::set_resources to be set before drawing.");
+		}
 		const VulkanTexture& white =
 			*this->view_->owner->resources->impl()->texture(
 				this->view_->owner->resources->white_texture());
+		if (this->view_->target_texture != nullptr &&
+			this->view_->target_texture == &white)
+		{
+			throw std::logic_error(
+				"DrawList::draw_polygon - a view cannot sample the render target it is drawing into.");
+		}
 		record_polygon(*this->view_, white, points, colour);
 	}
 
 	namespace
 	{
+		template <typename View>
+		const RenderResources& require_resources(const View& view)
+		{
+			if (view.owner == nullptr || view.owner->resources == nullptr)
+			{
+				throw std::logic_error(
+					"DrawList requires Renderer::set_resources to be set before drawing.");
+			}
+			return *view.owner->resources;
+		}
+
 		template <typename View, typename TextView>
 		void draw_text_impl(View& view, FontHandle font,
 			const TextView& text, const Vector2F& position, const Colour& tint,
@@ -159,7 +202,7 @@ namespace labrador
 		{
 			// The font is the seam's table and its atlas this folder's
 			// (engine/render/render_resources.h).
-			const RenderResources& resources = *view.owner->resources;
+			const RenderResources& resources = require_resources(view);
 			const Font& the_font = *resources.font(font);
 			const VulkanTexture& atlas =
 				*resources.impl()->texture(the_font.atlas());
