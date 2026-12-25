@@ -390,13 +390,12 @@ cd /d C:\dev\mygame
 
    ```text title="Output"
    -- Build files have been written to: C:/dev/mygame/out/build/x64-debug
-   [1/8] Running utility command for game_content
-   [2/8] Checking that no engine file includes a game header
-   [3/8] Building CXX object game\CMakeFiles\MyGame.dir\components\option_row.cpp.obj
-   [4/8] Building CXX object game\CMakeFiles\MyGame.dir\components\slider.cpp.obj
-   [5/8] Building CXX object game\CMakeFiles\MyGame.dir\states\hello_state.cpp.obj
-   [6/8] Building CXX object game\CMakeFiles\MyGame.dir\main.cpp.obj
-   [7/8] Linking CXX executable game\MyGame.exe
+   [1/7] Running utility command for game_content
+   [2/7] Building CXX object game\CMakeFiles\MyGame.dir\components\option_row.cpp.obj
+   [3/7] Building CXX object game\CMakeFiles\MyGame.dir\components\slider.cpp.obj
+   [4/7] Building CXX object game\CMakeFiles\MyGame.dir\states\hello_state.cpp.obj
+   [5/7] Building CXX object game\CMakeFiles\MyGame.dir\main.cpp.obj
+   [6/7] Linking CXX executable game\MyGame.exe
    Test project C:/dev/mygame/out/build/x64-debug
        Start 1: MyGameTests
    1/2 Test #1: MyGameTests ......................   Passed    0.01 sec
@@ -516,14 +515,13 @@ cd /d C:\dev\mygame
    CMake runs again, with the same 30 or so lines as in step 6, and then ctest runs three tests:
 
    ```text title="Output"
-   [1/9] Running utility command for game_content
-   [2/9] Checking that no engine file includes a game header
-   [3/9] Building CXX object game\CMakeFiles\MyGameComponentTests.dir\components\option_row.cpp.obj
-   [4/9] Building CXX object game\CMakeFiles\MyGameComponentTests.dir\components\slider.cpp.obj
-   [5/9] Building CXX object game\CMakeFiles\MyGameComponentTests.dir\components\slider_tests.cpp.obj
-   [6/9] Building CXX object game\CMakeFiles\MyGameComponentTests.dir\components\option_row_tests.cpp.obj
-   [7/9] Building CXX object game\CMakeFiles\MyGameComponentTests.dir\components\test_main.cpp.obj
-   [8/9] Linking CXX executable game\MyGameComponentTests.exe
+   [1/8] Running utility command for game_content
+   [2/8] Building CXX object game\CMakeFiles\MyGameComponentTests.dir\components\option_row.cpp.obj
+   [3/8] Building CXX object game\CMakeFiles\MyGameComponentTests.dir\components\slider.cpp.obj
+   [4/8] Building CXX object game\CMakeFiles\MyGameComponentTests.dir\components\slider_tests.cpp.obj
+   [5/8] Building CXX object game\CMakeFiles\MyGameComponentTests.dir\components\option_row_tests.cpp.obj
+   [6/8] Building CXX object game\CMakeFiles\MyGameComponentTests.dir\components\test_main.cpp.obj
+   [7/8] Linking CXX executable game\MyGameComponentTests.exe
    Test project C:/dev/mygame/out/build/x64-debug
        Start 1: MyGameTests
    1/3 Test #1: MyGameTests ......................   Passed    0.02 sec

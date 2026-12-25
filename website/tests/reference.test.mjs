@@ -194,3 +194,30 @@ test('header prose links functions without linking member calls or ordinary word
 	assert.equal(commentHtml({ line: 0, lines: ['    Scene scene;', '    find_contacts(objects, contacts);'] }),
 		'```cpp\nScene scene;\nfind_contacts(objects, contacts);\n```');
 });
+
+test('public namespace-scope using aliases link, appear in Explained in, and Related types omits self-links', () => {
+	assert.equal(codeLink('TextureHandle', 'fixture'), '/docs/reference/render/renderer/#texturehandle--fonthandle');
+	assert.equal(codeLink('FontHandle', 'fixture'), '/docs/reference/render/renderer/#texturehandle--fonthandle');
+	assert.equal(codeLink('CollisionLayer', 'fixture'), '/docs/reference/collision/collision-layer/#collisionlayer');
+	assert.equal(codeLink('CollisionMask', 'fixture'), '/docs/reference/collision/collision-layer/#collisionmask');
+	assert.equal(codeLink('CollisionTag', 'fixture'), '/docs/reference/collision/collision-layer/#collisiontag');
+	assert.equal(codeLink('SoundGroupHandle', 'fixture'), '/docs/reference/audio/sound-group/#soundgrouphandle');
+	assert.equal(codeLink('DiagnosticCallback', 'fixture'), '/docs/reference/core/diagnostic/#diagnosticcallback');
+
+	for (const slug of ['docs/reference/collision/collision-layer', 'docs/reference/audio/sound-group']) {
+		const header = REFERENCE_HEADERS.find((entry) => entry.slug === slug);
+		const markdown = referencePage(header).markdown;
+		const explained = markdown.slice(markdown.indexOf('## Explained in'));
+		assert.doesNotMatch(explained, /No guide or concept page links to this header yet\./, slug);
+	}
+
+	for (const header of REFERENCE_HEADERS) {
+		const markdown = referencePage(header).markdown;
+		const start = markdown.indexOf('## Related types');
+		if (start < 0) continue;
+		const end = markdown.indexOf('\n## ', start + 1);
+		const related = end < 0 ? markdown.slice(start) : markdown.slice(start, end);
+		assert.equal(related.includes(`/${header.slug}/#`), false,
+			`${header.source} Related types links back to itself:\n${related}`);
+	}
+});

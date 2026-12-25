@@ -15,7 +15,8 @@ Rechecked at `1b3120b0424e005a904db090a6695c678bb44d3f`:
   It has no output operation.
 - [GamepadReader](../../../engine/input/gamepad_reader.h) exposes sampling,
   reading, suspension and resumption. Both its
-  [XInput implementation](../../../engine/input/xinput/gamepad_reader.cpp)
+  XInput implementation (`engine/input/xinput/gamepad_reader.cpp`, replaced by
+  `engine/input/sdl3/` after `v0.4.0`)
   and its [browser implementation](../../../engine/input/web/gamepad_reader.cpp)
   implement those operations without a vibration output path.
 - [Application::gamepads()](../../../engine/app/application.h) already lends
@@ -74,7 +75,8 @@ The implementation and its public contract must keep these requirements:
   throwing, consistent with T6. The game's
   own menus and transitions still decide when to stop an effect while the
   reader remains active.
-- Platform types and calls remain in `engine/input/xinput/` or
+- Platform types and calls remain in `engine/input/sdl3/` (formerly
+  `engine/input/xinput/` in `v0.4.0` and older) or
   `engine/input/web/`. A game does not create a second platform reader, and no
   output request changes the input snapshots or edge calculation.
 

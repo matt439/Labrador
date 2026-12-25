@@ -141,7 +141,7 @@ There are three text classes, for three places text appears:
 | `Text` | a drawable you draw yourself | Text a state draws directly, without a scene. |
 | `UiText` | a widget | A row in a menu that can take focus ([Menus](/docs/guides/menus/)). |
 
-All three take the same core arguments: the text as a **wide string**, the font's name from the
+All three take the same core arguments: the text, the font's name from the
 manifest, a position, and the render resources the font is resolved against. The minimal sample's
 greeting is a `Label`:
 
@@ -155,8 +155,9 @@ The font name is resolved to a handle in the constructor, so a misspelt name thr
 the text is measured once whenever it changes rather than on every frame. `set_text`,
 `set_position`, `set_colour` and `set_scale` change it afterwards, from `update()`.
 
-**Text is wide** (`std::wstring`, written `L"..."`) all the way to the renderer, so drawing it
-never converts or allocates. A font can only draw the characters it was made with. Before showing
+**Since `v0.5.0`, `Label`, `Text` and `DrawList::draw_text` accept UTF-8 (`std::string_view`) as
+well as wide strings (`std::wstring`, written `L"..."`).** `UiText`'s constructor still takes
+`std::wstring`. A font can only draw the characters it was made with. Before showing
 text that came from outside the game, such as a player's name, check it with
 `RenderResources::can_render(font, text)`.
 
@@ -463,11 +464,11 @@ actual rendered-frame review.
 
 ## Solid rectangles
 
-There is no rectangle-drawing call, because a solid rectangle is a sprite from a texture one
-white pixel across, stretched and tinted. [Colours, the window and the background](/docs/guides/your-window/#a-colour-behind-everything)
-uses one as the starter game's background. The engine puts that texture in every game's table, so
-no content file is needed: resolve it by `white_texture_name`, from
-`engine/render/resource_factory.h`, as the collision sample does:
+`DrawList::draw_rect(destination, colour, rotation, origin)` draws a solid rectangle using the
+engine's built-in 1×1 white texture (`engine:white`). You can also resolve that texture yourself
+with `white_texture_name`, from `engine/render/resource_factory.h`, when drawing a rectangle as
+a sprite (as [Colours, the window and the background](/docs/guides/your-window/#a-colour-behind-everything)
+and the collision sample do):
 
 <SourceFile
 	path="samples/collision/collision_state.cpp"

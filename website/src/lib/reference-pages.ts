@@ -215,7 +215,23 @@ export function createReferencePages(indexes: ReferenceIndexes, prose: Reference
 		validateReferenceAudiences([header]);
 		const document = parseHeader(header.source, readRepositoryFile(header.source));
 		const types = document.items.filter((item): item is TypeItem => item.kind === 'type');
-		const own = new Set(types.map((type) => type.name));
+		const own = new Set<string>();
+		const collectOwn = (items: Item[], topLevel: boolean) => {
+			for (const item of items) {
+				if (item.kind === 'type' && item.access !== 'private') {
+					own.add(item.name);
+					collectOwn(item.items, false);
+				} else if (topLevel && item.kind === 'group' && item.access !== 'private') {
+					for (const declaration of item.declarations) {
+						const flat = declaration.text.replace(/\s+/g, ' ').replace(/^template\s*<[^]*?>\s*/, '').trim();
+						if (/^using\s+[A-Za-z_]\w*\s*=/.test(flat)) {
+							own.add(declaration.name);
+						}
+					}
+				}
+			}
+		};
+		collectOwn(document.items, true);
 		const namespace = document.namespaces.join('::');
 
 		const blocks: Block[] = [];

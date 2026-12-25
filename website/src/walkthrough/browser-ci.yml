@@ -84,6 +84,7 @@ jobs:
             --licence "Microsoft sample code=%engine%/tools/web_bundle/Microsoft-LICENSE.txt" ^
             --licence "RapidJSON=%engine%/external/rapidjson/license.txt" ^
             --licence "LodePNG=out/build/wasm-release/vcpkg_installed/wasm32-emscripten/share/lodepng/copyright" ^
+            --licence "stb=out/build/wasm-release/vcpkg_installed/wasm32-emscripten/share/stb/copyright" ^
             --licence "JetBrains Mono=game/content/fonts/OFL.txt" ^
             --licence "Emscripten=%emscripten%/LICENSE" ^
             --licence "libc++=%emscripten%/system/lib/libcxx/LICENSE.TXT" ^

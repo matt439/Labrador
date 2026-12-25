@@ -289,9 +289,9 @@ cd /d C:\dev\mygame
 
 5. **Make the goal box.** Every object in the starter's scene is a class with three jobs:
    `update` moves it on each step of the game, `draw` draws it, and `bounds` says where it is.
-   This one draws a solid rectangle. The engine has no rectangle-drawing call; instead it keeps a
-   picture one white pixel across, and the box stretches that pixel over itself and tints it
-   ([Solid rectangles](/docs/guides/sprites-and-text/#solid-rectangles) explains). Make the
+   This one draws a solid rectangle. `DrawList::draw_rect` draws solid rectangles directly using
+   the engine's built-in 1×1 white texture, or you can stretch and tint that pixel with
+   `draw_sprite` ([Solid rectangles](/docs/guides/sprites-and-text/#solid-rectangles) explains). Make the
    empty file, then open it:
 
    ```bat
@@ -549,12 +549,11 @@ cd /d C:\dev\mygame
 
    ```text title="Output"
    -- Build files have been written to: C:/dev/mygame/out/build/x64-debug
-   [1/7] Running utility command for game_content
-   [2/7] Checking that no engine file includes a game header
-   [3/7] Building CXX object game\CMakeFiles\MyGame.dir\states\levels.cpp.obj
-   [4/7] Building CXX object game\CMakeFiles\MyGame.dir\states\hello_state.cpp.obj
-   [5/7] Building CXX object game\CMakeFiles\MyGame.dir\main.cpp.obj
-   [6/7] Linking CXX executable game\MyGame.exe
+   [1/6] Running utility command for game_content
+   [2/6] Building CXX object game\CMakeFiles\MyGame.dir\states\levels.cpp.obj
+   [3/6] Building CXX object game\CMakeFiles\MyGame.dir\states\hello_state.cpp.obj
+   [4/6] Building CXX object game\CMakeFiles\MyGame.dir\main.cpp.obj
+   [5/6] Linking CXX executable game\MyGame.exe
    Test project C:/dev/mygame/out/build/x64-debug
        Start 1: MyGameTests
    1/2 Test #1: MyGameTests ......................   Passed    0.01 sec
@@ -600,8 +599,7 @@ Save and close Notepad, quit the game if it is open, and run the build line from
 The build copies the new file beside the game and compiles nothing; it took 2 seconds:
 
 ```text title="Output"
-[1/2] Running utility command for game_content
-[2/2] Checking that no engine file includes a game header
+[1/1] Running utility command for game_content
 Test project C:/dev/mygame/out/build/x64-debug
     Start 1: MyGameTests
 1/2 Test #1: MyGameTests ......................   Passed    0.01 sec

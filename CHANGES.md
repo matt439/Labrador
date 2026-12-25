@@ -23,7 +23,7 @@ same commit or says `not consumer-visible` in its commit message. The
 merge procedure in [CONTRIBUTING.md](CONTRIBUTING.md) asks for it, and so does
 the agent brief; CI's lint job fails a commit of a pull request that neither
 touches this file, nor says `not consumer-visible`, nor is the commit this file
-names as the exception to it (`tools/check_changes_rule.py`). Whether the classification is right is
+names as the exception to it (`tools/checks/check_changes_rule.py`). Whether the classification is right is
 review's and the release audit's.
 
 | Consumer build input | Where the consumer executes it |

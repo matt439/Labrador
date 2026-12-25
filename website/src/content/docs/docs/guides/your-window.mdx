@@ -182,11 +182,11 @@ the greeting's code:
 notepad game\states\hello_state.cpp
 ```
 
-In `init()`, search for `this->motion_.centre =`. It is the third of these four lines:
+In `init()`, search for `this->motion_.centre =`. It is the line right below `resolution`:
 
 <SourceFile
 	path="samples/minimal/states/hello_state.cpp"
-	from="const Vector2F resolution ="
+	from="void HelloState::init()"
 	to="resolution.y * 0.5f);"
 />
 
@@ -417,11 +417,12 @@ delete the `options.fullscreen = true;` line from the section above if you added
 
    <SourceFile
    	path="samples/minimal/states/hello_state.cpp"
-   	from="marker->set_position(Vector2F("
+   	from="marker->set_position("
    	to="touch_marker_offset);"
    />
 
-   Replace those four lines with:
+   The current starter already converts pointer coordinates with `camera.world_position(...)`.
+   If an older starter copy still passes `points[i].position` directly, replace that call with:
 
    ```cpp
    			const Scene::View& view = this->scene_->view(0);

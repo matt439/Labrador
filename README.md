@@ -42,7 +42,7 @@ public:
 		const Vector2F size = app_->resolution_manager()->resolution_vec();
 		scene_ = std::make_unique<Scene>();
 		greeting_ = scene_->add(std::make_unique<Label>(
-			L"Hello from Labrador.", "body", Vector2F(120.0f, 120.0f),
+			"Hello from Labrador.", "body", position_,
 			app_->render_resources(), Colour::white));
 		scene_->end_tick();
 		scene_->add_view(Viewport(RectangleF(Vector2F::zero, size)));
@@ -51,10 +51,9 @@ public:
 	void update(float dt) override
 	{
 		const Keyboard& kb = *app_->keyboard();
-		if (kb.pressed(Key::escape)) { context()->pop(); return; }
-		Vector2F pos = greeting_->position();
-		if (kb.held(Key::right)) { pos.x += 240.0f * dt; }
-		greeting_->set_position(pos);
+		if (kb.pressed(Key::escape)) { app_->quit(); return; }
+		if (kb.held(Key::right)) { position_.x += 240.0f * dt; }
+		greeting_->set_position(position_);
 		scene_->update(dt);
 		scene_->end_tick();
 	}
@@ -68,6 +67,7 @@ private:
 	Application* app_ = nullptr;
 	std::unique_ptr<Scene> scene_;
 	Label* greeting_ = nullptr;
+	Vector2F position_{120.0f, 120.0f};
 };
 ```
 

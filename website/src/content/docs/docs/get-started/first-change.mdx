@@ -72,11 +72,11 @@ you installed with the tools, is a better editor once this page works:
    L"Hello from my game.", font_name, this->motion_.centre, resources,
    ```
 
-   Change only the words between the quotation marks, and keep the quotation marks, the `L`
-   before them and the comma after them. The `L` makes it a wide string, which is what the
-   engine's text drawing takes. Use plain English letters, digits and punctuation: the game's
-   font has no other characters, and an accented letter, a curly quotation mark pasted from a
-   web page or an emoji draws as `?`. Save and close Notepad.
+   Change only the words between the quotation marks, and keep the quotation marks and the comma
+   after them. Since `v0.5.0`, `Label` accepts either UTF-8 (`"..."`) or wide (`L"..."`) strings;
+   the starter keeps `L"..."` for compatibility with older releases. Use plain English letters,
+   digits and punctuation: the game's font has no other characters, and an accented letter, a curly
+   quotation mark pasted from a web page or an emoji draws as `?`. Save and close Notepad.
 
 3. **Make it spin faster.** How the greeting moves is your game's rules, in
    `game\rules\motion.h`, and the speed is a constant beside the rules it configures:
