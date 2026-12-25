@@ -399,6 +399,8 @@ TEST_CASE("Game-owned offscreen render targets: creation, view binding, validati
 	std::ignore = harness.end();
 	renderer.end_frame();
 
+	// Simulate device loss clearing device textures before restoring targets.
+	resources.release_device_resources();
 	// restore_render_targets recreates the target under the same handle.
 	restore_render_targets(renderer, resources);
 	CHECK(resources.is_render_target(target));

@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include "engine/assets/json.h"
+#include "engine/core/file_path.h"
 #include "tests/scratch_file.h"
 
 #include <functional>
@@ -759,7 +760,8 @@ TEST_SUITE("ParseJsonTests")
 		const JsonValue root = document.root();
 		CHECK_THROWS_AS(root.has(nullptr), std::invalid_argument);
 		CHECK_THROWS_AS(root.string(nullptr), std::invalid_argument);
-		const std::string directory = std::filesystem::temp_directory_path().string();
+		const std::string directory =
+			labrador::path_to_utf8(std::filesystem::temp_directory_path());
 		CHECK_THROWS_AS(read_json_file(directory.c_str()), std::runtime_error);
 	}
 

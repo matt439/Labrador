@@ -174,11 +174,11 @@ TEST_CASE("a real manifest read from elsewhere names the folders beside itself")
 	// the machine running the test. The case above pins what resolving does
 	// with a path that is absolute where the build runs.
 #if defined(__EMSCRIPTEN__)
-	const std::string path = file.string();
+	const std::string path = labrador::path_to_utf8(file);
 #else
 	const std::string path = resolved_under(executable_directory(),
-		file.string());
-	CHECK(path == file.string());
+		labrador::path_to_utf8(file));
+	CHECK(path == labrador::path_to_utf8(file));
 #endif
 
 	const AssetManifest anchored =
@@ -186,7 +186,7 @@ TEST_CASE("a real manifest read from elsewhere names the folders beside itself")
 
 	REQUIRE(anchored.entries.size() == 1);
 	CHECK(anchored.entries[0].directory ==
-		(folder / "./fonts/").string());
+		labrador::path_to_utf8(folder / "./fonts/"));
 }
 
 
@@ -238,8 +238,9 @@ TEST_CASE("user_save_directory rejects invalid app names and creates a writable 
 	CHECK_THROWS_AS(labrador::user_save_directory("COM1"), std::invalid_argument);
 	CHECK_THROWS_AS(labrador::user_save_directory("lpt9.dat"), std::invalid_argument);
 
-	const std::string directory =
-		labrador::user_save_directory("LabradorSaveDirUnitTest");
+	const std::string unique_app =
+		"LabradorSaveDirUnitTest_" + labrador_tests::next_scratch_prefix();
+	const std::string directory = labrador::user_save_directory(unique_app);
 	REQUIRE_FALSE(directory.empty());
 	const std::filesystem::path path = labrador::path_from_utf8(directory);
 	struct CleanupDirectory

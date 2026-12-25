@@ -54,17 +54,13 @@ namespace
 		~ProbeScope()
 		{
 			active_probe = nullptr;
-			// A failing baseline is measured first, then releases its leaked
-			// local while the renderer still owns the creating device.
-			if (this->probe_.vertex != VK_NULL_HANDLE && this->probe_.destroys == 0)
-				this->calls_.destroy(this->probe_.creating_device, this->probe_.vertex, nullptr);
 		}
 		ProbeScope(const ProbeScope&) = delete;
 		ProbeScope& operator=(const ProbeScope&) = delete;
 
 	private:
-		const ShaderCalls& calls_;
-		ShaderProbe& probe_;
+		[[maybe_unused]] const ShaderCalls& calls_;
+		[[maybe_unused]] ShaderProbe& probe_;
 	};
 }
 

@@ -306,7 +306,7 @@ void run_scene_benchmarks()
 				find_contacts(scene->collision_objects(), swept);
 			}));
 
-		bench::record(bench::run("Scene::end_tick", count,
+		bench::record(bench::run("Scene::end_tick", count * 2,
 			[&scene] { scene->end_tick(); }));
 
 		// A player's pane on a 1280x720 four-way split, over a world that is

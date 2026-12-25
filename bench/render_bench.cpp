@@ -136,7 +136,13 @@ namespace
 			labrador::build_sprite_quad(calls[i].destination, frame,
 				texture_size, calls[i].tint, calls[i].rotation, origin,
 				SpriteFlip::none, &vertices[i * 4]);
-			checksum += vertices[i * 4].position.x;
+			checksum += vertices[i * 4].position.x + vertices[i * 4].position.y +
+				vertices[i * 4 + 1].position.x + vertices[i * 4 + 1].position.y +
+				vertices[i * 4 + 2].position.x + vertices[i * 4 + 2].position.y +
+				vertices[i * 4 + 3].position.x + vertices[i * 4 + 3].position.y +
+				vertices[i * 4].texcoord.x + vertices[i * 4].texcoord.y +
+				static_cast<float>(vertices[i * 4].colour.r +
+					vertices[i * 4 + 3].colour.a);
 		}
 		sink = checksum;
 	}
@@ -150,7 +156,13 @@ namespace
 			labrador::build_scaled_quad(calls[i].destination.top_left(), scale,
 				frame, texture_size, calls[i].tint, calls[i].rotation, origin,
 				&vertices[i * 4]);
-			checksum += vertices[i * 4].position.x;
+			checksum += vertices[i * 4].position.x + vertices[i * 4].position.y +
+				vertices[i * 4 + 1].position.x + vertices[i * 4 + 1].position.y +
+				vertices[i * 4 + 2].position.x + vertices[i * 4 + 2].position.y +
+				vertices[i * 4 + 3].position.x + vertices[i * 4 + 3].position.y +
+				vertices[i * 4].texcoord.x + vertices[i * 4].texcoord.y +
+				static_cast<float>(vertices[i * 4].colour.r +
+					vertices[i * 4 + 3].colour.a);
 		}
 		sink = checksum;
 	}

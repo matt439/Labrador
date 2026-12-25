@@ -213,7 +213,7 @@ let timeout_ms;
 
 // Every option either form takes. Any other name is refused rather than
 // ignored, so a misspelt option reaches the usage message.
-const OPTION_NAMES = new Set(['browser', 'page', 'collect', 'timeout', 'browser-warnings',
+const OPTION_NAMES = new Set(['browser', 'page', 'collect', 'collect-dir', 'timeout', 'browser-warnings',
 	'hide-extension', 'input', 'quit-keys', 'frames', 'sample-input', 'emulate-media',
 	'expect-console', 'root', 'cpu-throttle', 'network', 'query', 'browser-mode']);
 
@@ -554,9 +554,9 @@ async function run() {
 			const files = await asked(collect_expression(options.collect), {});
 			const names = Object.keys(files);
 			if (names.length > 0) {
-				const folder = basename(options.collect);
+				const folder = options['collect-dir'] ?? basename(options.collect);
 				if (!folder || folder === '.' || folder === '..' || !/^[A-Za-z0-9_.-]+$/.test(folder)) {
-					throw new Error(`Invalid --collect directory name: ${options.collect}`);
+					throw new Error(`Invalid --collect directory name: ${options['collect-dir'] ?? options.collect}`);
 				}
 				const into = join(root, folder);
 				mkdirSync(into, { recursive: true });
@@ -596,7 +596,12 @@ async function run() {
 		exit_code = 1;
 	} finally {
 		stopped = true;
-		if (!await cleanup_input_driver(input_driver, (text) => process.stderr.write(text))) exit_code = 1;
+		if (!await bounded(
+			cleanup_input_driver(input_driver, (text) => process.stderr.write(text)),
+			10000,
+			() => { process.stderr.write('run_page: input driver cleanup timed out\n'); return false; })) {
+			exit_code = 1;
+		}
 		if (devtools) {
 			await bounded(devtools.send('Browser.close').catch(() => {}), 3000, () => {});
 			devtools.close();

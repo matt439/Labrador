@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include "engine/assets/resource_loader.h"
+#include "engine/core/file_path.h"
 #include "engine/math/rectanglef.h"
 #include "engine/math/rectanglei.h"
 #include "engine/math/vector2f.h"
@@ -60,7 +61,7 @@ namespace
 		AssetManifest manifest;
 		manifest.source_path = "sheet_bounds_manifest.json";
 		manifest.entries.push_back(AssetEntry{
-			"sprite_sheet", folder.generic_string() + "/", "atlas", false });
+			"sprite_sheet", labrador::path_to_utf8(folder) + "/", "atlas", false });
 		return manifest;
 	}
 }
