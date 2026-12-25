@@ -833,3 +833,14 @@ TEST_CASE("window_size_changed between submit and end_frame clears frame_submitt
 	renderer.end_frame();
 }
 
+TEST_CASE("null create_device resets view/frame state and floors non-positive dimensions")
+{
+	Harness harness;
+	Renderer& renderer = harness.renderer();
+	std::ignore = harness.begin(4);
+	renderer.create_device(nullptr, 0, -5, 1);
+	CHECK(renderer.back_buffer_size() == Vector2F(1.0f, 1.0f));
+	CHECK_NOTHROW(renderer.set_view_count(0));
+	CHECK(renderer.window_size_changed(-10, 0) == false);
+}
+

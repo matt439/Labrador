@@ -430,4 +430,24 @@ TEST_CASE("a texture that is not block compressed, or whose levels do not fit, i
 		texture.format = TextureFormat::bc3_unorm;
 		CHECK_THROWS_AS(decode_block_compressed(texture), std::runtime_error);
 	}
+
+	SUBCASE("top-level dimensions disagree with level 0")
+	{
+		TextureData texture = texture_of(TextureFormat::bc1_unorm, 4, 4, bytes);
+		texture.width = 8;
+		CHECK_THROWS_AS(decode_block_compressed(texture), std::runtime_error);
+	}
+
+	SUBCASE("mip levels do not halve cleanly")
+	{
+		std::vector<unsigned char> mip_bytes(16, 0);
+		TextureData texture;
+		texture.width = 4;
+		texture.height = 4;
+		texture.format = TextureFormat::bc1_unorm;
+		texture.levels.push_back(texture_level(texture.format, 4, 4, 0));
+		texture.levels.push_back(texture_level(texture.format, 4, 4, 8));
+		texture.pixels = mip_bytes;
+		CHECK_THROWS_AS(decode_block_compressed(texture), std::runtime_error);
+	}
 }

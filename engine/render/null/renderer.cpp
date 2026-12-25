@@ -285,10 +285,17 @@ namespace labrador
 		info.device_name = "No render device";
 		info.kind = RenderDeviceKind::null_device;
 
-		this->impl_->width = width;
-		this->impl_->height = height;
+		this->impl_->width = std::max(width, 1);
+		this->impl_->height = std::max(height, 1);
 		this->impl_->views = std::move(new_views);
 		this->impl_->device_info = std::move(info);
+		this->impl_->view_count = 0;
+		this->impl_->frame_begun = false;
+		this->impl_->frame_submitted = false;
+		this->impl_->overlay_start = -1;
+		this->impl_->recorded.clear();
+		this->impl_->recorded_triangles.clear();
+		this->impl_->passes.clear();
 		this->impl_->reset_views();
 		this->impl_->device_created = true;
 	}
@@ -326,12 +333,14 @@ namespace labrador
 			return false;
 		}
 
-		if (width == this->impl_->width && height == this->impl_->height)
+		const int clamped_width = std::max(width, 1);
+		const int clamped_height = std::max(height, 1);
+		if (clamped_width == this->impl_->width && clamped_height == this->impl_->height)
 		{
 			return false;
 		}
-		this->impl_->width = width;
-		this->impl_->height = height;
+		this->impl_->width = clamped_width;
+		this->impl_->height = clamped_height;
 
 		// AND THE FRAME IN PROGRESS IS RESTARTED, WHICH THIS BACKEND NEEDS
 		// EVEN LESS THAN THE OPENGL ONE AND DOES ANYWAY.

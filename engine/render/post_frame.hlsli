@@ -11,7 +11,7 @@ cbuffer PostFrame : register(b0)
 	float4 output_size;
 	// xy: scene pixels; zw: 1 / scene pixels.
 	float4 scene_size;
-	// x: the caller's seconds; y: frame index; z: v sign of every input.
+	// x: reserved (0.0); y: reserved (0.0); z: v sign of every input.
 	float4 frame_terms;
 	// The material's parameters, in order.
 	float4 material_values[8];

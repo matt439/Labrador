@@ -99,6 +99,14 @@ namespace labrador
 		packed_values[8] = settings.vignette;
 		packed_values[9] = settings.aberration;
 		packed_values[10] = settings.brightness;
+		for (size_t i = 0; i <= 10; ++i)
+		{
+			if (!std::isfinite(packed_values[i]))
+			{
+				throw std::invalid_argument(
+					"crt_values produced a non-finite parameter after scaling.");
+			}
+		}
 		return packed;
 	}
 
@@ -121,10 +129,12 @@ namespace labrador
 		}
 		const float local_x = (output_pixel.x - screen.x) / screen.width;
 		const float local_y = (output_pixel.y - screen.y) / screen.height;
-		if (local_x < 0.0f || local_x > 1.0f || local_y < 0.0f ||
-			local_y > 1.0f)
+		if (!(local_x >= 0.0f && local_x <= 1.0f &&
+			local_y >= 0.0f && local_y <= 1.0f))
 		{
-			return output_pixel;
+			return std::isfinite(output_pixel.x) && std::isfinite(output_pixel.y)
+				? std::optional<Vector2F>(output_pixel)
+				: std::nullopt;
 		}
 
 		const float centred_x = local_x * 2.0f - 1.0f;
@@ -133,7 +143,8 @@ namespace labrador
 			settings.curvature);
 		const float curved_x = centred_x * scale;
 		const float curved_y = centred_y * scale;
-		if (std::fabs(curved_x) > 1.0f || std::fabs(curved_y) > 1.0f)
+		if (!(std::isfinite(curved_x) && std::isfinite(curved_y) &&
+			std::fabs(curved_x) <= 1.0f && std::fabs(curved_y) <= 1.0f))
 		{
 			return std::nullopt;
 		}

@@ -214,6 +214,17 @@ namespace labrador
 			throw std::runtime_error("decode_block_compressed: the texture has "
 				"no levels.");
 		}
+		if (texture.width <= 0 || texture.height <= 0)
+		{
+			throw std::runtime_error("decode_block_compressed: top-level "
+				"dimensions must be positive.");
+		}
+		if (texture.levels[0].width != texture.width ||
+			texture.levels[0].height != texture.height)
+		{
+			throw std::runtime_error("decode_block_compressed: level 0 "
+				"dimensions do not match the texture's top-level size.");
+		}
 
 		const size_t block_bytes = bytes_per_block(texture.format);
 
@@ -225,9 +236,21 @@ namespace labrador
 		// The layout first and the bytes second, so that a texture refused
 		// for its last level has not had its first decoded for nothing.
 		size_t decoded_size = 0;
+		int expected_width = texture.width;
+		int expected_height = texture.height;
 		for (size_t i = 0; i < texture.levels.size(); i++)
 		{
 			const TextureLevel& level = texture.levels[i];
+			if (i > 0)
+			{
+				expected_width = std::max(1, expected_width / 2);
+				expected_height = std::max(1, expected_height / 2);
+			}
+			if (level.width != expected_width || level.height != expected_height)
+			{
+				throw std::runtime_error(level_error(i, "does not follow the "
+					"expected mip halving sequence."));
+			}
 			const TextureLevel expected = texture_level(texture.format,
 				level.width, level.height, level.offset,
 				"decode_block_compressed");

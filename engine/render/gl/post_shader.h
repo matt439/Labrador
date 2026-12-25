@@ -54,8 +54,8 @@ void main()
 	const char* const post_frame_pixel_shader = R"(
 
 // 0: output_size, xy output pixels and zw their reciprocals; 1: scene_size,
-// likewise for the scene; 2: frame_terms, x the caller's seconds, y the frame
-// index, z the v sign of every input; 3..10: the material's parameters.
+// likewise for the scene; 2: frame_terms, x reserved (0.0), y reserved (0.0),
+// z the v sign of every input; 3..10: the material's parameters.
 uniform vec4 post_frame[11];
 
 #define output_size post_frame[0]
@@ -134,7 +134,9 @@ vec2 clamp_to_region(vec2 uv, vec4 region)
 	vec2 high_pixel = (region.xy + region.zw) * scene_size.xy;
 	vec2 first_centre = ceil(low_pixel - 0.5) + 0.5;
 	vec2 last_centre = floor(high_pixel - 0.5) + 0.5;
-	return clamp(uv, first_centre * scene_size.zw, last_centre * scene_size.zw);
+	vec2 lower = min(first_centre, last_centre) * scene_size.zw;
+	vec2 upper = max(first_centre, last_centre) * scene_size.zw;
+	return clamp(uv, lower, upper);
 }
 
 // An aperture grille three output pixels wide: R, G, B columns.

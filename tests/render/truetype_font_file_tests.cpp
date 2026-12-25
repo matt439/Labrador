@@ -337,4 +337,78 @@ TEST_CASE("bake_truetype_font_bytes rejects malformed SFNT, CFF, cmap, glyf, and
 		0x00010000u, minimal_valid_tables(make_cmap_with_subtable(oob_sub), ok_loca, ok_glyf));
 	CHECK_THROWS_AS(bake_truetype_font_bytes(oob_sfnt, options, "oob_glyph.ttf"),
 		std::runtime_error);
+
+	// 6. F015: 'typ1', CFF table, and zero-offset glyf table rejected.
+	const std::vector<unsigned char> typ1 = build_sfnt(
+		make_tag('t', 'y', 'p', '1'),
+		minimal_valid_tables(ok_cmap, ok_loca, ok_glyf));
+	CHECK_THROWS_AS(bake_truetype_font_bytes(typ1, options, "typ1.ttf"),
+		std::runtime_error);
+
+	std::vector<CraftTable> cff_tables = minimal_valid_tables(ok_cmap, ok_loca, ok_glyf);
+	cff_tables.push_back({ make_tag('C', 'F', 'F', ' '), std::vector<unsigned char>(16, 0) });
+	CHECK_THROWS_AS(bake_truetype_font_bytes(build_sfnt(0x00010000u, cff_tables), options, "cff_table.ttf"),
+		std::runtime_error);
+
+	std::vector<unsigned char> zero_glyf_sfnt = build_sfnt(
+		0x00010000u, minimal_valid_tables(ok_cmap, ok_loca, ok_glyf));
+	// Table 6 is glyf; offset field is at 12 + 6 * 16 + 8 = 116.
+	zero_glyf_sfnt[116] = 0;
+	zero_glyf_sfnt[117] = 0;
+	zero_glyf_sfnt[118] = 0;
+	zero_glyf_sfnt[119] = 0;
+	CHECK_THROWS_AS(bake_truetype_font_bytes(zero_glyf_sfnt, options, "zero_glyf.ttf"),
+		std::runtime_error);
+
+	// 7. F014: cmap format 4 with invalid rangeShift or unsupported selectable format 8 rejected.
+	std::vector<unsigned char> bad_search_sub = ok_cmap_sub;
+	bad_search_sub[12] = 0;
+	bad_search_sub[13] = 4; // rangeShift = 4 instead of 0
+	CHECK_THROWS_AS(bake_truetype_font_bytes(
+		build_sfnt(0x00010000u, minimal_valid_tables(make_cmap_with_subtable(bad_search_sub), ok_loca, ok_glyf)),
+		options, "bad_fmt4_search.ttf"), std::runtime_error);
+
+	std::vector<unsigned char> fmt8_sub(16, 0);
+	fmt8_sub[1] = 8;
+	CHECK_THROWS_AS(bake_truetype_font_bytes(
+		build_sfnt(0x00010000u, minimal_valid_tables(make_cmap_with_subtable(fmt8_sub), ok_loca, ok_glyf)),
+		options, "cmap_fmt8.ttf"), std::runtime_error);
+
+	// 8. F013: truncated simple glyph, truncated compound glyph, unsupported compound flags, and cyclic compound.
+	const std::vector<unsigned char> glyph1_loca = { 0, 0, 0, 0, 0, 6 };
+	// Simple glyph claiming 2 contours inside 12 bytes (truncated endPtsOfContours).
+	std::vector<unsigned char> trunc_simple(12, 0);
+	trunc_simple[1] = 2;
+	CHECK_THROWS_AS(bake_truetype_font_bytes(
+		build_sfnt(0x00010000u, minimal_valid_tables(ok_cmap, glyph1_loca, trunc_simple)),
+		options, "trunc_simple.ttf"), std::runtime_error);
+
+	// 10-byte compound glyph (no component record).
+	const std::vector<unsigned char> glyph1_10_loca = { 0, 0, 0, 0, 0, 5 };
+	std::vector<unsigned char> trunc_compound(10, 0);
+	trunc_compound[0] = 0xFF;
+	trunc_compound[1] = 0xFF;
+	CHECK_THROWS_AS(bake_truetype_font_bytes(
+		build_sfnt(0x00010000u, minimal_valid_tables(ok_cmap, glyph1_10_loca, trunc_compound)),
+		options, "trunc_compound.ttf"), std::runtime_error);
+
+	// Compound glyph with matching-point alignment (!(flags & 2)) rejected.
+	const std::vector<unsigned char> glyph1_16_loca = { 0, 0, 0, 0, 0, 8 };
+	std::vector<unsigned char> match_compound(16, 0);
+	match_compound[0] = 0xFF;
+	match_compound[1] = 0xFF;
+	match_compound[13] = 0; // gidx = 0, flags = 0 (!(flags & 2))
+	CHECK_THROWS_AS(bake_truetype_font_bytes(
+		build_sfnt(0x00010000u, minimal_valid_tables(ok_cmap, glyph1_16_loca, match_compound)),
+		options, "match_compound.ttf"), std::runtime_error);
+
+	// Self-referencing cyclic compound glyph rejected.
+	std::vector<unsigned char> cyclic_compound(16, 0);
+	cyclic_compound[0] = 0xFF;
+	cyclic_compound[1] = 0xFF;
+	cyclic_compound[11] = 0x02; // ARGS_ARE_XY_VALUES
+	cyclic_compound[13] = 1;    // gidx = 1 (self)
+	CHECK_THROWS_AS(bake_truetype_font_bytes(
+		build_sfnt(0x00010000u, minimal_valid_tables(ok_cmap, glyph1_16_loca, cyclic_compound)),
+		options, "cyclic_compound.ttf"), std::runtime_error);
 }
