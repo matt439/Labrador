@@ -402,12 +402,10 @@ namespace labrador
 
 	void DeviceResources::create_colour_target()
 	{
-		const uint32_t width =
-			static_cast<uint32_t>(std::max(this->output_size_.x, 1));
-		const uint32_t height =
-			static_cast<uint32_t>(std::max(this->output_size_.y, 1));
-
-		this->colour_extent_ = { width, height };
+		const VkExtent2D extent = {
+			static_cast<uint32_t>(std::max(this->output_size_.x, 1)),
+			static_cast<uint32_t>(std::max(this->output_size_.y, 1))
+		};
 
 		// EXACTLY THE SIZE THE SHELL SAID, WHICH A SWAPCHAIN IMAGE CANNOT BE.
 		// renderer.h's back_buffer_size makes the size of the buffer a term of
@@ -417,7 +415,7 @@ namespace labrador
 		//
 		// NOT SAMPLED: it is what present copies and read-back reads, and
 		// nothing draws it as a texture.
-		this->create_tracked_image(this->colour_,
+		this->create_tracked_image(this->colour_, extent,
 			VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
 			VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
 			VK_IMAGE_USAGE_TRANSFER_DST_BIT,
@@ -425,8 +423,22 @@ namespace labrador
 
 		if (this->scene_wanted_)
 		{
-			this->create_scene_image();
+			try
+			{
+				this->create_tracked_image(this->scene_, extent,
+					VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+					VK_IMAGE_USAGE_SAMPLED_BIT |
+					VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+					"The post stage's scene target");
+			}
+			catch (...)
+			{
+				this->destroy_tracked_image(this->colour_);
+				throw;
+			}
 		}
+
+		this->colour_extent_ = extent;
 	}
 
 	void DeviceResources::create_scene_image()
@@ -435,7 +447,7 @@ namespace labrador
 		// back the byte it read and every golden survives the redirect
 		// (docs/effects.md#4). Sampled by the post pass, cleared by a
 		// transfer, drawn into by the processed views.
-		this->create_tracked_image(this->scene_,
+		this->create_tracked_image(this->scene_, this->colour_extent_,
 			VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
 			VK_IMAGE_USAGE_SAMPLED_BIT |
 			VK_IMAGE_USAGE_TRANSFER_DST_BIT,
@@ -443,14 +455,14 @@ namespace labrador
 	}
 
 	void DeviceResources::create_tracked_image(TrackedImage& target,
-		VkImageUsageFlags usage, const char* what)
+		const VkExtent2D& extent, VkImageUsageFlags usage, const char* what)
 	{
 		// Against the loading pass. The post pass on the colour target differs
 		// from it only in its load operation, so the two are compatible and
 		// this one framebuffer serves both.
 		target.target = create_vulkan_image_target(
 			*this->owner_, this->render_pass_, this->colour_format_,
-			this->colour_extent_, usage, what);
+			extent, usage, what);
 
 		// A fresh image is in no layout at all, which is what UNDEFINED means -
 		// and the first barrier out of it is free, because the contents it
@@ -938,10 +950,15 @@ namespace labrador
 			vkDestroySwapchainKHR(device, this->swapchain_, nullptr);
 			this->swapchain_ = VK_NULL_HANDLE;
 		}
+		this->present_mode_ = VK_PRESENT_MODE_FIFO_KHR;
+		this->swapchain_format_ = VK_FORMAT_UNDEFINED;
+		this->swapchain_extent_ = { 0, 0 };
 	}
 
 	void DeviceResources::create_window_size_dependent_resources()
 	{
+		const bool allow_recovery = !this->recovering_device_ && !this->creating_device_;
+
 		// Nothing may be released while the GPU is still reading it, and the
 		// colour target is the thing most likely to be.
 		//
@@ -951,8 +968,15 @@ namespace labrador
 		// the shell can only answer by closing the window.
 		if (!this->try_wait_for_gpu())
 		{
-			this->handle_device_lost();
-			return;
+			if (!allow_recovery)
+			{
+				this->wait_for_gpu();
+			}
+			else
+			{
+				this->handle_device_lost();
+				return;
+			}
 		}
 
 		if (this->owner_ && this->owner_->device != VK_NULL_HANDLE)
@@ -961,7 +985,7 @@ namespace labrador
 			// present is queued work the timeline does not cover, and a
 			// swapchain image it is still reading cannot be destroyed.
 			const VkResult idle = vkDeviceWaitIdle(this->owner_->device);
-			if (idle == VK_ERROR_DEVICE_LOST)
+			if (idle == VK_ERROR_DEVICE_LOST && allow_recovery)
 			{
 				this->handle_device_lost();
 				return;
@@ -977,6 +1001,11 @@ namespace labrador
 		// create_swapchain says why it answers.
 		if (!this->create_swapchain())
 		{
+			if (!allow_recovery)
+			{
+				throw std::runtime_error(
+					"Swapchain creation lost the Vulkan device during recovery.");
+			}
 			this->handle_device_lost();
 		}
 	}
@@ -993,14 +1022,40 @@ namespace labrador
 			return false;
 		}
 
+		const Vector2I previous_size = this->output_size_;
 		this->output_size_ = Vector2I(width, height);
-
-		this->create_window_size_dependent_resources();
+		try
+		{
+			this->create_window_size_dependent_resources();
+		}
+		catch (...)
+		{
+			// Restore previous output_size_ only if colour target creation did
+			// not succeed, so retrying the failed size is not short-circuited.
+			if (this->colour_.target.image == VK_NULL_HANDLE)
+			{
+				this->output_size_ = previous_size;
+			}
+			throw;
+		}
 		return true;
 	}
 
 	void DeviceResources::handle_device_lost()
 	{
+		if (this->recovering_device_)
+		{
+			throw std::runtime_error(
+				"Vulkan device was lost repeatedly during recovery.");
+		}
+		struct RecoveryGuard
+		{
+			bool& active;
+			explicit RecoveryGuard(bool& flag) : active(flag) { active = true; }
+			~RecoveryGuard() { active = false; }
+		};
+		const RecoveryGuard recovery_guard(this->recovering_device_);
+
 		// BEFORE ANYTHING IS DESTROYED, INCLUDING BY THE SHELL - not below the
 		// notify that destroys most of it. Not every
 		// route here is a device that has actually gone: an out-of-memory
@@ -1034,27 +1089,23 @@ namespace labrador
 		{
 			this->create_device_resources();
 			this->create_window_size_dependent_resources();
+			if (this->notify_ != nullptr)
+			{
+				this->notify_->on_device_restored();
+			}
 		}
 		catch (...)
 		{
-			if (this->notify_ != nullptr)
-			{
-				this->notify_->on_device_lost();
-			}
 			this->teardown_device();
 			throw;
-		}
-
-		if (this->notify_ != nullptr)
-		{
-			this->notify_->on_device_restored();
 		}
 	}
 
 	// --- The frame's command buffer ------------------------------------------
 
-	VkCommandBuffer DeviceResources::commands()
+	bool DeviceResources::try_commands(VkCommandBuffer& out)
 	{
+		out = VK_NULL_HANDLE;
 		Frame* frame = &this->frame();
 
 		if (!this->recording_ && this->submitted_)
@@ -1066,15 +1117,12 @@ namespace labrador
 			// executing.
 			if (!this->wait_for_frame())
 			{
-				frame = &this->frame();
+				return false;
 			}
-			else
-			{
-				check_vk(vkResetCommandPool(this->owner_->device,
-					frame->command_pool, 0),
-					"The frame's command pool could not be reset");
-				this->submitted_ = false;
-			}
+			check_vk(vkResetCommandPool(this->owner_->device,
+				frame->command_pool, 0),
+				"The frame's command pool could not be reset");
+			this->submitted_ = false;
 		}
 
 		if (!this->recording_)
@@ -1088,7 +1136,26 @@ namespace labrador
 			this->recording_ = true;
 		}
 
-		return frame->commands;
+		out = frame->commands;
+		return true;
+	}
+
+	VkCommandBuffer DeviceResources::commands()
+	{
+		VkCommandBuffer out = VK_NULL_HANDLE;
+		if (!this->try_commands(out))
+		{
+			// Recovery rebuilt the device; open a fresh command buffer on it.
+			Frame* frame = &this->frame();
+			VkCommandBufferBeginInfo begin = {};
+			begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+			begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+			check_vk(vkBeginCommandBuffer(frame->commands, &begin),
+				"The frame's command buffer could not be begun");
+			this->recording_ = true;
+			out = frame->commands;
+		}
+		return out;
 	}
 
 	bool DeviceResources::execute(VkSemaphore wait,
@@ -1339,9 +1406,18 @@ namespace labrador
 		static constexpr int max_acquire_retries = 3;
 		for (int attempt = 0; attempt <= max_acquire_retries; ++attempt)
 		{
+			Frame& current = this->frame();
+			if (current.acquired == VK_NULL_HANDLE)
+			{
+				VkSemaphoreCreateInfo semaphore = {};
+				semaphore.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+				check_vk(vkCreateSemaphore(this->owner_->device, &semaphore,
+					nullptr, &current.acquired),
+					"The acquire semaphore could not be recreated");
+			}
 			const VkResult acquired = vkAcquireNextImageKHR(
 				this->owner_->device, this->swapchain_, UINT64_MAX,
-				this->frame().acquired, VK_NULL_HANDLE, &image);
+				current.acquired, VK_NULL_HANDLE, &image);
 			if (acquired == VK_SUCCESS)
 			{
 				return true;
@@ -1351,7 +1427,8 @@ namespace labrador
 				suboptimal = true;
 				return true;
 			}
-			if (acquired == VK_ERROR_DEVICE_LOST)
+			if (acquired == VK_ERROR_DEVICE_LOST ||
+				acquired == VK_ERROR_SURFACE_LOST_KHR)
 			{
 				this->handle_device_lost();
 				return false;
@@ -1473,13 +1550,22 @@ namespace labrador
 
 	void DeviceResources::present()
 	{
+		VkCommandBuffer commands = VK_NULL_HANDLE;
+		if (!this->try_commands(commands))
+		{
+			return;
+		}
+		if (this->colour_.layout == VK_IMAGE_LAYOUT_UNDEFINED)
+		{
+			this->abandon_commands();
+			return;
+		}
 		if (this->swapchain_ == VK_NULL_HANDLE)
 		{
 			this->present_without_swapchain();
 			return;
 		}
 
-		VkCommandBuffer commands = this->commands();
 		uint32_t image = 0;
 		bool suboptimal = false;
 		if (!this->acquire_swapchain_image(image, suboptimal))
@@ -1508,7 +1594,15 @@ namespace labrador
 			{
 				VkDevice device = this->owner_->device;
 				std::ignore = vkDeviceWaitIdle(device);
-				this->abandon_commands();
+				try
+				{
+					this->abandon_commands();
+				}
+				catch (...)
+				{
+					// Do not mask the original submit failure or skip swapchain
+					// and semaphore cleanup below.
+				}
 				this->destroy_swapchain();
 				if (current.acquired != VK_NULL_HANDLE)
 				{
@@ -1539,7 +1633,8 @@ namespace labrador
 		const VkResult presented = vkQueuePresentKHR(this->owner_->queue,
 			&presentation);
 
-		if (presented == VK_ERROR_DEVICE_LOST)
+		if (presented == VK_ERROR_DEVICE_LOST ||
+			presented == VK_ERROR_SURFACE_LOST_KHR)
 		{
 			this->handle_device_lost();
 			return;
@@ -1554,8 +1649,15 @@ namespace labrador
 				return;
 			}
 		}
-		else
+		else if (presented != VK_SUCCESS)
 		{
+			// presentable_[image] was already signaled by execute(); retire the
+			// swapchain so a future acquire cannot reuse a signaled semaphore.
+			if (this->owner_ && this->owner_->device != VK_NULL_HANDLE)
+			{
+				std::ignore = vkDeviceWaitIdle(this->owner_->device);
+			}
+			this->destroy_swapchain();
 			check_vk(presented, "The frame could not be presented");
 		}
 
@@ -1636,7 +1738,12 @@ namespace labrador
 			return;
 		}
 
-		transition_image(this->commands(), target.target.image, target.layout, layout);
+		VkCommandBuffer commands = VK_NULL_HANDLE;
+		if (!this->try_commands(commands))
+		{
+			return;
+		}
+		transition_image(commands, target.target.image, target.layout, layout);
 
 		target.layout = layout;
 	}

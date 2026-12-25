@@ -306,9 +306,8 @@ namespace labrador
 			devices.data()),
 			"The Vulkan devices on this machine could not be listed");
 
-		// Prefer a discrete GPU among candidates passing the checks below.
-		// Other device types, including CPU implementations, share a priority;
-		// the first candidate at each priority wins ties.
+		// Prefer discrete GPUs, then integrated, virtual, other, and CPU ICDs
+		// so software rasterizers never tie integrated hardware GPUs.
 		int best_score = -1;
 		VkResult presentation_error = VK_SUCCESS;
 		VkResult extension_error = VK_SUCCESS;
@@ -441,8 +440,25 @@ namespace labrador
 				continue;
 			}
 
-			const int score = properties.deviceType ==
-				VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 2 : 1;
+			int score = 1;
+			switch (properties.deviceType)
+			{
+			case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU:
+				score = 4;
+				break;
+			case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU:
+				score = 3;
+				break;
+			case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU:
+				score = 2;
+				break;
+			case VK_PHYSICAL_DEVICE_TYPE_CPU:
+				score = 0;
+				break;
+			default:
+				score = 1;
+				break;
+			}
 			if (score <= best_score)
 			{
 				continue;
