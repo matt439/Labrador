@@ -20,6 +20,8 @@ namespace labrador
 				"FocusGroup: slot_count must be at least 1");
 		}
 		this->focused_.assign(static_cast<size_t>(slot_count), -1);
+		this->slot_focused_colours_.assign(static_cast<size_t>(slot_count),
+			std::nullopt);
 	}
 
 	UiWidget* FocusGroup::add(UiWidget* visual, Button::Action on_activate)
@@ -38,8 +40,88 @@ namespace labrador
 		{
 			std::fill(this->focused_.begin(), this->focused_.end(), 0);
 		}
-		this->refresh_style();
+		if (this->auto_paint_)
+		{
+			this->refresh_style();
+		}
 		return visual;
+	}
+
+	UiWidget* FocusGroup::add_slot_action(UiWidget* visual,
+		Button::SlotAction on_activate)
+	{
+		if (visual == nullptr)
+		{
+			throw std::invalid_argument("FocusGroup::add_slot_action: null widget");
+		}
+		if (this->index_of(visual) >= 0)
+		{
+			throw std::invalid_argument("FocusGroup::add_slot_action: duplicate widget");
+		}
+		this->buttons_.emplace_back(visual, std::move(on_activate));
+
+		if (this->buttons_.size() == 1)
+		{
+			std::fill(this->focused_.begin(), this->focused_.end(), 0);
+		}
+		if (this->auto_paint_)
+		{
+			this->refresh_style();
+		}
+		return visual;
+	}
+
+	bool FocusGroup::remove(const UiWidget* widget)
+	{
+		const int removed = this->index_of(widget);
+		if (removed < 0)
+		{
+			return false;
+		}
+		this->buttons_.erase(this->buttons_.begin() + removed);
+		for (int& slot_focus : this->focused_)
+		{
+			if (slot_focus > removed)
+			{
+				--slot_focus;
+			}
+			else if (slot_focus == removed)
+			{
+				int fallback = -1;
+				const int count = static_cast<int>(this->buttons_.size());
+				for (int offset = 0; offset < count; ++offset)
+				{
+					const int forward = removed + offset;
+					if (forward >= 0 && forward < count)
+					{
+						const Button& candidate =
+							this->buttons_[static_cast<size_t>(forward)];
+						if (candidate.enabled() && !candidate.visual()->hidden())
+						{
+							fallback = forward;
+							break;
+						}
+					}
+					const int backward = removed - offset - 1;
+					if (backward >= 0 && backward < count)
+					{
+						const Button& candidate =
+							this->buttons_[static_cast<size_t>(backward)];
+						if (candidate.enabled() && !candidate.visual()->hidden())
+						{
+							fallback = backward;
+							break;
+						}
+					}
+				}
+				slot_focus = fallback;
+			}
+		}
+		if (this->auto_paint_)
+		{
+			this->refresh_style();
+		}
+		return true;
 	}
 
 	void FocusGroup::clear()
@@ -74,7 +156,10 @@ namespace labrador
 			return false;
 		}
 		slot_focus = index;
-		this->refresh_style();
+		if (this->auto_paint_)
+		{
+			this->refresh_style();
+		}
 		return true;
 	}
 
@@ -86,10 +171,9 @@ namespace labrador
 			return false;
 		}
 
-		// Disabled entries are not in the candidate list, so the walk lands on
-		// the next live row rather than stopping at a dead one. `from` is
-		// passed separately and may itself be disabled - which is the live
-		// case, a row switched off under a cursor already sitting on it - and
+		// Disabled and hidden entries are not in the candidate list, so the
+		// walk lands on the next live row rather than stopping at a dead one.
+		// `from` is passed separately and may itself be disabled or hidden -
 		// moving off it still works.
 		UiWidget* to = nearest_in_direction(*from, direction,
 			this->enabled_visuals(), wrap);
@@ -98,6 +182,61 @@ namespace labrador
 			return false;
 		}
 		return this->set_focused(slot, to);
+	}
+
+	bool FocusGroup::step(int slot, int delta, bool wrap)
+	{
+		const int current = this->focused_.at(static_cast<size_t>(slot));
+		if (delta == 0 || this->buttons_.empty())
+		{
+			return false;
+		}
+		std::vector<int> reachable;
+		reachable.reserve(this->buttons_.size());
+		for (size_t i = 0; i < this->buttons_.size(); ++i)
+		{
+			const Button& button = this->buttons_[i];
+			if (button.enabled() && !button.visual()->hidden())
+			{
+				reachable.push_back(static_cast<int>(i));
+			}
+		}
+		if (reachable.empty())
+		{
+			return false;
+		}
+		const int count = static_cast<int>(reachable.size());
+		const std::vector<int>::const_iterator found =
+			std::find(reachable.begin(), reachable.end(), current);
+		int target_pos = 0;
+		if (found == reachable.end())
+		{
+			target_pos = delta > 0 ? 0 : count - 1;
+		}
+		else
+		{
+			const int current_pos = static_cast<int>(found - reachable.begin());
+			const int raw = current_pos + delta;
+			if (wrap)
+			{
+				target_pos = ((raw % count) + count) % count;
+			}
+			else
+			{
+				target_pos = std::clamp(raw, 0, count - 1);
+			}
+		}
+		const int target_index = reachable[static_cast<size_t>(target_pos)];
+		if (target_index == current)
+		{
+			return false;
+		}
+		this->focused_[static_cast<size_t>(slot)] = target_index;
+		if (this->auto_paint_)
+		{
+			this->refresh_style();
+		}
+		return true;
 	}
 
 	Activation FocusGroup::activate(int slot) const
@@ -109,14 +248,14 @@ namespace labrador
 		}
 
 		const Button& button = this->buttons_[static_cast<size_t>(index)];
-		if (!button.enabled())
+		if (!button.enabled() || button.visual()->hidden())
 		{
-			// Before the action rather than instead of it: a disabled entry
-			// may well have one bound, and the press is being refused, not
-			// found to be empty.
+			// Before the action rather than instead of it: a disabled or hidden
+			// entry may well have one bound, and the press is being refused,
+			// not found to be empty.
 			return Activation::refused;
 		}
-		return button.activate() ? Activation::ran : Activation::none;
+		return button.activate(slot) ? Activation::ran : Activation::none;
 	}
 
 	bool FocusGroup::set_enabled(const UiWidget* widget, bool enabled)
@@ -132,7 +271,10 @@ namespace labrador
 		// it. A page doing this per frame - which the live case is - repaints
 		// single digits of widgets on a menu, which is what the class comment
 		// already priced.
-		this->refresh_style();
+		if (this->auto_paint_)
+		{
+			this->refresh_style();
+		}
 		return true;
 	}
 
@@ -154,7 +296,38 @@ namespace labrador
 	void FocusGroup::set_style(const FocusStyle& style)
 	{
 		this->style_ = style;
-		this->refresh_style();
+		if (this->auto_paint_)
+		{
+			this->refresh_style();
+		}
+	}
+
+	void FocusGroup::set_slot_focused_colour(int slot, const Colour& colour)
+	{
+		this->slot_focused_colours_.at(static_cast<size_t>(slot)) = colour;
+		if (this->auto_paint_)
+		{
+			this->refresh_style();
+		}
+	}
+
+	void FocusGroup::clear_slot_focused_colour(int slot)
+	{
+		this->slot_focused_colours_.at(static_cast<size_t>(slot)).reset();
+		if (this->auto_paint_)
+		{
+			this->refresh_style();
+		}
+	}
+
+	void FocusGroup::set_auto_paint(bool enabled)
+	{
+		this->auto_paint_ = enabled;
+	}
+
+	bool FocusGroup::auto_paint() const
+	{
+		return this->auto_paint_;
 	}
 
 	void FocusGroup::refresh_style()
@@ -173,11 +346,24 @@ namespace labrador
 			}
 
 			const int index = static_cast<int>(i);
-			const bool has_focus = std::find(this->focused_.begin(),
-				this->focused_.end(), index) != this->focused_.end();
+			bool has_focus = false;
+			std::optional<Colour> override_colour;
+			for (size_t slot = 0; slot < this->focused_.size(); ++slot)
+			{
+				if (this->focused_[slot] == index)
+				{
+					has_focus = true;
+					if (!override_colour.has_value() &&
+						this->slot_focused_colours_[slot].has_value())
+					{
+						override_colour = this->slot_focused_colours_[slot];
+					}
+				}
+			}
 
 			this->buttons_[i].visual()->set_colour(has_focus
-				? this->style_.focused
+				? (override_colour.has_value()
+					? *override_colour : this->style_.focused)
 				: this->style_.unfocused);
 		}
 	}
@@ -204,7 +390,7 @@ namespace labrador
 		result.reserve(this->buttons_.size());
 		for (const Button& button : this->buttons_)
 		{
-			if (button.enabled())
+			if (button.enabled() && !button.visual()->hidden())
 			{
 				result.push_back(button.visual());
 			}

@@ -304,19 +304,26 @@ namespace components
 			});
 		this->focus_.add(this->binding_, [this]() { this->begin_binding_capture(); });
 		this->focus_.add(this->name_, [this]() { this->begin_name_edit(); });
+		this->focus_.add(this->touch_entry_, [this]() { this->touch_requested_ = true; });
 
-		// The same rows, in the same order, as places a pointer can choose.
-		UiWidget* const rows[] = { this->difficulty_, this->window_mode_,
-			this->music_, this->effects_, this->quit_, this->binding_ };
-		int row = 0;
-		for (UiWidget* widget : rows)
+		// Single descriptor table linking each widget with its pointer target
+		// in reading/focus order.
+		this->rows_ = {
+			{ this->difficulty_, band_for_row(0) },
+			{ this->window_mode_, band_for_row(1) },
+			{ this->music_, band_for_row(2) },
+			{ this->effects_, band_for_row(3) },
+			{ this->quit_, band_for_row(4) },
+			{ this->binding_, band_for_row(5) },
+			{ this->name_, name_target },
+			{ this->touch_entry_, touch_target },
+		};
+		this->pointer_targets_.clear();
+		this->pointer_targets_.reserve(this->rows_.size());
+		for (const RowEntry& entry : this->rows_)
 		{
-			this->pointer_targets_.push_back({ band_for_row(row), true });
-			this->pointer_widgets_.push_back(widget);
-			++row;
+			this->pointer_targets_.push_back({ entry.target, true });
 		}
-		this->pointer_targets_.push_back({ name_target, true });
-		this->pointer_widgets_.push_back(this->name_);
 
 		// Adds are pending until a tick ends, and the frame drawn before the
 		// first update() is a real one.
@@ -397,14 +404,14 @@ namespace components
 		// The two bottom rows occupy separate columns. Their visual bounds
 		// overlap vertically, so the page supplies its reading order instead
 		// of asking spatial navigation to guess between those columns.
-		for (size_t index = 0; index < this->pointer_widgets_.size(); ++index)
+		for (size_t index = 0; index < this->rows_.size(); ++index)
 		{
-			if (this->pointer_widgets_[index] == this->focus_.focused(0))
+			if (this->rows_[index].widget == this->focus_.focused(0))
 			{
-				const size_t count = this->pointer_widgets_.size();
+				const size_t count = this->rows_.size();
 				const size_t next = direction == Direction::up ?
 					(index + count - 1) % count : (index + 1) % count;
-				return this->focus_.set_focused(0, this->pointer_widgets_[next]);
+				return this->focus_.set_focused(0, this->rows_[next].widget);
 			}
 		}
 		return false;
@@ -634,7 +641,7 @@ namespace components
 					hit_pointer_target(this->pointer_targets_, this->world_point(mouse.position()));
 				if (hit.has_value())
 				{
-					shape = this->pointer_widgets_[*hit] == this->name_ ?
+					shape = this->rows_[*hit].widget == this->name_ ?
 						CursorShape::text : CursorShape::hand;
 				}
 			}
@@ -674,6 +681,13 @@ namespace components
 			}
 			return;
 		}
+		for (size_t i = 0; i < this->rows_.size(); ++i)
+		{
+			const UiWidget* widget = this->rows_[i].widget;
+			this->pointer_targets_[i].enabled =
+				widget != nullptr && !widget->hidden() &&
+				this->focus_.enabled(widget);
+		}
 		const PointerSample sample =
 			this->pointer_.update(*this->app_->mouse(), *this->app_->touch());
 
@@ -691,15 +705,23 @@ namespace components
 					this->pointer_.cancel();
 					return;
 				}
+				this->focus_.set_focused(0, this->touch_entry_);
 				this->pressed_row_ = this->touch_entry_;
 				return;
 			}
 			const std::optional<size_t> hit =
 				hit_pointer_target(this->pointer_targets_, point);
 			if (this->name_editor_.editing() &&
-				(!hit.has_value() || this->pointer_widgets_[*hit] != this->name_))
+				(!hit.has_value() || this->rows_[*hit].widget != this->name_))
 			{
 				this->cancel_name_edit();
+			}
+			if (this->binding_controller_.capturing() &&
+				(!hit.has_value() || this->rows_[*hit].widget != this->binding_))
+			{
+				this->cancel_binding_capture(hit.has_value()
+					? L"Binding capture cancelled: another row."
+					: L"Binding capture cancelled: clicked outside.");
 			}
 			if (!hit.has_value())
 			{
@@ -708,11 +730,7 @@ namespace components
 
 			// Focus first, as LineSweeper's pause menu does, so whatever the
 			// release does belongs to the row the cursor is now on.
-			UiWidget* const row = this->pointer_widgets_[*hit];
-			if (row != this->binding_)
-			{
-				this->cancel_binding_capture(L"Binding capture cancelled: another row.");
-			}
+			UiWidget* const row = this->rows_[*hit].widget;
 			this->focus_.set_focused(0, row);
 			this->pressed_row_ = row;
 
@@ -763,7 +781,7 @@ namespace components
 		}
 		const std::optional<size_t> hit =
 			hit_pointer_target(this->pointer_targets_, point);
-		if (!hit.has_value() || this->pointer_widgets_[*hit] != pressed)
+		if (!hit.has_value() || this->rows_[*hit].widget != pressed)
 		{
 			return;
 		}

@@ -4,6 +4,7 @@
 #include "engine/ui/widget.h"
 
 #include <cstddef>
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -40,6 +41,8 @@ namespace components
 	class TextField final : public labrador::UiContainer
 	{
 	public:
+		using ConfirmCallback = std::function<void(std::string_view)>;
+
 		// The resource table is borrowed and must outlive the field. Font
 		// definitions/metrics stay unchanged; texture/context reload is allowed.
 		// The font must contain the label, initial value and an ASCII '|'
@@ -68,6 +71,13 @@ namespace components
 		bool confirm();
 		bool cancel();
 
+		// Validates and replaces both committed value and draft immediately.
+		TextEdit set_value(std::string_view utf8);
+
+		// Optional callback invoked by confirm() when the committed value
+		// changes.
+		void set_on_confirm(ConfirmCallback callback);
+
 		bool editing() const;
 		const std::string& value() const;
 		const std::string& draft() const;
@@ -88,6 +98,7 @@ namespace components
 		std::string value_;
 		std::string draft_;
 		std::wstring wide_;
+		ConfirmCallback on_confirm_;
 		bool editing_ = false;
 	};
 }

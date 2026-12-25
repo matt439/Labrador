@@ -24,12 +24,14 @@ namespace labrador
 	{
 	public:
 		using Action = std::function<void()>;
+		using SlotAction = std::function<void(int slot)>;
 
 		Button() = default;
 		// A button with no action is legal and is not a mistake: pages use
 		// focusable rows that change a value on left/right and do nothing on
 		// A. activate() on one of those is a no-op, not a throw.
 		explicit Button(UiWidget* visual, Action on_activate = nullptr);
+		Button(UiWidget* visual, SlotAction on_slot_activate);
 		// Copies copy the stored std::function into independent action storage.
 		// Captures and reference-wrapped objects retain their own copying,
 		// sharing, or borrowing semantics.
@@ -54,6 +56,7 @@ namespace labrador
 		// activated is a question about a cursor, and a Button has none; the
 		// answer lives one level up, in FocusGroup::activate.
 		bool activate() const;
+		bool activate(int slot) const;
 
 		// Whether a cursor may land here. True on construction, because a row
 		// a page went to the trouble of registering is one it means to offer.
@@ -72,6 +75,7 @@ namespace labrador
 	private:
 		UiWidget* visual_ = nullptr;
 		std::shared_ptr<Action> on_activate_;
+		std::shared_ptr<SlotAction> on_slot_activate_;
 		bool enabled_ = true;
 	};
 }

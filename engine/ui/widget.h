@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -70,6 +71,10 @@ namespace labrador
 	public:
 		UiContainer() = default;
 		explicit UiContainer(const std::string& name);
+		UiContainer(const UiContainer&) = delete;
+		UiContainer& operator=(const UiContainer&) = delete;
+		UiContainer(UiContainer&&) = delete;
+		UiContainer& operator=(UiContainer&&) = delete;
 		// Stores the child's name and borrows the pointer. Throws
 		// std::invalid_argument for a null child.
 		void add_child(UiObject* child);
@@ -85,9 +90,9 @@ namespace labrador
 		// Hidden children still update; hiding a container suppresses its draw.
 		void update(float dt) override;
 		void draw(DrawList& draw_list) const override;
-		// Union of child bounds (cull_bounds for cull_bounds), skipping
-		// non-finite boxes or width/height <= 0. Returns RectangleF::zero when
-		// no child contributes.
+		// Union of visible child bounds (cull_bounds for cull_bounds),
+		// skipping hidden children and non-finite or non-positive boxes.
+		// Returns RectangleF::zero when no child contributes.
 		RectangleF bounds() const override;
 		RectangleF cull_bounds(float units_per_pixel) const override;
 
@@ -145,6 +150,18 @@ namespace labrador
 		UiText() = default;
 		UiText(const std::string& name,
 			const std::wstring& text,
+			const std::string& font_name,
+			const Vector2F& position,
+			RenderResources* render_resources,
+			const Colour& colour = Colour::white,
+			bool hidden = false,
+			float scale = 1.0f,
+			float rotation = 0.0f,
+			const Vector2F& origin = Vector2F::zero,
+			float layer_depth = 0.0f);
+
+		UiText(const std::string& name,
+			std::string_view utf8_text,
 			const std::string& font_name,
 			const Vector2F& position,
 			RenderResources* render_resources,

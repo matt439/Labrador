@@ -43,7 +43,6 @@ namespace multiplayer
 		// focus index and repeat clock, even when both cursors share one row.
 		labrador::FocusGroup focus_;
 		std::array<labrador::DirectionRepeat, Arena::player_count> repeats_;
-		std::size_t activating_player_ = 0;
 		labrador::TextureHandle white_;
 		labrador::FontHandle font_;
 		std::wstring connection_notice_;

@@ -114,7 +114,7 @@ namespace components
 		// A completed click/tap closes the gallery. Name and Binding have separate actions.
 		labrador::UiText* quit_ = nullptr;
 		bool quit_requested_ = false;
-		// A separate page entry, outside the settings focus order.
+		// A separate page entry reachable via F2, click/tap, or focus traversal.
 		labrador::UiText* touch_entry_ = nullptr;
 		bool touch_requested_ = false;
 		bool pointer_wait_for_clear_ = false;
@@ -122,10 +122,15 @@ namespace components
 		labrador::FocusGroup focus_;
 		labrador::DirectionRepeat repeat_;
 
-		// The rows a pointer can choose, in focus order, and the widget each
-		// one is; pointer_widgets_[i] answers for pointer_targets_[i].
+		// Single descriptor table keeping widget, hit band, and focus order in
+		// sync.
+		struct RowEntry
+		{
+			labrador::UiWidget* widget = nullptr;
+			labrador::RectangleF target = labrador::RectangleF::zero;
+		};
+		std::vector<RowEntry> rows_;
 		std::vector<labrador::PointerTarget> pointer_targets_;
-		std::vector<labrador::UiWidget*> pointer_widgets_;
 
 		// The one contact followed, and the row it began on.
 		PointerCapture pointer_;

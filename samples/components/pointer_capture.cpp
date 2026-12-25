@@ -47,6 +47,16 @@ namespace components
 			}
 			if (this->mouse_release_)
 			{
+				for (const TouchPoint& point : touch.points())
+				{
+					if (touch.pressed(point.id))
+					{
+						this->mouse_release_.reset();
+						this->owner_ = Owner::touch;
+						this->touch_id_ = point.id;
+						return { PointerPhase::pressed, point.position };
+					}
+				}
 				const Vector2I position = *this->mouse_release_;
 				this->cancel();
 				return { PointerPhase::released, position };

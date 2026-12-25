@@ -5,6 +5,7 @@
 #include "engine/ui/navigation.h"
 
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 namespace labrador
@@ -95,6 +96,11 @@ namespace labrador
 		// never in the "nothing is focused" state its first frame. Pages that
 		// want a different starting widget call set_focused() after building.
 		UiWidget* add(UiWidget* visual, Button::Action on_activate = nullptr);
+		UiWidget* add_slot_action(UiWidget* visual,
+			Button::SlotAction on_activate);
+		// Removes `widget` from this group if present, shifting slot indices
+		// cleanly. Returns true if an entry was removed.
+		bool remove(const UiWidget* widget);
 		void clear();
 		size_t size() const;
 
@@ -128,8 +134,13 @@ namespace labrador
 		// two.
 		bool move(int slot, Direction direction, bool wrap = true);
 
-		// Runs the focused entry's action, unless it is disabled. See
-		// Activation for what the three answers are for.
+		// Steps linearly through enabled, visible entries in registration
+		// order by `delta`. Returns whether focus moved.
+		bool step(int slot, int delta, bool wrap = true);
+
+		// Runs the focused entry's action, unless it is disabled or hidden
+		// (both return Activation::refused). See Activation for what the three
+		// answers are for.
 		Activation activate(int slot) const;
 
 		// Whether the cursor may land on `widget`, and the setter that decides
@@ -155,6 +166,17 @@ namespace labrador
 
 		const FocusStyle& style() const;
 		void set_style(const FocusStyle& style);
+
+		// Optional per-slot focused colour override (for distinct multi-player
+		// cursors). Throws std::out_of_range for an invalid slot. When multiple
+		// slots focus the same widget, the lowest-indexed override wins.
+		void set_slot_focused_colour(int slot, const Colour& colour);
+		void clear_slot_focused_colour(int slot);
+
+		// Controls whether add/remove/set_focused/move/step/set_enabled/
+		// set_style automatically invoke refresh_style(). Defaults to true.
+		void set_auto_paint(bool enabled);
+		bool auto_paint() const;
 
 		// Repaints every widget from the current focus of every slot, and from
 		// whether it is enabled at all. Called automatically by add,
@@ -184,6 +206,8 @@ namespace labrador
 		// One focused index per slot; -1 is "nothing", which only happens
 		// before the first add() or after clear().
 		std::vector<int> focused_;
+		std::vector<std::optional<Colour>> slot_focused_colours_;
 		FocusStyle style_;
+		bool auto_paint_ = true;
 	};
 }

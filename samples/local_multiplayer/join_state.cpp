@@ -34,14 +34,16 @@ namespace multiplayer
 			"ready", L"READY", font_name, Vector2F(78.0f, 118.0f), resources));
 		this->rows_[1] = this->scene_->add(std::make_unique<UiText>(
 			"leave", L"LEAVE", font_name, Vector2F(78.0f, 164.0f), resources));
-		this->focus_.add(this->rows_[0], [this]()
+		this->focus_.add_slot_action(this->rows_[0], [this](int slot)
 		{
-			this->lobby_ = choose_lobby(this->lobby_, this->activating_player_, JoinChoice::ready);
+			this->lobby_ = choose_lobby(this->lobby_,
+				static_cast<std::size_t>(slot), JoinChoice::ready);
 		});
-		this->focus_.add(this->rows_[1], [this]()
+		this->focus_.add_slot_action(this->rows_[1], [this](int slot)
 		{
-			this->lobby_ = choose_lobby(this->lobby_, this->activating_player_, JoinChoice::leave);
-			this->focus_.set_focused(static_cast<int>(this->activating_player_), this->rows_[0]);
+			this->lobby_ = choose_lobby(this->lobby_,
+				static_cast<std::size_t>(slot), JoinChoice::leave);
+			this->focus_.set_focused(slot, this->rows_[0]);
 		});
 		this->scene_->end_tick();
 		this->app_->viewport_manager()->set_layout(ScreenLayout::two_player);
@@ -167,7 +169,6 @@ namespace multiplayer
 			}
 			if (this->confirm_pressed(source))
 			{
-				this->activating_player_ = player;
 				this->focus_.activate(static_cast<int>(player));
 			}
 		}

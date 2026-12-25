@@ -124,6 +124,7 @@ namespace labrador
 			float wrapped_cross = 0.0f;
 			const Direction back = opposite(direction);
 			const int count = static_cast<int>(candidates.size());
+			constexpr float gap_tie_tolerance = 2.0f;
 			for (int i = 0; i < count; i++)
 			{
 				const RectangleF& candidate = candidates[i];
@@ -136,8 +137,12 @@ namespace labrador
 				const float ahead = gap(from, candidate, direction);
 				if (ahead >= tolerance)
 				{
-					if (forward < 0 || ahead < forward_gap ||
-						(ahead == forward_gap && cross < forward_cross))
+					const bool closer_gap = forward >= 0 &&
+						ahead < forward_gap - gap_tie_tolerance;
+					const bool tied_gap = forward >= 0 &&
+						std::abs(ahead - forward_gap) <= gap_tie_tolerance;
+					if (forward < 0 || closer_gap ||
+						(tied_gap && cross < forward_cross))
 					{
 						forward = i;
 						forward_gap = ahead;
@@ -152,8 +157,12 @@ namespace labrador
 				const float behind = gap(from, candidate, back);
 				if (behind >= tolerance)
 				{
-					if (wrapped < 0 || behind > wrapped_gap ||
-						(behind == wrapped_gap && cross < wrapped_cross))
+					const bool farther_back = wrapped >= 0 &&
+						behind > wrapped_gap + gap_tie_tolerance;
+					const bool tied_back = wrapped >= 0 &&
+						std::abs(behind - wrapped_gap) <= gap_tie_tolerance;
+					if (wrapped < 0 || farther_back ||
+						(tied_back && cross < wrapped_cross))
 					{
 						wrapped = i;
 						wrapped_gap = behind;

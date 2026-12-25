@@ -529,3 +529,52 @@ TEST_CASE("focus ties follow enabled registration order")
 	REQUIRE(group.move(0, Direction::down, false));
 	CHECK(group.focused(0) == &right);
 }
+
+TEST_CASE("FocusGroup supports slot actions, hidden skipping, remove, step, slot colours, and auto_paint")
+{
+	StubWidget a(0.0f, 0.0f, 100.0f, 30.0f);
+	StubWidget b(0.0f, 50.0f, 100.0f, 30.0f);
+	StubWidget c(0.0f, 100.0f, 100.0f, 30.0f);
+
+	int activated_slot = -1;
+	FocusGroup group(2, test_style());
+	group.set_slot_focused_colour(0, labrador::Colour::yellow);
+	group.set_slot_focused_colour(1, labrador::Colour::cyan);
+	group.add_slot_action(&a, [&activated_slot](int slot) { activated_slot = slot; });
+	group.add(&b);
+	group.add(&c);
+
+	// Slot 0 override wins when both focus `a`.
+	CHECK(a.colour() == labrador::Colour::yellow);
+	CHECK(group.activate(1) == Activation::ran);
+	CHECK(activated_slot == 1);
+
+	group.clear_slot_focused_colour(0);
+	CHECK(a.colour() == labrador::Colour::cyan);
+
+	// Hidden widget is skipped by move/step and refused by activate.
+	b.set_hidden(true);
+	CHECK(group.step(0, 1, true));
+	CHECK(group.focused(0) == &c);
+	CHECK(group.set_focused(0, &b));
+	CHECK(group.activate(0) == Activation::refused);
+	CHECK(group.step(0, 1, true));
+	CHECK(group.focused(0) == &a);
+
+	// remove shifts indices cleanly; removing a focused entry picks the next
+	// reachable widget.
+	CHECK(group.set_focused(0, &b));
+	CHECK(group.remove(&b));
+	CHECK(group.size() == 2);
+	CHECK(group.focused(0) == &c);
+	CHECK(group.focused(1) == &a);
+
+	// auto_paint = false defers repaint until refresh_style().
+	group.set_auto_paint(false);
+	CHECK_FALSE(group.auto_paint());
+	c.set_colour(labrador::Colour::magenta);
+	CHECK(group.set_focused(0, &a));
+	CHECK(c.colour() == labrador::Colour::magenta);
+	group.refresh_style();
+	CHECK(c.colour() == labrador::Colour::blue);
+}
