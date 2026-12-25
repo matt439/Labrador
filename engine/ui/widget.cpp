@@ -1,4 +1,7 @@
 #include "engine/ui/widget.h"
+
+#include <cmath>
+#include <stdexcept>
 #include "engine/render/sprite_geometry.h"
 #include "engine/math/rectanglef.h"
 #include "engine/math/vector2f.h"
@@ -112,13 +115,37 @@ namespace labrador
 			child.second->draw(draw_list);
 		}
 	}
+	namespace
+	{
+		bool is_valid_box(const RectangleF& box)
+		{
+			return std::isfinite(box.x) && std::isfinite(box.y) &&
+				std::isfinite(box.width) && std::isfinite(box.height) &&
+				std::isfinite(box.right()) && std::isfinite(box.bottom()) &&
+				box.width > 0.0f && box.height > 0.0f;
+		}
+	}
+
 	RectangleF UiContainer::bounds() const
 	{
-		return this->cull_bounds(0.0f);
+		RectangleF result = RectangleF::zero;
+		bool any = false;
+		for (const Children::value_type& child : this->children_)
+		{
+			const RectangleF child_bounds = child.second->bounds();
+			if (!is_valid_box(child_bounds))
+			{
+				continue;
+			}
+			result = any ? RectangleF::union_of(result, child_bounds)
+				: child_bounds;
+			any = true;
+		}
+		return result;
 	}
 	RectangleF UiContainer::cull_bounds(float units_per_pixel) const
 	{
-		// The union of the children's boxes with positive area. An empty
+		// The union of the children's boxes with positive finite area. An empty
 		// container occupies nothing.
 		//
 		// Empty-boxed children are skipped rather than unioned. RectangleF::zero
@@ -132,7 +159,7 @@ namespace labrador
 		for (const Children::value_type& child : this->children_)
 		{
 			const RectangleF child_bounds = child.second->cull_bounds(units_per_pixel);
-			if (child_bounds.width <= 0.0f || child_bounds.height <= 0.0f)
+			if (!is_valid_box(child_bounds))
 			{
 				continue;
 			}
@@ -198,7 +225,7 @@ namespace labrador
 	}
 	void UiTexture::draw(DrawList& draw_list) const
 	{
-		if (this->hidden())
+		if (this->hidden() || this->render_resources() == nullptr)
 		{
 			return;
 		}
@@ -249,7 +276,7 @@ namespace labrador
 	}
 	void UiText::draw(DrawList& draw_list) const
 	{
-		if (this->hidden())
+		if (this->hidden() || this->render_resources() == nullptr)
 		{
 			return;
 		}

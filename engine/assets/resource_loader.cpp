@@ -20,6 +20,28 @@
 
 namespace labrador
 {
+	namespace
+	{
+		std::string join_asset_path(const std::string& directory,
+			const std::string& filename)
+		{
+			if (directory.empty() || directory.back() == '/' ||
+				directory.back() == '\\')
+			{
+				return directory + filename;
+			}
+			return directory + "/" + filename;
+		}
+
+		void reject_embedded_nul(const std::string& value, const char* what)
+		{
+			if (value.find('\0') != std::string::npos)
+			{
+				throw std::invalid_argument(std::string("ResourceLoader: ") +
+					what + " must not contain embedded NUL characters.");
+			}
+		}
+	}
 	ResourceLoader::ResourceLoader(RenderResources* render_resources,
 		const Renderer* renderer, AudioResources* audio_resources,
 		AudioDevice* audio_device) :
@@ -194,7 +216,7 @@ namespace labrador
 		const TextureHandle texture = this->render_resources_->resolve_texture(name);
 
 		this->render_resources_->add_sprite_sheet(name,
-			read_sprite_sheet((directory + name + ".json").c_str(),
+			read_sprite_sheet(join_asset_path(directory, name + ".json").c_str(),
 				texture, this->render_resources_->texture_size(texture)));
 	}
 
@@ -212,8 +234,11 @@ namespace labrador
 		// Malformed definitions fail before any bank-open attempt, including
 		// for optional banks. Only open-time std::runtime_error can reach
 		// the optional-bank substitution below (T6).
+		reject_embedded_nul(directory, "directory");
+		reject_embedded_nul(name, "sound bank name");
 		const SoundBankDefinition definition =
-			read_sound_bank_definition((directory + name + ".json").c_str());
+			read_sound_bank_definition(
+				join_asset_path(directory, name + ".json").c_str());
 
 		AudioDevice::WaveBankHandle wave_bank;
 		try
@@ -261,7 +286,7 @@ namespace labrador
 			throw std::logic_error("ResourceLoader: cannot load wave '" +
 				name + "' without an AudioDevice and AudioResources.");
 		}
-		const std::string path = directory + name + ".wav";
+		const std::string path = join_asset_path(directory, name + ".wav");
 		SoundBankDefinition definition;
 		definition.source_path = path;
 		definition.waves.push_back(name);
@@ -318,7 +343,7 @@ namespace labrador
 			throw std::logic_error("ResourceLoader: cannot load music '" +
 				name + "' without an AudioDevice and AudioResources.");
 		}
-		const std::string path = directory + name + ".ogg";
+		const std::string path = join_asset_path(directory, name + ".ogg");
 		const auto unavailable = [this, optional, &name](const std::exception& error)
 		{
 			if (!optional)

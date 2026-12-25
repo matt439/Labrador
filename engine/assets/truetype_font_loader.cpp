@@ -53,11 +53,31 @@ namespace labrador
 		}
 	}
 
+	namespace
+	{
+		std::string join_asset_path(const std::string& directory,
+			const std::string& filename)
+		{
+			if (directory.empty() || directory.back() == '/' ||
+				directory.back() == '\\')
+			{
+				return directory + filename;
+			}
+			return directory + "/" + filename;
+		}
+	}
+
 	TrueTypeFontDefinition read_truetype_font_definition(
 		const std::string& directory,
 		const std::string& name)
 	{
-		const std::string path = directory + name + ".json";
+		if (directory.find('\0') != std::string::npos ||
+			name.find('\0') != std::string::npos)
+		{
+			throw std::invalid_argument(
+				"read_truetype_font_definition: directory and name must not contain embedded NUL characters.");
+		}
+		const std::string path = join_asset_path(directory, name + ".json");
 		const JsonDocument document = read_json_file(path.c_str());
 		const JsonValue root = document.root();
 
@@ -89,11 +109,11 @@ namespace labrador
 				throw std::runtime_error(root.where() +
 					" 'file' must be a non-empty filename.");
 			}
-			definition.font_path = directory + file_name;
+			definition.font_path = join_asset_path(directory, file_name);
 		}
 		else
 		{
-			definition.font_path = directory + name + ".ttf";
+			definition.font_path = join_asset_path(directory, name + ".ttf");
 		}
 
 		if (root.has("ranges"))

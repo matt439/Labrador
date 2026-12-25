@@ -85,8 +85,9 @@ namespace labrador
 		// Hidden children still update; hiding a container suppresses its draw.
 		void update(float dt) override;
 		void draw(DrawList& draw_list) const override;
-		// Union of child bounds, skipping width or height <= 0. Returns
-		// RectangleF::zero when no child contributes.
+		// Union of child bounds (cull_bounds for cull_bounds), skipping
+		// non-finite boxes or width/height <= 0. Returns RectangleF::zero when
+		// no child contributes.
 		RectangleF bounds() const override;
 		RectangleF cull_bounds(float units_per_pixel) const override;
 

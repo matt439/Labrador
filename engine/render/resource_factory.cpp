@@ -71,13 +71,27 @@ namespace labrador
 		}
 	}
 
+	namespace
+	{
+		std::string join_asset_path(const std::string& directory,
+			const std::string& filename)
+		{
+			if (directory.empty() || directory.back() == '/' ||
+				directory.back() == '\\')
+			{
+				return directory + filename;
+			}
+			return directory + "/" + filename;
+		}
+	}
+
 	void load_texture_asset(const Renderer& renderer,
 		RenderResources& resources,
 		const std::string& directory,
 		const std::string& name)
 	{
-		const std::string dds = directory + name + ".dds";
-		const std::string png = directory + name + ".png";
+		const std::string dds = join_asset_path(directory, name + ".dds");
+		const std::string png = join_asset_path(directory, name + ".png");
 		const bool has_dds = std::filesystem::exists(path_from_utf8(dds));
 		const bool has_png = std::filesystem::exists(path_from_utf8(png));
 
@@ -142,7 +156,7 @@ namespace labrador
 		const std::string& name)
 	{
 		const SpriteFontFile file =
-			read_sprite_font_file(directory + name + ".spritefont");
+			read_sprite_font_file(join_asset_path(directory, name + ".spritefont"));
 		add_font_asset(renderer, resources, name, file);
 	}
 

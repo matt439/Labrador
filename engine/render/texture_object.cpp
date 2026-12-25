@@ -63,6 +63,11 @@ namespace labrador
 
 	void TextureObject::set_frame(RenderResources::SheetFrame frame)
 	{
+		if (this->render_resources() == nullptr)
+		{
+			throw std::logic_error(
+				"TextureObject::set_frame requires attached RenderResources.");
+		}
 		// Checked against the table before anything is assigned, so a throw
 		// leaves the object drawing what it drew.
 		std::ignore = this->render_resources()->sprite_sheet(
@@ -75,6 +80,11 @@ namespace labrador
 	void TextureObject::set_frame(const std::string& sheet_name,
 		const std::string& frame_name)
 	{
+		if (this->render_resources() == nullptr)
+		{
+			throw std::logic_error(
+				"TextureObject::set_frame requires attached RenderResources.");
+		}
 		this->set_frame(this->render_resources()->resolve_sheet_frame(
 			sheet_name, frame_name));
 	}

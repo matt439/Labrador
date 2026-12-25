@@ -762,4 +762,13 @@ TEST_SUITE("ParseJsonTests")
 		const std::string directory = std::filesystem::temp_directory_path().string();
 		CHECK_THROWS_AS(read_json_file(directory.c_str()), std::runtime_error);
 	}
+
+	TEST_CASE("empty root key formats distinctly from the document root")
+	{
+		const JsonDocument document = parse_json(R"({"": 123})", "empty-key.json");
+		CHECK_THROWS_WITH_AS(document.root().string(""),
+			doctest::Contains("\"\""), std::runtime_error);
+		CHECK_THROWS_WITH_AS(document.root().string(""),
+			doctest::Contains("is not a string"), std::runtime_error);
+	}
 }

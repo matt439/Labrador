@@ -113,10 +113,21 @@ namespace labrador
 			throw std::invalid_argument(
 				"build_sound_bank requires a non-null AudioDevice.");
 		}
-		Registry<SoundBank::SoundEffect> effects("SoundEffect");
-
-		for (const SoundBankDefinition::Effect& effect : definition.effects)
+		// Validate duplicate effect names and resolve all wave indices before
+		// allocating any voices so validation failures never strand voices.
+		std::vector<int> resolved_waves;
+		resolved_waves.reserve(definition.effects.size());
+		for (size_t i = 0; i < definition.effects.size(); ++i)
 		{
+			const SoundBankDefinition::Effect& effect = definition.effects[i];
+			for (size_t j = 0; j < i; ++j)
+			{
+				if (definition.effects[j].name == effect.name)
+				{
+					throw std::runtime_error("'" + definition.source_path +
+						"': duplicate sound effect '" + effect.name + "'");
+				}
+			}
 			const int wave = device->wave_index(wave_bank, effect.wave);
 			if (wave < 0)
 			{
@@ -128,11 +139,17 @@ namespace labrador
 				throw std::out_of_range("'" + definition.source_path +
 					"': the wave bank has no wave named '" + effect.wave + "'");
 			}
+			resolved_waves.push_back(wave);
+		}
 
+		Registry<SoundBank::SoundEffect> effects("SoundEffect");
+		for (size_t i = 0; i < definition.effects.size(); ++i)
+		{
+			const SoundBankDefinition::Effect& effect = definition.effects[i];
 			effects.add(effect.name,
 				std::make_unique<SoundBank::SoundEffect>(
 					SoundBank::SoundEffect{ device->create_voice(wave_bank,
-						wave) }));
+						resolved_waves[i]) }));
 		}
 
 		return std::make_unique<SoundBank>(device, wave_bank,

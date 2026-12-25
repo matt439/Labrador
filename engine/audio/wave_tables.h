@@ -163,7 +163,12 @@ namespace labrador::detail
 	inline std::string container_path(const std::string& directory,
 		const std::string& name)
 	{
-		return directory + name + ".xwb";
+		if (directory.empty() || directory.back() == '/' ||
+			directory.back() == '\\')
+		{
+			return directory + name + ".xwb";
+		}
+		return directory + "/" + name + ".xwb";
 	}
 
 	// Opens `<directory><name>.xwb`, translates reader failures uniformly
