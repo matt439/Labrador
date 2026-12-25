@@ -4,7 +4,10 @@ Small pieces a game copies into its own tree, rather than links. Each is a
 header and a source file, small enough to read in one sitting, with its tests
 under `tests/` and the gallery app under `gallery/`. The gallery shows menu rows, two animation previews and a desktop
 name field and a keyboard binding row on one screen, plus an internal held-touch
-controls page entered with F2 or its separate clickable heading.
+controls page entered with F2 or its separate clickable heading. The gallery
+also clips its two animation preview frames with `DrawList::set_clip_rect()`
+over `DrawList::draw_rect()` backdrops and demonstrates `JsonWriter` +
+`user_save_directory()` persistence with F5 (save) and F9 (load).
 
 | Component | Files | What it is |
 | --- | --- | --- |

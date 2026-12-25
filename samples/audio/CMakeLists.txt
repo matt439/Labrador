@@ -23,6 +23,7 @@ if(EMSCRIPTEN)
         "SHELL:--embed-file ${CMAKE_CURRENT_SOURCE_DIR}/content/manifest.json@/manifest.json"
         "SHELL:--embed-file ${CMAKE_CURRENT_SOURCE_DIR}/content/sounds@/sounds"
         "SHELL:--embed-file ${CMAKE_CURRENT_SOURCE_DIR}/source/ping.wav@/waves/ping_wav.wav"
+        "SHELL:--embed-file ${CMAKE_CURRENT_SOURCE_DIR}/content/music@/music"
         "SHELL:--embed-file ${CMAKE_CURRENT_SOURCE_DIR}/../minimal/content/fonts@/fonts"
         "SHELL:--shell-file ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html"
         -sENVIRONMENT=web
@@ -35,6 +36,7 @@ if(EMSCRIPTEN)
         "${CMAKE_CURRENT_SOURCE_DIR}/content/sounds/tones.json"
         "${CMAKE_CURRENT_SOURCE_DIR}/content/sounds/tones.xwb"
         "${CMAKE_CURRENT_SOURCE_DIR}/source/ping.wav"
+        "${CMAKE_CURRENT_SOURCE_DIR}/content/music/loop.ogg"
         "${CMAKE_CURRENT_SOURCE_DIR}/../minimal/content/fonts/jetbrains_mono_bold_16.spritefont"
     )
 else()

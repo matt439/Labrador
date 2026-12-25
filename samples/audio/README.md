@@ -25,6 +25,9 @@ out\build\x64-debug\samples\audio\AudioSample.exe
 | 3 | Start the drone loop. |
 | Space | Pause or resume the drone; a stopped drone stays stopped. |
 | S | Stop the drone immediately. |
+| M | Start or stop the streamed Ogg Vorbis music loop (`content/music/loop.ogg`). |
+| P | Pause or resume the streamed music. |
+| G | Toggle the `music` `SoundGroup` mute (0.0 vs 1.0). |
 | Up / Down | Raise / lower volume. |
 | Left / Right | Move the sound between stereo channels. |
 | Q / E | Lower / raise pitch. |
@@ -114,8 +117,11 @@ assertions remain.
 
 ## Longer music tracks
 
-Banks are held in memory, and this sample embeds its content in the browser
-module. The [audio guide's music section](https://labradorengine.com/docs/guides/audio/#music-bank-memory-and-the-page-download)
+The sample also includes a streamed Ogg Vorbis music asset (`"kind": "music"`,
+`content/music/loop.ogg`), owned as a `MusicStream` and bound to a `music`
+`SoundGroup` in `AudioResources`. Unlike decoded `SoundBank` waves held whole in
+memory, a `MusicStream` decodes incrementally during `AudioDevice::update()`.
+The [audio guide's music section](https://labradorengine.com/docs/guides/audio/#music-bank-memory-and-the-page-download)
 explains stored versus decoded memory costs, the roughly 1 MB content threshold
 for a separate preloaded `.data` file, and why that still loads before startup.
 
@@ -135,9 +141,10 @@ sample nor a voice borrows the file reader's temporary storage. The native
 finite check and browser page's A,S,Escape route exercise this path, while
 listening remains separate evidence.
 
-All three sounds are newly synthesized mathematical tones, with no recorded or
+All sounds — the three WAV tones and the streamed `content/music/loop.ogg` chord — are newly synthesized mathematical tones, with no recorded or
 third-party source audio. They and their generator are covered by the root
-MIT [licence](../../LICENSE). The source WAVs are mono, signed 16-bit PCM at
+MIT [licence](../../LICENSE). `loop.ogg` is a seamless 2-second mono chord
+(220 Hz, 261 Hz, 330 Hz) encoded from 22,050 Hz PCM with `libvorbis`. The source WAVs are mono, signed 16-bit PCM at
 22,050 Hz. `ping` is a short 880 Hz tone with fades, `chime` is three rising
 notes with fades, and `drone` is a one-second loop of complete 220 Hz and
 330 Hz sine cycles. Their peak amplitude is below 0.3 full scale, and the

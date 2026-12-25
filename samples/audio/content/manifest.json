@@ -16,6 +16,12 @@
             "directory": "./waves/",
             "names": ["ping_wav"],
             "optional": false
+        },
+        {
+            "kind": "music",
+            "directory": "./music/",
+            "names": ["loop"],
+            "optional": false
         }
     ]
 }

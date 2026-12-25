@@ -119,15 +119,16 @@ if(NOT "${GAME_ICON_FILE}" STREQUAL "")
         message(FATAL_ERROR "GAME_ICON_FILE must name an .ico file: ${GAME_ICON_FILE}")
     endif()
     file(TO_CMAKE_PATH "${GAME_ICON_FILE}" game_icon_path)
-    if(WIN32)
-        enable_language(RC)
-        target_sources(MinimalSample PRIVATE game_icon.rc)
-        target_compile_definitions(MinimalSample PRIVATE
-            GAME_HAS_ICON_RESOURCE=1
-            "GAME_ICON_FILE=\"${game_icon_path}\""
-        )
-        set_property(SOURCE game_icon.rc APPEND PROPERTY OBJECT_DEPENDS "${game_icon_path}")
+    if(NOT WIN32)
+        message(FATAL_ERROR "GAME_ICON_FILE is only supported on Windows builds.")
     endif()
+    enable_language(RC)
+    target_sources(MinimalSample PRIVATE game_icon.rc)
+    target_compile_definitions(MinimalSample PRIVATE
+        GAME_HAS_ICON_RESOURCE=1
+        "GAME_ICON_FILE=\"${game_icon_path}\""
+    )
+    set_property(SOURCE game_icon.rc APPEND PROPERTY OBJECT_DEPENDS "${game_icon_path}")
 endif()
 
 # The start-up check: the game hidden, a few frames drawn, and out (main.cpp,
@@ -169,9 +170,11 @@ if(WIN32)
     #   cmake --install out/build/x64-release --prefix <folder>
     # The program, the DLLs it loads, its content and the notices of what it
     # carries. A debug build loads the debug runtime, which may not be given away.
-    if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
-        install(CODE [[message(FATAL_ERROR "Install the x64-release build.")]])
-    endif()
+    install(CODE [[
+        if(NOT "${CMAKE_INSTALL_CONFIG_NAME}" STREQUAL "Release")
+            message(FATAL_ERROR "Install the x64-release build.")
+        endif()
+    ]])
     install(TARGETS MinimalSample RUNTIME DESTINATION .)
     # SDL3, which vcpkg built as a DLL.
     install(FILES $<TARGET_RUNTIME_DLLS:MinimalSample> DESTINATION .)
@@ -196,12 +199,16 @@ if(WIN32)
         DESTINATION notices RENAME rapidjson.txt)
     install(FILES "${vcpkg_share}/sdl3/copyright"
         DESTINATION notices RENAME SDL3.txt)
-    if(EXISTS "${vcpkg_share}/stb/copyright")
-        install(FILES "${vcpkg_share}/stb/copyright"
-            DESTINATION notices RENAME stb.txt)
+    if(NOT EXISTS "${vcpkg_share}/stb/copyright")
+        message(FATAL_ERROR
+            "MinimalSample: stb copyright file not found at ${vcpkg_share}/stb/copyright.")
     endif()
-    if(EXISTS "${vcpkg_share}/lodepng/copyright")
-        install(FILES "${vcpkg_share}/lodepng/copyright"
-            DESTINATION notices RENAME lodepng.txt)
+    install(FILES "${vcpkg_share}/stb/copyright"
+        DESTINATION notices RENAME stb.txt)
+    if(NOT EXISTS "${vcpkg_share}/lodepng/copyright")
+        message(FATAL_ERROR
+            "MinimalSample: lodepng copyright file not found at ${vcpkg_share}/lodepng/copyright.")
     endif()
+    install(FILES "${vcpkg_share}/lodepng/copyright"
+        DESTINATION notices RENAME lodepng.txt)
 endif()

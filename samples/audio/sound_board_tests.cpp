@@ -47,6 +47,7 @@ TEST_CASE("the audio example declares required content and the named loop")
 		LABRADOR_AUDIO_SAMPLE_CONTENT "/manifest.json");
 	bool found = false;
 	bool found_wav = false;
+	bool found_music = false;
 	for (const AssetEntry& entry : manifest.entries)
 	{
 		if (entry.kind == "sound_bank")
@@ -63,9 +64,17 @@ TEST_CASE("the audio example declares required content and the named loop")
 			CHECK_FALSE(entry.optional);
 			found_wav = true;
 		}
+		if (entry.kind == "music")
+		{
+			CHECK(entry.name == "loop");
+			CHECK(entry.directory == "./music/");
+			CHECK_FALSE(entry.optional);
+			found_music = true;
+		}
 	}
 	CHECK(found);
 	CHECK(found_wav);
+	CHECK(found_music);
 	const SoundBankDefinition definition = sample_definition();
 	const std::vector<std::string> waves{ "ping", "chime", "drone" };
 	CHECK(definition.waves == waves);
@@ -90,10 +99,11 @@ TEST_CASE("the audio entries are the manifest's sound banks and WAVs, in order, 
 	manifest.entries.push_back(entry_of("texture", "panel", false));
 	manifest.entries.push_back(entry_of("sound_bank", "music", true));
 	manifest.entries.push_back(entry_of("wave", "ping_wav", false));
+	manifest.entries.push_back(entry_of("music", "loop", false));
 
 	const AssetManifest audio_manifest = audio_entries(manifest);
 	CHECK(audio_manifest.source_path == "content/manifest.json");
-	REQUIRE(audio_manifest.entries.size() == 3);
+	REQUIRE(audio_manifest.entries.size() == 4);
 	CHECK(audio_manifest.entries[0].name == "tones");
 	CHECK_FALSE(audio_manifest.entries[0].optional);
 	CHECK(audio_manifest.entries[1].name == "music");
@@ -101,13 +111,17 @@ TEST_CASE("the audio entries are the manifest's sound banks and WAVs, in order, 
 	CHECK(audio_manifest.entries[2].name == "ping_wav");
 	CHECK(audio_manifest.entries[2].kind == "wave");
 	CHECK_FALSE(audio_manifest.entries[2].optional);
+	CHECK(audio_manifest.entries[3].name == "loop");
+	CHECK(audio_manifest.entries[3].kind == "music");
+	CHECK_FALSE(audio_manifest.entries[3].optional);
 
-	// The sample's own manifest has its font beside the XWB bank and WAV.
+	// The sample's own manifest has its font beside the XWB bank, WAV and Ogg music.
 	const AssetManifest sample = audio_entries(read_asset_manifest(
 		LABRADOR_AUDIO_SAMPLE_CONTENT "/manifest.json"));
-	REQUIRE(sample.entries.size() == 2);
+	REQUIRE(sample.entries.size() == 3);
 	CHECK(sample.entries[0].name == "tones");
 	CHECK(sample.entries[1].name == "ping_wav");
+	CHECK(sample.entries[2].name == "loop");
 }
 
 #if defined(LABRADOR_AUDIO_SAMPLE_NULL) || defined(LABRADOR_AUDIO_SAMPLE_WEBAUDIO)
@@ -151,6 +165,30 @@ TEST_CASE("the sample loads its WAV as a same-name wave and retained effect besi
 #endif
 
 #if defined(LABRADOR_AUDIO_SAMPLE_NULL)
+TEST_CASE("the sample loads its streamed Ogg music and binds a music sound group")
+{
+	AudioDevice device;
+	AudioResources resources;
+	ResourceLoader loader(nullptr, nullptr, &resources, &device);
+	loader.load_manifest(audio_entries(anchored_to_source(read_asset_manifest(
+		LABRADOR_AUDIO_SAMPLE_CONTENT "/manifest.json"))));
+	MusicStream* music = resources.music("loop");
+	REQUIRE(music != nullptr);
+	CHECK(music->audible());
+	const SoundGroupHandle group = resources.add_sound_group("music");
+	music->set_group(group);
+	music->play(true, 0.3f);
+	CHECK(music->state() == SoundState::playing);
+	CHECK(music->is_looping());
+	resources.set_group_volume(group, 0.5f);
+	music->pause();
+	CHECK(music->state() == SoundState::paused);
+	music->resume();
+	CHECK(music->state() == SoundState::playing);
+	music->stop();
+	CHECK(music->state() == SoundState::stopped);
+}
+
 TEST_CASE("the sample routes one-shots and keeps its loop pause separate from stop")
 {
 	AudioDevice device;
@@ -233,7 +271,7 @@ TEST_CASE("the sample's bank loads through Web Audio and its drone keeps its sta
 	const AssetManifest manifest = anchored_to_source(read_asset_manifest(
 		LABRADOR_AUDIO_SAMPLE_CONTENT "/manifest.json"));
 	AssetManifest audio_manifest = audio_entries(manifest);
-	REQUIRE(audio_manifest.entries.size() == 2);
+	REQUIRE(audio_manifest.entries.size() == 3);
 	loader.load_manifest(std::move(audio_manifest));
 
 	SoundBank* bank = resources.sound_bank("tones");
@@ -255,5 +293,21 @@ TEST_CASE("the sample's bank loads through Web Audio and its drone keeps its sta
 	CHECK(board.loop_state() == SoundState::playing);
 	board.stop_loop();
 	CHECK(board.loop_state() == SoundState::stopped);
+
+	MusicStream* music = resources.music("loop");
+	REQUIRE(music != nullptr);
+	CHECK(music->audible());
+	const SoundGroupHandle music_group = resources.add_sound_group("music");
+	music->set_group(music_group);
+	music->play(true, 0.3f);
+	CHECK(music->state() == SoundState::playing);
+	CHECK(music->is_looping());
+	resources.set_group_volume(music_group, 0.5f);
+	music->pause();
+	CHECK(music->state() == SoundState::paused);
+	music->resume();
+	CHECK(music->state() == SoundState::playing);
+	music->stop();
+	CHECK(music->state() == SoundState::stopped);
 }
 #endif
