@@ -74,3 +74,42 @@ jobs:
         run: |
           call "%VCVARS%"
           ctest --preset x64-debug
+
+      # Headless null-backend pass: runs without a graphics or audio device.
+      - name: Configure headless (null)
+        run: |
+          call "%VCVARS%"
+          cmake --preset x64-debug-null
+
+      - name: Build headless (null)
+        run: |
+          call "%VCVARS%"
+          cmake --build --preset x64-debug-null
+
+      - name: Test headless (null)
+        run: |
+          call "%VCVARS%"
+          ctest --preset x64-debug-null
+
+      # Verify Release compilation, rules tests, and install packaging. Hosted
+      # runners have no hardware GPU and Release refuses software adapters, so
+      # the window smoke test is excluded here.
+      - name: Configure Release
+        run: |
+          call "%VCVARS%"
+          cmake --preset x64-release
+
+      - name: Build Release
+        run: |
+          call "%VCVARS%"
+          cmake --build --preset x64-release
+
+      - name: Test Release rules
+        run: |
+          call "%VCVARS%"
+          ctest --preset x64-release -E SmokeTests
+
+      - name: Install Release package
+        run: |
+          call "%VCVARS%"
+          cmake --install out/build/x64-release --prefix out/release

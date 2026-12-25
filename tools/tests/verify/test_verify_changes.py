@@ -319,8 +319,8 @@ class PlanTests(unittest.TestCase):
     def test_copied_project_presets_share_the_native_gate_without_restricting_wasm(self):
         document = json.loads((REPOSITORY / "website/src/walkthrough/CMakePresets.json").read_text(encoding="utf-8"))
         index = planner.preset_index(document, "configurePresets")
-        self.assertEqual({name for name in index if name.startswith("x64-")}, {"x64-debug", "x64-release"})
-        for name in ("x64-debug", "x64-release"):
+        self.assertEqual({name for name in index if name.startswith("x64-")}, {"x64-debug", "x64-release", "x64-debug-null"})
+        for name in ("x64-debug", "x64-release", "x64-debug-null"):
             self.assertEqual(planner.configure_preset(index, name)["condition"], planner.NATIVE_HOST_CONDITION)
         expected_emsdk_condition = {"type": "notEquals", "lhs": "$env{EMSDK}", "rhs": ""}
         self.assertEqual(index["wasm-base"].get("condition"), expected_emsdk_condition)

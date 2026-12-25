@@ -75,7 +75,7 @@ interface Scope {
 }
 
 const TYPE_HEAD =
-	/^(?:template\s*<[^]*>\s*)?(class|struct|union|enum\s+class|enum\s+struct|enum)\s+([A-Za-z_]\w*)(?:\s+final)?\s*(?::\s*([^]+))?$/;
+	/^(?:template\s*<[^]*>\s*)?(class|struct|union|enum\s+class|enum\s+struct|enum)\s+([A-Za-z_]\w*)(?:\s+final)?\s*(?::(?!:)\s*([^]+))?$/;
 
 class HeaderError extends Error {
 	constructor(path: string, line: number, message: string) {
@@ -338,6 +338,14 @@ export function parseHeader(path: string, text: string): HeaderDocument {
 			// A namespace adds no structure a reader needs: its contents are
 			// listed as the file's.
 			stack.push({ kind: 'namespace', namespace: namespace[1], items: scope().items, access: 'public', startIndex: start });
+			continue;
+		}
+
+		// Standard-library specializations (e.g. std::hash<Handle<T>>) are not
+		// Labrador types and must not pollute the reference index.
+		if (opensBody && /^(?:template\s*<[^]*>\s*)?(?:class|struct)\s+std::/.test(head)) {
+			endGroup();
+			stack.push({ kind: 'namespace', namespace: 'std', items: [], access: 'public', startIndex: start });
 			continue;
 		}
 

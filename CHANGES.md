@@ -133,6 +133,14 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-25 — Consumer CMake, run_app helpers, walkthrough templates, and starter scripts
+
+**Source/behaviour changes and additive API.**
+- `cmake/settings.cmake`: `labrador_base_settings` now propagates `$<$<COMPILE_LANGUAGE:CXX>:-std=c++20>` under GCC, Clang, and Emscripten so consumer C++ targets linking `labrador_settings` compile in strict ISO C++20 mode without GNU extensions.
+- `cmake/add_game.cmake`: `labrador_add_game` now supports cross-platform `INSTALL_RELEASE` (no-op on Emscripten; sets `$ORIGIN`/`@executable_path` `INSTALL_RPATH` on Linux/macOS; skips vcpkg copyright checks when `VCPKG_INSTALLED_DIR` is empty on non-Windows), plus optional `ICON_FILE` (Windows RC generation), `WEB_PRELOAD_DIR` (`--preload-file` on Emscripten and content copy/install on native), and `WEB_IDBFS_SAVES`; added `labrador_bundle_web()` helper wrapping `tools/web_bundle/bundle.mjs` for Emscripten targets.
+- `engine/app/run_app.{h,cpp}` & `engine/CMakeLists.txt`: added `report_startup_error()`, `has_smoke_test_flag()` (narrow `argc`/`argv` and wide `std::wstring_view` overloads), and `wrap_smoke_test_state()`; `run_app()` now catches non-`std::exception` failures (`catch (...)`) and defaults to `report_startup_error("Application failure", ..., options.visible)` when `on_error` is omitted.
+- `website/src/walkthrough/`: added `x64-debug-null`, Linux, and macOS presets to `CMakePresets.json`; guarded Windows-only install/icon steps and set portable RPATH in `game-CMakeLists.txt`; added dynamic preset discovery and skip-reconfigure when `CMakeCache.txt` and `build.ninja` exist (with `-Reconfigure` override) in `helpers/starter_commands.ps1`; expanded `ci.yml` with headless null and Release install verification; moved optional `browser-ci.yml` to `ubuntu-latest`; updated starter-ZIP-safe references in `game-comments.json`.
+
 ### 2026-12-25 — UI, FocusGroup, navigation, and copyable components ergonomics
 
 **Source/behaviour changes and additive API.**

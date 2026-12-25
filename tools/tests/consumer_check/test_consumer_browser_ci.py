@@ -22,11 +22,10 @@ assemble = load_tool("tools/consumer_check/assemble.py")
 def package_command(text: str) -> list[str]:
     block = text.split("      - name: Package the browser runtime and notices\n", 1)[1]
     block = block.split("\n      - name:", 1)[0]
-    command = block[block.index('"%EMSDK_NODE%"'):].strip()
-    command = command.removesuffix(" || exit /b 1")
-    command = command.replace("^\n", " ")
-    command = command.replace("%engine%", "external/labrador")
-    command = command.replace("%emscripten%", "fixture-sdk/upstream/emscripten")
+    command = block[block.index('"$EMSDK_NODE"'):].strip()
+    command = command.replace("\\\n", " ")
+    command = command.replace("$engine", "external/labrador")
+    command = command.replace("$emscripten", "fixture-sdk/upstream/emscripten")
     return shlex.split(command)
 
 
@@ -66,7 +65,7 @@ class WorkflowContractTests(unittest.TestCase):
         text = WORKFLOW.read_text(encoding="utf-8")
         referenced = {
             match.group(1)
-            for match in re.finditer(r"(?:external/labrador|%engine%)/([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)", text)
+            for match in re.finditer(r"(?:external/labrador|\$engine)/([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)", text)
         }
         self.assertIn("tools/web_bundle/bundle.mjs", referenced)
         self.assertIn("tests/web/run_page.mjs", referenced)

@@ -251,9 +251,54 @@ class StarterHelperTests(unittest.TestCase):
     def test_unsupported_presets_and_smoke_action_fail_before_running_tools(self):
         result = self.run_helper("build", "-Preset", "wasm-debug")
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unsupported native preset", result.stderr)
+        result = self.run_helper("build", "-Preset", "linux-debug")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unsupported native preset", result.stderr)
         result = self.run_helper("test", "-SmokeTest")
         self.assertEqual(result.returncode, 2)
         self.assertEqual(self.phases(), [])
+
+    def test_existing_build_ninja_skips_configure_unless_reconfigure_is_passed(self):
+        ninja = self.project / "out/build/x64-debug/build.ninja"
+        ninja.write_text("# generated\n", encoding="utf-8")
+        result = self.run_helper("build")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.phases(), ["build"])
+        self.assertIn("pass -Reconfigure", result.stdout)
+        self.log.unlink(missing_ok=True)
+        result = self.run_helper("build", "-Reconfigure")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.phases(), ["configure", "build"])
+
+    def test_dynamic_presets_allow_x64_debug_null_and_custom_windows_presets(self):
+        presets = {
+            "version": 6,
+            "configurePresets": [
+                {"name": "base", "hidden": True, "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows"}},
+                {"name": "x64-debug", "inherits": "base"},
+                {"name": "x64-debug-null", "inherits": "base"},
+                {"name": "x64-release-gl", "inherits": "base"},
+                {"name": "linux-base", "hidden": True, "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"}},
+                {"name": "linux-debug", "inherits": "linux-base"},
+                {"name": "wasm-base", "hidden": True, "cacheVariables": {"VCPKG_TARGET_TRIPLET": "wasm32-emscripten"}},
+                {"name": "custom-web", "inherits": "wasm-base"},
+            ],
+        }
+        (self.project / "CMakePresets.json").write_text(json.dumps(presets), encoding="utf-8")
+        for preset in ("x64-debug-null", "x64-release-gl"):
+            with self.subTest(preset=preset):
+                self.log.unlink(missing_ok=True)
+                result = self.run_helper("build", "-Preset", preset)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(self.phases(), ["configure", "build"])
+                self.assertIn(f"> cmake --preset {preset}", result.stdout)
+        for preset in ("linux-debug", "custom-web"):
+            with self.subTest(rejected=preset):
+                self.log.unlink(missing_ok=True)
+                result = self.run_helper("build", "-Preset", preset)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(self.phases(), [])
 
     def test_both_output_pipes_are_drained_without_losing_failure_output(self):
         result = self.run_helper("build", FAKE_LARGE_OUTPUT="1", FAKE_CONFIGURE_EXIT="27")

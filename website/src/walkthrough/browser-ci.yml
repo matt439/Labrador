@@ -15,11 +15,11 @@ env:
 
 jobs:
   browser:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     defaults:
       run:
-        shell: cmd
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,82 +27,89 @@ jobs:
           allow-unsafe-pr-checkout: false
 
       - name: Find build tools and Chrome
-        shell: pwsh
         run: |
-          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (-not $vs) { throw 'Visual Studio C++ tools were not found.' }
-          "VCVARS=$vs/VC/Auxiliary/Build/vcvars64.bat" >> $env:GITHUB_ENV
-          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
-          $chrome = "$env:ProgramFiles/Google/Chrome/Application/chrome.exe"
-          if (-not (Test-Path -LiteralPath $chrome)) { throw 'Chrome was not found.' }
-          "CHROME=$chrome" >> $env:GITHUB_ENV
+          set -euo pipefail
+          if ! command -v ninja >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ninja-build
+          fi
+          echo "VCPKG_ROOT=$VCPKG_INSTALLATION_ROOT" >> "$GITHUB_ENV"
+          chrome="$(command -v google-chrome || command -v chromium-browser || command -v chromium || true)"
+          if [ -z "$chrome" ]; then
+            echo "Chrome or Chromium was not found." >&2
+            exit 1
+          fi
+          echo "CHROME=$chrome" >> "$GITHUB_ENV"
 
       - name: Cache Emscripten
         id: emsdk
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: C:/emsdk
+          path: ~/emsdk
           key: starter-emsdk-${{ runner.os }}-${{ env.EMSDK_VERSION }}
 
       - name: Install Emscripten
         if: steps.emsdk.outputs.cache-hit != 'true'
         run: |
-          git clone --depth 1 --branch %EMSDK_VERSION% https://github.com/emscripten-core/emsdk.git C:/emsdk || exit /b 1
-          call C:/emsdk/emsdk.bat install %EMSDK_VERSION% || exit /b 1
-          call C:/emsdk/emsdk.bat activate %EMSDK_VERSION% || exit /b 1
+          set -euo pipefail
+          git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$HOME/emsdk"
+          "$HOME/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$HOME/emsdk/emsdk" activate "$EMSDK_VERSION"
 
       - name: Cache vcpkg's browser binaries
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/AppData/Local/vcpkg/archives
+          path: ~/.cache/vcpkg/archives
           key: starter-wasm-${{ runner.os }}-${{ env.EMSDK_VERSION }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: starter-wasm-${{ runner.os }}-${{ env.EMSDK_VERSION }}-
 
       - name: Configure, build and test rules
         run: |
-          call "%VCVARS%" || exit /b 1
-          call C:/emsdk/emsdk_env.bat || exit /b 1
-          cmake --preset wasm-release || exit /b 1
-          cmake --build --preset wasm-release --parallel 2 || exit /b 1
-          ctest --preset wasm-release || exit /b 1
+          set -euo pipefail
+          source "$HOME/emsdk/emsdk_env.sh"
+          cmake --preset wasm-release
+          cmake --build --preset wasm-release --parallel 2
+          ctest --preset wasm-release
 
       - name: Package the browser runtime and notices
         run: |
-          call C:/emsdk/emsdk_env.bat || exit /b 1
-          set "engine=external/labrador"
-          set "emscripten=%EMSDK%/upstream/emscripten"
-          "%EMSDK_NODE%" "%engine%/tools/web_bundle/bundle.mjs" ^
-            --out out/web-release ^
-            --repository . ^
-            --emscripten "%emscripten%" ^
-            --build-type Release ^
-            --file "index.html=out/build/wasm-release/game/MyGame.html" ^
-            --file "MyGame.js=out/build/wasm-release/game/MyGame.js" ^
-            --file "MyGame.wasm=out/build/wasm-release/game/MyGame.wasm" ^
-            --notice "%engine%/NOTICE" ^
-            --licence "Labrador=%engine%/LICENSE" ^
-            --licence "Microsoft sample code=%engine%/tools/web_bundle/Microsoft-LICENSE.txt" ^
-            --licence "RapidJSON=%engine%/external/rapidjson/license.txt" ^
-            --licence "LodePNG=out/build/wasm-release/vcpkg_installed/wasm32-emscripten/share/lodepng/copyright" ^
-            --licence "stb=out/build/wasm-release/vcpkg_installed/wasm32-emscripten/share/stb/copyright" ^
-            --licence "JetBrains Mono=game/content/fonts/OFL.txt" ^
-            --licence "Emscripten=%emscripten%/LICENSE" ^
-            --licence "libc++=%emscripten%/system/lib/libcxx/LICENSE.TXT" ^
-            --licence "libc++abi=%emscripten%/system/lib/libcxxabi/LICENSE.TXT" ^
-            --licence "libunwind=%emscripten%/system/lib/libunwind/LICENSE.TXT" ^
-            --licence "compiler-rt=%emscripten%/system/lib/compiler-rt/LICENSE.TXT" ^
-            --licence "musl=%emscripten%/system/lib/libc/musl/COPYRIGHT" || exit /b 1
+          set -euo pipefail
+          source "$HOME/emsdk/emsdk_env.sh"
+          engine="external/labrador"
+          emscripten="$EMSDK/upstream/emscripten"
+          "$EMSDK_NODE" "$engine/tools/web_bundle/bundle.mjs" \
+            --out out/web-release \
+            --repository . \
+            --emscripten "$emscripten" \
+            --build-type Release \
+            --file "index.html=out/build/wasm-release/game/MyGame.html" \
+            --file "MyGame.js=out/build/wasm-release/game/MyGame.js" \
+            --file "MyGame.wasm=out/build/wasm-release/game/MyGame.wasm" \
+            --notice "$engine/NOTICE" \
+            --licence "Labrador=$engine/LICENSE" \
+            --licence "Microsoft sample code=$engine/tools/web_bundle/Microsoft-LICENSE.txt" \
+            --licence "RapidJSON=$engine/external/rapidjson/license.txt" \
+            --licence "LodePNG=out/build/wasm-release/vcpkg_installed/wasm32-emscripten/share/lodepng/copyright" \
+            --licence "stb=out/build/wasm-release/vcpkg_installed/wasm32-emscripten/share/stb/copyright" \
+            --licence "JetBrains Mono=game/content/fonts/OFL.txt" \
+            --licence "Emscripten=$emscripten/LICENSE" \
+            --licence "libc++=$emscripten/system/lib/libcxx/LICENSE.TXT" \
+            --licence "libc++abi=$emscripten/system/lib/libcxxabi/LICENSE.TXT" \
+            --licence "libunwind=$emscripten/system/lib/libunwind/LICENSE.TXT" \
+            --licence "compiler-rt=$emscripten/system/lib/compiler-rt/LICENSE.TXT" \
+            --licence "musl=$emscripten/system/lib/libc/musl/COPYRIGHT"
 
       - name: Start Chrome's GPU process
         continue-on-error: true
         run: |
-          call C:/emsdk/emsdk_env.bat || exit /b 1
-          "%EMSDK_NODE%" external/labrador/tests/web/run_page.mjs --browser "%CHROME%" --page out/web-release/index.html --quit-keys Escape,Enter --timeout 60
+          source "$HOME/emsdk/emsdk_env.sh"
+          "$EMSDK_NODE" external/labrador/tests/web/run_page.mjs --browser "$CHROME" --page out/web-release/index.html --quit-keys Escape,Enter --timeout 60
 
       - name: Draw and quit the packaged page
         run: |
-          call C:/emsdk/emsdk_env.bat || exit /b 1
-          "%EMSDK_NODE%" external/labrador/tests/web/run_page.mjs --browser "%CHROME%" --page out/web-release/index.html --quit-keys Escape,Enter --timeout 60
+          set -euo pipefail
+          source "$HOME/emsdk/emsdk_env.sh"
+          "$EMSDK_NODE" external/labrador/tests/web/run_page.mjs --browser "$CHROME" --page out/web-release/index.html --quit-keys Escape,Enter --timeout 60
 
       - name: Keep the tested runtime
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
