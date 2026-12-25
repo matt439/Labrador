@@ -4,6 +4,7 @@
 #include "engine/audio/audio_device.h"
 #include "engine/audio/audio_resources.h"
 #include "engine/audio/sound_bank.h"
+#include "engine/core/file_path.h"
 #include "tests/diagnostic_capture.h"
 #include "tests/scratch_file.h"
 
@@ -49,13 +50,12 @@ namespace
 		return bytes;
 	}
 
-	AssetManifest wave_manifest(const std::string& path, bool optional = false)
+	AssetManifest wave_manifest(const std::filesystem::path& file, bool optional = false)
 	{
-		const std::filesystem::path file(path);
 		AssetEntry entry;
 		entry.kind = "wave";
-		entry.name = file.stem().string();
-		entry.directory = file.parent_path().generic_string() + "/";
+		entry.name = labrador::path_to_utf8(file.stem());
+		entry.directory = labrador::path_to_utf8(file.parent_path()) + "/";
 		entry.optional = optional;
 		AssetManifest manifest;
 		manifest.source_path = "wave_asset_tests.json";
@@ -67,7 +67,7 @@ namespace
 TEST_CASE("a WAV manifest asset publishes a same-name wave and retained effect without a definition")
 {
 	const ScratchFile file("one_wave.wav", pcm_wave());
-	const AssetManifest manifest = wave_manifest(file.path());
+	const AssetManifest manifest = wave_manifest(file.native_path());
 	const std::string name = manifest.entries[0].name;
 	AudioDevice device;
 	AudioResources audio;
@@ -77,7 +77,7 @@ TEST_CASE("a WAV manifest asset publishes a same-name wave and retained effect w
 	REQUIRE(bank->audible());
 	const SoundBank::WaveHandle wave = bank->resolve_wave(name);
 	const SoundBank::EffectHandle effect = bank->resolve_effect(name);
-	CHECK(std::filesystem::remove(file.path()));
+	CHECK(std::filesystem::remove(file.native_path()));
 	CHECK_NOTHROW(bank->play_wave(wave, 0.25f, 0.5f, -0.25f));
 	bank->play_effect(effect, true);
 	CHECK(bank->effect_state(effect) == SoundState::playing);
@@ -101,7 +101,7 @@ TEST_CASE("required missing or malformed WAV assets fail before publication and 
 	for (const std::vector<unsigned char>& bytes : { std::vector<unsigned char>{}, unsupported })
 	{
 		const ScratchFile file("bad_wave.wav", bytes);
-		const AssetManifest manifest = wave_manifest(file.path());
+		const AssetManifest manifest = wave_manifest(file.native_path());
 		AudioDevice device;
 		AudioResources audio;
 		ResourceLoader loader(nullptr, nullptr, &audio, &device);
@@ -112,16 +112,19 @@ TEST_CASE("required missing or malformed WAV assets fail before publication and 
 		}
 		catch (const std::runtime_error& error)
 		{
-			CHECK(std::string(error.what()).find(std::filesystem::path(file.path()).generic_string()) != std::string::npos);
+			const std::string expected =
+				labrador::path_to_utf8(file.native_path().parent_path()) + "/" +
+				labrador::path_to_utf8(file.native_path().filename());
+			CHECK(std::string(error.what()).find(expected) != std::string::npos);
 		}
 		CHECK_THROWS_AS(audio.sound_bank(manifest.entries[0].name), std::out_of_range);
 	}
 	const ScratchFile missing("missing_wave.wav", pcm_wave());
-	CHECK(std::filesystem::remove(missing.path()));
+	CHECK(std::filesystem::remove(missing.native_path()));
 	AudioDevice device;
 	AudioResources audio;
 	ResourceLoader loader(nullptr, nullptr, &audio, &device);
-	const AssetManifest manifest = wave_manifest(missing.path());
+	const AssetManifest manifest = wave_manifest(missing.native_path());
 	CHECK_THROWS_AS(loader.load_manifest(manifest), std::out_of_range);
 	CHECK_THROWS_AS(audio.sound_bank(manifest.entries[0].name), std::out_of_range);
 }
@@ -131,18 +134,21 @@ TEST_CASE("unavailable optional WAV containers report their reason and substitut
 	for (const bool missing : { false, true })
 	{
 		const ScratchFile file("optional_wave.wav", std::vector<unsigned char>{});
-		if (missing) CHECK(std::filesystem::remove(file.path()));
+		if (missing) CHECK(std::filesystem::remove(file.native_path()));
 		labrador_tests::DiagnosticCapture capture;
 		AudioDevice device;
 		AudioResources audio;
 		ResourceLoader loader(nullptr, nullptr, &audio, &device);
-		const AssetManifest manifest = wave_manifest(file.path(), true);
+		const AssetManifest manifest = wave_manifest(file.native_path(), true);
 		loader.load_manifest(manifest);
 		SoundBank* bank = audio.sound_bank(manifest.entries[0].name);
 		CHECK_FALSE(bank->audible());
 		CHECK_NOTHROW(bank->play_wave(bank->resolve_wave(manifest.entries[0].name)));
 		CHECK(capture.calls() == 1);
-		CHECK(capture.messages().find(std::filesystem::path(file.path()).generic_string()) != std::string_view::npos);
+		const std::string expected =
+			labrador::path_to_utf8(file.native_path().parent_path()) + "/" +
+			labrador::path_to_utf8(file.native_path().filename());
+		CHECK(capture.messages().find(expected) != std::string_view::npos);
 		CHECK(capture.messages().find("marks this wave optional") != std::string_view::npos);
 	}
 }

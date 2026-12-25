@@ -4,6 +4,8 @@
 #include "engine/app/window.h"
 #include "engine/math/vector2i.h"
 
+#include <SDL3/SDL_events.h>
+
 #include <stdexcept>
 #include <string>
 
@@ -179,5 +181,90 @@ TEST_SUITE("SdlWindowTests")
 		missing_icon.window_icon_resource = L"LABRADOR_MISSING_ICON_RESOURCE";
 		CHECK_THROWS_AS(Window(missing_icon, &notify), std::runtime_error);
 #endif
+	}
+
+	TEST_CASE("SDL3 window dispatches pushed events and defers SDL_Window destruction")
+	{
+		class EventNotify final : public WindowNotify
+		{
+		public:
+			explicit EventNotify(Window** ptr) : window_(ptr) {}
+			bool veto = true;
+			int close_requests = 0;
+			int keys_down = 0;
+			int text_chars = 0;
+			int ticks = 0;
+
+			void tick() override
+			{
+				++this->ticks;
+				if (this->ticks >= 2 && *this->window_ != nullptr)
+				{
+					(*this->window_)->close();
+				}
+			}
+			void on_activated() override {}
+			void on_deactivated() override {}
+			void on_suspending() override {}
+			void on_resuming() override {}
+			bool on_close_requested() override
+			{
+				++this->close_requests;
+				return !this->veto;
+			}
+			void on_window_moved() const override {}
+			void on_window_size_changed(int, int) override {}
+			void on_key_down(Key) const override { ++const_cast<EventNotify*>(this)->keys_down; }
+			void on_key_up(Key) const override {}
+			void on_text(char32_t) const override { ++const_cast<EventNotify*>(this)->text_chars; }
+			void on_mouse_move(int, int) const override {}
+			void on_mouse_button_down(MouseButton) const override {}
+			void on_mouse_button_up(MouseButton) const override {}
+			void on_mouse_wheel(float) const override {}
+			void on_mouse_wheel_horizontal(float) const override {}
+			void on_touch_down(uint32_t, int, int) const override {}
+			void on_touch_move(uint32_t, int, int) const override {}
+			void on_touch_up(uint32_t, int, int) const override {}
+			void on_touch_cancel(uint32_t) const override {}
+		private:
+			Window** window_;
+		};
+
+		Window* window_ptr = nullptr;
+		EventNotify notify(&window_ptr);
+		WindowOptions options;
+		options.window_title = L"SDL3 Event Dispatch Test";
+		options.client_size = Vector2I(320, 200);
+		options.visible = false;
+		Window window(options, &notify);
+		window_ptr = &window;
+		SDL_Window* const raw = static_cast<SDL_Window*>(window.handle());
+		const SDL_WindowID id = SDL_GetWindowID(raw);
+
+		SDL_Event key = {};
+		key.type = SDL_EVENT_KEY_DOWN;
+		key.key.windowID = id;
+		key.key.scancode = SDL_SCANCODE_A;
+		key.key.down = true;
+		key.key.repeat = false;
+		SDL_PushEvent(&key);
+
+		SDL_Event text = {};
+		text.type = SDL_EVENT_TEXT_INPUT;
+		text.text.windowID = id;
+		text.text.text = "Z";
+		SDL_PushEvent(&text);
+
+		SDL_Event close_req = {};
+		close_req.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+		close_req.window.windowID = id;
+		SDL_PushEvent(&close_req);
+
+		window.pump_until_quit();
+		CHECK(notify.keys_down >= 1);
+		CHECK(notify.text_chars >= 1);
+		CHECK(notify.close_requests == 1);
+		CHECK(window.handle() == nullptr);
+		CHECK(raw != nullptr);
 	}
 }

@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include "engine/core/file_path.h"
 #include "engine/core/name_table.h"
 #include "engine/math/rectanglef.h"
 #include "engine/math/rectanglei.h"
@@ -101,7 +102,7 @@ namespace
 
 		std::string directory() const
 		{
-			return this->path_.string() + "/";
+			return labrador::path_to_utf8(this->path_) + "/";
 		}
 
 		void write(const std::string& file,

@@ -265,3 +265,25 @@ TEST_CASE("DrawList::draw_text refuses to sample the view's own render target")
 		std::logic_error);
 	harness.end_not_comparable();
 }
+
+TEST_CASE("Render target survives release_device_resources and restore_render_targets")
+{
+	Harness harness;
+	const TextureHandle target = add_render_target(
+		harness.renderer(), harness.resources(), "restored_rt", 32, 32);
+	harness.resources().release_device_resources();
+	add_white_texture(harness.renderer(), harness.resources());
+	load_texture_asset(harness.renderer(), harness.resources(), "./content/", "quad");
+	restore_render_targets(harness.renderer(), harness.resources());
+	CHECK(harness.resources().is_render_target(target));
+	CHECK(harness.resources().texture_size(target) == Vector2I(32, 32));
+
+	harness.begin(2);
+	harness.renderer().set_view_target(0, target);
+	harness.renderer().view(0).draw_sprite(harness.quad, Harness::white_texel(),
+		RectangleF(0.0f, 0.0f, 32.0f, 32.0f), Colour(0.0f, 1.0f, 0.0f, 1.0f));
+	harness.renderer().view(1).draw_sprite(target, RectangleI(0, 0, 32, 32),
+		RectangleF(0.0f, 0.0f, 32.0f, 32.0f), Colour::white);
+	harness.end_not_comparable();
+	CHECK(harness.at(16, 16) == green_pixel);
+}

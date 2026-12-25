@@ -2,6 +2,7 @@
 
 #include "engine/audio/ogg_vorbis_stream.h"
 #include "engine/core/byte_reader.h"
+#include "engine/core/file_path.h"
 #include "tests/scratch_file.h"
 
 #include <cmath>
@@ -90,7 +91,7 @@ TEST_CASE("OggVorbisStream rejects missing and corrupt files with named exceptio
 		std::runtime_error);
 	CHECK_THROWS_AS(
 		OggVorbisStream::open_file(
-			std::filesystem::temp_directory_path().generic_string()),
+			labrador::path_to_utf8(std::filesystem::temp_directory_path())),
 		std::runtime_error);
 }
 

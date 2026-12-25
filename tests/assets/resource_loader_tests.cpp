@@ -5,6 +5,7 @@
 #include "engine/audio/audio_device.h"
 #include "engine/audio/audio_resources.h"
 #include "engine/audio/sound_bank.h"
+#include "engine/core/file_path.h"
 #include "tests/diagnostic_capture.h"
 #include "tests/scratch_file.h"
 #endif
@@ -108,12 +109,12 @@ TEST_CASE("a missing optional container reports its real reason through the diag
 		"create_effect_instance_for_each_wave": false,
 		"sound_effect_instances": []
 	})");
-	const std::filesystem::path path(definition.path());
+	const std::filesystem::path& path = definition.native_path();
 	AudioDevice device;
 	AudioResources audio;
 	ResourceLoader loader(nullptr, nullptr, &audio, &device);
-	AssetEntry bank = entry("sound_bank", path.stem().string());
-	bank.directory = path.parent_path().generic_string() + "/";
+	AssetEntry bank = entry("sound_bank", labrador::path_to_utf8(path.stem()));
+	bank.directory = labrador::path_to_utf8(path.parent_path()) + "/";
 	bank.optional = true;
 	const AssetManifest manifest = manifest_of({ bank });
 	loader.load_manifest(manifest);

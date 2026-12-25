@@ -431,18 +431,22 @@ export async function main(options) {
 		const needs_tab = options.bundle !== undefined || options['window-page'] !== undefined;
 		const option_tab = needs_tab && options.browser_name === 'safari' && !(await safari_tabs_to_links());
 		const evaluate_window = evaluator(session, deadline_after(options.timeout_ms, options.label + ' WebWindow', options.timeout_ms));
+		const abort = new AbortController();
 		const driven = options.renderer ? report_renderer(session, service.url, options) :
 			options['test-page'] !== undefined ? drive_test(session, service.url, options) :
 			options['window-page'] !== undefined ? drive_safari_window(session, service.url, evaluate_window,
-				{ ...options, option_tab, pause: wait }) :
-			options.bundle !== undefined ? drive_bundle(session, service.url, { ...options, option_tab }) :
-				drive_sample(session, service.url, SAMPLES[options.sample], { ...options, progress });
+				{ ...options, option_tab, pause: wait, signal: abort.signal }) :
+			options.bundle !== undefined ? drive_bundle(session, service.url, { ...options, option_tab, signal: abort.signal }) :
+				drive_sample(session, service.url, SAMPLES[options.sample], { ...options, progress, signal: abort.signal });
 		let timer;
 		try {
 			await Promise.race([service.failed, driven, new Promise((_, refuse) => {
 				timer = setTimeout(() => refuse(new Error(`${options.label} page timed out.`)), options.timeout_ms);
 			})]);
-		} finally { clearTimeout(timer); }
+		} finally {
+			clearTimeout(timer);
+			abort.abort();
+		}
 		const { label } = options;
 		console.log(options.renderer ? `${label} renderer: reported.` :
 			options['test-page'] !== undefined ? `${label} test: exit protocol passed.` :

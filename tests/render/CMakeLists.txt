@@ -259,7 +259,7 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
         add_test(NAME RenderPixelTestsThroughPost COMMAND RenderPixelTests)
         set_tests_properties(RenderPixelTestsThroughPost PROPERTIES
             TIMEOUT 120
-            ENVIRONMENT "LABRADOR_THROUGH_POST=1")
+            ENVIRONMENT "LABRADOR_THROUGH_POST=1;LABRADOR_GOLDEN_ACTUAL_DIR=golden-actual-post")
     else()
         # A PAGE, ITS LOADER AND THE MODULE: RenderPixelTests.html, .js and
         # .wasm, from web/shell.html. The content and the golden set are
@@ -319,8 +319,10 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
                     "${PROJECT_SOURCE_DIR}/tests/web/run_page.mjs"
                     --browser "${LABRADOR_TEST_BROWSER}"
                     --page "$<TARGET_FILE:RenderPixelTests>"
+                    --timeout 60
                     --collect /golden-actual
             )
+            set_tests_properties(RenderPixelTests PROPERTIES TIMEOUT 120)
 
             # AND ONCE MORE AS A DEVICE WITHOUT S3TC, which is most phones'
             # browsers: the same page and the same golden set, with
@@ -336,9 +338,12 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
                     "${PROJECT_SOURCE_DIR}/tests/web/run_page.mjs"
                     --browser "${LABRADOR_TEST_BROWSER}"
                     --page "$<TARGET_FILE:RenderPixelTests>"
+                    --timeout 60
                     --collect /golden-actual
+                    --collect-dir golden-actual-no-s3tc
                     --hide-extension WEBGL_compressed_texture_s3tc
             )
+            set_tests_properties(RenderPixelTestsWithoutS3tc PROPERTIES TIMEOUT 120)
 
             # AND THROUGH THE POST STAGE, as RenderPixelTestsThroughPost does
             # natively: the same page told by its address to set the identity
@@ -348,9 +353,12 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
                     "${PROJECT_SOURCE_DIR}/tests/web/run_page.mjs"
                     --browser "${LABRADOR_TEST_BROWSER}"
                     --page "$<TARGET_FILE:RenderPixelTests>"
+                    --timeout 60
                     --collect /golden-actual
+                    --collect-dir golden-actual-post
                     --query through_post
             )
+            set_tests_properties(RenderPixelTestsThroughPost PROPERTIES TIMEOUT 120)
         endif()
 
         # RenderContextLossTests - what a lost WebGL2 context does to the
@@ -395,6 +403,7 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
                     --timeout 60
                     --browser-warnings fail
             )
+            set_tests_properties(RenderContextLossTests PROPERTIES TIMEOUT 120)
 
             # And the same loss and restore with the identity chain set, so
             # the post stage's GL resources are held to the same rebuild.
@@ -407,6 +416,7 @@ if(NOT LABRADOR_RENDER_BACKEND STREQUAL "null")
                     --browser-warnings fail
                     --query through_post
             )
+            set_tests_properties(RenderContextLossWithPostTests PROPERTIES TIMEOUT 120)
         endif()
     endif()
 endif()

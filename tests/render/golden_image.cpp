@@ -1,5 +1,7 @@
 #include "tests/render/golden_image.h"
 
+#include "engine/core/file_path.h"
+
 #include <doctest/doctest.h>
 #include <lodepng.h>
 
@@ -22,6 +24,7 @@
 #include <iterator>
 #include <string>
 #include <system_error>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -308,8 +311,34 @@ namespace
 	// place on both.
 	std::filesystem::path actual_path(const std::string& slug)
 	{
+#if defined(__EMSCRIPTEN__)
 		return std::filesystem::path("./golden-actual") /
 			(slug + ".actual.png");
+#else
+		std::string dir = "./golden-actual";
+		const char* env = nullptr;
+#if defined(_WIN32)
+		char* buffer = nullptr;
+		size_t length = 0;
+		if (_dupenv_s(&buffer, &length, "LABRADOR_GOLDEN_ACTUAL_DIR") == 0 &&
+			buffer != nullptr)
+		{
+			if (*buffer != '\0')
+			{
+				dir = buffer;
+			}
+			std::free(buffer);
+		}
+#else
+		env = std::getenv("LABRADOR_GOLDEN_ACTUAL_DIR");
+		if (env != nullptr && *env != '\0')
+		{
+			dir = env;
+		}
+#endif
+		std::ignore = env;
+		return labrador::path_from_utf8(dir) / (slug + ".actual.png");
+#endif
 	}
 
 	// Whether this run is a regeneration rather than a check.
@@ -620,5 +649,5 @@ TEST_CASE("a golden frame that cannot be written says why")
 	std::string error;
 	CHECK_FALSE(write_png(blocker / "frame.png", 1, 1,
 		std::vector<unsigned char>(4, 255), error));
-	CHECK(error.find(blocker.string()) != std::string::npos);
+	CHECK(error.find(labrador::path_to_utf8(blocker)) != std::string::npos);
 }

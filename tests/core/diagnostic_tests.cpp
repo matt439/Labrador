@@ -62,7 +62,7 @@ namespace
 		StderrCapture()
 		{
 #if defined(_WIN32) && !defined(__EMSCRIPTEN__)
-			fopen_s(&this->file_, this->scratch_.path().c_str(), "w+b");
+			_wfopen_s(&this->file_, this->scratch_.native_path().c_str(), L"w+b");
 #else
 			this->file_ = std::fopen(this->scratch_.path().c_str(), "w+b");
 #endif

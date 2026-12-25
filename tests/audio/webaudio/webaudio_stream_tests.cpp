@@ -95,3 +95,22 @@ TEST_CASE("Web Audio stream ignores chunks with NaN duration without stalling la
 	CHECK(test_source_count() >= 1);
 	CHECK(test_non_finite_levels() == 0);
 }
+
+TEST_CASE("Web Audio active stream survives suspend/resume and closes cleanly")
+{
+	const FakeWebAudio fake;
+	AudioDevice device;
+	const AudioDevice::StreamHandle music =
+		device.open_music_stream("./content/tone.ogg");
+	device.play_stream(music, true, 0.5f);
+	test_send_key(0);
+	device.update();
+	CHECK(device.stream_state(music) == SoundState::playing);
+	device.suspend();
+	device.update();
+	device.resume();
+	device.update();
+	CHECK(device.stream_state(music) == SoundState::playing);
+	device.close_music_stream(music);
+	CHECK_THROWS_AS(device.stream_state(music), std::out_of_range);
+}

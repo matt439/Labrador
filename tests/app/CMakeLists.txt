@@ -149,5 +149,6 @@ if(EMSCRIPTEN)
                 --input "${CMAKE_CURRENT_SOURCE_DIR}/web/window_input.mjs"
                 --timeout 60
         )
+        set_tests_properties(WebWindowTests PROPERTIES TIMEOUT 120)
     endif()
 endif()

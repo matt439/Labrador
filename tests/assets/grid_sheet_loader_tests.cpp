@@ -12,6 +12,7 @@
 #if defined(LABRADOR_TEST_NULL_RENDER)
 #include "engine/assets/asset_manifest.h"
 #include "engine/assets/resource_loader.h"
+#include "engine/core/file_path.h"
 #include "engine/math/rectanglef.h"
 #include "engine/render/null/recording.h"
 #include "engine/render/render_resources.h"
@@ -86,7 +87,7 @@ TEST_CASE("the generated animation example loads its real atlas through null res
 	AssetManifest manifest;
 	manifest.source_path = "grid_sheet_animation_manifest.json";
 	manifest.entries.push_back(AssetEntry{
-		"sprite_sheet", folder.path().generic_string() + "/", "animation_preview", false });
+		"sprite_sheet", labrador::path_to_utf8(folder.path()) + "/", "animation_preview", false });
 	RenderResources resources;
 	Renderer renderer;
 	renderer.create_device(nullptr, 64, 64, 1);
