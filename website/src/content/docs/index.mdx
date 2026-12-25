@@ -34,10 +34,10 @@ and multi-view 2D rendering without an editor or scripting layer. Start with the
 
 <ul class="facts">
 	<li><strong>Windows, Linux, and macOS</strong> (SDL3) and <strong>desktop browsers</strong> (WebGL2)</li>
-	<li><strong>C++20</strong> static library, built with CMake and vcpkg</li>
-	<li>Direct3D 11, OpenGL 3.3, Vulkan, and null renderers</li>
-	<li><strong>MIT</strong> licence</li>
-	<li>0.x releases (<code>v0.5.0</code> current) with explicit migration records</li>
+	<li><strong>C++20</strong> static library via CMake, vcpkg, submodule, or <code>FetchContent</code></li>
+	<li>D3D11, OpenGL 3.3, Vulkan, and null renderers with offscreen targets, clipping, and filled primitives</li>
+	<li>TrueType <code>.ttf</code> fonts, PCM <code>.wav</code>, streamed Ogg Vorbis <code>.ogg</code>, and atomic <code>JsonWriter</code> saves</li>
+	<li><strong>MIT</strong> licence · 0.x releases (<code>v0.5.0</code> current) with explicit migration records</li>
 </ul>
 
 <section class="home-section">
@@ -214,7 +214,7 @@ Labrador is going.
 ## Start here
 
 <CardGrid>
-	<LinkCard title="Get started" description="Install Visual Studio on a Windows 11 PC, then download the starter project, build it, play it and make a first change." href="/docs/get-started/" />
+	<LinkCard title="Get started" description="Download the starter project, use the GitHub template, or build from source with Git or FetchContent on Windows, Linux, or macOS." href="/docs/get-started/" />
 	<LinkCard title="Examples" description="What to copy from the minimal sample, and what to learn from LineSweeper." href="/examples/" />
 	<LinkCard title="Why Labrador?" description="How it compares with Godot, Unreal, raylib and SDL, and what each choice costs." href="/why/" />
 	<LinkCard title="Design" description="The twelve trade-offs the engine is built on, the module architecture and the conventions." href="/docs/design/" />

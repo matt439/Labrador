@@ -422,9 +422,11 @@ cd /d C:\dev\mygame
 `Scene::add` puts it in the list that `resolve()` checks. The greeting and the hint are `Label`s,
 plain `GameObject`s, and nothing collides with them.
 
-**`bounds()` and `shape()` say where it is.** Both return the block's rectangle. The scene uses
-`bounds()` to skip pairs that are far apart and `shape()` to measure the overlap, and `draw`
-draws the same rectangle, so what you see is what collides.
+**`bounds()` and `shape()` say where it is.** Both return the block's rectangle. The collision
+broad phase reads `shape()->bounding_box()` to skip pairs that are far apart, and the narrow
+phase reads `shape()` to measure the overlap; `bounds()` is used for scene culling and layout
+(and `CollisionObject::bounds()` defaults to `shape()->bounding_box()`). `draw` draws the same
+rectangle, so what you see is what collides.
 
 **`layer()` and `mask()` say who bumps into whom.** A layer is one bit: the player is
 `1u << 0`, the first bit, and a wall `1u << 1`, the second. A mask is the bits an object

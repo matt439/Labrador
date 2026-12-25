@@ -4,13 +4,14 @@ description: Visual Studio with the C++ workload, Git if you take the Git route,
 ---
 
 import { Steps, Aside } from '@astrojs/starlight/components';
+import RepoLink from '~/components/RepoLink.astro';
 import StarterGate from '~/components/StarterGate.astro';
 import { sitePath } from '~/lib/site-path';
 
-Labrador builds on **Windows**, with the Microsoft C++ compiler, the program that translates
-your C++ code into compiled parts of the game. Everything the Windows build
-needs comes with one install, Visual Studio. Git is a second, needed only if you take
-[the Git route](/docs/get-started/#if-you-use-git) or later
+Labrador builds on **Windows** (primary walkthrough below), **Linux**, and **macOS** (see
+[Linux and macOS](#linux-and-macos) at the end of this page). On Windows it uses the Microsoft C++
+compiler; everything the Windows build needs comes with one install, Visual Studio. Git is a
+second, needed only if you take [the Git route](/docs/get-started/#if-you-use-git) or later
 [put your project in Git](/docs/guides/starter-to-git/); the starter project does not need it.
 The browser build needs Emscripten, and Python 3 to install it with, but not Git;
 [Build for the browser](/docs/guides/browser/#install-emscripten) covers both when you get
@@ -481,6 +482,21 @@ it. To build the Vulkan renderer as well, install the
 [Vulkan SDK](https://vulkan.lunarg.com/) and make sure `VULKAN_SDK` is set. It is the one
 dependency that does not come with Visual Studio or Windows.
 </Aside>
+
+## Linux and macOS
+
+Linux and macOS build Labrador via SDL3 (source-build CI tier; physical desktop hardware
+qualification and desktop installers are still ahead). Install:
+
+- **CMake 3.26+**, **Ninja**, and a **C++20 compiler** (GCC or Clang on Linux; Xcode Command Line
+  Tools on macOS).
+- **vcpkg**, with `VCPKG_ROOT` pointing at your vcpkg checkout.
+- **SDL3 system build dependencies** on Linux (X11/Wayland, ALSA, and OpenGL development headers;
+  see <RepoLink path=".github/workflows/desktop-portable.yml">.github/workflows/desktop-portable.yml</RepoLink>
+  for the exact CI package list).
+
+The starter project's `CMakePresets.json` includes `linux-debug`, `linux-release`,
+`linux-debug-null`, `macos-debug`, `macos-release`, and `macos-debug-null`.
 
 ## What was checked
 

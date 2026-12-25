@@ -32,4 +32,4 @@ body:
     id: configuration
     attributes:
       label: Preset and platform
-      description: The CMake preset (x64-debug, wasm-release, ...), and the Windows version, browser or GPU where it matters.
+      description: The CMake preset (x64-debug, linux-debug, macos-debug, wasm-release, ...), and the OS version, compiler, browser or GPU where it matters.

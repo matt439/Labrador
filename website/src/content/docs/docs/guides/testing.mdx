@@ -524,7 +524,7 @@ test keeps a `StateContext`, the engine's state stack, of its own, and steps it.
    the draw test's block if you added that:
 
    ```cmake
-   if(WIN32 AND LABRADOR_RENDER_BACKEND STREQUAL "null"
+   if(NOT EMSCRIPTEN AND LABRADOR_RENDER_BACKEND STREQUAL "null"
        AND LABRADOR_AUDIO_BACKEND STREQUAL "null")
        add_executable(MyGameStateTests
            tests/state_tests.cpp
@@ -716,7 +716,11 @@ the source outside the Application and set
 `options.scripted_gamepad_source = &source` before constructing it. Leaving
 that option null, or constructing `GamepadReader` without a source, uses the
 configured SDL3 or browser backend. Scripted construction calls neither
-physical input nor vibration APIs.
+physical input nor vibration APIs. To assert recorded audio calls inside a
+state-level null test, read `Application::audio_device()` and reset between
+phases with `clear_recorded_audio()` from `engine/audio/null/recording.h`.
+(Current starter `CMakePresets.json` files already ship `x64-debug-null`,
+`linux-debug-null`, and `macos-debug-null`.)
 
 `source.set_time(seconds)` advances a finite, nondecreasing clock from zero;
 the next poll ends an expired vibration without a test sleeping.

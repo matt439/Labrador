@@ -9,6 +9,13 @@ import { Steps, Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 import RepoLink from '~/components/RepoLink.astro';
 import SourceFile from '~/components/SourceFile.astro';
 
+<Aside type="tip" title="No MakeSpriteFont needed with TrueType (.ttf)">
+Since `v0.5.0`, you can load a TrueType `.ttf` font directly with no offline atlas tool: place
+`your_font.ttf` and a `your_font.json` sidecar (with at least `{"pixel_height": 24}`) in
+`game/content/fonts/`, and add a `"kind": "truetype_font"` group to `manifest.json`. The walkthrough
+below keeps the prebaked `.spritefont` route for games that want an offline atlas.
+</Aside>
+
 The engine draws text from a **font atlas**: either a pre-rendered `.spritefont` file (used by
 this walkthrough) or, since `v0.5.0`, a TrueType-outline `.ttf`/`.otf` font loaded directly via the `truetype_font`
 manifest kind (`stb_truetype`; CFF `OTTO` OpenType fonts are rejected). A `.spritefont` holds a picture of every letter the game can draw,

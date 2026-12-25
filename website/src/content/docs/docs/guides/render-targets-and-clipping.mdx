@@ -1,0 +1,147 @@
+---
+title: Render targets and scissor clipping
+description: Render into offscreen textures with add_render_target, set a custom clear colour, clip draws in back-buffer pixels with set_clip_rect, and restore sticky DrawList state with small RAII scopes.
+---
+
+import RepoLink from '~/components/RepoLink.astro';
+
+Offscreen render targets, custom clear colours, and scissor clip rectangles are built into every
+rasterizing backend (Direct3D 11, OpenGL 3.3, WebGL2, and Vulkan) and recorded by the null backend.
+
+## Offscreen render targets
+
+Use `add_render_target()` from `engine/render/resource_factory.h` during load to register an
+8-bit RGBA offscreen target and get back a normal `TextureHandle`:
+
+```cpp
+#include "engine/render/resource_factory.h"
+
+// Reserve enough views for your offscreen passes plus the main screen view.
+// e.g. options.view_capacity = 2;
+this->minimap_target_ = labrador::add_render_target(
+	*this->app_->renderer(),
+	*this->app_->render_resources(),
+	"minimap_rt",
+	256,
+	256);
+```
+
+In `draw()`, bind the offscreen target on an earlier view, draw into it, and sample its handle on a
+later view targeting the back buffer:
+
+```cpp
+renderer.set_view_count(2);
+
+labrador::DrawList& offscreen = renderer.view(0);
+offscreen.set_render_target(this->minimap_target_);
+offscreen.set_viewport(labrador::Viewport(0.0f, 0.0f, 256.0f, 256.0f));
+offscreen.draw_rect(labrador::RectangleF(20.0f, 20.0f, 64.0f, 64.0f), labrador::Colour::goldenrod);
+
+labrador::DrawList& main = renderer.view(1);
+main.set_viewport(main_viewport);
+main.draw_sprite(this->minimap_target_, labrador::RectangleF(16.0f, 16.0f, 128.0f, 128.0f));
+```
+
+Each offscreen target clears to transparent black on its first bound use in a frame. After a
+graphics device loss or WebGL context loss, call `restore_render_targets()` from
+`engine/render/resource_factory.h` (which `ResourceLoader::reload_device_resources()` coordinates
+with device restoration) so the backend recreates its GPU backing texture while preserving the
+`TextureHandle`.
+
+## Custom clear colour
+
+Call `Renderer::set_clear_colour(colour)` to clear the back buffer to a solid colour without
+drawing a full-screen background quad:
+
+```cpp
+this->app_->renderer()->set_clear_colour(labrador::Colour(18, 22, 32));
+```
+
+`Renderer::clear_colour()` returns the active colour. Labrador's sprite pipeline uses premultiplied
+alpha; when tinting sprites with reduced opacity, use `Colour::premultiplied()` (or
+`colour.premultiplied(alpha)`) so RGB channels are scaled cleanly with alpha.
+
+## Scissor clipping (`set_clip_rect` and `clear_clip_rect`)
+
+`DrawList::set_clip_rect(rect)` restricts subsequent draws to `rect`, given in **back-buffer
+pixels** and intersected with the active viewport. Passing a rectangle with non-positive width or
+height clips out all subsequent draws until changed or cleared. Changing the clip rectangle
+mid-list flushes the current sprite batch.
+
+When your UI or preview is laid out in world coordinates seen through a `Camera`, convert the
+world rectangle to back-buffer pixels using the list's active viewport and camera (the same helper
+used in <RepoLink path="samples/components/gallery/gallery_state.cpp">samples/components/gallery/gallery_state.cpp</RepoLink>):
+
+```cpp
+labrador::RectangleI clip_rect_for(const labrador::DrawList& list,
+	const labrador::RectangleF& world_bounds)
+{
+	const labrador::RectangleI vp = list.viewport().pixel_rect();
+	const labrador::RectangleF view = list.camera().calculate_view_rectangle(world_bounds);
+	const int x0 = vp.x + static_cast<int>(std::floor(view.x));
+	const int y0 = vp.y + static_cast<int>(std::floor(view.y));
+	const int x1 = vp.x + static_cast<int>(std::ceil(view.x + view.width));
+	const int y1 = vp.y + static_cast<int>(std::ceil(view.y + view.height));
+	return labrador::RectangleI(x0, y0, x1 - x0, y1 - y0);
+}
+```
+
+## Saving and restoring sticky `DrawList` state
+
+`DrawList::clip_rect()` returns `std::optional<RectangleI>` and `DrawList::filter()` returns the
+active `TextureFilter`. Both reset at the start of every frame, but inside a single frame a nested
+helper should restore whatever state was active before it ran. Two small game-owned RAII guards
+keep that automatic:
+
+```cpp
+class ClipScope
+{
+public:
+	ClipScope(labrador::DrawList& list, const labrador::RectangleI& rect) :
+		list_(list), previous_(list.clip_rect())
+	{
+		this->list_.set_clip_rect(rect);
+	}
+
+	~ClipScope()
+	{
+		if (this->previous_.has_value())
+		{
+			this->list_.set_clip_rect(*this->previous_);
+		}
+		else
+		{
+			this->list_.clear_clip_rect();
+		}
+	}
+
+	ClipScope(const ClipScope&) = delete;
+	ClipScope& operator=(const ClipScope&) = delete;
+
+private:
+	labrador::DrawList& list_;
+	std::optional<labrador::RectangleI> previous_;
+};
+
+class FilterScope
+{
+public:
+	FilterScope(labrador::DrawList& list, labrador::TextureFilter filter) :
+		list_(list), previous_(list.filter())
+	{
+		this->list_.set_filter(filter);
+	}
+
+	~FilterScope()
+	{
+		this->list_.set_filter(this->previous_);
+	}
+
+	FilterScope(const FilterScope&) = delete;
+	FilterScope& operator=(const FilterScope&) = delete;
+
+private:
+	labrador::DrawList& list_;
+	labrador::TextureFilter previous_;
+};
+```

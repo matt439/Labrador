@@ -8,6 +8,13 @@ sidebar:
 import { Steps, Aside } from '@astrojs/starlight/components';
 import GuideVersionNote from '~/components/GuideVersionNote.astro';
 
+<Aside type="tip" title="Optional tools">
+You do **not** need these tools for PNG textures (`texture`), TrueType `.ttf` fonts
+(`truetype_font`), standalone PCM `.wav` sounds (`wave`), or streamed Ogg Vorbis `.ogg` music
+(`music`). Download `texconv`, `MakeSpriteFont`, or `xwbtool` only if you want DDS/BC-compressed
+textures, prebaked `.spritefont` atlases, or packed XWB banks.
+</Aside>
+
 Labrador loads pre-rendered `.spritefont` atlases made with `MakeSpriteFont`, and since `v0.5.0`
 also bakes TrueType-outline `.ttf`/`.otf` fonts at load time via `truetype_font` (CFF `OTTO` OpenType fonts are rejected). XWB sound banks are an optional
 converted format: Labrador has loaded supported PCM WAVs directly (`wave`) since `v0.4.0`, as

@@ -351,11 +351,12 @@ use what vcpkg kept.
 
 Configure stops with this when it cannot find `fxc.exe`, the Windows SDK's shader compiler,
 which the Direct3D 11 renderer, and so the default `x64-debug` preset, needs.
-The usual cause is the wrong window: only the x64 Native Tools Command Prompt puts the Windows
-SDK on the path ([the wrong command prompt](#the-wrong-command-prompt)). If `where fxc` finds
-nothing in that prompt either, the SDK is missing: add a Windows 11 SDK in the Visual Studio
-Installer, as step 1 of [Install the tools](/docs/get-started/prerequisites/) describes, open a
-new prompt and configure again.
+CMake auto-discovers `fxc.exe` from installed Windows 10/11 SDK folders as well as `PATH`, so
+seeing this message means no usable SDK installation was found (or you are in the wrong prompt for
+other MSVC tools). Open the x64 Native Tools Command Prompt ([the wrong command prompt](#the-wrong-command-prompt));
+if `where fxc` finds nothing there either, add a Windows 10/11 SDK in the Visual Studio Installer,
+as step 1 of [Install the tools](/docs/get-started/prerequisites/) describes, open a new prompt,
+and configure again.
 
 ### A warning that an object file path exceeds `CMAKE_OBJECT_PATH_MAX`
 
@@ -1292,3 +1293,21 @@ does not let you give its debug runtime away. Make the release build and send th
 GitHub Pages is not turned on for the repository yet, its first publish has not finished, or the
 address is wrong. It is `https://` + username + `.github.io/` + repository + `/`
 ([Put your game on the web](/docs/guides/your-web-page/#if-something-fails)).
+
+## Linux and macOS builds
+
+### Missing `VCPKG_ROOT`
+
+Set `export VCPKG_ROOT=/path/to/vcpkg` in your shell before running `cmake --preset linux-debug`
+or `cmake --preset macos-debug`.
+
+### SDL3 fails to configure on Linux
+
+vcpkg builds SDL3 from source and needs system development headers for audio and windowing
+(X11, Wayland, ALSA, and OpenGL). Compare your installed packages against
+<RepoLink path=".github/workflows/desktop-portable.yml">.github/workflows/desktop-portable.yml</RepoLink>.
+
+### Running tests on a headless machine
+
+Use the null render/audio presets (`linux-debug-null`, `macos-debug-null`, or `x64-debug-null` on
+Windows) when no display server or audio endpoint is available.

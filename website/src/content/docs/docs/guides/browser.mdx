@@ -26,6 +26,10 @@ continues from here.
 
 [Check your browser build in CI](/docs/guides/browser-ci/) optionally builds and tests the
 packaged page on each push and keeps an artifact, with publication left as a separate step.
+For projects using `cmake/add_game.cmake`, `labrador_bundle_web()` automates the `bundle.mjs`
+invocation (including `--licence` paths), and `WEB_PRELOAD_DIR` / `WEB_IDBFS_SAVES` enable
+`--preload-file` and persistent IDBFS saves. Use `AudioDevice::unlocked()` to show a conditional
+unlock hint for gamepad-only players before the first click, tap, or key press.
 
 You need the project as [Get the starter project](/docs/get-started/starter/) leaves it, in
 `C:\dev\mygame`, and the x64 Native Tools Command Prompt from

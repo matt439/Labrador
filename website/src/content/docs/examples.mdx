@@ -126,7 +126,7 @@ checks of the behavior it teaches.
 | Sample | What to try | Guide |
 | --- | --- | --- |
 | <RepoLink path="samples/collision">Collision</RepoLink> | Move into a wall, pass through masked geometry and enter a trigger. | [Collision](/docs/guides/collision/) |
-| <RepoLink path="samples/audio">Audio</RepoLink> | Play original tones from a named sound bank and control a looping instance. | [Audio](/docs/guides/audio/) |
+| <RepoLink path="samples/audio">Audio</RepoLink> | Play XWB sound banks, direct PCM WAVs, streamed Ogg Vorbis music, and `SoundGroup` mixing. | [Audio](/docs/guides/audio/) |
 | <RepoLink path="samples/local_multiplayer">Local multiplayer</RepoLink> | Move two players in a shared world through two following cameras, with WASD and arrows or two gamepads. | [Local multiplayer](/docs/guides/local-multiplayer/) |
 
 ## Components: the pieces you copy
@@ -141,8 +141,15 @@ and the engine does not know they exist. A gallery shows them all on one screen.
 | --- | --- |
 | <RepoLink path="samples/components/option_row.h">Option row</RepoLink> | A label and a value picked from a fixed list with left and right, such as a difficulty or a window mode. It wraps or stops at the ends. |
 | <RepoLink path="samples/components/slider.h">Slider</RepoLink> | A label, a bar and a number for an integer in a range, such as a volume. It clamps at the ends and never wraps. |
+| <RepoLink path="samples/components/text_field.h">Text field</RepoLink> | A single-line UTF-8 text entry with end caret, code-point backspace, transactional batches, and confirm/cancel. |
+| <RepoLink path="samples/components/pointer_capture.h">Pointer capture</RepoLink> | Single-contact mouse/touch tracking from press through release or cancel, plus hit testing over page targets. |
+| <RepoLink path="samples/components/binding_row.h">Binding capture row</RepoLink> | Label/value row that captures one physical key candidate, waits for held keys to release, and cancels on focus loss. |
+| <RepoLink path="samples/components/binding_label.h">Binding label policy</RepoLink> | UTF-8 conversion, glyph/width checks, and stable-token fallback for optional platform key labels. |
+| <RepoLink path="samples/components/touch_button.h">Held touch button</RepoLink> | Page-supplied contact holds a rectangle, retains ownership outside it, and resets on end or cancel. |
+| <RepoLink path="samples/components/touch_stick.h">Virtual stick</RepoLink> | Page-supplied contact yields a radially bounded vector around a fixed centre. |
 | <RepoLink path="samples/components/nine_slice.h">Nine-slice</RepoLink> | One small image drawn at any size with its corners kept, such as a panel or a button background. |
 | <RepoLink path="samples/components/animation_preview.h">Animation preview</RepoLink> | A value that keeps elapsed time, loops or finishes a named strip, and restarts. Drawing reads the current frame. |
+| <RepoLink path="samples/components/shape_outline.h">Shape outline</RepoLink> | Collision boundaries drawn as ordinary white-texture sprite quads for debug overlays. |
 
 A component reads no input, because bindings are your game's decision. For
 menu rows, your page moves the cursor with a `FocusGroup` and passes left and

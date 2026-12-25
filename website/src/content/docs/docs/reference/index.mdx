@@ -55,10 +55,9 @@ The [common-task quick reference](/docs/reference/quick-reference/) gathers decl
 eight first tasks on one page, with links to these full contracts and worked examples.
 
 The <RepoLink path="docs/website/api-teachability.md">interim teachability audit</RepoLink>
-records a source review of all 84 game-facing headers at its named revision:
-the C++ features and engine terms callers need, long argument lists and
-contract gaps. It records source evidence; the companion introduction and
-beginner teaching acceptance remain unfinished.
+records a historical source snapshot of 84 game-facing headers at its named
+revision (see the module table above for the current header count): the C++
+features and engine terms callers need, long argument lists and contract gaps.
 
 Some headers in `render` are there for whoever writes a renderer rather than for game code: the
 file readers, the sprite geometry, the vertex layout and the texture formats. They are published
@@ -89,7 +88,8 @@ calls, including the utilities a game can use for its own assets and devices:
 
 These headers describe the rendering factories, content readers and geometry behind the
 public drawing API. `resource_factory.h` also declares `white_texture_name`,
-`add_render_target`, `load_truetype_font_asset` and `add_font_asset` for game code.
+`add_render_target`, `restore_render_targets`, `load_truetype_font_asset` and `add_font_asset`
+for game code (see [Render targets and scissor clipping](/docs/guides/render-targets-and-clipping/)).
 
 <ul>
 	{REFERENCE_HEADERS.filter((header) => header.audience === 'renderer writer').map((header) => (

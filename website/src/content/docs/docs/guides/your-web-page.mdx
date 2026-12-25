@@ -38,6 +38,12 @@ WebAssembly, which is what [Put your game on a web host](/docs/guides/web-host/)
 It is free for a public repository. A repository published with it **must be public** on a free
 account, so anyone can read the five files; that is true of every web page anyway.
 
+<Aside type="tip" title="Automate bundling with CMake">
+If your project uses `cmake/add_game.cmake`, call `labrador_bundle_web()` instead of maintaining the
+`bundle.mjs` licence flags by hand in a batch file. Check `AudioDevice::unlocked()` if you want a
+conditional "click or press a key to enable sound" prompt.
+</Aside>
+
 <Steps>
 
 1. **Link the notices from your page.** The release carries a `NOTICE.txt` with the licences of

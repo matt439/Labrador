@@ -149,6 +149,13 @@ after `git`, or write long output to a file in your `%TEMP%` folder and open it 
           "name": "directxtk",
    ```
 
+   <Aside type="note" title="Upgrading across v0.5.0">
+   The snippet above is a historical `v0.1.0 → v0.2.0` example (before `v0.5.0` replaced `directxtk`
+   and `xaudio2redist`). When moving to `v0.5.0` or later, copy the current `sdl3`, `lodepng`,
+   `stb`, and `doctest` entries and `builtin-baseline` from `external/labrador/vcpkg.json`, and
+   note that `ApplicationOptions::view_capacity` now defaults to `1`.
+   </Aside>
+
    A `-` line is the old release's and a `+` line the new one's; the rest is shown around them.
    Here only `version-string` changed, so there is nothing to copy, and you can go on to step 4.
    If it prints nothing, the file did not change at all.

@@ -825,12 +825,14 @@ engine API to depend on.
   running. They are not a library and carry no compatibility promise: the
   copy a game takes is the game's. That is what keeps them from being the
   plugin layer this engine does not have.
-- An "Introduction to C++" video series accompanies the engine (T10): the
-  answer to "C++ is too hard" is teaching it, not wrapping it. The
-  game-facing API is the series' subject matter — and its acceptance test:
-  a feature that can't be explained in an introductory series has an API
-  that is too hard. Optional HLSL pixel functions have a separate rendering
-  guide; selecting and setting a material in C++ meets the same beginner bar.
+- **Amended 2026-12-25 (video series retired as an acceptance bar):** The
+  original plan called for an "Introduction to C++" video series as the API's
+  acceptance test (T10). In line with the 2026-12-13 C1 audience focus on
+  C++20/systems indie developers, the unshipped video series is retired as a
+  release or acceptance bar; the public API is now held to clear written
+  guides, the generated header reference, and runnable samples instead.
+  Optional HLSL pixel functions keep a separate rendering guide while selecting
+  and setting a material in C++ stays straightforward.
 - **Releases are versioned, and before 1.0 a release promises a record, not
   compatibility.** A release is a tag on `master`, and its notes link
   CHANGES.md. A 0.x tag promises one thing about the tag before it: every
@@ -841,15 +843,18 @@ engine API to depend on.
   backports (T1), so a fix reaches a game as the next tag, with whatever else
   that tag carries.
 - **The API settles after twelve weeks and two 0.x tags in which CHANGES.md
-  gains no entry.** The weeks are counted on CHANGES.md's own dates from its
-  newest entry, so any consumer-visible change restarts them — a silent
-  behaviour change and a change to what `labrador_settings` gives the game as
-  much as a source break. 1.0 is the first tag cut once both have run, unless
-  a break already decided is still to be made, which is a reason to wait that
-  a clock cannot see. From 1.0, a tag that does not move the first number
-  carries no source break, no removed or retyped name, no moved header and no
-  change to what `labrador_settings` gives the game. Until a `v1` tag exists
-  the criterion is unmet, and what is unmet is read from the date of
+  gains no breaking entry (amended 2026-12-25).** The weeks are counted on
+  CHANGES.md's own dates from its newest **breaking** consumer-visible change
+  — a source break, a removed or retyped name, a moved header, a breaking
+  change to dependencies or what `labrador_settings` gives the game, or a
+  silent behaviour regression. Purely additive public APIs and non-breaking bug
+  fixes are still recorded in CHANGES.md when useful to upgraders, without
+  resetting the twelve-week 1.0 clock. 1.0 is the first tag cut once both have
+  run, unless a break already decided is still to be made, which is a reason to
+  wait that a clock cannot see. From 1.0, a tag that does not move the first
+  number carries no source break, no removed or retyped name, no moved header
+  and no change to what `labrador_settings` gives the game. Until a `v1` tag
+  exists the criterion is unmet, and what is unmet is read from the date of
   CHANGES.md's newest entry.
 - **A public name is deleted with a caller count that says which
   repositories were counted.** The clients live in their own repositories;

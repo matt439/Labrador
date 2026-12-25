@@ -9,6 +9,14 @@ import { Steps, Aside } from '@astrojs/starlight/components';
 import RepoLink from '~/components/RepoLink.astro';
 import SourceFile from '~/components/SourceFile.astro';
 
+<Aside type="tip" title="Built-in JsonWriter and atomic writes">
+Labrador provides `JsonWriter` and `write_json_file()` (atomic sibling temp-file rename) in
+`engine/assets/json.h`, `JsonValue::*_or()` / `is_*()` / `reject_unknown_keys()`, and
+`user_save_directory()` / `sync_user_save_directory(callback)` / `save_sync_status()` in
+`engine/app/content_root.h`. See [Settings and saves](/docs/guides/settings-and-saves/) for the
+full persistence API and opt-in browser IDBFS saves (`LABRADOR_WEB_IDBFS_SAVES=ON`).
+</Aside>
+
 This page makes the game from [Get the starter project](/docs/get-started/starter/) remember
 where the player left the greeting. Pressing **Space** saves the point the greeting circles to
 a small file in the player's own folder, and the next time the game starts, it starts there. It

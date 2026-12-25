@@ -26,6 +26,13 @@ Every command runs in the x64 Native Tools Command Prompt, in your project's fol
 cd /d C:\dev\mygame
 ```
 
+<Aside type="tip" title="Modern window helpers">
+To set a solid background colour without drawing a full-screen quad, call
+`Renderer::set_clear_colour(colour)`. To react immediately when the window resizes, override
+`State::on_window_size_changed(int width, int height)`, and inspect
+`WindowDisplayInfo::content_scale` (`Application::display_info()`) for HiDPI scaling.
+</Aside>
+
 ## The greeting's colour
 
 <Steps>

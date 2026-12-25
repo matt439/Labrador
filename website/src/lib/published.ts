@@ -186,7 +186,7 @@ export const REFERENCE_MODULES: ReferenceModule[] = [
 			['truetype_font_file.h', 'TrueType font files', 'game code'],
 			[
 				'resource_factory.h', 'Resource factory', 'renderer writer',
-				'Game code can use <code>white_texture_name</code>, <code>add_render_target</code>, <code>load_truetype_font_asset</code> and <code>add_font_asset</code>; the factories are renderer implementation helpers.',
+				'Game code can use <code>white_texture_name</code>, <code>add_render_target</code>, <code>restore_render_targets</code>, <code>load_truetype_font_asset</code> and <code>add_font_asset</code>; the factories are renderer implementation helpers.',
 			],
 			['throw_if_failed.h', 'throw_if_failed', 'renderer writer'],
 		],
