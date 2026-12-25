@@ -621,3 +621,12 @@ TEST_CASE("Application::initialize cannot be retried after initialization or fai
 	CHECK_THROWS_AS(failed_app.initialize(), std::invalid_argument);
 	CHECK_THROWS_AS(failed_app.initialize(), std::logic_error);
 }
+
+TEST_CASE("Application::run rejects closed windows and re-entry")
+{
+	ApplicationOptions options = hidden_options(L"RejectClosedRunTestWindow");
+	Application app(std::move(options));
+	app.initialize();
+	app.quit();
+	CHECK_THROWS_AS(app.run(nullptr), std::logic_error);
+}

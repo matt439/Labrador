@@ -54,7 +54,7 @@ TEST_CASE("the template answers native close with one game-owned confirmation")
 		context.update(1.0f / 60.0f);
 		CHECK(context.depth() == 1);
 		CHECK(app.window() == nullptr);
-		CHECK_FALSE(IsWindow(window));
+		CHECK_FALSE(IsWindowVisible(window));
 		MSG message = {};
 		CHECK(PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) != FALSE);
 	}

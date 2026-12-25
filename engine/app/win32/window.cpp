@@ -174,11 +174,19 @@ namespace labrador
 		Vector2I outer_size(
 			const Vector2I& client_size) const;
 
+		// Hides the window, releases input/confinement state, and posts
+		// WM_QUIT once without destroying the native HWND so Application can
+		// tear down StateContext and Renderer before ~Impl() runs take_down().
+		void close_window();
+
 		// Destroys the window, if there still is one, without a word to
-		// notify and without posting WM_QUIT, and lets go of a clip this
-		// window made. The destructor's path, a failed constructor's and
-		// fail()'s.
+		// notify and drains any stranded WM_QUIT if this window posted one.
 		void take_down();
+
+		HWND live_handle() const noexcept
+		{
+			return this->closed ? nullptr : this->handle;
+		}
 
 		// What an exception that reached window_proc from a handler becomes:
 		// kept, if it is the first, and the window taken down, so the owner
@@ -220,6 +228,8 @@ namespace labrador
 		// assigned.
 		WindowNotify* notify = nullptr;
 		bool close_request_active = false;
+		bool closed = false;
+		bool quit_posted = false;
 		bool in_sizemove = false;
 		bool in_suspend = false;
 		bool minimized = false;
@@ -297,6 +307,10 @@ namespace labrador
 		if (options.window_title.find(L'\0') != std::wstring::npos)
 		{
 			throw std::invalid_argument("WindowOptions::window_title must contain no NUL.");
+		}
+		if (options.window_class_name.find(L'\0') != std::wstring::npos)
+		{
+			throw std::invalid_argument("WindowOptions::window_class_name must contain no NUL.");
 		}
 
 		Window::validate_cursor_shape(options.cursor_shape);
@@ -455,36 +469,63 @@ namespace labrador
 		UnregisterClassW(this->class_name.c_str(), this->instance);
 	}
 
+	void Window::Impl::close_window()
+	{
+		if (this->closed || this->handle == nullptr)
+		{
+			return;
+		}
+		this->closed = true;
+		this->show_on_frame = false;
+		this->held_buttons = 0;
+		this->held_modifiers.clear();
+		if (GetCapture() == this->handle)
+		{
+			ReleaseCapture();
+		}
+		this->cursor.release_clip();
+		ShowWindow(this->handle, SW_HIDE);
+		// Purge queued messages targeting this still-alive HWND so they cannot
+		// hide Win32's synthesized WM_QUIT from a range-filtered PeekMessageW.
+		MSG pending = {};
+		while (PeekMessageW(&pending, this->handle, 0, 0, PM_REMOVE) != FALSE)
+		{
+		}
+		if (!this->quit_posted)
+		{
+			this->quit_posted = true;
+			PostQuitMessage(0);
+		}
+	}
+
 	void Window::Impl::take_down()
 	{
-		// Null on the ordinary exit: the pump returned on WM_QUIT, which came
-		// from WM_DESTROY, and WM_NCDESTROY below cleared it on the way out.
-		// Non-null is every other exit - an initialisation step that threw
-		// after the window was up, a manifest that would not open, an
-		// exception out of the loop or caught from a handler - and on those
-		// the native window is still there with its user data pointing at
-		// this object.
+		this->closed = true;
 		if (this->handle != nullptr)
 		{
 			// DETACH FIRST. DestroyWindow sends WM_DESTROY and WM_NCDESTROY
 			// synchronously, and whatever else the window's state earns it -
 			// a focused window is told it lost focus, an active one that it
-			// was deactivated. Every one of those forwards through notify,
-			// whose owner is mid-destruction: Application destroys its members
-			// in reverse declaration order, so the keyboard and the renderer
-			// those handlers reach are already gone. With the user data at
-			// zero, window_proc's `self` is null for all of them and they fall
-			// through to DefWindowProc.
-			//
-			// It also means WM_DESTROY does not post WM_QUIT, which is the
-			// point rather than a side effect. Nobody is pumping, and the next
-			// thing the samples do on this path is MessageBoxA, which runs its
-			// own modal loop - and that loop treats a queued WM_QUIT as an
-			// instruction to return at once, before the player has read the
-			// error the box exists to show.
+			// was deactivated. With user data at zero, window_proc's `self` is
+			// null for all of them and they fall through to DefWindowProc.
 			SetWindowLongPtrW(this->handle, GWLP_USERDATA, 0);
 			DestroyWindow(this->handle);
 			this->handle = nullptr;
+		}
+
+		if (this->quit_posted)
+		{
+			MSG message = {};
+			if (this->handle != nullptr)
+			{
+				while (PeekMessageW(&message, this->handle, 0, 0, PM_REMOVE) != FALSE)
+				{
+				}
+			}
+			while (PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) != FALSE)
+			{
+			}
+			this->quit_posted = false;
 		}
 
 		// A clip outlives the window that made it: it is the system's, and
@@ -517,15 +558,16 @@ namespace labrador
 
 	void Window::prepare_frame()
 	{
-		if (this->impl_->show_on_frame && this->impl_->handle != nullptr &&
+		const HWND handle = this->impl_->live_handle();
+		if (this->impl_->show_on_frame && handle != nullptr &&
 			this->impl_->show_command == SW_SHOWMAXIMIZED &&
-			(GetWindowLongPtrW(this->impl_->handle, GWL_STYLE) & WS_POPUP) == 0)
+			(GetWindowLongPtrW(handle, GWL_STYLE) & WS_POPUP) == 0)
 		{
 			// The first state's init/update may have changed full screen or
 			// resolution since the constructor prepared the initial geometry.
 			try
 			{
-				prepare_maximized(this->impl_->handle);
+				prepare_maximized(handle);
 			}
 			catch (...)
 			{
@@ -544,18 +586,19 @@ namespace labrador
 
 	void Window::frame_completed()
 	{
-		if (!this->impl_->show_on_frame || this->impl_->handle == nullptr)
+		const HWND handle = this->impl_->live_handle();
+		if (!this->impl_->show_on_frame || handle == nullptr)
 		{
 			return;
 		}
 		this->impl_->show_on_frame = false;
-		const bool fullscreen = (GetWindowLongPtrW(this->impl_->handle,
+		const bool fullscreen = (GetWindowLongPtrW(handle,
 			GWL_STYLE) & WS_POPUP) != 0;
 		// Placement preparation can consume Windows' initial show handling.
 		// Use the command captured before it so the launcher keeps its say.
 		const int command = fullscreen && this->impl_->show_command == SW_SHOWDEFAULT ?
 			SW_SHOWMAXIMIZED : this->impl_->show_command;
-		ShowWindow(this->impl_->handle, command);
+		ShowWindow(handle, command);
 		if (this->impl_->failure)
 		{
 			std::rethrow_exception(this->impl_->failure);
@@ -566,12 +609,12 @@ namespace labrador
 
 	void* Window::handle() const
 	{
-		return this->impl_->handle;
+		return this->impl_->live_handle();
 	}
 
 	WindowDisplayInfo Window::display_info() const
 	{
-		return detail::query_window_display(this->impl_->handle);
+		return detail::query_window_display(this->impl_->live_handle());
 	}
 
 	int Window::exit_code() const
@@ -581,7 +624,7 @@ namespace labrador
 
 	void Window::refresh_key_labels() const
 	{
-		if (this->impl_->handle == nullptr)
+		if (this->impl_->live_handle() == nullptr)
 		{
 			return;
 		}
@@ -595,7 +638,7 @@ namespace labrador
 		this->impl_->notify->on_key_labels_invalidated();
 		for (unsigned int value = 1; value < static_cast<unsigned int>(Key::count); ++value)
 		{
-			if (this->impl_->handle == nullptr)
+			if (this->impl_->live_handle() == nullptr)
 			{
 				return;
 			}
@@ -611,30 +654,47 @@ namespace labrador
 
 	void Window::pump_until_quit()
 	{
+		MSG message = {};
+		if (this->impl_->closed && !this->impl_->failure)
+		{
+			if (PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) != FALSE)
+			{
+				this->impl_->quit_posted = false;
+				this->impl_->exit_code = static_cast<int>(message.wParam);
+			}
+			else
+			{
+				this->impl_->exit_code = 0;
+			}
+			return;
+		}
+
 		// A failure ends the loop as WM_QUIT does, whether it came during
 		// this loop or before it began, and no tick runs after it: fail()
 		// took the window down without posting a quit, so there is none to
 		// wait for.
-		MSG message = {};
 		while (message.message != WM_QUIT && !this->impl_->failure)
 		{
 			if (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
 			{
+				if (message.message == WM_QUIT)
+				{
+					this->impl_->quit_posted = false;
+					break;
+				}
 				TranslateMessage(&message);
 				DispatchMessageW(&message);
 			}
 			else
 			{
-				// A handler can fail inside a message the tick itself sends,
-				// such as resize_client's WM_SIZE. The rest of that tick then
-				// runs against a window fail() destroyed, and what it throws
-				// next is a consequence; the handler's exception is the one
-				// that comes out.
-				//
-				// MINIMISED IS THE TRACKED WM_SIZE STATE, not IsIconic and
-				// not whether the window is shown, so a hidden window runs
-				// this loop as a shown one does and a test can minimise one
-				// with the message alone.
+				if (this->impl_->closed)
+				{
+					if (PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) != FALSE)
+					{
+						this->impl_->quit_posted = false;
+					}
+					break;
+				}
 				std::chrono::nanoseconds wait = std::chrono::nanoseconds::zero();
 				try
 				{
@@ -649,6 +709,20 @@ namespace labrador
 				}
 				catch (...)
 				{
+					if (this->impl_->quit_posted)
+					{
+						MSG quit_msg = {};
+						if (this->impl_->handle != nullptr)
+						{
+							while (PeekMessageW(&quit_msg, this->impl_->handle, 0, 0, PM_REMOVE) != FALSE)
+							{
+							}
+						}
+						while (PeekMessageW(&quit_msg, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) != FALSE)
+						{
+						}
+						this->impl_->quit_posted = false;
+					}
 					if (this->impl_->failure)
 					{
 						std::rethrow_exception(this->impl_->failure);
@@ -660,6 +734,20 @@ namespace labrador
 		}
 		if (this->impl_->failure)
 		{
+			if (this->impl_->quit_posted)
+			{
+				MSG quit_msg = {};
+				if (this->impl_->handle != nullptr)
+				{
+					while (PeekMessageW(&quit_msg, this->impl_->handle, 0, 0, PM_REMOVE) != FALSE)
+					{
+					}
+				}
+				while (PeekMessageW(&quit_msg, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) != FALSE)
+				{
+				}
+				this->impl_->quit_posted = false;
+			}
 			std::rethrow_exception(this->impl_->failure);
 		}
 		this->impl_->exit_code = static_cast<int>(message.wParam);
@@ -672,7 +760,7 @@ namespace labrador
 		// queued.
 		const DWORD timeout = wait_milliseconds(wait);
 		if (timeout == 0 || !this->minimized || this->failure ||
-			this->handle == nullptr)
+			this->closed || this->handle == nullptr)
 		{
 			return;
 		}
@@ -689,17 +777,15 @@ namespace labrador
 
 	void Window::close() const
 	{
-		if (this->impl_->handle != nullptr)
-		{
-			DestroyWindow(this->impl_->handle);
-		}
+		this->impl_->close_window();
 	}
 
 	// EVERY CALL BELOW DOES NOTHING ONCE THE WINDOW HAS GONE (window.h), as
 	// close() does: there is no handle to size, style or clip.
 	void Window::set_title(const std::wstring& title) const
 	{
-		if (this->impl_->handle == nullptr)
+		const HWND handle = this->impl_->live_handle();
+		if (handle == nullptr)
 		{
 			return;
 		}
@@ -708,7 +794,7 @@ namespace labrador
 			throw std::invalid_argument("Window::set_title requires text without NUL.");
 		}
 		SetLastError(ERROR_SUCCESS);
-		const BOOL changed = SetWindowTextW(this->impl_->handle, title.c_str());
+		const BOOL changed = SetWindowTextW(handle, title.c_str());
 		const DWORD error = GetLastError();
 		if (this->impl_->failure)
 		{
@@ -723,7 +809,8 @@ namespace labrador
 
 	void Window::resize_client(const Vector2I& client_size) const
 	{
-		if (this->impl_->handle == nullptr)
+		const HWND handle = this->impl_->live_handle();
+		if (handle == nullptr)
 		{
 			return;
 		}
@@ -734,7 +821,7 @@ namespace labrador
 		// became, which is not always what was asked for - a size past the
 		// monitor's comes back clamped.
 		const Vector2I outer = this->impl_->outer_size(client_size);
-		SetWindowPos(this->impl_->handle, HWND_TOP, 0, 0, outer.x, outer.y,
+		SetWindowPos(handle, HWND_TOP, 0, 0, outer.x, outer.y,
 			SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 	}
 
@@ -751,7 +838,7 @@ namespace labrador
 	// visibility read is wrong.
 	void Window::enter_fullscreen() const
 	{
-		const HWND handle = this->impl_->handle;
+		const HWND handle = this->impl_->live_handle();
 		if (handle == nullptr)
 		{
 			return;
@@ -783,7 +870,7 @@ namespace labrador
 
 	void Window::leave_fullscreen(const Vector2I& client_size) const
 	{
-		const HWND handle = this->impl_->handle;
+		const HWND handle = this->impl_->live_handle();
 		if (handle == nullptr)
 		{
 			return;
@@ -817,21 +904,23 @@ namespace labrador
 
 	void Window::set_cursor_visible(bool visible) const
 	{
-		if (this->impl_->handle == nullptr)
+		const HWND handle = this->impl_->live_handle();
+		if (handle == nullptr)
 		{
 			return;
 		}
-		this->impl_->cursor.set_visible(this->impl_->handle, visible);
+		this->impl_->cursor.set_visible(handle, visible);
 	}
 
 	void Window::set_cursor_shape(std::optional<CursorShape> shape) const
 	{
-		if (this->impl_->handle == nullptr)
+		const HWND handle = this->impl_->live_handle();
+		if (handle == nullptr)
 		{
 			return;
 		}
 		Window::validate_cursor_shape(shape);
-		this->impl_->cursor.set_shape(this->impl_->handle, shape);
+		this->impl_->cursor.set_shape(handle, shape);
 	}
 
 	std::optional<CursorShape> Window::cursor_shape() const
@@ -841,11 +930,12 @@ namespace labrador
 
 	void Window::set_cursor_confined(bool confined) const
 	{
-		if (this->impl_->handle == nullptr)
+		const HWND handle = this->impl_->live_handle();
+		if (handle == nullptr)
 		{
 			return;
 		}
-		this->impl_->cursor.set_confined(this->impl_->handle, confined,
+		this->impl_->cursor.set_confined(handle, confined,
 			this->impl_->active, this->impl_->minimized,
 			this->impl_->in_sizemove);
 	}
@@ -950,8 +1040,12 @@ namespace labrador
 				// is, for the reason given at WM_MOVE.
 				if (!this->in_sizemove)
 				{
-					this->notify->on_window_size_changed(
-						LOWORD(l_param), HIWORD(l_param));
+					const int w = LOWORD(l_param);
+					const int h = HIWORD(l_param);
+					if (w > 0 && h > 0)
+					{
+						this->notify->on_window_size_changed(w, h);
+					}
 					if (this->handle == nullptr)
 					{
 						break;
@@ -961,8 +1055,12 @@ namespace labrador
 			}
 			else if (!this->in_sizemove)
 			{
-				this->notify->on_window_size_changed(
-					LOWORD(l_param), HIWORD(l_param));
+				const int w = LOWORD(l_param);
+				const int h = HIWORD(l_param);
+				if (w > 0 && h > 0)
+				{
+					this->notify->on_window_size_changed(w, h);
+				}
 			}
 			if (this->handle == nullptr)
 			{
@@ -986,18 +1084,24 @@ namespace labrador
 			RECT client = {};
 			if (GetClientRect(window, &client) != FALSE)
 			{
-				this->notify->on_window_size_changed(
-					client.right - client.left, client.bottom - client.top);
+				const int w = client.right - client.left;
+				const int h = client.bottom - client.top;
+				if (w > 0 && h > 0)
+				{
+					this->notify->on_window_size_changed(w, h);
+				}
 			}
 			break;
 		}
 
 		case WM_GETMINMAXINFO:
-			if (l_param)
+			if (l_param && this->min_width > 0 && this->min_height > 0)
 			{
 				MINMAXINFO* info = reinterpret_cast<MINMAXINFO*>(l_param);
-				info->ptMinTrackSize.x = this->min_width;
-				info->ptMinTrackSize.y = this->min_height;
+				const Vector2I outer_min = outer_size_for_window(
+					window, Vector2I(this->min_width, this->min_height));
+				info->ptMinTrackSize.x = outer_min.x;
+				info->ptMinTrackSize.y = outer_min.y;
 			}
 			break;
 
@@ -1013,8 +1117,14 @@ namespace labrador
 	{
 		switch (message)
 		{
+		case WM_SETFOCUS:
+			this->notify->on_keyboard_gained();
+			break;
+
 		case WM_KILLFOCUS:
+		case WM_ENTERMENULOOP:
 			this->held_modifiers.clear();
+			this->notify->on_keyboard_lost();
 			break;
 
 		case WM_ACTIVATEAPP:
@@ -1282,8 +1392,13 @@ namespace labrador
 		// posted then. For close() and for the user's own X it is set, and
 		// this is the quit the pump is waiting for.
 		case WM_DESTROY:
+			this->closed = true;
 			this->cursor.release_clip();
-			PostQuitMessage(0);
+			if (!this->quit_posted)
+			{
+				this->quit_posted = true;
+				PostQuitMessage(0);
+			}
 			break;
 
 		// The last message a window receives. The handle is invalid the
@@ -1421,6 +1536,10 @@ namespace labrador
 	LRESULT Window::Impl::dispatch(HWND window, UINT message, WPARAM w_param,
 		LPARAM l_param)
 	{
+		if (this->closed && message != WM_DESTROY && message != WM_NCDESTROY)
+		{
+			return DefWindowProcW(window, message, w_param, l_param);
+		}
 		switch (message)
 		{
 		case WM_CLOSE:
@@ -1430,9 +1549,9 @@ namespace labrador
 				const bool allow_close = this->notify->on_close_requested();
 				this->close_request_active = false;
 				// A handler may have called the final close itself.
-				if (allow_close && this->handle != nullptr)
+				if (allow_close && !this->closed && this->handle != nullptr)
 				{
-					DestroyWindow(this->handle);
+					this->close_window();
 				}
 			}
 			return 0;
@@ -1445,7 +1564,9 @@ namespace labrador
 		case WM_GETMINMAXINFO:
 			return this->on_size_message(window, message, w_param, l_param);
 
+		case WM_SETFOCUS:
 		case WM_KILLFOCUS:
+		case WM_ENTERMENULOOP:
 		case WM_ACTIVATEAPP:
 		case WM_POWERBROADCAST:
 			return this->on_activation_message(window, message, w_param,

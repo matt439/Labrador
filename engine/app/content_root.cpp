@@ -257,14 +257,35 @@ namespace labrador
 		});
 
 		EM_JS(void, labrador_sync_idbfs_save, (), {
-			if (typeof FS !== 'undefined' && typeof IDBFS !== 'undefined' &&
-				FS.analyzePath('/save').exists) {
+			if (typeof FS === 'undefined' || typeof IDBFS === 'undefined') {
+				return;
+			}
+			const node = FS.analyzePath('/save').object;
+			if (!node || !node.mount || node.mount.type !== IDBFS) {
+				return;
+			}
+			const state = (globalThis.__labradorIdbfsSync ||= {
+				inFlight: false,
+				pending: false,
+			});
+			if (state.inFlight) {
+				state.pending = true;
+				return;
+			}
+			const runSync = function () {
+				state.inFlight = true;
+				state.pending = false;
 				FS.syncfs(false, function (err) {
+					state.inFlight = false;
 					if (err) {
 						console.error("Labrador IDBFS sync failed:", err);
 					}
+					if (state.pending) {
+						runSync();
+					}
 				});
-			}
+			};
+			runSync();
 		});
 #endif
 	}

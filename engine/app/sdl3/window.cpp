@@ -169,6 +169,7 @@ namespace labrador
 		int last_pixel_height = 0;
 		int min_window_width = 320;
 		int min_window_height = 200;
+		Vector2I requested_client_size = Vector2I(1280, 720);
 		std::exception_ptr failure;
 		ModifierSides modifiers;
 		bool key_labels_dirty = true;
@@ -179,8 +180,13 @@ namespace labrador
 			this->destroy_window();
 		}
 
-		void destroy_window()
+		void close_window()
 		{
+			if (this->closed)
+			{
+				return;
+			}
+			this->closed = true;
 			if (this->held_buttons > 0)
 			{
 				this->held_buttons = 0;
@@ -190,19 +196,27 @@ namespace labrador
 			if (this->window != nullptr)
 			{
 				static_cast<void>(SDL_StopTextInput(this->window));
-				SDL_DestroyWindow(this->window);
-				this->window = nullptr;
+				static_cast<void>(SDL_HideWindow(this->window));
 			}
-			// Drop only queued window events belonging to this window ID so
-			// other windows and process-wide quit events are preserved.
+			this->shown = false;
 			if (this->window_id != 0u)
 			{
 				SDL_WindowID target_id = this->window_id;
 				SDL_FilterEvents(drop_window_event, &target_id);
 			}
 			this->window_id = 0u;
+			this->modifiers.clear();
 			this->touches.clear();
-			this->closed = true;
+		}
+
+		void destroy_window()
+		{
+			this->close_window();
+			if (this->window != nullptr)
+			{
+				SDL_DestroyWindow(this->window);
+				this->window = nullptr;
+			}
 		}
 
 		Vector2I logical_size_for_pixels(int pixel_width,
@@ -368,7 +382,7 @@ namespace labrador
 					this->close_guard = false;
 					if (allow)
 					{
-						this->destroy_window();
+						this->close_window();
 					}
 				}
 				catch (...)
@@ -537,7 +551,8 @@ namespace labrador
 
 		void on_text_event(const SDL_Event& event)
 		{
-			if (event.text.windowID != this->window_id ||
+			if (this->closed || this->window == nullptr ||
+				event.text.windowID != this->window_id ||
 				event.text.text == nullptr)
 			{
 				return;
@@ -546,6 +561,10 @@ namespace labrador
 			std::size_t index = 0u;
 			while (index < text.size())
 			{
+				if (this->closed || this->window == nullptr)
+				{
+					break;
+				}
 				const char32_t code_point = next_utf8_code_point(text, index);
 				this->notify->on_text(code_point);
 			}
@@ -797,6 +816,7 @@ namespace labrador
 
 		const int width = std::max(options.client_size.x, options.min_window_width);
 		const int height = std::max(options.client_size.y, options.min_window_height);
+		this->impl_->requested_client_size = Vector2I(width, height);
 		this->impl_->window = SDL_CreateWindow(title.c_str(), width, height, flags);
 		if (this->impl_->window == nullptr)
 		{
@@ -848,6 +868,7 @@ namespace labrador
 				width, height);
 			static_cast<void>(SDL_SetWindowSize(this->impl_->window,
 				logical_size.x, logical_size.y));
+			static_cast<void>(SDL_SyncWindow(this->impl_->window));
 		}
 		this->impl_->cursor.set_shape(this->impl_->window, options.cursor_shape);
 		this->impl_->cursor.apply_visibility(this->impl_->window);
@@ -866,6 +887,11 @@ namespace labrador
 				if (!SDL_SetWindowFullscreen(this->impl_->window, true))
 				{
 					this->impl_->fullscreen = false;
+					const Vector2I logical_size =
+						this->impl_->logical_size_for_pixels(width, height);
+					static_cast<void>(SDL_SetWindowSize(this->impl_->window,
+						logical_size.x, logical_size.y));
+					static_cast<void>(SDL_SyncWindow(this->impl_->window));
 					if (this->impl_->notify != nullptr)
 					{
 						this->impl_->notify->on_fullscreen_changed(false);
@@ -876,10 +902,13 @@ namespace labrador
 					static_cast<void>(SDL_SyncWindow(this->impl_->window));
 				}
 			}
-			static_cast<void>(SDL_ShowWindow(this->impl_->window));
-			this->impl_->shown = true;
-			this->impl_->apply_cursor_confinement();
-			this->impl_->report_pixel_size(true);
+			if (!this->impl_->closed && this->impl_->window != nullptr)
+			{
+				static_cast<void>(SDL_ShowWindow(this->impl_->window));
+				this->impl_->shown = true;
+				this->impl_->apply_cursor_confinement();
+				this->impl_->report_pixel_size(true);
+			}
 		}
 		else if (options.visible && defer_show)
 		{
@@ -891,13 +920,13 @@ namespace labrador
 
 	void* Window::handle() const
 	{
-		return this->impl_->window;
+		return this->impl_->closed ? nullptr : this->impl_->window;
 	}
 
 	WindowDisplayInfo Window::display_info() const
 	{
 		WindowDisplayInfo info;
-		if (this->impl_->window == nullptr)
+		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
 			return info;
 		}
@@ -1006,12 +1035,12 @@ namespace labrador
 
 	void Window::close() const
 	{
-		this->impl_->destroy_window();
+		this->impl_->close_window();
 	}
 
 	void Window::set_title(const std::wstring& title) const
 	{
-		if (this->impl_->window == nullptr)
+		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
 			return;
 		}
@@ -1025,10 +1054,11 @@ namespace labrador
 
 	void Window::resize_client(const Vector2I& client_size) const
 	{
-		if (this->impl_->window == nullptr)
+		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
 			return;
 		}
+		this->impl_->requested_client_size = client_size;
 		const Vector2I logical_size = this->impl_->logical_size_for_pixels(
 			client_size.x, client_size.y);
 		static_cast<void>(SDL_SetWindowSize(this->impl_->window,
@@ -1040,7 +1070,7 @@ namespace labrador
 
 	void Window::enter_fullscreen() const
 	{
-		if (this->impl_->window == nullptr)
+		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
 			return;
 		}
@@ -1066,7 +1096,7 @@ namespace labrador
 
 	void Window::leave_fullscreen(const Vector2I& client_size) const
 	{
-		if (this->impl_->window == nullptr)
+		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
 			return;
 		}
@@ -1084,7 +1114,7 @@ namespace labrador
 
 	void Window::set_cursor_visible(bool visible) const
 	{
-		if (this->impl_->window == nullptr)
+		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
 			return;
 		}
@@ -1093,7 +1123,7 @@ namespace labrador
 
 	void Window::set_cursor_shape(std::optional<CursorShape> shape) const
 	{
-		if (this->impl_->window == nullptr)
+		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
 			return;
 		}
@@ -1108,7 +1138,7 @@ namespace labrador
 
 	void Window::set_cursor_confined(bool confined) const
 	{
-		if (this->impl_->window == nullptr)
+		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
 			return;
 		}
@@ -1118,8 +1148,8 @@ namespace labrador
 
 	void Window::refresh_key_labels() const
 	{
-		if (this->impl_->window == nullptr || this->impl_->notify == nullptr ||
-			!this->impl_->key_labels_dirty)
+		if (this->impl_->closed || this->impl_->window == nullptr ||
+			this->impl_->notify == nullptr || !this->impl_->key_labels_dirty)
 		{
 			return;
 		}
@@ -1167,8 +1197,9 @@ namespace labrador
 
 	void Window::frame_completed()
 	{
-		if (this->impl_->window == nullptr || !this->impl_->visible ||
-			!this->impl_->defer_show || this->impl_->shown)
+		if (this->impl_->closed || this->impl_->window == nullptr ||
+			!this->impl_->visible || !this->impl_->defer_show ||
+			this->impl_->shown)
 		{
 			return;
 		}
@@ -1177,15 +1208,35 @@ namespace labrador
 			if (!SDL_SetWindowFullscreen(this->impl_->window, true))
 			{
 				this->impl_->fullscreen = false;
+				const Vector2I logical_size =
+					this->impl_->logical_size_for_pixels(
+						this->impl_->requested_client_size.x,
+						this->impl_->requested_client_size.y);
+				static_cast<void>(SDL_SetWindowSize(this->impl_->window,
+					logical_size.x, logical_size.y));
+				static_cast<void>(SDL_SyncWindow(this->impl_->window));
 				if (this->impl_->notify != nullptr)
 				{
-					this->impl_->notify->on_fullscreen_changed(false);
+					try
+					{
+						this->impl_->notify->on_fullscreen_changed(false);
+					}
+					catch (...)
+					{
+						this->impl_->failure = std::current_exception();
+						this->impl_->destroy_window();
+						return;
+					}
 				}
 			}
 			else
 			{
 				static_cast<void>(SDL_SyncWindow(this->impl_->window));
 			}
+		}
+		if (this->impl_->closed || this->impl_->window == nullptr)
+		{
+			return;
 		}
 		static_cast<void>(SDL_ShowWindow(this->impl_->window));
 		this->impl_->shown = true;

@@ -266,3 +266,23 @@ TEST_CASE("Application guards run and resolution calls before initialize")
 	CHECK_NOTHROW(app.set_resolution(Vector2I(800, 600)));
 	CHECK_NOTHROW(app.set_fullscreen(true));
 }
+
+TEST_CASE("ApplicationOptions::validate rejects embedded NUL in class name and invalid or undersized resolution")
+{
+	{
+		ApplicationOptions options;
+		options.window_class_name = std::wstring(L"Bad\0Name", 8);
+		CHECK_THROWS_AS(options.validate(), std::invalid_argument);
+	}
+	{
+		ApplicationOptions options;
+		options.resolution = static_cast<ScreenResolution>(99);
+		CHECK_THROWS_AS(options.validate(), std::invalid_argument);
+	}
+	{
+		ApplicationOptions options;
+		options.resolution = ScreenResolution::s_1280_720;
+		options.min_window_width = 1600;
+		CHECK_THROWS_AS(options.validate(), std::invalid_argument);
+	}
+}

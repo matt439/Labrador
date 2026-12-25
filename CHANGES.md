@@ -132,6 +132,15 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-25 — Decouple logical window close from OS destruction and harden App/Window lifecycle (F066–F077)
+
+**Silent behaviour changes.**
+- `engine/app/window.h`, `engine/app/win32/window.cpp`, `engine/app/sdl3/window.cpp`: `Window::close()` and accepted close requests now hide the window, release capture/confinement/text input, stop delivering events (including mid-loop `on_text_event()` on SDL3), return `nullptr` from `handle()`, and end the frame loop while deferring `DestroyWindow`/`SDL_DestroyWindow` until `~Window()`. `Application` now tears down `StateContext` and `Renderer` while the native window handle is still alive.
+- `engine/app/win32/window.cpp`: `pump_until_quit()` returns immediately on an already-closed window; stranded `WM_QUIT` is drained on exception unwind and in `take_down()`; `WM_GETMINMAXINFO` converts positive client minimums to outer track sizes; `WM_SIZE` and `WM_EXITSIZEMOVE` ignore non-positive client extents; `WM_KILLFOCUS` and `WM_ENTERMENULOOP` clear held modifiers and invoke `on_keyboard_lost()` (`WM_SETFOCUS` invokes `on_keyboard_gained()`); `window_class_name` rejects embedded NUL.
+- `engine/app/sdl3/window.cpp`: constructor syncs high-DPI resizes with `SDL_SyncWindow()`, retains requested client size to restore after refused fullscreen in constructor/`frame_completed()`, guards `on_fullscreen_changed(false)` against exceptions in `frame_completed()`, and skips `SDL_ShowWindow()` if closed.
+- `engine/app/web/window.cpp` & `engine/app/content_root.cpp`: `listen(false)` and `stop()` check `active_listener_owner`/`active_loop_owner` before removing shared Emscripten callbacks or cancelling the main loop; `sync_user_save_directory()` verifies `/save` is mounted as `IDBFS` and serializes/coalesces `FS.syncfs(false)`.
+- `engine/app/application.{h,cpp}`: `Application::run()` rejects re-entry and closed windows with `std::logic_error`; `set_resolution()` and `set_fullscreen()` validate before mutating and roll back cached options/resolution state if the window call throws; `ApplicationOptions::validate()` validates `resolution` against `min_window_width`/`min_window_height` when `client_size` is unset and rejects embedded NUL in `window_class_name`.
+
 ### 2026-12-25 — Harden Audio streaming, Web Audio context guards, WaveHandle bounds, and Gamepads null check (F058–F065)
 
 **Silent behaviour changes and new API.**
