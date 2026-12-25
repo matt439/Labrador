@@ -159,9 +159,23 @@ namespace labrador
 		// unresolved or unknown bank handle.
 		int wave_count(WaveBankHandle bank) const;
 
+		// Stops and destroys all one-shots and persistent voices referencing
+		// `bank`, releases its decoded PCM/AudioBuffer storage, and marks the
+		// handle closed. Idempotent on an already-closed valid handle; throws
+		// std::out_of_range for an unresolved or out-of-range handle.
+		// Subsequent wave_index, wave_count, create_voice, and play_wave calls
+		// on a closed bank throw std::out_of_range.
+		void close_wave_bank(WaveBankHandle bank) const;
+
 		// Load-time. A voice that plays wave `wave_index` from `bank`, for a
 		// caller that wants to stop, loop or adjust it later.
 		VoiceHandle create_voice(WaveBankHandle bank, int wave_index);
+
+		// Stops playback and marks `voice` destroyed. Idempotent on an
+		// already-destroyed valid handle; throws std::out_of_range for an
+		// unresolved or out-of-range handle. Subsequent voice verbs on a
+		// destroyed handle throw std::out_of_range.
+		void destroy_voice(VoiceHandle voice) const;
 
 		// Fire-and-forget: a new voice each time, with nothing to hold
 		// afterwards. Levels arrive clamped. Throws std::out_of_range if
@@ -238,6 +252,11 @@ namespace labrador
 		// it stopped.
 		void suspend();
 		void resume();
+
+		// Whether the backend's audio output is currently unlocked for immediate
+		// playback. Returns true on null and SDL3; on Web Audio returns true
+		// only when an AudioContext exists and its state is "running".
+		bool unlocked() const;
 
 		// SOME PLATFORMS WITHHOLD SOUND UNTIL THE PLAYER HAS DONE SOMETHING. A
 		// browser lets a page play nothing before its first key press, click

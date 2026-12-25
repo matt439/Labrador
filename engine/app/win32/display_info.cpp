@@ -15,6 +15,14 @@ namespace labrador::detail
 	{
 		WindowDisplayInfo result;
 		if (window == nullptr) return result;
+		if (calls.dpi_for_window != nullptr)
+		{
+			const UINT dpi = calls.dpi_for_window(window);
+			if (dpi > 0u)
+			{
+				result.content_scale = static_cast<float>(dpi) / 96.0f;
+			}
+		}
 		const HMONITOR monitor = calls.monitor_from_window(window,
 			MONITOR_DEFAULTTONEAREST);
 		if (monitor == nullptr) return result;

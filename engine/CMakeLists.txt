@@ -150,6 +150,17 @@ if(LABRADOR_WINDOW_BACKEND STREQUAL "web")
         "--js-library=${labrador_window_dependencies}")
     set_property(TARGET LabradorEngine APPEND PROPERTY INTERFACE_LINK_DEPENDS
         "${labrador_window_dependencies}")
+    option(LABRADOR_WEB_IDBFS_SAVES
+        "Mount Emscripten IDBFS at /save for persistent browser saves" OFF)
+    if(LABRADOR_WEB_IDBFS_SAVES)
+        set(labrador_idbfs_mount
+            "${CMAKE_CURRENT_SOURCE_DIR}/app/web/idbfs_mount.js")
+        target_link_options(LabradorEngine INTERFACE
+            "-lidbfs.js"
+            "--pre-js=${labrador_idbfs_mount}")
+        set_property(TARGET LabradorEngine APPEND PROPERTY INTERFACE_LINK_DEPENDS
+            "${labrador_idbfs_mount}")
+    endif()
 elseif(LABRADOR_WINDOW_BACKEND STREQUAL "win32")
     target_sources(LabradorEngine PRIVATE
         app/win32/display_info.cpp

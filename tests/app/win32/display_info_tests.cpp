@@ -21,6 +21,7 @@ namespace
 		bool frequency_field = true;
 		bool unterminated_name = false;
 		DWORD frequency = 60;
+		UINT dpi = 144;
 		std::vector<std::string> calls;
 		HWND seen_window = nullptr;
 		DWORD monitor_flags = 0;
@@ -72,6 +73,11 @@ namespace
 		return TRUE;
 	}
 
+	UINT WINAPI dpi_for_window(HWND)
+	{
+		return active->dpi;
+	}
+
 	class Fixture
 	{
 	public:
@@ -82,7 +88,8 @@ namespace
 		labrador::WindowDisplayInfo query()
 		{
 			return labrador::detail::query_window_display(this->state.window,
-				{ monitor_from_window, monitor_info, display_settings });
+				{ monitor_from_window, monitor_info, display_settings,
+					dpi_for_window });
 		}
 		FakeDisplay state;
 	};
@@ -104,6 +111,8 @@ TEST_CASE("display metadata selects the window's nearest monitor and its named c
 	CHECK(info.monitor_id == "\\\\.\\DISPLAY2");
 	REQUIRE(info.nominal_refresh_hz.has_value());
 	CHECK(*info.nominal_refresh_hz == 60);
+	REQUIRE(info.content_scale.has_value());
+	CHECK(*info.content_scale == doctest::Approx(1.5f));
 }
 
 TEST_CASE("each display query reflects monitor moves mode changes and later lookup failure")

@@ -10,6 +10,7 @@
 #include <emscripten/html5.h>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -46,6 +47,12 @@ EM_JS(int, labrador_adopt_canvas, (), {
 
 EM_JS(int, labrador_canvas_has_focus, (), {
 	return document.activeElement === specialHTMLTargets["!canvas"] ? 1 : 0;
+});
+
+EM_JS(double, labrador_window_device_pixel_ratio, (), {
+	return (typeof window !== "undefined" &&
+		typeof window.devicePixelRatio === "number")
+		? window.devicePixelRatio : 0;
 });
 
 // Observation needs the DOM's composition/CapsLock facts, which the html5
@@ -1028,7 +1035,16 @@ namespace labrador
 	{
 		// The page supplies no supported monitor-mode fact. Animation-frame
 		// intervals describe callback delivery, not configured refresh.
-		return {};
+		WindowDisplayInfo info;
+		if (!this->impl_->closed)
+		{
+			const double dpr = labrador_window_device_pixel_ratio();
+			if (std::isfinite(dpr) && dpr > 0.0)
+			{
+				info.content_scale = static_cast<float>(dpr);
+			}
+		}
+		return info;
 	}
 
 	void Window::pump_until_quit()

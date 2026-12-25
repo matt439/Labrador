@@ -134,12 +134,26 @@ namespace labrador
 		return this->impl_->tables.wave_count(bank);
 	}
 
+	void AudioDevice::close_wave_bank(WaveBankHandle bank) const
+	{
+		if (this->impl_->tables.close_bank(bank))
+		{
+			this->impl_->memory_banks[static_cast<size_t>(bank.index())].reset();
+		}
+	}
+
 	AudioDevice::VoiceHandle AudioDevice::create_voice(WaveBankHandle bank,
 		int wave_index)
 	{
 		this->impl_->tables.check_voice_wave(bank, wave_index);
+		this->impl_->tables.reserve_voice();
 		return VoiceHandle(this->impl_->tables.add_voice(detail::VoiceRecord{ bank,
 			wave_index, SoundState::stopped, false }));
+	}
+
+	void AudioDevice::destroy_voice(VoiceHandle voice) const
+	{
+		static_cast<void>(this->impl_->tables.close_voice(voice));
 	}
 
 	void AudioDevice::play_wave(WaveBankHandle bank, int wave_index,
@@ -429,11 +443,21 @@ namespace labrador
 		this->impl_->suspended = false;
 	}
 
+	bool AudioDevice::unlocked() const
+	{
+		return true;
+	}
+
 	// --- recording.h ---------------------------------------------------------
 
 	const std::vector<RecordedSound>& recorded_sounds(const AudioDevice& device)
 	{
 		return device.impl()->recording;
+	}
+
+	void clear_recorded_audio(AudioDevice& device)
+	{
+		device.impl()->recording.clear();
 	}
 
 	const std::vector<std::string>& recorded_wave_names(

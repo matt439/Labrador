@@ -50,6 +50,30 @@ namespace labrador::detail
 		return static_cast<int>(this->banks_.size()) - 1;
 	}
 
+	void SoftwareMixer::close_bank(int bank_index)
+	{
+		for (OneShot& slot : this->one_shots_)
+		{
+			if (slot.active && slot.bank_index == bank_index)
+			{
+				slot.active = false;
+			}
+		}
+		for (Voice& voice : this->voices_)
+		{
+			if (!voice.closed && voice.bank_index == bank_index)
+			{
+				voice.state = SoundState::stopped;
+				voice.looping = false;
+				voice.cursor = 0.0;
+				voice.closed = true;
+			}
+		}
+		MixerBank& bank = this->banks_[static_cast<std::size_t>(bank_index)];
+		bank.waves.clear();
+		bank.waves.shrink_to_fit();
+	}
+
 	void SoftwareMixer::reserve_voice()
 	{
 		if (this->voices_.size() >=
@@ -68,6 +92,15 @@ namespace labrador::detail
 		voice.wave_index = wave_index;
 		this->voices_.push_back(voice);
 		return static_cast<int>(this->voices_.size()) - 1;
+	}
+
+	void SoftwareMixer::destroy_voice(int voice_index)
+	{
+		Voice& voice = this->voices_[static_cast<std::size_t>(voice_index)];
+		voice.state = SoundState::stopped;
+		voice.looping = false;
+		voice.cursor = 0.0;
+		voice.closed = true;
 	}
 
 	void SoftwareMixer::play_one_shot(int bank_index, int wave_index,
@@ -377,6 +410,10 @@ namespace labrador::detail
 		}
 		for (Voice& voice : this->voices_)
 		{
+			if (voice.closed)
+			{
+				continue;
+			}
 			voice.state = SoundState::stopped;
 			voice.looping = false;
 			voice.cursor = 0.0;
@@ -433,7 +470,7 @@ namespace labrador::detail
 
 		for (Voice& voice : this->voices_)
 		{
-			if (voice.state != SoundState::playing)
+			if (voice.closed || voice.state != SoundState::playing)
 			{
 				continue;
 			}

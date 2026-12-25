@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -56,15 +57,44 @@ namespace labrador
 		// Identifier/path strings cannot contain NULs; errors name the field.
 		std::string identifier(const char* key) const;
 		int integer(const char* key) const;
+		std::int64_t integer64(const char* key) const;
+		std::uint64_t uinteger64(const char* key) const;
 		// Any JSON number, whole or not. One beyond float's range - `1e40` -
 		// throws naming the source and key rather than becoming infinity.
 		float number(const char* key) const;
+		// Any finite JSON number as double.
+		double number_double(const char* key) const;
 		bool boolean(const char* key) const;
+
+		// Optional members: return `fallback` only when `!has(key)`. If the
+		// key is present with the wrong type, these still throw.
+		std::string string_or(const char* key,
+			std::string_view fallback) const;
+		int integer_or(const char* key, int fallback) const;
+		std::int64_t integer64_or(const char* key,
+			std::int64_t fallback) const;
+		float number_or(const char* key, float fallback) const;
+		double number_double_or(const char* key, double fallback) const;
+		bool boolean_or(const char* key, bool fallback) const;
+
+		// Type predicates for this node.
+		bool is_null() const;
+		bool is_boolean() const;
+		bool is_integer() const;
+		bool is_number() const;
+		bool is_string() const;
+		bool is_array() const;
+		bool is_object() const;
 
 		// True if `key` is present, whatever its type, so callers can check a
 		// field a file is allowed to leave out. Throws std::invalid_argument
 		// for a null `key` and std::runtime_error unless this is an object.
 		bool has(const char* key) const;
+
+		// Throws std::runtime_error unless this is an object whose member names
+		// are all in `allowed` with no duplicates.
+		void reject_unknown_keys(
+			std::span<const std::string_view> allowed) const;
 
 		// Copies this object's member names in stored order, including duplicate
 		// names and the full decoded bytes of empty or NUL-containing names.
@@ -80,7 +110,10 @@ namespace labrador
 		std::string as_string() const;
 		std::string as_identifier() const;
 		int as_integer() const;
+		std::int64_t as_integer64() const;
+		std::uint64_t as_uinteger64() const;
 		float as_number() const;
+		double as_number_double() const;
 		bool as_boolean() const;
 
 		// Where this node is, as `'./manifest.json': assets[1]`, for a caller
@@ -185,6 +218,8 @@ namespace labrador
 	};
 
 	// Writes UTF-8 JSON text to `path`, creating missing parent directories.
+	// Writes to a salted sibling temporary file and atomically renames it into
+	// place so a failed write never truncates an existing file.
 	//
 	// Throws std::invalid_argument for a null path, an empty path, or a path
 	// with no filename (for example, "dir/"). Throws std::runtime_error naming

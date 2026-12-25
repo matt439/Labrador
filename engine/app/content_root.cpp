@@ -1,4 +1,5 @@
 #include "engine/app/content_root.h"
+#include "engine/core/diagnostic.h"
 #include "engine/core/file_path.h"
 
 #if defined(_WIN32)
@@ -17,9 +18,11 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace labrador
@@ -252,26 +255,58 @@ namespace labrador
 		}
 
 #if defined(__EMSCRIPTEN__)
+		EM_JS_DEPS(labrador_content_root,
+			"$getWasmTableEntry,$lengthBytesUTF8,$stringToUTF8");
+
 		EM_JS(int, labrador_is_browser_fs, (), {
 			return (typeof window !== 'undefined' && typeof FS !== 'undefined') ? 1 : 0;
 		});
 
-		EM_JS(void, labrador_sync_idbfs_save, (), {
-			if (typeof FS === 'undefined' || typeof IDBFS === 'undefined') {
-				return;
+		using SaveSyncDoneFn = void (*)(int succeeded, const char* error);
+
+		EM_JS(int, labrador_sync_idbfs_save, (SaveSyncDoneFn on_done), {
+			const isBrowser = (typeof window !== 'undefined' &&
+				typeof FS !== 'undefined');
+			if (!isBrowser) {
+				return 0;
 			}
-			const node = FS.analyzePath('/save').object;
-			if (!node || !node.mount || node.mount.type !== IDBFS) {
-				return;
+			const hasIdbfs = (typeof IDBFS !== 'undefined');
+			const node = hasIdbfs ? FS.analyzePath('/save').object : null;
+			if (!hasIdbfs || !node || !node.mount || node.mount.type !== IDBFS) {
+				return -1;
 			}
 			const state = (globalThis.__labradorIdbfsSync ||= {
 				inFlight: false,
 				pending: false,
+				callbacks: [],
 			});
+			if (on_done) {
+				state.callbacks.push(on_done);
+			}
 			if (state.inFlight) {
 				state.pending = true;
-				return;
+				return 1;
 			}
+			const notify = function (ok, message) {
+				const pendingCallbacks = state.callbacks.splice(0, state.callbacks.length);
+				if (pendingCallbacks.length === 0) {
+					return;
+				}
+				const bytes = lengthBytesUTF8(message) + 1;
+				const ptr = _malloc(bytes);
+				if (ptr) {
+					stringToUTF8(message, ptr, bytes);
+				}
+				try {
+					for (const cb of pendingCallbacks) {
+						getWasmTableEntry(cb)(ok ? 1 : 0, ptr || 0);
+					}
+				} finally {
+					if (ptr) {
+						_free(ptr);
+					}
+				}
+			};
 			const runSync = function () {
 				state.inFlight = true;
 				state.pending = false;
@@ -282,11 +317,53 @@ namespace labrador
 					}
 					if (state.pending) {
 						runSync();
+						return;
 					}
+					notify(!err, err ? String(err.message ?? err) : "");
 				});
 			};
 			runSync();
+			return 1;
 		});
+
+		struct SaveSyncController
+		{
+			SaveSyncStatus status;
+			bool warned_unavailable = false;
+			std::vector<std::function<void(bool, std::string_view)>> callbacks;
+		};
+
+		SaveSyncController& save_sync_controller()
+		{
+			static SaveSyncController controller;
+			return controller;
+		}
+
+		void on_idbfs_sync_complete(int succeeded, const char* error)
+		{
+			SaveSyncController& controller = save_sync_controller();
+			const std::string message = error != nullptr ? std::string(error) : std::string();
+			controller.status.state = succeeded != 0
+				? SaveSyncState::succeeded
+				: SaveSyncState::failed;
+			controller.status.error = message;
+			std::vector<std::function<void(bool, std::string_view)>> pending =
+				std::move(controller.callbacks);
+			controller.callbacks.clear();
+			for (const std::function<void(bool, std::string_view)>& cb : pending)
+			{
+				if (cb)
+				{
+					cb(succeeded != 0, message);
+				}
+			}
+		}
+#else
+		SaveSyncStatus& desktop_save_sync_status()
+		{
+			static SaveSyncStatus status;
+			return status;
+		}
 #endif
 	}
 
@@ -372,10 +449,79 @@ namespace labrador
 		return result;
 	}
 
-	void sync_user_save_directory()
+	SaveSyncStatus save_sync_status()
 	{
 #if defined(__EMSCRIPTEN__)
-		labrador_sync_idbfs_save();
+		return save_sync_controller().status;
+#else
+		return desktop_save_sync_status();
+#endif
+	}
+
+	void sync_user_save_directory()
+	{
+		sync_user_save_directory({});
+	}
+
+	void sync_user_save_directory(
+		std::function<void(bool succeeded, std::string_view error)> on_complete)
+	{
+#if defined(__EMSCRIPTEN__)
+		SaveSyncController& controller = save_sync_controller();
+		if (on_complete)
+		{
+			controller.callbacks.push_back(std::move(on_complete));
+		}
+		const int result = labrador_sync_idbfs_save(&on_idbfs_sync_complete);
+		if (result == 1)
+		{
+			controller.status.state = SaveSyncState::syncing;
+			controller.status.error.clear();
+			return;
+		}
+		if (result == -1)
+		{
+			const std::string message =
+				"Browser /save is not mounted with IDBFS; saves are ephemeral. "
+				"Enable LABRADOR_WEB_IDBFS_SAVES=ON or mount IDBFS at /save in pre-js.";
+			if (!controller.warned_unavailable)
+			{
+				controller.warned_unavailable = true;
+				report_diagnostic(message + "\n");
+			}
+			controller.status.state = SaveSyncState::unavailable;
+			controller.status.error = message;
+			std::vector<std::function<void(bool, std::string_view)>> pending =
+				std::move(controller.callbacks);
+			controller.callbacks.clear();
+			for (const std::function<void(bool, std::string_view)>& cb : pending)
+			{
+				if (cb)
+				{
+					cb(false, message);
+				}
+			}
+			return;
+		}
+		controller.status.state = SaveSyncState::succeeded;
+		controller.status.error.clear();
+		std::vector<std::function<void(bool, std::string_view)>> pending =
+			std::move(controller.callbacks);
+		controller.callbacks.clear();
+		for (const std::function<void(bool, std::string_view)>& cb : pending)
+		{
+			if (cb)
+			{
+				cb(true, "");
+			}
+		}
+#else
+		desktop_save_sync_status().state = SaveSyncState::succeeded;
+		desktop_save_sync_status().error.clear();
+		if (on_complete)
+		{
+			on_complete(true, "");
+		}
 #endif
 	}
 }

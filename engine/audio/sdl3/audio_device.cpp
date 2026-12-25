@@ -345,6 +345,15 @@ namespace labrador
 		return this->impl_->tables.wave_count(bank);
 	}
 
+	void AudioDevice::close_wave_bank(WaveBankHandle bank) const
+	{
+		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
+		if (this->impl_->tables.close_bank(bank))
+		{
+			this->impl_->mixer.close_bank(bank.index());
+		}
+	}
+
 	AudioDevice::VoiceHandle AudioDevice::create_voice(WaveBankHandle bank,
 		int wave_index)
 	{
@@ -356,6 +365,15 @@ namespace labrador
 			bank, wave_index, SoundState::stopped, false });
 		std::ignore = this->impl_->mixer.add_voice(bank.index(), wave_index);
 		return VoiceHandle(table_index);
+	}
+
+	void AudioDevice::destroy_voice(VoiceHandle voice) const
+	{
+		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
+		if (this->impl_->tables.close_voice(voice))
+		{
+			this->impl_->mixer.destroy_voice(voice.index());
+		}
 	}
 
 	void AudioDevice::play_wave(WaveBankHandle bank, int wave_index,
@@ -630,5 +648,10 @@ namespace labrador
 			}
 		}
 		this->impl_->recovery.resume();
+	}
+
+	bool AudioDevice::unlocked() const
+	{
+		return true;
 	}
 }

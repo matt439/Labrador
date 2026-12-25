@@ -95,9 +95,10 @@ namespace labrador
 		void register_kind(const std::string& kind, AssetKind asset_kind);
 
 		// Loads every asset the manifest names, in the order it names them, and
-		// keeps the manifest so that a device restore can replay it. A second
-		// manifest replaces the first as the thing a restore replays, so a game
-		// with more than one loads them as one.
+		// accumulates the entries so that a device restore replays every
+		// successfully loaded manifest. An entry whose (kind, name) matches an
+		// earlier entry replaces that entry in place; new entries append in load
+		// order. Failed manifests are not recorded.
 		//
 		// Throws std::out_of_range naming the kind, the asset and the manifest file
 		// if an entry names a kind nobody registered - which is a content bug, and

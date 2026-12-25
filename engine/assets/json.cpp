@@ -1,9 +1,11 @@
 #include "engine/assets/json.h"
+#include "engine/assets/json_object_keys.h"
 #include "engine/core/file_path.h"
 
 #include <rapidjson/document.h>
 #include <rapidjson/error/en.h>
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -236,6 +238,16 @@ namespace labrador
 		return this->child(key).as_integer();
 	}
 
+	std::int64_t JsonValue::integer64(const char* key) const
+	{
+		return this->child(key).as_integer64();
+	}
+
+	std::uint64_t JsonValue::uinteger64(const char* key) const
+	{
+		return this->child(key).as_uinteger64();
+	}
+
 	// Any JSON number, not only one written with a decimal point: `0` and `0.0`
 	// mean the same thing to a person editing a level file, and IsFloat() is
 	// false for the first of them. Read as a double and checked before the
@@ -246,9 +258,81 @@ namespace labrador
 		return this->child(key).as_number();
 	}
 
+	double JsonValue::number_double(const char* key) const
+	{
+		return this->child(key).as_number_double();
+	}
+
 	bool JsonValue::boolean(const char* key) const
 	{
 		return this->child(key).as_boolean();
+	}
+
+	std::string JsonValue::string_or(const char* key,
+		std::string_view fallback) const
+	{
+		return this->has(key) ? this->string(key) : std::string(fallback);
+	}
+
+	int JsonValue::integer_or(const char* key, int fallback) const
+	{
+		return this->has(key) ? this->integer(key) : fallback;
+	}
+
+	std::int64_t JsonValue::integer64_or(const char* key,
+		std::int64_t fallback) const
+	{
+		return this->has(key) ? this->integer64(key) : fallback;
+	}
+
+	float JsonValue::number_or(const char* key, float fallback) const
+	{
+		return this->has(key) ? this->number(key) : fallback;
+	}
+
+	double JsonValue::number_double_or(const char* key, double fallback) const
+	{
+		return this->has(key) ? this->number_double(key) : fallback;
+	}
+
+	bool JsonValue::boolean_or(const char* key, bool fallback) const
+	{
+		return this->has(key) ? this->boolean(key) : fallback;
+	}
+
+	bool JsonValue::is_null() const
+	{
+		return value_of(this->value_).IsNull();
+	}
+
+	bool JsonValue::is_boolean() const
+	{
+		return value_of(this->value_).IsBool();
+	}
+
+	bool JsonValue::is_integer() const
+	{
+		return value_of(this->value_).IsInt64();
+	}
+
+	bool JsonValue::is_number() const
+	{
+		return value_of(this->value_).IsNumber();
+	}
+
+	bool JsonValue::is_string() const
+	{
+		return value_of(this->value_).IsString();
+	}
+
+	bool JsonValue::is_array() const
+	{
+		return value_of(this->value_).IsArray();
+	}
+
+	bool JsonValue::is_object() const
+	{
+		return value_of(this->value_).IsObject();
 	}
 
 	bool JsonValue::has(const char* key) const
@@ -263,6 +347,29 @@ namespace labrador
 			this->fail("is not an object");
 		}
 		return value.FindMember(key) != value.MemberEnd();
+	}
+
+	void JsonValue::reject_unknown_keys(
+		std::span<const std::string_view> allowed) const
+	{
+		const std::vector<std::string> names = this->keys();
+		for (size_t index = 0; index < names.size(); ++index)
+		{
+			const std::string& name = names[index];
+			if (std::find(allowed.begin(), allowed.end(),
+				std::string_view(name)) == allowed.end())
+			{
+				throw std::runtime_error(this->where() + " has unknown key '" +
+					detail::json_key_label(name) + "'.");
+			}
+			const std::vector<std::string>::const_iterator end =
+				names.begin() + static_cast<std::ptrdiff_t>(index);
+			if (std::find(names.begin(), end, name) != end)
+			{
+				throw std::runtime_error(this->where() + " repeats key '" +
+					detail::json_key_label(name) + "'.");
+			}
+		}
 	}
 
 	std::vector<std::string> JsonValue::keys() const
@@ -328,6 +435,26 @@ namespace labrador
 		return value.GetInt();
 	}
 
+	std::int64_t JsonValue::as_integer64() const
+	{
+		const rapidjson::Value& value = value_of(this->value_);
+		if (!value.IsInt64())
+		{
+			this->fail("is not a signed 64-bit whole number");
+		}
+		return value.GetInt64();
+	}
+
+	std::uint64_t JsonValue::as_uinteger64() const
+	{
+		const rapidjson::Value& value = value_of(this->value_);
+		if (!value.IsUint64())
+		{
+			this->fail("is not an unsigned 64-bit whole number");
+		}
+		return value.GetUint64();
+	}
+
 	float JsonValue::as_number() const
 	{
 		const rapidjson::Value& value = value_of(this->value_);
@@ -342,6 +469,21 @@ namespace labrador
 			this->fail("is out of range for a float");
 		}
 		return static_cast<float>(wide);
+	}
+
+	double JsonValue::as_number_double() const
+	{
+		const rapidjson::Value& value = value_of(this->value_);
+		if (!value.IsNumber())
+		{
+			this->fail("is not a number");
+		}
+		const double wide = value.GetDouble();
+		if (!std::isfinite(wide))
+		{
+			this->fail("is not a finite number");
+		}
+		return wide;
 	}
 
 	bool JsonValue::as_boolean() const

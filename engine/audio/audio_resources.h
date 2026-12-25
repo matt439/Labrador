@@ -67,19 +67,15 @@ namespace labrador
 		// so no bank outlives the volumes it was lent.
 		//
 		// Banks are not device resources, so a device loss leaves them alone.
-		// A bank holds only handles: the voices and the wave bank behind them
-		// belong to the AudioDevice, which frees them when it is destroyed.
-		// Replacing or emptying a name therefore neither stops nor frees the
-		// previous bank's voices, and a looping effect it was playing keeps
-		// sounding with no handle left to stop it until the device is
-		// destroyed or, on SDL3, reset after output recovery. Stop a bank's
-		// effects before replacing it.
+		// Replacing or emptying a name destroys its previous SoundBank, whose
+		// destructor closes the underlying AudioDevice wave bank and stops and
+		// destroys all voices referencing it.
 		void add_sound_bank(const std::string& sound_bank_name,
 			std::unique_ptr<SoundBank> sound_bank);
 
-		// Releases a single sound bank slot while keeping its name mapping.
-		// Throws std::out_of_range for an unresolved handle. Stop any active
-		// effects on the bank before releasing it.
+		// Releases a single sound bank slot while keeping its name mapping,
+		// closing its wave bank and stopping its active voices via ~SoundBank().
+		// Throws std::out_of_range for an unresolved handle.
 		void release_sound_bank(SoundBankHandle sound_bank);
 
 		// Streamed Ogg Vorbis music tracks, managed by name like sound banks.

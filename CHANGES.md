@@ -46,6 +46,7 @@ review's and the release audit's.
 | `cmake/add_game.cmake` | Defines the optional `labrador_add_game` helper for consumer game targets. |
 | `cmake/check_engine_includes.cmake` | Enforces the engine include wall on top-level Labrador builds. |
 | `engine/app/web/window_dependencies.js` | Declares the browser window's private JavaScript/native link dependencies. |
+| `engine/app/web/idbfs_mount.js` | Optional Emscripten `--pre-js` hook mounting IDBFS at `/save` when `LABRADOR_WEB_IDBFS_SAVES=ON`. |
 | `engine/audio/webaudio/audio_library.js` | Implements the browser Web Audio backend's JavaScript runtime library. |
 | `engine/audio/webaudio/audio_stream_library.js` | Implements the browser Web Audio backend's music-streaming JavaScript runtime library. |
 
@@ -131,6 +132,19 @@ the release heading. Use `not consumer-visible` for that bookkeeping change.
 and build against the release.
 
 ## Unreleased
+
+### 2026-12-25 — Audio lifecycle, Web Audio unlock, JSON, loader, IDBFS saves, and DPI
+
+**Source/behaviour changes and additive API.**
+- `engine/audio/audio_device.h` (all three backends): added `close_wave_bank(WaveBankHandle)`, `destroy_voice(VoiceHandle)`, and `unlocked() const` (`REV#85`).
+- `engine/audio/sound_bank.{h,cpp}` & `engine/audio/audio_resources.h`: `SoundBank` is now non-copyable/non-movable with RAII `~SoundBank()` calling `close_wave_bank()`; added `clear_wave_group()`/`clear_effect_group()`; `set_effect_group()` and `clear_effect_group()` now immediately push updated volume to playing/paused effects (matching `MusicStream::set_group()`).
+- `engine/audio/null/recording.h`: added `clear_recorded_audio(AudioDevice&)`.
+- `engine/app/application.{h,cpp}`: exposed `Application::audio_device() const`.
+- `engine/assets/json.{h,cpp}`: added `integer64()`, `as_integer64()`, `uinteger64()`, `as_uinteger64()`, `number_double()`, `as_number_double()`, `is_*()` predicates, `*_or()` optional-key helpers, and public `reject_unknown_keys(std::span<const std::string_view>) const`; documented atomic temp-file-rename on `write_json_file()`.
+- `engine/assets/resource_loader.{h,cpp}` & `engine/app/application.h`: `load_manifest()` now accumulates entries across successful calls (replacing only matching `(kind, name)` entries in place; failed manifests are not recorded).
+- `engine/app/content_root.{h,cpp}`, `engine/app/web/idbfs_mount.js`, `engine/CMakeLists.txt`: added `SaveSyncState`, `SaveSyncStatus`, `save_sync_status()`, callback overload of `sync_user_save_directory()`, one-shot browser diagnostic when `/save` is unmounted, and opt-in `LABRADOR_WEB_IDBFS_SAVES` CMake option (`OFF` by default). Added `engine/app/web/idbfs_mount.js` to the consumer build-input inventory above.
+- `engine/app/window_display_info.h`, `win32/display_info.{h,cpp}`, `sdl3/window.cpp`, `web/window.cpp`: added `WindowDisplayInfo::content_scale` (`GetDpiForWindow/96.0f` on Win32, `SDL_GetWindowDisplayScale` on SDL3, `window.devicePixelRatio` on Web).
+- `engine/app/sdl3/motion_preference.cpp`: check `GTK_ENABLE_ANIMATIONS` on non-Windows targets.
 
 ### 2026-12-25 — Render/text ergonomics and GPU observability
 

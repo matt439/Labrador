@@ -227,11 +227,9 @@ namespace labrador
 		// wherever the game was started from. An absolute path is
 		// taken as it is.
 		//
-		// ONE MANIFEST. A second call loads what it names as well, and then
-		// replaces the first as what a device restore replays, so a restore
-		// rebuilds what the second manifest names and nothing that only the
-		// first did. A game with more than one manifest loads them as one
-		// (ResourceLoader::load_manifest).
+		// Multiple manifests may be loaded: each successful call accumulates
+		// its entries for device-loss restoration, replacing only matching
+		// (kind, name) entries in place. Failed manifests are not kept.
 		//
 		// Throws std::logic_error naming this call if initialize() has not
 		// run, because there is no loader to load into (T6).
@@ -408,6 +406,7 @@ namespace labrador
 		// teardown pattern state_context.h documents (APPLICATION.md#3).
 		Renderer* renderer() const;
 		RenderResources* render_resources() const;
+		AudioDevice* audio_device() const;
 		AudioResources* audio_resources() const;
 		ResourceLoader* resource_loader() const;
 		ResolutionManager* resolution_manager() const;

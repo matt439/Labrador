@@ -147,8 +147,25 @@ namespace labrador
 
 		// Kept only once the walk has finished, so the loader never holds a
 		// manifest it did not load - a restore replaying a half-loaded one would
-		// reload assets that were never there.
-		this->manifest_ = std::move(manifest);
+		// reload assets that were never there. Matching (kind, name) entries
+		// replace their prior entry in place; new entries append in load order.
+		for (AssetEntry& entry : manifest.entries)
+		{
+			bool replaced = false;
+			for (AssetEntry& existing : this->manifest_.entries)
+			{
+				if (existing.kind == entry.kind && existing.name == entry.name)
+				{
+					existing = std::move(entry);
+					replaced = true;
+					break;
+				}
+			}
+			if (!replaced)
+			{
+				this->manifest_.entries.push_back(std::move(entry));
+			}
+		}
 	}
 
 	void ResourceLoader::reload_device_resources()

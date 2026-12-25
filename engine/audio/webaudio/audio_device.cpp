@@ -107,6 +107,9 @@ extern "C"
 	int labrador_audio_voice_ended(int device, int voice);
 	void labrador_audio_suspend(int device);
 	void labrador_audio_resume(int device);
+	void labrador_audio_close_bank(int device, int bank);
+	void labrador_audio_destroy_voice(int device, int voice);
+	int labrador_audio_unlocked(int device);
 	int labrador_audio_add_stream(int device, int sample_rate);
 	void labrador_audio_stream_close(int device, int stream);
 	void labrador_audio_stream_play(int device, int stream, double volume);
@@ -371,6 +374,14 @@ namespace labrador
 		return this->impl_->tables.wave_count(bank);
 	}
 
+	void AudioDevice::close_wave_bank(WaveBankHandle bank) const
+	{
+		if (this->impl_->tables.close_bank(bank))
+		{
+			labrador_audio_close_bank(this->impl_->device, bank.index());
+		}
+	}
+
 	AudioDevice::VoiceHandle AudioDevice::create_voice(WaveBankHandle bank,
 		int wave_index)
 	{
@@ -382,6 +393,14 @@ namespace labrador
 		this->impl_->tables.add_voice(detail::VoiceRecord{ bank,
 			wave_index, SoundState::stopped, false });
 		return VoiceHandle(voice);
+	}
+
+	void AudioDevice::destroy_voice(VoiceHandle voice) const
+	{
+		if (this->impl_->tables.close_voice(voice))
+		{
+			labrador_audio_destroy_voice(this->impl_->device, voice.index());
+		}
 	}
 
 	void AudioDevice::play_wave(WaveBankHandle bank, int wave_index,
@@ -632,5 +651,10 @@ namespace labrador
 	void AudioDevice::resume()
 	{
 		labrador_audio_resume(this->impl_->device);
+	}
+
+	bool AudioDevice::unlocked() const
+	{
+		return labrador_audio_unlocked(this->impl_->device) != 0;
 	}
 }

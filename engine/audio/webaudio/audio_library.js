@@ -182,7 +182,7 @@ addToLibrary({
 			if (!device.context) {
 				device.context = new Context({ latencyHint: "interactive" });
 				for (const voice of device.voices) {
-					if (voice.active) {
+					if (voice && voice.active) {
 						start(device, voice);
 					}
 				}
@@ -241,6 +241,9 @@ addToLibrary({
 				// for a reason detach() does not expect must not leave the other
 				// voices sounding, the context open or the slot taken.
 				for (const voice of device.voices) {
+					if (!voice) {
+						continue;
+					}
 					try {
 						detach(voice);
 					} catch (ignored) {
@@ -317,6 +320,48 @@ addToLibrary({
 					device.bank_error = String(refused?.message ?? refused);
 					return 0;
 				}
+			},
+
+			close_bank(id, bank) {
+				const device = this.devices[id];
+				if (!device) {
+					return;
+				}
+				for (let i = 0; i < device.voices.length; i++) {
+					const voice = device.voices[i];
+					if (voice && voice.bank === bank) {
+						try {
+							detach(voice);
+						} catch (ignored) {
+						}
+						device.voices[i] = null;
+					}
+				}
+				if (bank >= 0 && bank < device.banks.length) {
+					device.banks[bank] = null;
+				}
+			},
+
+			destroy_voice(id, index) {
+				const device = this.devices[id];
+				if (!device) {
+					return;
+				}
+				const voice = device.voices[index];
+				if (!voice) {
+					return;
+				}
+				try {
+					detach(voice);
+				} catch (ignored) {
+				}
+				device.voices[index] = null;
+			},
+
+			unlocked(id) {
+				const device = this.devices[id];
+				return (device && device.context &&
+					device.context.state === "running") ? 1 : 0;
 			},
 
 			play_wave(id, bank, index, volume, rate, pan) {
@@ -531,5 +576,17 @@ addToLibrary({
 
 	labrador_audio_resume: function(device) {
 		Module.labradorAudio.resume_device(device);
+	},
+
+	labrador_audio_close_bank: function(device, bank) {
+		Module.labradorAudio.close_bank(device, bank);
+	},
+
+	labrador_audio_destroy_voice: function(device, voice) {
+		Module.labradorAudio.destroy_voice(device, voice);
+	},
+
+	labrador_audio_unlocked: function(device) {
+		return Module.labradorAudio.unlocked(device);
 	},
 });

@@ -18,5 +18,9 @@ namespace labrador
 		// refresh, VRR cadence, achieved FPS or physical scan-out timing.
 		// Unavailable/default/invalid platform values remain std::nullopt.
 		std::optional<int> nominal_refresh_hz;
+
+		// Logical-to-physical content scale factor (e.g. 1.0, 1.5, 2.0) when
+		// reported by the platform, or std::nullopt when unavailable.
+		std::optional<float> content_scale;
 	};
 }

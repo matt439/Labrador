@@ -773,4 +773,54 @@ TEST_SUITE("ParseJsonTests")
 		CHECK_THROWS_WITH_AS(document.root().string(""),
 			doctest::Contains("is not a string"), std::runtime_error);
 	}
+
+	TEST_CASE("JsonValue supports 64-bit integers, doubles, predicates, *_or, and reject_unknown_keys")
+	{
+		const JsonDocument document = parse_json(
+			R"({
+				"i64": -9000000000000,
+				"u64": 18000000000000000000,
+				"dbl": 3.141592653589793,
+				"str": "hello",
+				"flag": true,
+				"none": null,
+				"arr": [1],
+				"obj": {"x": 2}
+			})",
+			"ergonomics.json");
+		const JsonValue root = document.root();
+
+		CHECK(root.integer64("i64") == -9000000000000LL);
+		CHECK(root.uinteger64("u64") == 18000000000000000000ULL);
+		CHECK(root.number_double("dbl") == doctest::Approx(3.141592653589793));
+
+		CHECK(root.is_object());
+		CHECK(root.object("obj").is_object());
+		CHECK(root.array("arr").is_array());
+		CHECK(root.has("none"));
+		CHECK_FALSE(root.is_null());
+		CHECK(root.is_object());
+		CHECK(root.array("arr").at(0).is_integer());
+		CHECK(root.array("arr").at(0).is_number());
+
+		CHECK(root.string_or("missing_s", "fallback") == "fallback");
+		CHECK(root.string_or("str", "fallback") == "hello");
+		CHECK(root.integer_or("missing_i", 42) == 42);
+		CHECK(root.integer64_or("missing_i64", -77LL) == -77LL);
+		CHECK(root.integer64_or("i64", 0LL) == -9000000000000LL);
+		CHECK(root.number_or("missing_f", 2.5f) == 2.5f);
+		CHECK(root.number_double_or("missing_d", 1.25) == 1.25);
+		CHECK(root.boolean_or("missing_b", true) == true);
+		CHECK(root.boolean_or("flag", false) == true);
+
+		// Present with wrong type still throws.
+		CHECK_THROWS_AS(root.integer_or("str", 5), std::runtime_error);
+		CHECK_THROWS_AS(root.boolean_or("str", false), std::runtime_error);
+
+		const std::string_view allowed[] = { "x" };
+		CHECK_NOTHROW(root.object("obj").reject_unknown_keys(allowed));
+		const std::string_view wrong[] = { "y" };
+		CHECK_THROWS_AS(root.object("obj").reject_unknown_keys(wrong),
+			std::runtime_error);
+	}
 }

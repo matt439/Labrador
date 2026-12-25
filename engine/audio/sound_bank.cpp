@@ -35,6 +35,20 @@ namespace labrador
 	{
 	}
 
+	SoundBank::~SoundBank() noexcept
+	{
+		if (this->audible())
+		{
+			try
+			{
+				this->device_->close_wave_bank(this->wave_bank_);
+			}
+			catch (...)
+			{
+			}
+		}
+	}
+
 	std::unique_ptr<SoundBank> SoundBank::silent()
 	{
 		return std::unique_ptr<SoundBank>(new SoundBank(SilentTag{}));
@@ -133,7 +147,61 @@ namespace labrador
 		{
 			this->grouped_effects_.insert(at, effect);
 		}
-		this->effects_.get(effect)->group = group;
+		SoundEffect* record = this->effects_.get(effect);
+		record->group = group;
+		if (this->device_->voice_state(record->voice) != SoundState::stopped)
+		{
+			this->device_->set_voice_volume(record->voice,
+				record->volume * this->group_volume(group));
+		}
+	}
+
+	void SoundBank::clear_wave_group(WaveHandle wave)
+	{
+		if (!wave.valid())
+		{
+			throw std::out_of_range(
+				"A wave had its group cleared through an unresolved handle.");
+		}
+		if (!this->audible())
+		{
+			return;
+		}
+		const size_t index = static_cast<size_t>(wave.index());
+		if (index >= static_cast<size_t>(this->device_->wave_count(this->wave_bank_)))
+		{
+			throw std::out_of_range(
+				"Wave handle index is out of range for this sound bank.");
+		}
+		if (index < this->wave_groups_.size())
+		{
+			this->wave_groups_[index] = SoundGroupHandle{};
+		}
+	}
+
+	void SoundBank::clear_effect_group(EffectHandle effect)
+	{
+		static_cast<void>(this->voice(effect));
+		if (!this->audible())
+		{
+			return;
+		}
+		SoundEffect* record = this->effects_.get(effect);
+		record->group = SoundGroupHandle{};
+		const std::vector<EffectHandle>::iterator at = std::lower_bound(
+			this->grouped_effects_.begin(), this->grouped_effects_.end(),
+			effect, [](EffectHandle a, EffectHandle b)
+			{
+				return a.index() < b.index();
+			});
+		if (at != this->grouped_effects_.end() && *at == effect)
+		{
+			this->grouped_effects_.erase(at);
+		}
+		if (this->device_->voice_state(record->voice) != SoundState::stopped)
+		{
+			this->device_->set_voice_volume(record->voice, record->volume);
+		}
 	}
 
 	void SoundBank::play_wave(WaveHandle wave, float volume, float pitch,

@@ -439,3 +439,54 @@ TEST_CASE("a definition may name a wave the wave list did not")
 	CHECK_THROWS_AS(std::ignore = build_sound_bank(nullptr, wave_bank,
 		definition), std::invalid_argument);
 }
+
+TEST_CASE("close_wave_bank, destroy_voice, RAII ~SoundBank, unlocked, and clear_recorded_audio")
+{
+	AudioDevice device;
+	CHECK(device.unlocked());
+
+	const AudioDevice::WaveBankHandle bank =
+		device.open_wave_bank("content/", "fx", { "ping", "boom" });
+	const AudioDevice::VoiceHandle voice = device.create_voice(bank, 0);
+	const AudioDevice::VoiceHandle second_voice = device.create_voice(bank, 1);
+
+	device.play_wave(bank, 0, 1.0f, 0.0f, 0.0f);
+	REQUIRE(recorded_sounds(device).size() == 1);
+	clear_recorded_audio(device);
+	CHECK(recorded_sounds(device).empty());
+
+	device.play_voice(voice, true, 0.5f, 0.0f, 0.0f);
+	CHECK(device.voice_state(voice) == SoundState::playing);
+	device.destroy_voice(voice);
+	device.destroy_voice(voice); // idempotent
+	CHECK_THROWS_AS(device.voice_state(voice), std::out_of_range);
+	CHECK_THROWS_AS(device.play_voice(voice, false, 1.0f, 0.0f, 0.0f),
+		std::out_of_range);
+	CHECK_THROWS_AS(device.destroy_voice(AudioDevice::VoiceHandle{}),
+		std::out_of_range);
+
+	device.play_voice(second_voice, true, 0.5f, 0.0f, 0.0f);
+	device.close_wave_bank(bank);
+	device.close_wave_bank(bank); // idempotent
+	CHECK_THROWS_AS(device.wave_count(bank), std::out_of_range);
+	CHECK_THROWS_AS(device.wave_index(bank, "ping"), std::out_of_range);
+	CHECK_THROWS_AS(device.play_wave(bank, 0, 1.0f, 0.0f, 0.0f),
+		std::out_of_range);
+	CHECK_THROWS_AS(device.create_voice(bank, 0), std::out_of_range);
+	CHECK_THROWS_AS(device.voice_state(second_voice), std::out_of_range);
+	CHECK_THROWS_AS(device.close_wave_bank(AudioDevice::WaveBankHandle{}),
+		std::out_of_range);
+
+	// RAII ~SoundBank() closes its wave bank automatically.
+	const AudioDevice::WaveBankHandle owned_bank =
+		device.open_wave_bank("content/", "owned", { "blip" });
+	{
+		SoundBankDefinition definition;
+		definition.source_path = "owned.json";
+		definition.waves = { "blip" };
+		std::unique_ptr<SoundBank> sb =
+			build_sound_bank(&device, owned_bank, definition);
+		CHECK(device.wave_count(owned_bank) == 1);
+	}
+	CHECK_THROWS_AS(device.wave_count(owned_bank), std::out_of_range);
+}

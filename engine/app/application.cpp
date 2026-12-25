@@ -862,6 +862,10 @@ namespace labrador
 	{
 		return this->render_resources_.get();
 	}
+	AudioDevice* Application::audio_device() const
+	{
+		return this->audio_device_.get();
+	}
 	AudioResources* Application::audio_resources() const
 	{
 		return this->audio_resources_.get();

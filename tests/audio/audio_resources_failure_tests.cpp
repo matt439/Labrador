@@ -462,16 +462,19 @@ TEST_SUITE("AudioResourcesFailureTests")
 
 			const std::size_t before_move = calls.size();
 			bank->set_effect_group(high, other);
-			CHECK(calls.size() == before_move);
+			REQUIRE(calls.size() == before_move + 1);
+			CHECK(calls[before_move].call == labrador::SoundCall::set_voice_volume);
+			CHECK(calls[before_move].voice == calls[high_play].voice);
+			CHECK(calls[before_move].volume == doctest::Approx(0.2f));
 			resources.set_group_volume(music, 0.75f);
 			resources.set_group_volume(other, 0.5f);
-			REQUIRE(calls.size() == before_move + 2);
-			CHECK(calls[before_move].call == labrador::SoundCall::set_voice_volume);
-			CHECK(calls[before_move].voice == calls[low_play].voice);
-			CHECK(calls[before_move].volume == doctest::Approx(0.3f));
+			REQUIRE(calls.size() == before_move + 3);
 			CHECK(calls[before_move + 1].call == labrador::SoundCall::set_voice_volume);
-			CHECK(calls[before_move + 1].voice == calls[high_play].voice);
-			CHECK(calls[before_move + 1].volume == doctest::Approx(0.4f));
+			CHECK(calls[before_move + 1].voice == calls[low_play].voice);
+			CHECK(calls[before_move + 1].volume == doctest::Approx(0.3f));
+			CHECK(calls[before_move + 2].call == labrador::SoundCall::set_voice_volume);
+			CHECK(calls[before_move + 2].voice == calls[high_play].voice);
+			CHECK(calls[before_move + 2].volume == doctest::Approx(0.4f));
 			CHECK(bank->effect_state(high) == labrador::SoundState::paused);
 			if (reached_success)
 			{
