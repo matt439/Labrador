@@ -197,3 +197,16 @@ TEST_CASE("crt_source_position: a screen with no area maps every point to itself
 	REQUIRE(origin.has_value());
 	CHECK(*origin == Vector2F(0.0f, 0.0f));
 }
+
+TEST_CASE("crt_source_position and crt_values reject NaN and overflowing values")
+{
+	const float nan = std::numeric_limits<float>::quiet_NaN();
+	const float huge = std::numeric_limits<float>::max();
+	const CrtSettings settings = screen_at(0.0f, 0.0f, 640.0f, 480.0f);
+	CHECK_FALSE(crt_source_position(settings, Vector2F(nan, 100.0f)).has_value());
+	CHECK_FALSE(crt_source_position(settings, Vector2F(100.0f, nan)).has_value());
+
+	CrtSettings overflow = screen_at(0.0f, 0.0f, huge, 480.0f);
+	CHECK_THROWS_AS(std::ignore = crt_values(overflow, Vector2F(1.0e-30f, 480.0f)),
+		std::invalid_argument);
+}

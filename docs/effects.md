@@ -536,7 +536,7 @@ cbuffer PostFrame : register(b0)
 {
     float4 output_size;            // xy: output pixels; zw: 1 / output pixels
     float4 scene_size;             // xy: scene pixels;  zw: 1 / scene pixels
-    float4 frame_terms;            // x: the caller's seconds; y: frame index;
+    float4 frame_terms;            // x: reserved (0.0); y: reserved (0.0);
                                    // z: v sign of every input (-1 on GL, else +1); w: unused
     float4 material_values[8];     // the material's parameters, in order
 };                                 // 3 + 8 = 11 float4s, 176 bytes, 44 DWORDs
@@ -1685,7 +1685,8 @@ evidence, and records no new build, device run, release or deployment.
 
 Decision C2 (2026-12-13, [BACKLOG.md](product/BACKLOG.md#decisions-only-the-owner-can-make))
 reversed section 17's deferral and shipped P4 game-owned offscreen render
-targets in `v0.5.0`: `ResourceFactory::add_render_target`,
-`ResourceFactory::restore_render_targets`, `Renderer::set_view_target`, and
+targets in `v0.5.0`: `add_render_target`,
+`restore_render_targets` (`engine/render/resource_factory.h`),
+`Renderer::set_view_target`, and
 `Renderer::view_target`. Multi-pass post chains, bloom, and history remain
 separate work.

@@ -327,7 +327,7 @@ a frame. `set_post_values(MaterialHandle, PostValues)` fills the selected materi
 `float4` values as a built-in effect, without changing the selection. A custom
 material processes the scene once and leaves overlay views flat. Separately,
 `v0.5.0` shipped game-owned offscreen render targets
-(`ResourceFactory::add_render_target`, `ResourceFactory::restore_render_targets`,
+(`add_render_target`, `restore_render_targets` in `resource_factory.h`,
 `Renderer::set_view_target`, `Renderer::view_target`), scissor clip rectangles
 (`DrawList::set_clip_rect`), and untextured filled primitives
 (`DrawList::draw_triangles` / `DrawList::draw_polygon`). Multi-pass post chains

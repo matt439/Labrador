@@ -602,3 +602,16 @@ TEST_CASE("pixels_to_clip maps a pane's corners to clip space with y running up"
 	CHECK(empty.x_offset == -1.0f);
 	CHECK(empty.y_offset == 1.0f);
 }
+
+TEST_CASE("sprite_world_bounds normalizes negative unrotated extents")
+{
+	const RectangleF bounds = sprite_world_bounds(
+		RectangleF(100.0f, 100.0f, -20.0f, -10.0f),
+		RectangleI(0, 0, 20, 10), 0.0f, Vector2F::zero, 1.0f);
+	CHECK(bounds.width > 0.0f);
+	CHECK(bounds.height > 0.0f);
+	CHECK(bounds.left() <= 80.0f);
+	CHECK(bounds.right() >= 100.0f);
+	CHECK(bounds.top() <= 90.0f);
+	CHECK(bounds.bottom() >= 100.0f);
+}

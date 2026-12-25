@@ -131,7 +131,9 @@ namespace labrador
 			// itself, and no corner needs folding.
 			if (rotation == 0.0f)
 			{
-				return RectangleF(top_left, size);
+				const float x = size.x >= 0.0f ? top_left.x : top_left.x + size.x;
+				const float y = size.y >= 0.0f ? top_left.y : top_left.y + size.y;
+				return RectangleF(x, y, std::abs(size.x), std::abs(size.y));
 			}
 
 			const float cosine = std::cos(rotation);

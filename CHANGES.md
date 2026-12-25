@@ -132,6 +132,17 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-25 — Harden SFNT TrueType validation, render helpers, and null Renderer re-init (F013–F024)
+
+**Silent behaviour changes.**
+- `engine/render/truetype_font_file.cpp`: `bake_truetype_font_bytes()` / `read_truetype_font_file()` now reject `'typ1'`, `CFF `/`CFF2` tables, zero-offset or directory-overlapping SFNT tables, invalid `cmap` format-4 search parameters / non-`0xFFFF` terminators, unsupported selectable `cmap` formats, truncated or invalid simple/compound `glyf` payloads, unsupported compound point-matching flags, and cyclic or overly deep compound glyph graphs with `std::runtime_error`.
+- `engine/render/viewport.cpp`: `Viewport::pixel_rect()` now throws `std::invalid_argument` on non-finite coordinates/extents, throws `std::out_of_range` outside `[INT_MIN, INT_MAX]`, and clamps negative pixel extents to `0`.
+- `engine/render/post_effect.cpp`: `crt_source_position()` rejects `NaN` inputs instead of returning them as in-bounds hits, and `crt_values()` rejects non-finite outputs after division.
+- `engine/render/sprite_geometry.cpp`: unrotated `quad_bounds()` now normalizes negative extents to match rotated bounds.
+- `engine/render/block_decode.cpp`: `decode_block_compressed()` now validates positive top-level dimensions, level-0 agreement, and the mip-halving sequence.
+- `engine/render/null/renderer.cpp`: `Renderer::create_device()` resets `view_count`, frame flags, `overlay_start`, and recorded state on re-entry, and clamps stored width/height to at least `1`.
+- `engine/render/materials/crt.hlsl` & `engine/render/gl/post_shader.h`: `clamp_to_region()` orders its bounds so sub-pixel regions never pass `minVal > maxVal` to `clamp()`; `frame_terms.xy` comments and `SEAM.md` / `docs/effects.md` match current APIs.
+
 ### 2026-12-25 — Harden math, collision, and StateContext boundary invariants (F001–F012)
 
 **Silent behaviour changes.**

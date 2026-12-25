@@ -4,6 +4,9 @@
 #include "engine/math/rectanglef.h"
 #include "engine/math/rectanglei.h"
 
+#include <limits>
+#include <stdexcept>
+
 // Which whole pixels a viewport covers, with no device.
 //
 // ONE CONVERSION, ON THE SEAM, BECAUSE A BACKEND ANSWERING IT SEPARATELY CAN
@@ -116,6 +119,20 @@ TEST_CASE("a viewport with no area has no pixels, and does not go negative")
 
 	CHECK(sliver.width == 0);
 	CHECK(sliver.height == 0);
+}
+
+TEST_CASE("pixel_rect rejects non-finite or out-of-range coordinates and clamps negative extents")
+{
+	const float nan = std::numeric_limits<float>::quiet_NaN();
+	const float inf = std::numeric_limits<float>::infinity();
+	CHECK_THROWS_AS(Viewport(nan, 0.0f, 10.0f, 10.0f).pixel_rect(), std::invalid_argument);
+	CHECK_THROWS_AS(Viewport(0.0f, inf, 10.0f, 10.0f).pixel_rect(), std::invalid_argument);
+	CHECK_THROWS_AS(Viewport(2147483648.0f, 0.0f, 10.0f, 10.0f).pixel_rect(), std::out_of_range);
+	CHECK_THROWS_AS(Viewport(-100.0f, 0.0f, 2147483648.0f, 10.0f).pixel_rect(), std::out_of_range);
+
+	const RectangleI negative = Viewport(10.0f, 20.0f, -5.0f, -3.0f).pixel_rect();
+	CHECK(negative.width == 0);
+	CHECK(negative.height == 0);
 }
 
 TEST_CASE("the depth range is not a pixel and does not come along")

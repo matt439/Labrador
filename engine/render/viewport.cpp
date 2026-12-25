@@ -1,6 +1,9 @@
 #include "engine/render/viewport.h"
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
+#include <stdexcept>
 
 namespace labrador
 {
@@ -45,13 +48,36 @@ namespace labrador
 	}
 	RectangleI Viewport::pixel_rect() const
 	{
-		const float left = std::trunc(this->x);
-		const float top = std::trunc(this->y);
-		const float right = std::trunc(this->x + this->width);
-		const float bottom = std::trunc(this->y + this->height);
+		if (!std::isfinite(this->x) || !std::isfinite(this->y) ||
+			!std::isfinite(this->width) || !std::isfinite(this->height))
+		{
+			throw std::invalid_argument(
+				"Viewport::pixel_rect requires finite coordinates and extents.");
+		}
+		const double raw_left = std::trunc(static_cast<double>(this->x));
+		const double raw_top = std::trunc(static_cast<double>(this->y));
+		const double raw_right = std::trunc(
+			static_cast<double>(this->x) + static_cast<double>(this->width));
+		const double raw_bottom = std::trunc(
+			static_cast<double>(this->y) + static_cast<double>(this->height));
+		const double raw_width = raw_right - raw_left;
+		const double raw_height = raw_bottom - raw_top;
+		const double min_int = static_cast<double>(std::numeric_limits<int>::min());
+		const double max_int = static_cast<double>(std::numeric_limits<int>::max());
+		if (raw_left < min_int || raw_left > max_int ||
+			raw_top < min_int || raw_top > max_int ||
+			raw_width < min_int || raw_width > max_int ||
+			raw_height < min_int || raw_height > max_int)
+		{
+			throw std::out_of_range(
+				"Viewport::pixel_rect coordinate or extent is outside the int range.");
+		}
 
-		return RectangleI(static_cast<int>(left), static_cast<int>(top),
-			static_cast<int>(right - left), static_cast<int>(bottom - top));
+		return RectangleI(
+			static_cast<int>(raw_left),
+			static_cast<int>(raw_top),
+			std::max(0, static_cast<int>(raw_width)),
+			std::max(0, static_cast<int>(raw_height)));
 	}
 	Viewport& Viewport::operator=(const RectangleF& rectangle)
 	{

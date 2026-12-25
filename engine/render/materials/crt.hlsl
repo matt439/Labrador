@@ -24,7 +24,9 @@ float2 clamp_to_region(float2 uv, float4 region)
 	const float2 high_pixel = (region.xy + region.zw) * scene_size.xy;
 	const float2 first_centre = ceil(low_pixel - 0.5) + 0.5;
 	const float2 last_centre = floor(high_pixel - 0.5) + 0.5;
-	return clamp(uv, first_centre * scene_size.zw, last_centre * scene_size.zw);
+	const float2 lower = min(first_centre, last_centre) * scene_size.zw;
+	const float2 upper = max(first_centre, last_centre) * scene_size.zw;
+	return clamp(uv, lower, upper);
 }
 
 // An aperture grille three output pixels wide: R, G, B columns.
