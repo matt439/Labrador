@@ -180,9 +180,16 @@ namespace labrador::detail
 		{
 			return false;
 		}
+		stb_vorbis* const vorbis = static_cast<stb_vorbis*>(this->decoder_);
+		static_cast<void>(stb_vorbis_get_error(vorbis));
+		stb_vorbis_flush_pushdata(vorbis);
 		this->last_error_ = VORBIS__no_error;
-		return stb_vorbis_seek_start(
-			static_cast<stb_vorbis*>(this->decoder_)) != 0;
+		if (stb_vorbis_seek_start(vorbis) == 0)
+		{
+			this->last_error_ = stb_vorbis_get_error(vorbis);
+			return false;
+		}
+		return true;
 	}
 
 	int OggVorbisStream::read_interleaved_stereo_float(float* out_stereo,

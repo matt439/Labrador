@@ -204,8 +204,8 @@ addToLibrary({
 		api.stream_needs_frames = function(id, index) {
 			const device = this.devices[id];
 			const stream = device.streams[index];
-			if (!stream || !device.context || device.suspended || !stream.active ||
-				stream.paused || stream.eof) {
+			if (!stream || !device.context || device.context.state === "closed" ||
+				device.suspended || !stream.active || stream.paused || stream.eof) {
 				return 0;
 			}
 			return (stream.next_time - device.context.currentTime) < 0.25 ? 1 : 0;
@@ -214,7 +214,8 @@ addToLibrary({
 		api.stream_push = function(id, index, left_ptr, right_ptr, frames, is_eof) {
 			const device = this.devices[id];
 			const stream = device.streams[index];
-			if (!stream || !device.context || !stream.active || stream.paused) {
+			if (!stream || !device.context || device.context.state === "closed" ||
+				!stream.active || stream.paused) {
 				return 0;
 			}
 			const context = device.context;

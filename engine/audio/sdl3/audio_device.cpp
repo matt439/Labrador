@@ -254,7 +254,9 @@ namespace labrador
 			bool update() const
 			{
 				return this->impl->stream != nullptr &&
-					SDL_GetAudioStreamDevice(this->impl->stream) != 0;
+					SDL_GetAudioStreamDevice(this->impl->stream) != 0 &&
+					(this->impl->recovery.suspended() ||
+						!SDL_AudioStreamDevicePaused(this->impl->stream));
 			}
 
 			bool reset() const
@@ -336,6 +338,11 @@ namespace labrador
 		const std::string& wave_name) const
 	{
 		return this->impl_->tables.wave_index(bank, wave_name);
+	}
+
+	int AudioDevice::wave_count(WaveBankHandle bank) const
+	{
+		return this->impl_->tables.wave_count(bank);
 	}
 
 	AudioDevice::VoiceHandle AudioDevice::create_voice(WaveBankHandle bank,
@@ -464,17 +471,29 @@ namespace labrador
 		float volume) const
 	{
 		bool started_fresh = false;
+		bool resumed_from_pause = false;
+		std::uint64_t generation = 0;
 		{
 			const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 			this->impl_->check_stream(stream);
-			started_fresh =
-				this->impl_->mixer.stream_state(stream.index()) ==
-					SoundState::stopped;
+			const SoundState state =
+				this->impl_->mixer.stream_state(stream.index());
+			started_fresh = state == SoundState::stopped;
 			if (!started_fresh)
 			{
+				resumed_from_pause = state == SoundState::paused;
 				this->impl_->mixer.play_stream(stream.index(), loop, volume);
-				return;
+				generation =
+					this->impl_->mixer.stream_generation(stream.index());
 			}
+		}
+		if (!started_fresh)
+		{
+			if (resumed_from_pause)
+			{
+				this->impl_->refill_stream(stream.index(), generation);
+			}
+			return;
 		}
 
 		// Rewind before transitioning the mixer slot to playing so a rewind
@@ -487,10 +506,12 @@ namespace labrador
 		{
 			entry.eof_reached = true;
 			entry.source_eof = true;
+			const std::lock_guard<std::mutex> lock(this->impl_->mutex);
+			this->impl_->check_stream(stream);
+			this->impl_->mixer.stop_stream(stream.index());
 			return;
 		}
 
-		std::uint64_t generation = 0;
 		{
 			const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 			this->impl_->check_stream(stream);
@@ -602,7 +623,11 @@ namespace labrador
 		}
 		if (this->impl_->stream != nullptr)
 		{
-			static_cast<void>(SDL_ResumeAudioStreamDevice(this->impl_->stream));
+			if (!SDL_ResumeAudioStreamDevice(this->impl_->stream))
+			{
+				SDL_DestroyAudioStream(this->impl_->stream);
+				this->impl_->stream = nullptr;
+			}
 		}
 		this->impl_->recovery.resume();
 	}

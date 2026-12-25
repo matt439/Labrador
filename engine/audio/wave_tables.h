@@ -70,6 +70,12 @@ namespace labrador::detail
 				: static_cast<int>(found - names.begin());
 		}
 
+		// The number of waves held by `bank`.
+		int wave_count(AudioDevice::WaveBankHandle bank) const
+		{
+			return static_cast<int>(this->bank(bank).size());
+		}
+
 		// Refuses a wave index the bank does not hold, for create_voice.
 		void check_voice_wave(AudioDevice::WaveBankHandle bank,
 			int wave_index) const

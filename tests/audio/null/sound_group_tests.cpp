@@ -292,6 +292,8 @@ TEST_CASE("an audible bank refuses a group handle above everything else")
 
 	CHECK_THROWS_AS(fixture.first->set_wave_group(shot, never_resolved),
 		std::out_of_range);
+	CHECK_THROWS_AS(fixture.first->set_wave_group(
+		SoundBank::WaveHandle(9), fixture.music), std::out_of_range);
 	CHECK_THROWS_AS(fixture.first->set_effect_group(theme, never_resolved),
 		std::out_of_range);
 	CHECK_THROWS_AS(fixture.first->set_effect_group(

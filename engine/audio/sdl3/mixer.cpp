@@ -344,6 +344,8 @@ namespace labrador::detail
 			if (slot.buffered_frames == 0)
 			{
 				slot.state = SoundState::stopped;
+				slot.looping = false;
+				slot.eof_reached = false;
 			}
 		}
 	}
@@ -455,6 +457,8 @@ namespace labrador::detail
 			{
 				continue;
 			}
+			const float safe_volume = std::isfinite(slot.volume)
+				? std::clamp(slot.volume, 0.0f, 1.0f) : 0.0f;
 			const int frames_to_mix = std::min(output_frames,
 				slot.buffered_frames);
 			for (int i = 0; i < frames_to_mix; ++i)
@@ -462,9 +466,16 @@ namespace labrador::detail
 				const std::size_t src =
 					static_cast<std::size_t>(slot.read_frame) * 2u;
 				const std::size_t dst = static_cast<std::size_t>(i) * 2u;
-				interleaved_stereo[dst] += slot.ring[src] * slot.volume;
-				interleaved_stereo[dst + 1u] +=
-					slot.ring[src + 1u] * slot.volume;
+				const float left = slot.ring[src];
+				const float right = slot.ring[src + 1u];
+				if (std::isfinite(left))
+				{
+					interleaved_stereo[dst] += left * safe_volume;
+				}
+				if (std::isfinite(right))
+				{
+					interleaved_stereo[dst + 1u] += right * safe_volume;
+				}
 				slot.read_frame++;
 				if (slot.read_frame >= slot.capacity_frames)
 				{
@@ -475,6 +486,7 @@ namespace labrador::detail
 			if (slot.buffered_frames == 0 && slot.eof_reached)
 			{
 				slot.state = SoundState::stopped;
+				slot.looping = false;
 				slot.eof_reached = false;
 			}
 		}

@@ -32,7 +32,8 @@ namespace labrador
 		static constexpr int max_count = 4;
 
 		// For the shell or a device fixture. A game uses Application::gamepads().
-		// `reader` is borrowed and must outlive this.
+		// `reader` is borrowed, must be non-null (throws std::invalid_argument
+		// otherwise), and must outlive this.
 		explicit Gamepads(GamepadReader* reader);
 
 		// Called by the shell before state updates. Samples the reader once

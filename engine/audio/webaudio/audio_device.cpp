@@ -192,6 +192,7 @@ namespace labrador
 				labrador_audio_stream_finished(this->device, handle.index()) != 0)
 			{
 				entry.state = SoundState::stopped;
+				entry.looping = false;
 			}
 			return entry;
 		}
@@ -206,6 +207,7 @@ namespace labrador
 			if (labrador_audio_stream_finished(this->device, index) != 0)
 			{
 				entry.state = SoundState::stopped;
+				entry.looping = false;
 				return;
 			}
 			if (labrador_audio_stream_needs_frames(this->device, index) == 0)
@@ -248,6 +250,7 @@ namespace labrador
 					if (labrador_audio_stream_finished(this->device, index) != 0)
 					{
 						entry.state = SoundState::stopped;
+						entry.looping = false;
 					}
 					break;
 				}
@@ -361,6 +364,11 @@ namespace labrador
 		const std::string& wave_name) const
 	{
 		return this->impl_->tables.wave_index(bank, wave_name);
+	}
+
+	int AudioDevice::wave_count(WaveBankHandle bank) const
+	{
+		return this->impl_->tables.wave_count(bank);
 	}
 
 	AudioDevice::VoiceHandle AudioDevice::create_voice(WaveBankHandle bank,
@@ -575,6 +583,7 @@ namespace labrador
 					stream.index()) != 0)
 			{
 				entry.state = SoundState::stopped;
+				entry.looping = false;
 			}
 		}
 	}

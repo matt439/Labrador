@@ -384,3 +384,20 @@ test('stream_push uses unsigned wasm32 pointers and pause/resume preserves chunk
 	assert.equal(api.devices[id].streams[stream], null);
 	api.close(id);
 });
+
+test('externally closed AudioContext skips resume_context and stream operations', async () => {
+	const f = fixture();
+	f.context.resolve();
+	await Promise.resolve();
+	f.context.state = 'closed';
+	const calls_before = f.context.calls;
+
+	f.api.resume_device(f.id);
+	f.api.unlock(f.device);
+	assert.equal(f.context.calls, calls_before);
+
+	const stream = f.api.add_stream(f.id, 100);
+	f.api.stream_play(f.id, stream, 1.0);
+	assert.equal(f.api.stream_needs_frames(f.id, stream), 0);
+	assert.equal(f.api.stream_push(f.id, stream, 0, 0, 0, 0), 0);
+});
