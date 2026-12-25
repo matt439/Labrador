@@ -20,10 +20,10 @@ using namespace labrador;
 
 namespace
 {
-	// The previews' sprites from one frame of the gallery. The frame's view
-	// starts out linear, so the panel and the text draw that way and only
-	// the overlay's own filter can make the previews point-sampled: a frame
-	// left at the renderer's point default could not tell them apart.
+	// The previews' sprites from one frame of the gallery. Even when the
+	// caller leaves the view filter linear before gallery.draw(), Scene resets
+	// each view to point-sampled at entry so prior state cannot leak across
+	// reused view slots.
 	std::vector<RecordedSprite> draw_previews(const Application& app,
 		const GalleryState& gallery)
 	{
@@ -36,6 +36,7 @@ namespace
 		const TextureHandle atlas =
 			app.render_resources()->resolve_texture("animation_preview");
 		std::vector<RecordedSprite> previews;
+		bool saw_scene_sprite = false;
 		bool scene_linear = false;
 		for (const RecordedSprite& sprite : recorded_sprites(*renderer))
 		{
@@ -43,12 +44,14 @@ namespace
 			{
 				previews.push_back(sprite);
 			}
-			else if (sprite.filter == TextureFilter::linear)
+			else
 			{
-				scene_linear = true;
+				saw_scene_sprite = true;
+				scene_linear = scene_linear || sprite.filter == TextureFilter::linear;
 			}
 		}
-		CHECK(scene_linear);
+		CHECK(saw_scene_sprite);
+		CHECK_FALSE(scene_linear);
 		return previews;
 	}
 }

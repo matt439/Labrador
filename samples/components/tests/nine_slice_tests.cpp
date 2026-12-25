@@ -184,3 +184,12 @@ TEST_CASE("a NineSlice keeps its pieces in step with its rectangle")
 	panel.set_colour(Colour::white);
 	CHECK(panel.colour() == Colour::white);
 }
+
+TEST_CASE("nine_slice rejects source rectangles that overflow int range")
+{
+	CHECK_THROWS_AS(nine_slice(
+		RectangleI(std::numeric_limits<int>::max() - 2, 0, 10, 10),
+		SliceBorder{ 1, 1, 1, 1 },
+		RectangleF(0.0f, 0.0f, 20.0f, 20.0f), 1.0f),
+		std::invalid_argument);
+}

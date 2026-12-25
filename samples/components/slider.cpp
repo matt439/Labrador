@@ -210,6 +210,10 @@ namespace components
 			throw std::invalid_argument("Slider '" + this->name() +
 				"': value out of range");
 		}
+		if (value == this->value_)
+		{
+			return;
+		}
 
 		this->value_ = value;
 		this->show_value();

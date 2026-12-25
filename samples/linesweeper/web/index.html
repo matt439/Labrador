@@ -297,6 +297,7 @@
           ranCanvas = ownCanvas;
           clearContextWait();
           reloadRequired = false;
+          restartGame = null;
           if (restarting) { return; }
           setStatus("Thanks for playing.", false);
           showStart("Play again");
@@ -307,6 +308,7 @@
           ranCanvas = ownCanvas;
           clearContextWait();
           reloadRequired = false;
+          restartGame = null;
           fail(started ? "The game stopped unexpectedly. Try again, or reload the page if it keeps happening." :
             "The game could not start. Try again, or try an up-to-date browser with hardware acceleration enabled.", message);
         },
@@ -364,6 +366,7 @@
         ended = true;
         clearContextWait();
         reloadRequired = false;
+        restartGame = null;
         fail(loading ? "The game could not download. Check your connection and try again." :
           "The game could not start. Try again, or try an up-to-date browser with hardware acceleration enabled.", error);
       }

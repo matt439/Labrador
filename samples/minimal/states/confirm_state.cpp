@@ -22,8 +22,9 @@ ConfirmState::ConfirmState(Application* app, std::wstring question) :
 
 void ConfirmState::init()
 {
-	const Vector2F resolution =
-		this->app_->resolution_manager()->resolution_vec();
+	// Match HelloState's logical 1280x720 framed camera so the quit prompt
+	// remains centered and visible at any window size.
+	const Vector2F resolution(1280.0f, 720.0f);
 
 	// Both answers on both devices, and the offset is roughly half the line's
 	// width in a monospaced font. Hand-placed and hand-recentred when the line

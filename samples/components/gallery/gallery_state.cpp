@@ -659,6 +659,7 @@ namespace components
 		this->dragging_ = nullptr;
 		this->pointer_wait_for_clear_ = true;
 		this->repeat_.start_held(this->held_direction());
+		this->refresh_view();
 		this->update_cursor();
 	}
 

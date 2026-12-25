@@ -47,5 +47,7 @@ namespace multiplayer
 		labrador::TextureHandle white_;
 		labrador::FontHandle font_;
 		std::wstring connection_notice_;
+		std::array<std::string, Arena::player_count> titles_;
+		void refresh_titles();
 	};
 }

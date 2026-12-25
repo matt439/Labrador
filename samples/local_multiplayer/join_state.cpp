@@ -41,10 +41,29 @@ namespace multiplayer
 		this->focus_.add(this->rows_[1], [this]()
 		{
 			this->lobby_ = choose_lobby(this->lobby_, this->activating_player_, JoinChoice::leave);
+			this->focus_.set_focused(static_cast<int>(this->activating_player_), this->rows_[0]);
 		});
 		this->scene_->end_tick();
 		this->app_->viewport_manager()->set_layout(ScreenLayout::two_player);
+		this->refresh_titles();
 		this->rebuild_views();
+	}
+
+	void JoinState::refresh_titles()
+	{
+		for (std::size_t player = 0; player < Arena::player_count; ++player)
+		{
+			const JoinedPlayer& joined = this->lobby_.players[player];
+			const std::wstring wide = L"PLAYER " + std::to_wstring(player + 1) + L"  |  " +
+				source_name(joined.source) + (joined.ready ? L"  |  READY" : L"");
+			std::string narrow;
+			narrow.reserve(wide.size());
+			for (wchar_t ch : wide)
+			{
+				narrow.push_back(static_cast<char>(ch));
+			}
+			this->titles_[player] = std::move(narrow);
+		}
 	}
 
 	Direction JoinState::held_direction(InputSource source) const
@@ -138,6 +157,7 @@ namespace multiplayer
 			if (this->leave_pressed(source))
 			{
 				this->lobby_ = choose_lobby(this->lobby_, player, JoinChoice::leave);
+				this->focus_.set_focused(static_cast<int>(player), this->rows_[0]);
 				continue;
 			}
 			const Direction move = this->repeats_[player].update(this->held_direction(source), dt);
@@ -152,6 +172,7 @@ namespace multiplayer
 			}
 		}
 
+		this->refresh_titles();
 		if (all_ready(this->lobby_))
 		{
 			const std::array<InputSource, Arena::player_count> sources = {
@@ -186,15 +207,13 @@ namespace multiplayer
 			const std::size_t player = static_cast<std::size_t>(view_index);
 			const JoinedPlayer& joined = this->lobby_.players[player];
 			const Colour colour = Arena::player_colour(player);
-			const std::wstring title = L"PLAYER " + std::to_wstring(player + 1) + L"  |  " +
-				source_name(joined.source) + (joined.ready ? L"  |  READY" : L"");
-			list.draw_text(this->font_, title, Vector2F(18.0f, 18.0f),
+			list.draw_text(this->font_, this->titles_[player], Vector2F(18.0f, 18.0f),
 				colour, 1.0f, 0.0f, Vector2F::zero, 0.0f);
-			list.draw_text(this->font_, L"Join: F for WASD, Enter for arrows, Start on any pad.",
+			list.draw_text(this->font_, "Join: F for WASD, Enter for arrows, Start on any pad.",
 				Vector2F(18.0f, 50.0f), Colour::white, 1.0f, 0.0f, Vector2F::zero, 0.0f);
-			list.draw_text(this->font_, L"Move your cursor: W/S / Up/Down / pad up/down. Select: F / Enter / A.",
+			list.draw_text(this->font_, "Move your cursor: W/S / Up/Down / pad up/down. Select: F / Enter / A.",
 				Vector2F(18.0f, 220.0f), Colour::white, 1.0f, 0.0f, Vector2F::zero, 0.0f);
-			list.draw_text(this->font_, L"Leave: G / Backspace / B. Both players choose READY to begin. Escape quits.",
+			list.draw_text(this->font_, "Leave: G / Backspace / B. Both players choose READY to begin. Escape quits.",
 				Vector2F(18.0f, 246.0f), Colour::white, 1.0f, 0.0f, Vector2F::zero, 0.0f);
 			list.draw_text(this->font_, this->connection_notice_, Vector2F(18.0f, 280.0f),
 				Colour::gray, 1.0f, 0.0f, Vector2F::zero, 0.0f);

@@ -103,11 +103,17 @@ void HelloState::init()
 	// and the first frame is a real frame, so the first tick ends here.
 	this->scene_->end_tick();
 
-	// One view, for the whole window, in screen space - the identity camera is
-	// what a list starts with, so this one is never mentioned again. A
-	// split-screen game clears this list and refills it every tick, one entry
-	// per player, and nothing else about the shape changes.
-	this->scene_->add_view(Viewport(RectangleF(Vector2F::zero, resolution)));
+	this->refresh_view();
+}
+
+void HelloState::refresh_view()
+{
+	const Vector2F resolution =
+		this->app_->resolution_manager()->resolution_vec();
+	const Viewport viewport(RectangleF(Vector2F::zero, resolution));
+	this->scene_->clear_views();
+	this->scene_->add_view(viewport,
+		Camera::frame(RectangleF(0.0f, 0.0f, 1280.0f, 720.0f), viewport));
 }
 
 void HelloState::update(float dt)
@@ -144,10 +150,10 @@ void HelloState::update(float dt)
 		stick_direction,
 		keyboard_direction(keyboard), dt);
 
-	// A marker on every finger, at the point's client pixels - which are this
-	// view's pixels, because the one view is the whole window in screen
-	// space. A game with a camera turns them into world coordinates through
-	// it, as it would the mouse's.
+	// A marker on every finger, mapped from client pixels into the framed
+	// 1280x720 world view so touch markers stay aligned after resizes.
+	this->refresh_view();
+	const Scene::View& active_view = this->scene_->view(0);
 	const std::span<const TouchPoint> points = this->app_->touch()->points();
 	for (size_t i = 0; i < this->touch_markers_.size(); ++i)
 	{
@@ -165,9 +171,9 @@ void HelloState::update(float dt)
 		}
 		if (i < points.size())
 		{
-			marker->set_position(Vector2F(
-				static_cast<float>(points[i].position.x),
-				static_cast<float>(points[i].position.y)) +
+			marker->set_position(
+				active_view.camera.world_position(
+					points[i].position, active_view.viewport) +
 				touch_marker_offset);
 		}
 	}
@@ -215,6 +221,7 @@ void HelloState::on_suspend()
 
 void HelloState::on_resume()
 {
+	this->refresh_view();
 	this->greeting_->set_colour(labrador::Colour::white);
 }
 

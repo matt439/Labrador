@@ -299,7 +299,8 @@ TEST_CASE("gallery cancellation focus loss deactivation and reset leave a usable
 	// Enter remains available after every refused or cancelled capture.
 	fixture.press(Key::up);
 	fixture.press(Key::enter);
-	CHECK_FALSE(IsWindow(fixture.window));
+	CHECK(fixture.app.window() == nullptr);
+	CHECK_FALSE(IsWindowVisible(fixture.window));
 }
 
 TEST_CASE("clicking another gallery row cancels capture and leaves that row usable")

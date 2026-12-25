@@ -45,9 +45,20 @@ namespace linesweeper
 			const PacingSnapshot* snapshot = nullptr;
 		};
 
+		Observer& pacing_observer()
+		{
+			// run() unwinds main; this callback and its borrowed data must outlive it.
+			static Observer observer;
+			return observer;
+		}
+
 		bool observe(double timestamp, void* user_data)
 		{
 			const Observer& observer = *static_cast<const Observer*>(user_data);
+			if (observer.app == nullptr || observer.snapshot == nullptr)
+			{
+				return false;
+			}
 			const labrador::FrameTimings timings = observer.app->frame_timings();
 			const PacingSnapshot& snapshot = *observer.snapshot;
 			return linesweeper_pacing_frame(timestamp,
@@ -71,8 +82,7 @@ namespace linesweeper
 
 	void observe_pacing(labrador::Application& app, const PacingSnapshot& snapshot)
 	{
-		// run() unwinds main; this callback and its borrowed data must outlive it.
-		static Observer observer;
+		Observer& observer = pacing_observer();
 		observer.app = &app;
 		observer.snapshot = &snapshot;
 		const labrador::RenderDeviceInfo& device = app.renderer()->device_info();
@@ -80,5 +90,12 @@ namespace linesweeper
 			LABRADOR_PACING_BUILD_TYPE, device.backend.c_str(), device.api.c_str(),
 			device.device_name.c_str());
 		emscripten_request_animation_frame_loop(observe, &observer);
+	}
+
+	void stop_observing_pacing()
+	{
+		Observer& observer = pacing_observer();
+		observer.app = nullptr;
+		observer.snapshot = nullptr;
 	}
 }

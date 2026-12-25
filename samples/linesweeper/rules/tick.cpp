@@ -139,7 +139,7 @@ namespace linesweeper
 			Piece piece;
 			piece.kind = kind;
 			piece.rotation = 0;
-			piece.x = spawn_x;
+			piece.x = spawn_x_for(kind);
 			piece.y = spawn_y;
 
 			if (blocked(world, piece))

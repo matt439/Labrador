@@ -186,7 +186,8 @@ TEST_CASE("the gallery's pointer rules: clicks, value halves, drags, keys and Qu
 	CHECK(IsWindow(window));
 	touch.on_up(1u, quit);
 	tick(app, gallery);
-	CHECK_FALSE(IsWindow(window));
+	CHECK(app.window() == nullptr);
+	CHECK_FALSE(IsWindowVisible(window));
 	CHECK(heard.size() == 7);
 
 	// The close posted the quit a running pump would have ended on. Nothing
