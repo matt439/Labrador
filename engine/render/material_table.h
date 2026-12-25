@@ -28,6 +28,7 @@ namespace labrador
 
 		MaterialHandle selected() const;
 		bool has_selection() const;
+		void check_select(MaterialHandle handle, bool frame_begun) const;
 		void select(MaterialHandle handle, bool frame_begun);
 		void clear_selection();
 		void set_values(MaterialHandle handle, const PostValues& values);

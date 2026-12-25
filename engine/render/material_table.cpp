@@ -133,7 +133,7 @@ namespace labrador
 		return this->selected_.valid();
 	}
 
-	void MaterialTable::select(MaterialHandle handle, bool frame_begun)
+	void MaterialTable::check_select(MaterialHandle handle, bool frame_begun) const
 	{
 		if (frame_begun)
 		{
@@ -141,6 +141,11 @@ namespace labrador
 				"before begin_frame or after end_frame.");
 		}
 		this->checked_index(handle);
+	}
+
+	void MaterialTable::select(MaterialHandle handle, bool frame_begun)
+	{
+		this->check_select(handle, frame_begun);
 		this->selected_ = handle;
 	}
 

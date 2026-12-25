@@ -844,3 +844,39 @@ TEST_CASE("null create_device resets view/frame state and floors non-positive di
 	CHECK(renderer.window_size_changed(-10, 0) == false);
 }
 
+TEST_CASE("null DrawList rejects missing resources and self-sampling sprites")
+{
+	Harness harness;
+	Renderer& renderer = harness.renderer();
+	const TextureHandle target = add_render_target(
+		renderer, harness.resources(), "self_sample_target", 16, 16);
+
+	const PrimitiveVertex tri[3] = {
+		{ { 0.0f, 0.0f }, Colour::white },
+		{ { 8.0f, 0.0f }, Colour::white },
+		{ { 0.0f, 8.0f }, Colour::white },
+	};
+	const Vector2F poly[3] = {
+		{ 0.0f, 0.0f }, { 8.0f, 0.0f }, { 0.0f, 8.0f }
+	};
+
+	renderer.set_resources(nullptr);
+	DrawList draw = harness.begin(1);
+	CHECK_THROWS_AS(draw.draw_triangles(tri), std::logic_error);
+	CHECK_THROWS_AS(draw.draw_polygon(poly, Colour::white), std::logic_error);
+	renderer.end_frame();
+
+	add_white_texture(renderer, harness.resources());
+	renderer.set_resources(&harness.resources());
+	DrawList self = harness.begin(1);
+	renderer.set_view_target(0, target);
+	CHECK_THROWS_AS(
+		self.draw_sprite(target, Harness::whole(),
+			RectangleF(0.0f, 0.0f, 8.0f, 8.0f), Colour::white),
+		std::logic_error);
+	CHECK_NOTHROW(self.draw_triangles(tri));
+	CHECK_NOTHROW(self.draw_polygon(poly, Colour::white));
+	renderer.end_frame();
+}
+
+

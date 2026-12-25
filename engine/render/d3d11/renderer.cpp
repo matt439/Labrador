@@ -175,17 +175,27 @@ namespace labrador
 
 	void Renderer::Impl::OnDeviceRestored()
 	{
-		this->texture_limit.reset();
-		this->create_device_dependent_resources();
-		this->create_scene_target();
-		this->device_info = selected_device(
-			this->device_resources.GetD3DDevice(), this->vsync);
-		this->texture_limit = texture_limit_for_feature_level(
-			this->device_resources.GetD3DDevice()->GetFeatureLevel());
-
-		if (this->notify != nullptr)
+		try
 		{
-			this->notify->on_device_restored();
+			this->texture_limit.reset();
+			this->create_device_dependent_resources();
+			this->create_scene_target();
+			this->device_info = selected_device(
+				this->device_resources.GetD3DDevice(), this->vsync);
+			this->texture_limit = texture_limit_for_feature_level(
+				this->device_resources.GetD3DDevice()->GetFeatureLevel());
+
+			if (this->notify != nullptr)
+			{
+				this->notify->on_device_restored();
+			}
+		}
+		catch (...)
+		{
+			this->release_device_dependent_resources();
+			this->view_count = 0;
+			this->overlay_start = -1;
+			throw;
 		}
 	}
 
@@ -241,6 +251,17 @@ namespace labrador
 		}
 		this->impl_->texture_limit.reset();
 
+		if (this->impl_->has_device())
+		{
+			this->impl_->release_device_dependent_resources();
+			this->impl_->views.clear();
+			this->impl_->view_count = 0;
+			this->impl_->overlay_start = -1;
+			DeviceResources fresh(back_buffer_format);
+			fresh.RegisterDeviceNotify(this->impl_.get());
+			this->impl_->device_resources = std::move(fresh);
+		}
+
 		try
 		{
 			this->impl_->device_resources.SetWindow(window, width, height);
@@ -265,6 +286,8 @@ namespace labrador
 		{
 			this->impl_->release_device_dependent_resources();
 			this->impl_->views.clear();
+			this->impl_->view_count = 0;
+			this->impl_->overlay_start = -1;
 			this->impl_->device_info = {};
 			this->impl_->texture_limit.reset();
 			DeviceResources fresh(back_buffer_format);
@@ -423,10 +446,25 @@ namespace labrador
 
 	void Renderer::set_post_material(MaterialHandle material)
 	{
+		// Ensure the handle and frame state are valid before allocating.
+		this->impl_->materials.check_select(material,
+			this->impl_->frame_begun);
 		std::vector<PostEffect> chain{ PostEffect::identity };
+		const bool had_scene = this->impl_->post_stage.has_scene_target();
+		if (this->impl_->has_device() && !had_scene)
+		{
+			this->impl_->post_stage.create_scene_target(
+				this->impl_->device_resources.GetD3DDevice(),
+				back_buffer_format,
+				this->impl_->device_resources.GetScreenViewport(),
+				true);
+		}
 		this->impl_->materials.select(material, this->impl_->frame_begun);
 		this->impl_->post_effects.swap(chain);
-		this->impl_->create_scene_target();
+		if (!this->impl_->has_device())
+		{
+			this->impl_->create_scene_target();
+		}
 	}
 
 	void Renderer::set_post_values(MaterialHandle material,
@@ -439,9 +477,21 @@ namespace labrador
 	{
 		check_post_chain(effects, this->impl_->frame_begun);
 
-		this->impl_->post_effects.assign(effects.begin(), effects.end());
+		std::vector<PostEffect> next(effects.begin(), effects.end());
+		if (this->impl_->has_device() && !next.empty())
+		{
+			this->impl_->post_stage.create_scene_target(
+				this->impl_->device_resources.GetD3DDevice(),
+				back_buffer_format,
+				this->impl_->device_resources.GetScreenViewport(),
+				true);
+		}
+		this->impl_->post_effects.swap(next);
 		this->impl_->materials.clear_selection();
-		this->impl_->create_scene_target();
+		if (this->impl_->post_effects.empty())
+		{
+			this->impl_->create_scene_target();
+		}
 	}
 
 	void Renderer::set_post_values(PostEffect effect, const PostValues& values)

@@ -144,6 +144,11 @@ namespace labrador
 		// THE SAME GEOMETRY THE REAL BACKENDS RUN, which is what makes a
 		// recording worth asserting on. The recording keeps the handle, and
 		// the size comes from the texture it names.
+		if (this->view_->owner == nullptr || this->view_->owner->resources == nullptr)
+		{
+			throw std::logic_error(
+				"DrawList requires Renderer::set_resources to be set before drawing.");
+		}
 		if (this->view_->target_handle.valid() &&
 			texture == this->view_->target_handle)
 		{
@@ -161,6 +166,11 @@ namespace labrador
 	void DrawList::draw_rect(const RectangleF& destination,
 		const Colour& colour, float rotation, const Vector2F& origin)
 	{
+		if (this->view_->owner == nullptr || this->view_->owner->resources == nullptr)
+		{
+			throw std::logic_error(
+				"DrawList requires Renderer::set_resources to be set before drawing.");
+		}
 		this->draw_sprite(this->view_->owner->resources->white_texture(),
 			RectangleI(0, 0, 1, 1), destination, colour, rotation, origin,
 			SpriteFlip::none, 0.0f);
@@ -172,8 +182,18 @@ namespace labrador
 		{
 			return;
 		}
+		if (this->view_->owner == nullptr || this->view_->owner->resources == nullptr)
+		{
+			throw std::logic_error(
+				"DrawList requires Renderer::set_resources to be set before drawing.");
+		}
 		const TextureHandle white =
 			this->view_->owner->resources->white_texture();
+		if (this->view_->target_handle.valid() && white == this->view_->target_handle)
+		{
+			throw std::logic_error(
+				"DrawList::draw_triangles - a view cannot sample the render target it is drawing into.");
+		}
 		static_cast<void>(
 			this->view_->owner->resources->impl()->texture(white));
 		record_triangles(*this->view_, white, vertices);
@@ -186,8 +206,18 @@ namespace labrador
 		{
 			return;
 		}
+		if (this->view_->owner == nullptr || this->view_->owner->resources == nullptr)
+		{
+			throw std::logic_error(
+				"DrawList requires Renderer::set_resources to be set before drawing.");
+		}
 		const TextureHandle white =
 			this->view_->owner->resources->white_texture();
+		if (this->view_->target_handle.valid() && white == this->view_->target_handle)
+		{
+			throw std::logic_error(
+				"DrawList::draw_polygon - a view cannot sample the render target it is drawing into.");
+		}
 		static_cast<void>(
 			this->view_->owner->resources->impl()->texture(white));
 		record_polygon(*this->view_, white, points, colour);
@@ -202,6 +232,11 @@ namespace labrador
 		{
 			// The font is the seam's table and its atlas this folder's
 			// (engine/render/render_resources.h).
+			if (view.owner == nullptr || view.owner->resources == nullptr)
+			{
+				throw std::logic_error(
+					"DrawList requires Renderer::set_resources to be set before drawing.");
+			}
 			const RenderResources& resources = *view.owner->resources;
 			const Font& the_font = *resources.font(font);
 			const TextureHandle atlas = the_font.atlas();

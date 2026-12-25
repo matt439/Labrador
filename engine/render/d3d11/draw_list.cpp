@@ -11,7 +11,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <limits>
 #include <stdexcept>
 #include <tuple>
 
@@ -34,12 +36,23 @@ namespace labrador
 		static_assert(sizeof(PixelsToClip) == 4 * sizeof(float),
 			"The transform constant buffer is four floats");
 
-		template <typename Text>
-		void draw_text_impl(DrawList::View& view, FontHandle font,
+		template <typename View>
+		const RenderResources& require_resources(const View& view)
+		{
+			if (view.owner == nullptr || view.owner->resources == nullptr)
+			{
+				throw std::logic_error(
+					"DrawList requires Renderer::set_resources to be set before drawing.");
+			}
+			return *view.owner->resources;
+		}
+
+		template <typename View, typename Text>
+		void draw_text_impl(View& view, FontHandle font,
 			const Text& text, const Vector2F& position, const Colour& tint,
 			float scale, float rotation, const Vector2F& origin)
 		{
-			const RenderResources& resources = *view.owner->resources;
+			const RenderResources& resources = require_resources(view);
 			const Font& the_font = *resources.font(font);
 			const D3D11Texture* atlas =
 				resources.impl()->texture(the_font.atlas());
@@ -189,12 +202,18 @@ namespace labrador
 	{
 		const RectangleI clipped =
 			intersect_clip_rect(this->viewport.pixel_rect(), this->clip_rect);
-		const LONG left = static_cast<LONG>((std::max)(0, clipped.x));
-		const LONG top = static_cast<LONG>((std::max)(0, clipped.y));
+		const std::int64_t raw_left = static_cast<std::int64_t>(clipped.x);
+		const std::int64_t raw_top = static_cast<std::int64_t>(clipped.y);
+		const std::int64_t raw_right = raw_left + static_cast<std::int64_t>(clipped.width);
+		const std::int64_t raw_bottom = raw_top + static_cast<std::int64_t>(clipped.height);
+		const std::int64_t max_long = static_cast<std::int64_t>(
+			(std::numeric_limits<LONG>::max)());
+		const LONG left = static_cast<LONG>(std::clamp<std::int64_t>(raw_left, 0, max_long));
+		const LONG top = static_cast<LONG>(std::clamp<std::int64_t>(raw_top, 0, max_long));
 		const LONG right = static_cast<LONG>(
-			(std::max)(static_cast<int>(left), clipped.x + clipped.width));
+			std::clamp<std::int64_t>(raw_right, static_cast<std::int64_t>(left), max_long));
 		const LONG bottom = static_cast<LONG>(
-			(std::max)(static_cast<int>(top), clipped.y + clipped.height));
+			std::clamp<std::int64_t>(raw_bottom, static_cast<std::int64_t>(top), max_long));
 		const D3D11_RECT rect = { left, top, right, bottom };
 		this->context->RSSetScissorRects(1, &rect);
 	}
@@ -328,8 +347,9 @@ namespace labrador
 	{
 		std::ignore = layer_depth;
 
+		const RenderResources& resources = require_resources(*this->view_);
 		const D3D11Texture* resolved_texture =
-			this->view_->owner->resources->impl()->texture(texture);
+			resources.impl()->texture(texture);
 		if (this->view_->target_view != nullptr &&
 			resolved_texture->view() == this->view_->target_view)
 		{
@@ -346,7 +366,8 @@ namespace labrador
 	void DrawList::draw_rect(const RectangleF& destination,
 		const Colour& colour, float rotation, const Vector2F& origin)
 	{
-		this->draw_sprite(this->view_->owner->resources->white_texture(),
+		const RenderResources& resources = require_resources(*this->view_);
+		this->draw_sprite(resources.white_texture(),
 			RectangleI(0, 0, 1, 1), destination, colour, rotation, origin,
 			SpriteFlip::none, 0.0f);
 	}
@@ -357,9 +378,15 @@ namespace labrador
 		{
 			return;
 		}
+		const RenderResources& resources = require_resources(*this->view_);
 		const D3D11Texture* white =
-			this->view_->owner->resources->impl()->texture(
-				this->view_->owner->resources->white_texture());
+			resources.impl()->texture(resources.white_texture());
+		if (this->view_->target_view != nullptr &&
+			white->view() == this->view_->target_view)
+		{
+			throw std::logic_error(
+				"DrawList::draw_triangles - a view cannot sample the render target it is drawing into.");
+		}
 		record_triangles(*this->view_, white->view(), vertices);
 	}
 
@@ -370,9 +397,15 @@ namespace labrador
 		{
 			return;
 		}
+		const RenderResources& resources = require_resources(*this->view_);
 		const D3D11Texture* white =
-			this->view_->owner->resources->impl()->texture(
-				this->view_->owner->resources->white_texture());
+			resources.impl()->texture(resources.white_texture());
+		if (this->view_->target_view != nullptr &&
+			white->view() == this->view_->target_view)
+		{
+			throw std::logic_error(
+				"DrawList::draw_polygon - a view cannot sample the render target it is drawing into.");
+		}
 		record_polygon(*this->view_, white->view(), points, colour);
 	}
 

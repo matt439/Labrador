@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -454,15 +455,34 @@ namespace labrador
 		// Then the shell, both calls, in the order d3d11 and vulkan
 		// make them - release what the device held, then load it again - so
 		// a client written against any of them hears the same two here.
-		if (this->notify != nullptr)
+		try
 		{
-			this->notify->on_device_lost();
-		}
+			if (this->notify != nullptr)
+			{
+				this->notify->on_device_lost();
+			}
 
-		this->texture_limit = restored_limit;
-		if (this->notify != nullptr)
+			this->texture_limit = restored_limit;
+			if (this->notify != nullptr)
+			{
+				this->notify->on_device_restored();
+			}
+		}
+		catch (const std::exception&)
 		{
-			this->notify->on_device_restored();
+			if (this->context_lost())
+			{
+				this->release_gl_resources();
+				this->texture_limit.reset();
+				return;
+			}
+			throw;
+		}
+		if (this->context_lost())
+		{
+			this->release_gl_resources();
+			this->texture_limit.reset();
+			return;
 		}
 
 		// And the host page last, once there is something to show it.
@@ -505,12 +525,19 @@ namespace labrador
 				{
 					continue;
 				}
+				const std::int64_t raw_scissor_y = top_row_first
+					? static_cast<std::int64_t>(clipped.y)
+					: static_cast<std::int64_t>(target_height) -
+						(static_cast<std::int64_t>(clipped.y) +
+						static_cast<std::int64_t>(clipped.height));
+				if (raw_scissor_y < std::numeric_limits<GLint>::min() ||
+					raw_scissor_y > std::numeric_limits<GLint>::max())
+				{
+					continue;
+				}
 				glEnable(GL_SCISSOR_TEST);
-				const int scissor_y = top_row_first
-					? clipped.y
-					: target_height - (clipped.y + clipped.height);
 				glScissor(static_cast<GLint>(clipped.x),
-					static_cast<GLint>(scissor_y),
+					static_cast<GLint>(raw_scissor_y),
 					static_cast<GLsizei>(clipped.width),
 					static_cast<GLsizei>(clipped.height));
 			}
@@ -523,11 +550,18 @@ namespace labrador
 			// so row 0 lands at texture v=0 and draw_sprite samples them right-side
 			// up with the shared sprite geometry. Default framebuffer 0 and the
 			// post scene target render bottom-row-first as GL expects.
-			const int viewport_y = top_row_first
-				? pixels.y
-				: target_height - (pixels.y + pixels.height);
+			const std::int64_t raw_viewport_y = top_row_first
+				? static_cast<std::int64_t>(pixels.y)
+				: static_cast<std::int64_t>(target_height) -
+					(static_cast<std::int64_t>(pixels.y) +
+					static_cast<std::int64_t>(pixels.height));
+			if (raw_viewport_y < std::numeric_limits<GLint>::min() ||
+				raw_viewport_y > std::numeric_limits<GLint>::max())
+			{
+				continue;
+			}
 			glViewport(static_cast<GLint>(pixels.x),
-				static_cast<GLint>(viewport_y),
+				static_cast<GLint>(raw_viewport_y),
 				static_cast<GLsizei>(pixels.width),
 				static_cast<GLsizei>(pixels.height));
 
@@ -577,7 +611,32 @@ namespace labrador
 		int view_capacity)
 	{
 		check_view_capacity(view_capacity);
+		if (native_window == nullptr)
+		{
+			throw std::invalid_argument(
+				"Renderer::create_device requires a valid window handle.");
+		}
 		this->impl_->texture_limit.reset();
+
+		if (this->impl_->context != nullptr)
+		{
+			this->impl_->release_gl_resources();
+			this->impl_->destroy_context();
+			this->impl_->views.clear();
+			this->impl_->view_count = 0;
+			this->impl_->overlay_start = -1;
+			this->impl_->frame_begun = false;
+			this->impl_->frame_submitted = false;
+			this->impl_->cleared_targets.clear();
+			this->impl_->reported_width = 0;
+			this->impl_->reported_height = 0;
+			this->impl_->software_context = false;
+			this->impl_->block_compression = false;
+			this->impl_->shader_prelude = nullptr;
+			this->impl_->swap_interval_stale = false;
+			this->impl_->device_info = {};
+			this->impl_->texture_limit.reset();
+		}
 
 		try
 		{
