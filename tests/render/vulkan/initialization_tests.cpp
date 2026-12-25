@@ -115,7 +115,12 @@ namespace
 
 	void check_callback_contract(const InstanceProbe& probe)
 	{
-		CHECK(probe.debug_utils_enabled == probe.validation_enabled);
+		// VK_EXT_debug_utils may also be enabled without validation so
+		// Release builds can emit GPU debug markers when the loader offers it.
+		if (probe.validation_enabled)
+		{
+			CHECK(probe.debug_utils_enabled);
+		}
 		CHECK(probe.lifecycle_descriptions == (probe.validation_enabled ? 1 : 0));
 		if (probe.validation_enabled)
 		{
