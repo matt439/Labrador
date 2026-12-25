@@ -179,9 +179,18 @@ function(labrador_add_game target_name)
                 DESTINATION notices RENAME SDL3.txt)
         endif()
         set(stb_copyright "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/stb/copyright")
-        if(EXISTS "${stb_copyright}")
-            install(FILES "${stb_copyright}"
-                DESTINATION notices RENAME stb.txt)
+        if(NOT EXISTS "${stb_copyright}")
+            message(FATAL_ERROR
+                "labrador_add_game(${target_name}): stb is linked but ${stb_copyright} was not found.")
         endif()
+        install(FILES "${stb_copyright}"
+            DESTINATION notices RENAME stb.txt)
+        set(lodepng_copyright "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/lodepng/copyright")
+        if(NOT EXISTS "${lodepng_copyright}")
+            message(FATAL_ERROR
+                "labrador_add_game(${target_name}): lodepng is linked but ${lodepng_copyright} was not found.")
+        endif()
+        install(FILES "${lodepng_copyright}"
+            DESTINATION notices RENAME lodepng.txt)
     endif()
 endfunction()

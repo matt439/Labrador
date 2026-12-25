@@ -334,6 +334,8 @@ def notes(release: str, changes: str, philosophy: str, security: str) -> tuple[s
         f"built without Git: <{STARTER_URL}>.",
         f"`labrador-docs-{release}.tar.gz` is the website's frozen copy of this release's documentation, "
         f"published at <{VERSIONS_URL}{release}/>; a reader does not need to download it.",
+        f"`labrador-samples-windows-x64-{release}.zip` holds the prebuilt Windows x64 Release samples "
+        f"(Direct3D 11 + SDL3) with their content and third-party licence notices.",
     ]
     return "\n\n".join(body) + "\n", []
 

@@ -187,3 +187,41 @@ test('verify mode refuses packaging options and never empties its input', (t) =>
 	assert.match(result.stderr, /--verify takes only/);
 	assert.equal(readFileSync(join(folder, 'index.html'), 'utf8'), 'fixture for index.html\n');
 });
+
+for (const badName of ['.', '..', 'BUILD.json', 'NOTICE.txt', 'a/b', 'a\\b', 'a:b']) {
+	test(`packaging rejects invalid --file name ${badName}`, (t) => {
+		const folder = mkdtempSync(join(tmpdir(), 'labrador-bundle-bad-'));
+		t.after(() => rmSync(folder, { recursive: true, force: true }));
+		const emscripten = join(folder, 'emscripten');
+		mkdirSync(emscripten);
+		writeFileSync(join(emscripten, 'emscripten-version.txt'), '"6.0.12"\n');
+		writeFileSync(join(folder, 'notice.txt'), 'Notices.\n');
+		writeFileSync(join(folder, 'page.html'), 'page\n');
+		const out = join(folder, 'out');
+		const result = spawnSync(process.execPath, [runner, '--out', out, '--repository', folder,
+			'--emscripten', emscripten, '--build-type', 'Release', '--file', `${badName}=${join(folder, 'page.html')}`,
+			'--notice', join(folder, 'notice.txt')], { encoding: 'utf8', timeout: 20_000 });
+		assert.ifError(result.error);
+		assert.equal(result.status, 2, result.stdout);
+		assert.match(result.stderr, /invalid --file bundle name/);
+	});
+}
+
+test('packaging rejects duplicate --file names', (t) => {
+	const folder = mkdtempSync(join(tmpdir(), 'labrador-bundle-dup-'));
+	t.after(() => rmSync(folder, { recursive: true, force: true }));
+	const emscripten = join(folder, 'emscripten');
+	mkdirSync(emscripten);
+	writeFileSync(join(emscripten, 'emscripten-version.txt'), '"6.0.12"\n');
+	writeFileSync(join(folder, 'notice.txt'), 'Notices.\n');
+	writeFileSync(join(folder, 'page.html'), 'page\n');
+	const out = join(folder, 'out');
+	const result = spawnSync(process.execPath, [runner, '--out', out, '--repository', folder,
+		'--emscripten', emscripten, '--build-type', 'Release',
+		'--file', `index.html=${join(folder, 'page.html')}`,
+		'--file', `index.html=${join(folder, 'page.html')}`,
+		'--notice', join(folder, 'notice.txt')], { encoding: 'utf8', timeout: 20_000 });
+	assert.ifError(result.error);
+	assert.equal(result.status, 2, result.stdout);
+	assert.match(result.stderr, /duplicate --file bundle name/);
+});

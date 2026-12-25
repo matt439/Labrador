@@ -13,8 +13,25 @@ ROOT = Path(__file__).resolve().parents[3]
 packager = load_tool("tools/release/package_windows_samples.py")
 
 
-def _make_fake_build_dir(build_dir: Path) -> None:
+def _make_fake_build_dir(
+    build_dir: Path,
+    *,
+    triplet: str = "x64-windows",
+    build_type: str = "Release",
+    render_backend: str = "d3d11",
+    audio_backend: str = "sdl3",
+    software_test: str = "OFF",
+) -> None:
     """Create a synthetic x64-release build tree with all six samples and noise files."""
+    build_dir.mkdir(parents=True, exist_ok=True)
+    (build_dir / "CMakeCache.txt").write_text(
+        f"CMAKE_BUILD_TYPE:STRING={build_type}\n"
+        f"LABRADOR_RENDER_BACKEND:STRING={render_backend}\n"
+        f"LABRADOR_AUDIO_BACKEND:STRING={audio_backend}\n"
+        f"LABRADOR_D3D_SOFTWARE_TEST:BOOL={software_test}\n"
+        f"VCPKG_TARGET_TRIPLET:STRING={triplet}\n",
+        encoding="utf-8",
+    )
     for folder, exe_name, _ in packager.SAMPLES:
         sample_dir = build_dir / "samples" / folder
         sample_dir.mkdir(parents=True, exist_ok=True)
@@ -30,12 +47,13 @@ def _make_fake_build_dir(build_dir: Path) -> None:
         (sample_dir / "CMakeFiles" / "internal.obj").write_bytes(b"obj")
         (sample_dir / "cmake_install.cmake").write_text("# install", encoding="utf-8")
 
-    # vcpkg runtime DLL + notices
-    vcpkg_bin = build_dir / "vcpkg_installed" / "x64-windows" / "bin"
+    # vcpkg runtime DLL + unrelated DLL + notices
+    vcpkg_bin = build_dir / "vcpkg_installed" / triplet / "bin"
     vcpkg_bin.mkdir(parents=True, exist_ok=True)
     (vcpkg_bin / "SDL3.dll").write_bytes(b"MZ-fake-sdl3")
+    (vcpkg_bin / "dxcompiler.dll").write_bytes(b"MZ-unrelated")
 
-    vcpkg_share = build_dir / "vcpkg_installed" / "x64-windows" / "share"
+    vcpkg_share = build_dir / "vcpkg_installed" / triplet / "share"
     for pkg in ("sdl3", "stb", "lodepng"):
         pkg_dir = vcpkg_share / pkg
         pkg_dir.mkdir(parents=True, exist_ok=True)
@@ -118,6 +136,27 @@ class PackageWindowsSamplesTests(unittest.TestCase):
             _make_fake_build_dir(build_dir)
             with self.assertRaises(packager.Refusal):
                 packager.collect_package_entries(ROOT, build_dir, release="not-a-tag")
+
+    def test_refuses_wrong_build_identity(self) -> None:
+        for label, kwargs in (
+            ("debug", {"build_type": "Debug"}),
+            ("gl", {"render_backend": "gl"}),
+            ("vulkan", {"render_backend": "vulkan"}),
+            ("warp", {"software_test": "ON"}),
+        ):
+            with self.subTest(label=label), tempfile.TemporaryDirectory() as tmp:
+                build_dir = Path(tmp) / "build"
+                _make_fake_build_dir(build_dir, **kwargs)
+                with self.assertRaises(packager.Refusal):
+                    packager.collect_package_entries(ROOT, build_dir)
+
+    def test_uses_configured_triplet_and_excludes_unrelated_vcpkg_dlls(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            build_dir = Path(tmp) / "build"
+            _make_fake_build_dir(build_dir, triplet="x64-windows-custom")
+            entries = packager.collect_package_entries(ROOT, build_dir)
+            self.assertIn(f"{packager.TOP_DIR}/minimal/SDL3.dll", entries)
+            self.assertFalse(any(name.lower().endswith("dxcompiler.dll") for name in entries))
 
 
 if __name__ == "__main__":

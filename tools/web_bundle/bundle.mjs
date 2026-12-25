@@ -103,7 +103,7 @@ function fail(why) {
 function git(...args) {
 	const env = { ...process.env };
 	for (const key of Object.keys(env)) {
-		if (key.startsWith('GIT_')) {
+		if (key.toUpperCase().startsWith('GIT_')) {
 			delete env[key];
 		}
 	}
@@ -126,6 +126,14 @@ function brotli_size(bytes) {
 			[constants.BROTLI_PARAM_SIZE_HINT]: bytes.length,
 		},
 	}).length;
+}
+
+function validate_bundle_file_name(name, { allowNotice = true } = {}) {
+	if (name.length === 0 || name === '.' || name === '..' || name === 'BUILD.json' ||
+		(!allowNotice && name === 'NOTICE.txt') || /[\\/:]/.test(name) || basename(name) !== name) {
+		return false;
+	}
+	return true;
 }
 
 // Verification reads only the supplied bundle. It checks the packaging
@@ -165,8 +173,7 @@ function verify_bundle(folder) {
 		}
 	}
 	for (const [name, record] of Object.entries(build.files)) {
-		if (name === '.' || name === '..' || name === 'BUILD.json' ||
-			/[\\/:]/.test(name) || name.length === 0 || basename(name) !== name) {
+		if (!validate_bundle_file_name(name)) {
 			throw new Error(`invalid bundle file name: ${name}`);
 		}
 		if (record === null || typeof record !== 'object' || Array.isArray(record) ||
@@ -212,13 +219,21 @@ function notice_text() {
 	return text;
 }
 
+const seenFiles = new Set();
+for (const file of options.file) {
+	if (!validate_bundle_file_name(file.name, { allowNotice: false })) {
+		fail(`invalid --file bundle name: "${file.name}"`);
+	}
+	if (seenFiles.has(file.name)) {
+		fail(`duplicate --file bundle name: "${file.name}"`);
+	}
+	seenFiles.add(file.name);
+}
+
 rmSync(options.out, { recursive: true, force: true });
 mkdirSync(options.out, { recursive: true });
 
 for (const file of options.file) {
-	if (basename(file.name) !== file.name) {
-		fail(`--file names a file in the bundle's own folder, not "${file.name}"`);
-	}
 	copyFileSync(file.path, join(options.out, file.name));
 }
 writeFileSync(join(options.out, 'NOTICE.txt'), notice_text());

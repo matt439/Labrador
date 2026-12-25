@@ -217,6 +217,7 @@ class GitFixtureTests(unittest.TestCase):
                       output)
         self.assertIn("blob/v0.2.0/docs/design/PHILOSOPHY.md#the-public-face", output)
         self.assertIn("`labrador-starter-v0.2.0.zip`", output)
+        self.assertIn("`labrador-samples-windows-x64-v0.2.0.zip`", output)
 
     def test_generated_header_drift_fails_release_preflight(self):
         template = (REPOSITORY / "cmake/version_values.h.in").read_bytes()

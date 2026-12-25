@@ -59,7 +59,11 @@ namespace save_example::detail
 		}
 		if (!CloseHandle(file)) throw failure(path, "staged close", GetLastError());
 #else
-		const int file = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
+		int file = -1;
+		do
+		{
+			file = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
+		} while (file < 0 && errno == EINTR);
 		if (file < 0) throw failure(path, "exclusive staged open", static_cast<unsigned long>(errno));
 		try
 		{
@@ -67,11 +71,24 @@ namespace save_example::detail
 			while (written != bytes.size())
 			{
 				const ssize_t count = ::write(file, bytes.data() + written, bytes.size() - written);
-				if (count <= 0) throw failure(path, "staged write", static_cast<unsigned long>(errno));
+				if (count < 0)
+				{
+					if (errno == EINTR) continue;
+					throw failure(path, "staged write", static_cast<unsigned long>(errno));
+				}
+				if (count == 0)
+				{
+					throw std::runtime_error(labrador::path_to_utf8(path) + ": staged write made no progress.");
+				}
 				written += static_cast<std::size_t>(count);
 			}
 #if !defined(__EMSCRIPTEN__)
-			if (::fsync(file) != 0) throw failure(path, "staged flush", static_cast<unsigned long>(errno));
+			int flushed = -1;
+			do
+			{
+				flushed = ::fsync(file);
+			} while (flushed != 0 && errno == EINTR);
+			if (flushed != 0) throw failure(path, "staged flush", static_cast<unsigned long>(errno));
 #endif
 		}
 		catch (...)
@@ -105,6 +122,32 @@ namespace save_example::detail
 			: MoveFileExW(draft.c_str(), inactive.c_str(), 0);
 		if (!replaced) throw failure(inactive, "inactive generation publication", GetLastError());
 #else
+#if !defined(__EMSCRIPTEN__)
+		// An interrupted validated draft can be retried by a new process.
+		// Flush that existing file as well as drafts written in this session.
+		int file = -1;
+		do
+		{
+			file = ::open(draft.c_str(), O_RDWR);
+			if (file < 0 && (errno == EACCES || errno == EROFS))
+			{
+				file = ::open(draft.c_str(), O_RDONLY);
+			}
+		} while (file < 0 && errno == EINTR);
+		if (file < 0) throw failure(draft, "publication flush open", static_cast<unsigned long>(errno));
+		int flushed = -1;
+		do
+		{
+			flushed = ::fsync(file);
+		} while (flushed != 0 && errno == EINTR);
+		if (flushed != 0)
+		{
+			const unsigned long error = static_cast<unsigned long>(errno);
+			::close(file);
+			throw failure(draft, "publication flush", error);
+		}
+		if (::close(file) != 0) throw failure(draft, "publication flush close", static_cast<unsigned long>(errno));
+#endif
 		std::filesystem::rename(draft, inactive);
 #endif
 	}

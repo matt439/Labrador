@@ -115,7 +115,7 @@ def gh_get(path: str) -> Any:
         ["gh", "api", "--hostname", "github.com", "--method", "GET", "-H",
          "Accept: application/vnd.github+json", "-H", f"X-GitHub-Api-Version: {api_version}", path],
         stdin=subprocess.DEVNULL, capture_output=True, text=True,
-        encoding="utf-8", timeout=45,
+        encoding="utf-8", errors="replace", timeout=45,
     )
     if run.returncode:
         raise QueryError(f"gh api exited {run.returncode}: {run.stderr.strip() or run.stdout.strip()}")

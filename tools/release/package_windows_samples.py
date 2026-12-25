@@ -156,21 +156,60 @@ def build_readme_text(engine: Path, release: str | None) -> str:
     return "\r\n".join(lines)
 
 
-def resolve_vcpkg_installed_dir(build_dir: Path) -> Path:
-    """Resolve VCPKG_INSTALLED_DIR from CMakeCache.txt, falling back to build_dir/vcpkg_installed."""
-    vcpkg_installed = build_dir / "vcpkg_installed"
+RUNTIME_DLL_ALLOWLIST = frozenset({"sdl3.dll"})
+
+
+def read_cmake_cache(build_dir: Path) -> dict[str, str]:
+    """Read key=value entries from build_dir/CMakeCache.txt."""
     cache_path = build_dir / "CMakeCache.txt"
-    if cache_path.is_file():
-        for line in cache_path.read_text(encoding="utf-8", errors="replace").splitlines():
-            if line.startswith("VCPKG_INSTALLED_DIR:") and "=" in line:
-                configured = line.split("=", 1)[1].strip()
-                if configured:
-                    return Path(configured)
-                break
-    return vcpkg_installed
+    entries: dict[str, str] = {}
+    if not cache_path.is_file():
+        return entries
+    for line in cache_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not line or line.startswith(("#", "//")) or "=" not in line:
+            continue
+        key_type, value = line.split("=", 1)
+        key = key_type.split(":", 1)[0].strip()
+        if key:
+            entries[key] = value.strip()
+    return entries
 
 
-def collect_notices(engine: Path, build_dir: Path) -> dict[str, Path]:
+def validate_build_identity(build_dir: Path, cache: dict[str, str]) -> str:
+    """Validate that build_dir is a Windows Release D3D11 + SDL3 hardware build and return its triplet."""
+    if not (build_dir / "CMakeCache.txt").is_file():
+        raise Refusal(f"CMakeCache.txt not found in build directory: {build_dir}")
+    build_type = cache.get("CMAKE_BUILD_TYPE", "")
+    if build_type != "Release":
+        raise Refusal(f"Expected CMAKE_BUILD_TYPE=Release in {build_dir}, got '{build_type}'.")
+    render_backend = cache.get("LABRADOR_RENDER_BACKEND", "")
+    if render_backend != "d3d11":
+        raise Refusal(f"Expected LABRADOR_RENDER_BACKEND=d3d11 in {build_dir}, got '{render_backend}'.")
+    audio_backend = cache.get("LABRADOR_AUDIO_BACKEND", "")
+    if audio_backend and audio_backend != "sdl3":
+        raise Refusal(f"Expected LABRADOR_AUDIO_BACKEND=sdl3 in {build_dir}, got '{audio_backend}'.")
+    software_test = cache.get("LABRADOR_D3D_SOFTWARE_TEST", "").upper()
+    if software_test in ("ON", "TRUE", "1", "YES"):
+        raise Refusal(f"Refusing to package WARP software-test build (LABRADOR_D3D_SOFTWARE_TEST={software_test}).")
+    return cache.get("VCPKG_TARGET_TRIPLET") or "x64-windows"
+
+
+def resolve_vcpkg_installed_dir(build_dir: Path, cache: dict[str, str] | None = None) -> Path:
+    """Resolve VCPKG_INSTALLED_DIR from CMakeCache.txt, falling back to build_dir/vcpkg_installed."""
+    values = cache if cache is not None else read_cmake_cache(build_dir)
+    configured = values.get("VCPKG_INSTALLED_DIR", "")
+    if configured:
+        return Path(configured)
+    return build_dir / "vcpkg_installed"
+
+
+def collect_notices(
+    engine: Path,
+    build_dir: Path,
+    *,
+    triplet: str = "x64-windows",
+    cache: dict[str, str] | None = None,
+) -> dict[str, Path]:
     """Collect required and vcpkg licence notice files."""
     notices: dict[str, Path] = {}
     required = {
@@ -184,7 +223,7 @@ def collect_notices(engine: Path, build_dir: Path) -> dict[str, Path]:
             raise Refusal(f"Required notice file missing: {src}")
         notices[arc_name] = src
 
-    vcpkg_share = resolve_vcpkg_installed_dir(build_dir) / "x64-windows" / "share"
+    vcpkg_share = resolve_vcpkg_installed_dir(build_dir, cache) / triplet / "share"
     vcpkg_notices = {
         "notices/SDL3.txt": vcpkg_share / "sdl3" / "copyright",
         "notices/stb.txt": vcpkg_share / "stb" / "copyright",
@@ -197,12 +236,20 @@ def collect_notices(engine: Path, build_dir: Path) -> dict[str, Path]:
     return notices
 
 
-def collect_vcpkg_runtime_dlls(build_dir: Path) -> list[Path]:
-    """Return runtime DLLs from vcpkg_installed/x64-windows/bin if present."""
-    bin_dir = resolve_vcpkg_installed_dir(build_dir) / "x64-windows" / "bin"
+def collect_vcpkg_runtime_dlls(
+    build_dir: Path,
+    *,
+    triplet: str = "x64-windows",
+    cache: dict[str, str] | None = None,
+) -> list[Path]:
+    """Return allowlisted runtime DLLs from vcpkg_installed/<triplet>/bin if present."""
+    bin_dir = resolve_vcpkg_installed_dir(build_dir, cache) / triplet / "bin"
     if not bin_dir.is_dir():
         return []
-    return sorted(p for p in bin_dir.iterdir() if p.is_file() and p.suffix.lower() == ".dll")
+    return sorted(
+        p for p in bin_dir.iterdir()
+        if p.is_file() and p.name.lower() in RUNTIME_DLL_ALLOWLIST
+    )
 
 
 def collect_package_entries(
@@ -219,14 +266,17 @@ def collect_package_entries(
     if not samples_root.is_dir():
         raise Refusal(f"Build directory does not contain samples/: {build_dir}")
 
+    cache = read_cmake_cache(build_dir)
+    triplet = validate_build_identity(build_dir, cache)
+
     entries: dict[str, bytes | Path] = {
         f"{TOP_DIR}/README.txt": build_readme_text(engine, release).encode("utf-8"),
     }
 
-    for arc_name, src in collect_notices(engine, build_dir).items():
+    for arc_name, src in collect_notices(engine, build_dir, triplet=triplet, cache=cache).items():
         entries[f"{TOP_DIR}/{arc_name}"] = src
 
-    vcpkg_dlls = collect_vcpkg_runtime_dlls(build_dir)
+    vcpkg_dlls = collect_vcpkg_runtime_dlls(build_dir, triplet=triplet, cache=cache)
 
     for folder, exe_name, _ in SAMPLES:
         sample_dir = samples_root / folder

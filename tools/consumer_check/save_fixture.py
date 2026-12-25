@@ -7,7 +7,7 @@ import sys
 
 FILES = ("recovery_settings.h", "recovery_settings.cpp", "recovery_io.h", "recovery_io.cpp",
          "recovery_tests.cpp", "recovery_main.cpp", "recovery_persist.js", "recovery_shell.html")
-CMAKE = """
+CMAKE = r"""
 # Optional save/recovery example; the ordinary game remains unchanged.
 add_library(MyGameSaveExample STATIC
     game/save_example/recovery_settings.cpp
@@ -24,8 +24,8 @@ if(EMSCRIPTEN)
     target_link_options(MyGameSavePage PRIVATE
         -sENVIRONMENT=web -sNODERAWFS=0 -sEXIT_RUNTIME=0 -lidbfs.js
         "-sEXPORTED_RUNTIME_METHODS=['FS']"
-        "SHELL:--pre-js ${CMAKE_CURRENT_SOURCE_DIR}/game/save_example/recovery_persist.js"
-        "SHELL:--shell-file ${CMAKE_CURRENT_SOURCE_DIR}/game/save_example/recovery_shell.html")
+        "SHELL:--pre-js \"${CMAKE_CURRENT_SOURCE_DIR}/game/save_example/recovery_persist.js\""
+        "SHELL:--shell-file \"${CMAKE_CURRENT_SOURCE_DIR}/game/save_example/recovery_shell.html\"")
     set_property(TARGET MyGameSavePage APPEND PROPERTY LINK_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/game/save_example/recovery_persist.js"
         "${CMAKE_CURRENT_SOURCE_DIR}/game/save_example/recovery_shell.html")
