@@ -184,7 +184,31 @@ namespace components
 		this->value_ = this->draft_;
 		this->editing_ = false;
 		this->refresh_display();
+		if (changed && this->on_confirm_)
+		{
+			this->on_confirm_(this->value_);
+		}
 		return changed;
+	}
+
+	TextEdit TextField::set_value(std::string_view utf8)
+	{
+		std::wstring converted;
+		const TextEdit result = this->check_text(utf8, converted);
+		if (result != TextEdit::accepted)
+		{
+			return result;
+		}
+		this->value_.assign(utf8);
+		this->draft_ = this->value_;
+		this->wide_ = std::move(converted);
+		this->refresh_display();
+		return TextEdit::accepted;
+	}
+
+	void TextField::set_on_confirm(ConfirmCallback callback)
+	{
+		this->on_confirm_ = std::move(callback);
 	}
 
 	bool TextField::cancel()

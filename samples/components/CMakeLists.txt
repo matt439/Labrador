@@ -6,7 +6,7 @@
 # ComponentsExample.
 add_library(ComponentsExample STATIC
     animation_preview.cpp nine_slice.cpp option_row.cpp pointer_capture.cpp
-    shape_outline.cpp slider.cpp text_field.cpp binding_row.cpp gallery/gallery_bindings.cpp
+    shape_outline.cpp slider.cpp text_field.cpp binding_row.cpp
     binding_label.cpp touch_button.cpp touch_stick.cpp)
 target_link_libraries(ComponentsExample PUBLIC LabradorEngine labrador_settings)
 
@@ -19,7 +19,8 @@ set(components_texture_files
 
 if(EMSCRIPTEN)
     add_executable(ComponentsGallery gallery/main_web.cpp gallery/gallery_state.cpp
-        gallery/gallery_text.cpp gallery/gallery_binding.cpp gallery/touch_demo_state.cpp)
+        gallery/gallery_text.cpp gallery/gallery_binding.cpp gallery/gallery_bindings.cpp
+        gallery/touch_demo_state.cpp)
     target_link_libraries(ComponentsGallery PRIVATE ComponentsExample labrador_settings)
 
     # The gallery and tests use the same texture-folder paths in the module.
@@ -41,11 +42,13 @@ else()
     if(WIN32)
         # The template's DPI awareness declaration (samples/minimal/dpi_aware.manifest).
         add_executable(ComponentsGallery WIN32 gallery/main.cpp gallery/gallery_state.cpp
-            gallery/gallery_text.cpp gallery/gallery_binding.cpp gallery/touch_demo_state.cpp
+            gallery/gallery_text.cpp gallery/gallery_binding.cpp gallery/gallery_bindings.cpp
+            gallery/touch_demo_state.cpp
             "${CMAKE_CURRENT_SOURCE_DIR}/../minimal/dpi_aware.manifest")
     else()
         add_executable(ComponentsGallery gallery/main.cpp gallery/gallery_state.cpp
-            gallery/gallery_text.cpp gallery/gallery_binding.cpp gallery/touch_demo_state.cpp)
+            gallery/gallery_text.cpp gallery/gallery_binding.cpp gallery/gallery_bindings.cpp
+            gallery/touch_demo_state.cpp)
     endif()
     target_link_libraries(ComponentsGallery PRIVATE ComponentsExample labrador_settings)
 
@@ -81,6 +84,7 @@ add_executable(ComponentsTests
     tests/slider_tests.cpp
     tests/text_field_tests.cpp
     tests/binding_row_tests.cpp
+    gallery/gallery_bindings.cpp
     tests/gallery_bindings_tests.cpp
     tests/binding_label_tests.cpp
     tests/touch_button_tests.cpp

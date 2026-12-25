@@ -133,6 +133,16 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-25 — UI, FocusGroup, navigation, and copyable components ergonomics
+
+**Source/behaviour changes and additive API.**
+- `engine/ui/widget.{h,cpp}`: added UTF-8 `std::string_view` constructor overload to `UiText`; deleted copy/move on `UiContainer` (since containers borrow child pointers); `UiContainer::bounds()` and `cull_bounds()` now skip hidden children.
+- `engine/ui/button.{h,cpp}`: added `Button::SlotAction`, slot-aware constructor, and `Button::activate(int slot) const`.
+- `engine/ui/focus.{h,cpp}`: added `add_slot_action()`, `remove()`, `step()`, `set_slot_focused_colour()`, `clear_slot_focused_colour()`, `set_auto_paint()`, and `auto_paint()`; hidden widgets are now skipped by `move()`/`step()` and return `Activation::refused` from `activate()`.
+- `engine/ui/navigation.cpp`: added a `2.0f` forward/wrap gap tie tolerance so mixed-height descenders stay in the same column instead of jumping sideways.
+- `samples/local_multiplayer/join_state.{h,cpp}`: switched from mutable `activating_player_` to `FocusGroup::add_slot_action()`.
+- `samples/components/`: prioritized touch press over deferred mouse release in `PointerCapture`; added `TextField::set_value()` and `set_on_confirm()`; added `touch_entry_` to `GalleryState::focus_`, unified row descriptor table, live pointer target enablement, and empty-space `BindingRow` cancel; moved `gallery/gallery_bindings.cpp` out of `ComponentsExample` into `ComponentsGallery`/`ComponentsTests`.
+
 ### 2026-12-25 — Audio lifecycle, Web Audio unlock, JSON, loader, IDBFS saves, and DPI
 
 **Source/behaviour changes and additive API.**

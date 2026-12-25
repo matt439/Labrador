@@ -132,6 +132,10 @@ namespace labrador
 		bool any = false;
 		for (const Children::value_type& child : this->children_)
 		{
+			if (child.second->hidden())
+			{
+				continue;
+			}
 			const RectangleF child_bounds = child.second->bounds();
 			if (!is_valid_box(child_bounds))
 			{
@@ -145,19 +149,24 @@ namespace labrador
 	}
 	RectangleF UiContainer::cull_bounds(float units_per_pixel) const
 	{
-		// The union of the children's boxes with positive finite area. An empty
-		// container occupies nothing.
+		// The union of the visible children's boxes with positive finite area.
+		// An empty container occupies nothing.
 		//
-		// Empty-boxed children are skipped rather than unioned. RectangleF::zero
-		// is a point at the world origin, so unioning an empty nested container
-		// drags its parent's box all the way back to (0,0) - a parent of one
-		// label at (900,400) and one empty container reporting a box from the
-		// origin to the label. Culling reads this, and so does the navigation
-		// walk, which is why the harmless-looking union is not harmless.
+		// Empty-boxed and hidden children are skipped rather than unioned.
+		// RectangleF::zero is a point at the world origin, so unioning an empty
+		// nested container drags its parent's box all the way back to (0,0) - a
+		// parent of one label at (900,400) and one empty container reporting a
+		// box from the origin to the label. Culling reads this, and so does the
+		// navigation walk, which is why the harmless-looking union is not
+		// harmless.
 		RectangleF result = RectangleF::zero;
 		bool any = false;
 		for (const Children::value_type& child : this->children_)
 		{
+			if (child.second->hidden())
+			{
+				continue;
+			}
 			const RectangleF child_bounds = child.second->cull_bounds(units_per_pixel);
 			if (!is_valid_box(child_bounds))
 			{
@@ -269,6 +278,25 @@ namespace labrador
 		float layer_depth) :
 		UiWidget(name, hidden),
 		Text(text, font_name, position,
+			render_resources, colour,
+			scale, rotation, origin, layer_depth)
+	{
+
+	}
+
+	UiText::UiText(const std::string& name,
+		std::string_view utf8_text,
+		const std::string& font_name,
+		const Vector2F& position,
+		RenderResources* render_resources,
+		const Colour& colour,
+		bool hidden,
+		float scale,
+		float rotation,
+		const Vector2F& origin,
+		float layer_depth) :
+		UiWidget(name, hidden),
+		Text(utf8_text, font_name, position,
 			render_resources, colour,
 			scale, rotation, origin, layer_depth)
 	{

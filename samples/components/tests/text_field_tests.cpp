@@ -183,3 +183,30 @@ TEST_CASE("TextField validates limits, initial contents and a real caret glyph b
 	CHECK_NOTHROW(TextField("name", L"Name", "", {}, Vector2F::zero,
 		100.0f, "font", &pixel_caret.resources));
 }
+
+TEST_CASE("TextField set_value validates immediately and on_confirm fires when changed")
+{
+	FieldContent content;
+	TextField field("name", L"Name", "Ada", {}, Vector2F::zero, 100.0f,
+		"font", &content.resources);
+	std::string confirmed;
+	field.set_on_confirm([&confirmed](std::string_view value)
+		{
+			confirmed.assign(value);
+		});
+
+	CHECK(field.set_value("Grace") == TextEdit::accepted);
+	CHECK(field.value() == "Grace");
+	CHECK(field.draft() == "Grace");
+	CHECK(field.set_value("Bad\n") == TextEdit::unsupported_character);
+	CHECK(field.value() == "Grace");
+
+	REQUIRE(field.begin_edit());
+	CHECK_FALSE(field.confirm());
+	CHECK(confirmed.empty());
+
+	REQUIRE(field.begin_edit());
+	REQUIRE(field.backspace());
+	CHECK(field.confirm());
+	CHECK(confirmed == "Grac");
+}

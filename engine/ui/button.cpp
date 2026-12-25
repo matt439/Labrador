@@ -10,9 +10,18 @@ namespace labrador
 	{
 	}
 
+	Button::Button(UiWidget* visual, SlotAction on_slot_activate) :
+		visual_(visual), on_slot_activate_(on_slot_activate
+			? std::make_shared<SlotAction>(std::move(on_slot_activate)) : nullptr)
+	{
+	}
+
 	Button::Button(const Button& other) :
-		visual_(other.visual_), on_activate_(other.on_activate_
+		visual_(other.visual_),
+		on_activate_(other.on_activate_
 			? std::make_shared<Action>(*other.on_activate_) : nullptr),
+		on_slot_activate_(other.on_slot_activate_
+			? std::make_shared<SlotAction>(*other.on_slot_activate_) : nullptr),
 		enabled_(other.enabled_)
 	{
 	}
@@ -33,6 +42,17 @@ namespace labrador
 
 	bool Button::activate() const
 	{
+		return this->activate(0);
+	}
+
+	bool Button::activate(int slot) const
+	{
+		const std::shared_ptr<SlotAction> slot_action = this->on_slot_activate_;
+		if (slot_action)
+		{
+			(*slot_action)(slot);
+			return true;
+		}
 		const std::shared_ptr<Action> action = this->on_activate_;
 		if (!action)
 		{

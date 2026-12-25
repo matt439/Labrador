@@ -338,3 +338,20 @@ TEST_CASE("default-constructed UiTexture and UiText guard null RenderResources")
 	ExposedText text;
 	CHECK_THROWS_AS(text.set_font("missing"), std::logic_error);
 }
+
+TEST_CASE("UiContainer skips hidden children in bounds and cull_bounds")
+{
+	StubWidget first(10.0f, 20.0f, 30.0f, 40.0f);
+	StubWidget second(200.0f, 300.0f, 50.0f, 60.0f);
+	UiContainer container("panel");
+	container.add_child(&first);
+	container.add_child(&second);
+
+	second.set_hidden(true);
+	CHECK(container.bounds() == RectangleF(10.0f, 20.0f, 30.0f, 40.0f));
+	CHECK(container.cull_bounds(1.0f) == RectangleF(10.0f, 20.0f, 30.0f, 40.0f));
+
+	first.set_hidden(true);
+	CHECK(container.bounds() == RectangleF::zero);
+	CHECK(container.cull_bounds(1.0f) == RectangleF::zero);
+}

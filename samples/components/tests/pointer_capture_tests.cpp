@@ -263,3 +263,17 @@ TEST_CASE("a release and re-press between polls emits released instead of swallo
 	check(devices.tick(), PointerPhase::released);
 	CHECK_FALSE(devices.capture.active());
 }
+
+TEST_CASE("a new touch press takes priority over a deferred short mouse release")
+{
+	Devices devices;
+	devices.mouse.on_move(Vector2I(10, 20));
+	devices.mouse.on_button_down(MouseButton::left);
+	devices.mouse.on_button_up(MouseButton::left);
+	check(devices.tick(), PointerPhase::pressed, Vector2I(10, 20));
+
+	devices.touch.on_down(9, Vector2I(80, 90));
+	check(devices.tick(), PointerPhase::pressed, Vector2I(80, 90));
+	devices.touch.on_up(9, Vector2I(80, 90));
+	check(devices.tick(), PointerPhase::released, Vector2I(80, 90));
+}

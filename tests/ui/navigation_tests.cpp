@@ -285,3 +285,16 @@ TEST_CASE("nearest_in_direction skips non-finite boxes and returns -1 for non-fi
 	CHECK(nearest_in_direction(from, Direction::right, candidates, false) == 1);
 	CHECK(nearest_in_direction(RectangleF(nan, 0.0f, 10.0f, 10.0f), Direction::right, candidates, false) == -1);
 }
+
+TEST_CASE("navigation keeps the same column within forward gap tie tolerance")
+{
+	// Mixed-height descenders: row below in the same column is 1.5 px further
+	// ahead than a row in a neighboring column; tolerance keeps vertical focus
+	// aligned in the same column.
+	const RectangleF from(100.0f, 0.0f, 100.0f, 20.0f);
+	const std::vector<RectangleF> candidates = {
+		RectangleF(300.0f, 40.0f, 100.0f, 20.0f),   // gap = 20.0, cross = 200
+		RectangleF(100.0f, 41.5f, 100.0f, 20.0f),   // gap = 21.5, cross = 0
+	};
+	CHECK(nearest_in_direction(from, Direction::down, candidates, false) == 1);
+}
