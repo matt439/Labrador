@@ -35,7 +35,7 @@ def git(repository: Path, *arguments: str, accepted: tuple[int, ...] = (0,), tex
             ["git", "--no-pager", "--no-optional-locks", "--no-lazy-fetch", "--no-replace-objects",
              "-C", str(repository), *arguments],
             capture_output=True, env=environment(), shell=False, timeout=timeout, check=False,
-            text=text, encoding="utf-8" if text else None)
+            text=text, encoding="utf-8" if text else None, errors="replace" if text else None)
     except (OSError, subprocess.TimeoutExpired) as failure:
         raise error(f"cannot read local Git history: {failure}") from failure
     if result.returncode not in accepted:

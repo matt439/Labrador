@@ -107,7 +107,11 @@ def gh_api(endpoint: str, *, paginate: bool = False, runner=None):
 
 
 def asset_names(tag: str) -> dict[str, str]:
-    return {"starter": f"labrador-starter-{tag}.zip", "documentation": f"labrador-docs-{tag}.tar.gz"}
+    return {
+        "starter": f"labrador-starter-{tag}.zip",
+        "documentation": f"labrador-docs-{tag}.tar.gz",
+        "samples": f"labrador-samples-windows-x64-{tag}.zip",
+    }
 
 
 def assets_from_pages(pages, tag: str) -> dict:
@@ -221,6 +225,9 @@ def sanitize_capture(raw, repository: str, tag: str, *, include_traffic: bool) -
     pages = [[]]
     for kind, name in asset_names(tag).items():
         asset = selected.get(kind)
+        if asset is None and kind == "samples":
+            # Pre-v0.5.0 captures predate the Windows samples ZIP asset.
+            continue
         if not isinstance(asset, dict) or asset.get("name") != name:
             raise SnapshotError(f"capture needs the named {kind} asset observation")
         if asset.get("status") == "observed":

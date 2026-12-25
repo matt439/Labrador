@@ -157,6 +157,18 @@ class DependencyDiagnosticsTests(unittest.TestCase):
                 self.assertNotEqual(code, 0)
                 self.assertIn("already declares lodepng", output)
 
+    def test_object_default_features_and_semicolon_comments_are_recognised(self):
+        self.omit("lodepng")
+        self.manifest(
+            [],
+            features={"pictures": {"description": "pictures", "dependencies": [{"name": "lodepng", "$comment": "a;b"}]}},
+            **{"default-features": [{"name": "pictures", "platform": "windows"}]},
+        )
+        code, output = self.configure()
+        self.assertNotEqual(code, 0)
+        self.assertIn("already declares lodepng", output)
+        self.assertNotIn("string sub-command JSON", output)
+
     def test_portable_selection_does_not_require_windows_packages_or_optional_material_tools(self):
         self.omit("SDL3")
         code, output = self.configure("-DPORTABLE=ON")

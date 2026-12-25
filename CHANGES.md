@@ -132,6 +132,12 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-25 — Harden consumer packaging, dependency diagnostics, and release/CI tools (BCT-01..BCT-10)
+
+**Consumer build-input behaviour changes.**
+- `cmake/add_game.cmake`: `labrador_add_game(... INSTALL_RELEASE)` now installs `notices/lodepng.txt` unconditionally alongside `notices/stb.txt` and fails with `FATAL_ERROR` if either copyright file is missing (matching `SDL3.txt`).
+- `cmake/dependencies.cmake`: `labrador_dependency_advice()` now guards every `string(JSON ...)` call with `ERROR_VARIABLE`, reads `.name` from object-form `default-features` entries, and avoids storing raw JSON arrays in semicolon-delimited CMake lists so semicolons inside dependency objects (such as `$comment` values) cannot drop entries.
+
 ### 2026-12-25 — Decouple logical window close from OS destruction and harden App/Window lifecycle (F066–F077)
 
 **Silent behaviour changes.**

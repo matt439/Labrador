@@ -38,6 +38,8 @@ class SaveFixtureTests(unittest.TestCase):
             self.assertIn("-sENVIRONMENT=node -sNODERAWFS=1", result)
             self.assertIn("-sENVIRONMENT=web -sNODERAWFS=0", result)
             self.assertIn("recovery_persist.js", result)
+            self.assertIn(r'"SHELL:--pre-js \"${CMAKE_CURRENT_SOURCE_DIR}/game/save_example/recovery_persist.js\""', result)
+            self.assertIn(r'"SHELL:--shell-file \"${CMAKE_CURRENT_SOURCE_DIR}/game/save_example/recovery_shell.html\""', result)
             self.assertIn("add_test(NAME MyGameSaveTests", result)
             with self.assertRaises(ValueError):
                 fixture.prepare(root)

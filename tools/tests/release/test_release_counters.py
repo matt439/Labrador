@@ -231,6 +231,18 @@ class CommandTests(unittest.TestCase):
             self.assertNotIn("traffic", persisted)
             self.assertFalse((root / "public-only/traffic-private.json").exists())
 
+    def test_replay_accepts_pre_samples_capture(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            legacy = capture()
+            legacy["assets"].pop("samples", None)
+            source = root / "legacy.json"
+            source.write_text(counters.canonical_json(legacy), encoding="utf-8")
+            code, _, errors = self.run_main(["--replay", str(source), "--output-dir", str(root / "replayed")])
+            self.assertEqual(code, 0, errors)
+            persisted = json.loads((root / "replayed/capture-public.json").read_text())
+            self.assertEqual(persisted["assets"]["samples"]["status"], "not_present")
+
     def test_existing_destinations_are_preserved_before_any_account_read(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -73,6 +73,52 @@ class Act(unittest.TestCase):
         self.assertEqual(action.kind, "report")
         self.assertEqual(gh.calls[-1][:4], ["issue", "create", "--title", TITLE])
 
+    def test_transient_poll_errors_are_retried_within_limit(self):
+        import subprocess
+        responses = [
+            subprocess.CalledProcessError(1, ["gh", "run", "view"]),
+            subprocess.TimeoutExpired(["gh", "run", "view"], 60),
+            "not json",
+            json.dumps({"status": "completed", "conclusion": "success", "attempt": 2}),
+        ]
+        def flaky_gh(arguments):
+            if arguments[:2] == ["run", "view"]:
+                item = responses.pop(0)
+                if isinstance(item, Exception):
+                    raise item
+                return item
+            if arguments[:2] == ["issue", "list"]:
+                return "[]"
+            return ""
+        action, sleeps = act(run(), flaky_gh)
+        self.assertEqual(action.kind, "close")
+        self.assertEqual(len(sleeps), 4)
+
+    def test_repeated_poll_errors_stop_with_expired(self):
+        import subprocess
+        def broken_gh(arguments):
+            if arguments[:2] == ["run", "view"]:
+                raise subprocess.CalledProcessError(1, ["gh", "run", "view"])
+            return ""
+        action, sleeps = act(run(), broken_gh)
+        self.assertEqual(action.kind, "expired")
+        self.assertEqual(len(sleeps), watch.MAX_POLL_ERRORS)
+
+    def test_cancelled_rerun_after_failure_is_unresolved_and_nonzero(self):
+        gh = FakeGh(views=[{"status": "completed", "conclusion": "cancelled", "attempt": 2}])
+        action, _ = act(run(), gh)
+        self.assertEqual(action.kind, "unresolved")
+        with tempfile.TemporaryDirectory() as folder:
+            event = Path(folder) / "event.json"
+            event.write_text(json.dumps({"workflow_run": run()}), encoding="utf-8")
+            gh = FakeGh(views=[{"status": "completed", "conclusion": "cancelled", "attempt": 2}])
+            output = io.StringIO()
+            with mock.patch.dict(os.environ, {"GITHUB_EVENT_PATH": str(event)}), \
+                    contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+                status = watch.main(gh, sleep=lambda _: None)
+        self.assertNotEqual(status, 0)
+        self.assertIn("unresolved", output.getvalue())
+
     def test_a_rerun_that_never_completes_a_new_attempt_stops_polling(self):
         stuck = {"status": "completed", "conclusion": "failure", "attempt": 1}
         gh = FakeGh(views=[stuck] * watch.RERUN_POLLS)
