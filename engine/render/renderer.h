@@ -205,6 +205,10 @@ namespace labrador
 		// them. SEAM.md#6 says why the other answer is not the engine's to give.
 		void set_filter(TextureFilter filter);
 
+		// The filter applied to subsequent draws on this list. Valid only on a
+		// valid() list. Reset to TextureFilter::point at the start of each frame.
+		TextureFilter filter() const;
+
 		// CONSTRAINT: call order decides what is on top, and layer_depth orders
 		// nothing.
 		//
@@ -241,6 +245,24 @@ namespace labrador
 			const Vector2F& origin = Vector2F::zero,
 			SpriteFlip flip = SpriteFlip::none,
 			float layer_depth = 0.0f);
+
+		// Whole-texture convenience overloads that resolve the texture's full
+		// texel rectangle from the attached RenderResources and forward to the
+		// 8-argument draw_sprite above. Throw std::logic_error if resources are
+		// unset and std::out_of_range for an unresolved texture handle.
+		void draw_sprite(TextureHandle texture,
+			const RectangleF& destination,
+			const Colour& tint = Colour::white,
+			float rotation = 0.0f,
+			const Vector2F& origin = Vector2F::zero,
+			SpriteFlip flip = SpriteFlip::none);
+
+		void draw_sprite(TextureHandle texture,
+			const Vector2F& position,
+			const Colour& tint = Colour::white,
+			float rotation = 0.0f,
+			const Vector2F& origin = Vector2F::zero,
+			SpriteFlip flip = SpriteFlip::none);
 
 		// Draws a solid coloured rectangle using the engine's built-in white
 		// texture (`engine:white`). Throws std::out_of_range if
@@ -332,6 +354,19 @@ namespace labrador
 		~DeviceNotify() = default;
 	};
 
+	// Per-frame counters populated by Renderer::submit() and reset by
+	// Renderer::begin_frame(). Purely observational read-only stats (T1/T8).
+	struct RenderFrameStats
+	{
+		std::uint32_t draw_calls = 0;
+		std::uint32_t sprite_quads = 0;
+		std::uint32_t primitive_triangles = 0;
+		std::uint32_t target_switches = 0;
+		std::uint32_t clip_changes = 0;
+		std::uint32_t filter_changes = 0;
+		std::uint32_t views_submitted = 0;
+	};
+
 	// The frame.
 	//
 	// One per process. Owns the device, the swap chain, the per-view recording
@@ -398,6 +433,16 @@ namespace labrador
 		// device_info() describes the policy actually configured (SEAM.md#6).
 		void set_vsync(bool vsync);
 		bool vsync() const;
+
+		// Back-buffer / post-scene clear colour used by begin_frame() and
+		// mid-frame resize restarts. Defaults to opaque black (Colour::black).
+		// Game-owned offscreen targets always clear to transparent black.
+		void set_clear_colour(const Colour& colour);
+		const Colour& clear_colour() const;
+
+		// Read-only counters for the most recently submitted frame, reset at
+		// begin_frame() and accumulated during submit().
+		RenderFrameStats frame_stats() const;
 
 		// Returns whether anything was rebuilt, which is the signal the shell
 		// wants for "re-run the layout".
@@ -606,10 +651,10 @@ namespace labrador
 
 		// Debug markers, AND THEY ARE ADVISORY: a backend may forward them to a
 		// tool and may do nothing at all, and a caller may not tell which from
-		// anything it can observe. The d3d11 backend forwards them, to
-		// ID3DUserDefinedAnnotation, which is what a PIX capture reads, and every
-		// other backend discards them, each arguing the discard in its own file.
-		// That is the whole contract (T6).
+		// anything it can observe. D3D11 forwards to ID3DUserDefinedAnnotation,
+		// desktop GL forwards when GL_KHR_debug is available, Vulkan forwards
+		// when VK_EXT_debug_utils is loaded and a frame command buffer is
+		// recording, and WebGL2/null discard them.
 		//
 		// LEGAL BEFORE create_device AND OUTSIDE A FRAME, which is the half a
 		// caller could otherwise only discover by crashing. Nesting is the

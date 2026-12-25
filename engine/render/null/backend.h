@@ -104,6 +104,7 @@ namespace labrador
 		// Whether anything has been recorded this frame - what makes a dropped
 		// view detectable. See Renderer::set_view_count.
 		bool touched = false;
+		RenderFrameStats stats;
 
 		void draw(TextureHandle texture, const SpriteVertex* corners);
 		void draw_triangle(TextureHandle texture, const SpriteVertex* triangle);
@@ -128,6 +129,8 @@ namespace labrador
 		// What set_vsync last asked. Recorded and never acted on: there is no
 		// present for it to change (engine/render/SEAM.md#6).
 		bool vsync = true;
+		Colour clear_colour = Colour::black;
+		RenderFrameStats frame_stats;
 
 		// Whether submit() has already run for this frame. renderer.h makes a
 		// second submit a no-op. This backend's submit re-gathers rather than

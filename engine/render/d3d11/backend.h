@@ -201,6 +201,7 @@ namespace labrador
 		// lists in their contexts, and they would surface in the *next*
 		// frame's list. See Renderer::set_view_count.
 		bool touched = false;
+		RenderFrameStats stats;
 
 		// Whether this frame's render target and viewport have been bound into
 		// this view's deferred context.
@@ -287,6 +288,8 @@ namespace labrador
 		// What set_vsync last asked, which outlives the device: it is the
 		// sync interval end_frame hands to Present, 1 or 0.
 		bool vsync = true;
+		Colour clear_colour = Colour::black;
+		RenderFrameStats frame_stats;
 
 		std::vector<std::unique_ptr<DrawList::View>> views;
 		std::vector<TextureHandle> cleared_targets;

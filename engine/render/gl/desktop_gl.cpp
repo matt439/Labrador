@@ -15,6 +15,13 @@ namespace labrador
 	LABRADOR_GL_FUNCTIONS(LABRADOR_GL_DEFINE)
 #undef LABRADOR_GL_DEFINE
 
+	void (LABRADOR_GL_APIENTRY* glPushDebugGroup_opt)(GLenum source,
+		GLuint id, GLsizei length, const GLchar* message) = nullptr;
+	void (LABRADOR_GL_APIENTRY* glPopDebugGroup_opt)(void) = nullptr;
+	void (LABRADOR_GL_APIENTRY* glDebugMessageInsert_opt)(GLenum source,
+		GLenum type, GLuint id, GLenum severity, GLsizei length,
+		const GLchar* buf) = nullptr;
+
 	const char* const desktop_shader_prelude = "#version 330 core\n";
 
 	[[noreturn]] void throw_context_requirement(const std::string& message,
@@ -42,6 +49,22 @@ namespace labrador
 		}
 		LABRADOR_GL_FUNCTIONS(LABRADOR_GL_LOAD)
 #undef LABRADOR_GL_LOAD
+
+		glPushDebugGroup_opt = nullptr;
+		glPopDebugGroup_opt = nullptr;
+		glDebugMessageInsert_opt = nullptr;
+		if (has_gl_extension("GL_KHR_debug"))
+		{
+			glPushDebugGroup_opt = reinterpret_cast<
+				void (LABRADOR_GL_APIENTRY*)(GLenum, GLuint, GLsizei,
+					const GLchar*)>(loader("glPushDebugGroup"));
+			glPopDebugGroup_opt = reinterpret_cast<
+				void (LABRADOR_GL_APIENTRY*)(void)>(
+					loader("glPopDebugGroup"));
+			glDebugMessageInsert_opt = reinterpret_cast<
+				void (LABRADOR_GL_APIENTRY*)(GLenum, GLenum, GLuint, GLenum,
+					GLsizei, const GLchar*)>(loader("glDebugMessageInsert"));
+		}
 	}
 
 	bool has_gl_extension(const char* extension)

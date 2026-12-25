@@ -143,47 +143,60 @@ namespace labrador
 		extensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
 #endif
 
-#if defined(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) && \
-	defined(VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR)
-		bool portability_enumeration = false;
+		std::vector<VkExtensionProperties> available_exts;
 		uint32_t available_ext_count = 0u;
 		if (vkEnumerateInstanceExtensionProperties(nullptr,
 				&available_ext_count, nullptr) == VK_SUCCESS &&
 			available_ext_count > 0u)
 		{
-			std::vector<VkExtensionProperties> available_exts(available_ext_count);
+			available_exts.resize(available_ext_count);
 			if (vkEnumerateInstanceExtensionProperties(nullptr,
-					&available_ext_count, available_exts.data()) == VK_SUCCESS)
+					&available_ext_count, available_exts.data()) != VK_SUCCESS)
 			{
-				for (const VkExtensionProperties& ext : available_exts)
-				{
-					if (std::strcmp(ext.extensionName,
-						VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) == 0)
-					{
-						portability_enumeration = true;
-						break;
-					}
-				}
+				available_exts.clear();
 			}
 		}
-		if (portability_enumeration)
+
+		auto has_instance_extension = [&](const char* name) -> bool
 		{
-			bool already_listed = false;
+			for (const VkExtensionProperties& ext : available_exts)
+			{
+				if (std::strcmp(ext.extensionName, name) == 0)
+				{
+					return true;
+				}
+			}
+			return false;
+		};
+
+		auto add_extension_once = [&](const char* name)
+		{
 			for (const char* existing : extensions)
 			{
-				if (std::strcmp(existing,
-					VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) == 0)
+				if (std::strcmp(existing, name) == 0)
 				{
-					already_listed = true;
-					break;
+					return;
 				}
 			}
-			if (!already_listed)
-			{
-				extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
-			}
+			extensions.push_back(name);
+		};
+
+#if defined(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) && \
+	defined(VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR)
+		const bool portability_enumeration =
+			has_instance_extension(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+		if (portability_enumeration)
+		{
+			add_extension_once(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
 		}
 #endif
+
+		bool debug_utils_enabled =
+			has_instance_extension(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+		if (debug_utils_enabled)
+		{
+			add_extension_once(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+		}
 
 		std::vector<const char*> layers;
 
@@ -209,7 +222,8 @@ namespace labrador
 		if (validation)
 		{
 			layers.push_back("VK_LAYER_KHRONOS_validation");
-			extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+			add_extension_once(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+			debug_utils_enabled = true;
 		}
 		else
 		{
@@ -256,6 +270,22 @@ namespace labrador
 		}
 		check_vk(created, "The Vulkan instance could not be created");
 		owner.instance = instance;
+
+		if (debug_utils_enabled)
+		{
+			owner.cmd_begin_debug_label =
+				reinterpret_cast<PFN_vkCmdBeginDebugUtilsLabelEXT>(
+					vkGetInstanceProcAddr(owner.instance,
+						"vkCmdBeginDebugUtilsLabelEXT"));
+			owner.cmd_end_debug_label =
+				reinterpret_cast<PFN_vkCmdEndDebugUtilsLabelEXT>(
+					vkGetInstanceProcAddr(owner.instance,
+						"vkCmdEndDebugUtilsLabelEXT"));
+			owner.cmd_insert_debug_label =
+				reinterpret_cast<PFN_vkCmdInsertDebugUtilsLabelEXT>(
+					vkGetInstanceProcAddr(owner.instance,
+						"vkCmdInsertDebugUtilsLabelEXT"));
+		}
 
 #if !defined(NDEBUG)
 		if (validation)

@@ -173,4 +173,25 @@ TEST_SUITE("Colour")
 		CHECK(Colour::white.with_alpha(
 			std::numeric_limits<float>::quiet_NaN()).a == 0.0f);
 	}
+
+	TEST_CASE("Colour::premultiplied multiplies RGB by alpha and clamps override")
+	{
+		const Colour straight(0.8f, 0.4f, 0.2f, 0.5f);
+		const Colour pm = straight.premultiplied();
+		CHECK(pm.r == doctest::Approx(0.4f));
+		CHECK(pm.g == doctest::Approx(0.2f));
+		CHECK(pm.b == doctest::Approx(0.1f));
+		CHECK(pm.a == doctest::Approx(0.5f));
+
+		const Colour overridden = Colour(1.0f, 0.5f, 0.25f, 1.0f).premultiplied(0.5f);
+		CHECK(overridden.r == doctest::Approx(0.5f));
+		CHECK(overridden.g == doctest::Approx(0.25f));
+		CHECK(overridden.b == doctest::Approx(0.125f));
+		CHECK(overridden.a == doctest::Approx(0.5f));
+
+		CHECK(Colour::white.premultiplied(-1.0f) == Colour::transparent);
+		CHECK(Colour::white.premultiplied(2.0f) == Colour::white);
+		CHECK(Colour::white.premultiplied(
+			std::numeric_limits<float>::quiet_NaN()) == Colour::transparent);
+	}
 }

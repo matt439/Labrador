@@ -48,6 +48,20 @@ namespace labrador
 		}
 	}
 
+	void PostValues::set_slot(int slot, float x, float y, float z, float w)
+	{
+		if (slot < 0 || slot >= 8)
+		{
+			throw std::out_of_range("PostValues::set_slot: slot " +
+				std::to_string(slot) + " is outside [0, 7].");
+		}
+		const size_t base = static_cast<size_t>(slot) * 4u;
+		this->values[base + 0u] = x;
+		this->values[base + 1u] = y;
+		this->values[base + 2u] = z;
+		this->values[base + 3u] = w;
+	}
+
 	PostValues crt_values(const CrtSettings& settings,
 		const Vector2F& back_buffer_size)
 	{

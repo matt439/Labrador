@@ -42,7 +42,8 @@ namespace labrador
 				static_cast<float>(g) / 255.0f,
 				static_cast<float>(b) / 255.0f,
 				static_cast<float>(a) / 255.0f) {}
-		// Uses set_from_hex's syntax and opaque-black fallback.
+		// Uses set_from_hex's syntax and opaque-black fallback. Prefer
+		// colour_from_hex() for checked parsing that reports invalid strings.
 		explicit Colour(const std::string& hex);
 
 		Colour& operator=(const Colour&) = default;
@@ -65,10 +66,27 @@ namespace labrador
 		void set_from_hex(const std::string& hex);
 
 		// Returns this colour with its alpha channel replaced and clamped to
-		// [0, 1] (NaN maps to 0).
+		// [0, 1] (NaN maps to 0). RGB channels are left untouched (straight
+		// alpha); for premultiplied blending use premultiplied().
 		constexpr Colour with_alpha(float alpha) const noexcept
 		{
 			return Colour(this->r, this->g, this->b, alpha);
+		}
+
+		// Returns RGB multiplied by alpha (for premultiplied DrawList blending).
+		constexpr Colour premultiplied() const noexcept
+		{
+			return Colour(this->r * this->a, this->g * this->a,
+				this->b * this->a, this->a);
+		}
+
+		// Replaces alpha (clamped to [0, 1], NaN -> 0) and multiplies RGB by it
+		// for premultiplied DrawList blending.
+		constexpr Colour premultiplied(float alpha) const noexcept
+		{
+			const float clamped = detail::clamp01(alpha);
+			return Colour(this->r * clamped, this->g * clamped,
+				this->b * clamped, clamped);
 		}
 
 		// The CSS named colours. Declared here and defined once in colour.cpp,

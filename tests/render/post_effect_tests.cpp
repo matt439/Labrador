@@ -210,3 +210,21 @@ TEST_CASE("crt_source_position and crt_values reject NaN and overflowing values"
 	CHECK_THROWS_AS(std::ignore = crt_values(overflow, Vector2F(1.0e-30f, 480.0f)),
 		std::invalid_argument);
 }
+
+TEST_CASE("PostValues::set_slot writes float4 slots and rejects out-of-range indices")
+{
+	PostValues values;
+	for (int slot = 0; slot < 8; ++slot)
+	{
+		const float base = static_cast<float>(slot) * 4.0f;
+		values.set_slot(slot, base + 0.0f, base + 1.0f, base + 2.0f, base + 3.0f);
+	}
+	for (size_t i = 0; i < 32; ++i)
+	{
+		CHECK(values.values[i] == static_cast<float>(i));
+	}
+	CHECK_THROWS_AS(values.set_slot(-1, 0.0f, 0.0f, 0.0f, 0.0f),
+		std::out_of_range);
+	CHECK_THROWS_AS(values.set_slot(8, 0.0f, 0.0f, 0.0f, 0.0f),
+		std::out_of_range);
+}

@@ -33,6 +33,9 @@ namespace labrador
 	struct PostValues
 	{
 		std::array<float, 32> values{};
+
+		// Writes float4 slot `slot` (0..7). Throws std::out_of_range otherwise.
+		void set_slot(int slot, float x, float y, float z, float w);
 	};
 
 	// Every strength defaults to zero, and zero turns that term off; with
