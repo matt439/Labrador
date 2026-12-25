@@ -379,11 +379,15 @@ namespace labrador
 		// Ends the loop without asking on_close_requested(). A game asking to
 		// exit does not need to know which platform it is on.
 		//
-		// On desktop it destroys the window, which ends the pump. In a browser
-		// it cancels the frame loop, stops listening to the canvas and calls
-		// the page's Module.onQuit if it supplied one, because the page is
-		// what decides what a finished game looks like. A second call, or a
-		// call after the window has already gone, does nothing.
+		// On desktop it hides the window, releases capture/confinement/text
+		// input, stops delivering events, returns nullptr from handle(), and
+		// ends the pump; the native OS handle stays alive until ~Window() so
+		// Application tears down StateContext and Renderer before the native
+		// window handle is destroyed. In a browser it cancels the frame loop,
+		// stops listening to the canvas and calls the page's Module.onQuit if
+		// it supplied one, because the page is what decides what a finished
+		// game looks like. A second call, or a call after the window has
+		// already closed, does nothing.
 		//
 		// The same holds for every call below: once the window has closed -
 		// by close(), by the player, or by an exception it caught - each of

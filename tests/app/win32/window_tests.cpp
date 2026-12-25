@@ -67,16 +67,23 @@ TEST_CASE("an ordinary close destroys the window and ends the pump")
 
 		window.close();
 
-		// DestroyWindow is synchronous, so by here the window has had its
-		// last message and the object has stopped naming it.
-		CHECK_FALSE(IsWindow(handle));
+		// close() hides the window and stops returning its handle, while
+		// keeping the native HWND alive until ~Window() so Application tears
+		// down StateContext and Renderer before DestroyWindow runs.
+		CHECK(IsWindow(handle));
+		CHECK_FALSE(IsWindowVisible(handle));
 		CHECK(hwnd(window) == nullptr);
 
 		// And the quit it posted is what the pump returns on.
 		window.pump_until_quit();
 		CHECK(window.exit_code() == 0);
 
-		// Idempotent: nothing to destroy, nothing to post.
+		// Calling pump_until_quit() again on an already-closed window returns
+		// immediately instead of hanging.
+		window.pump_until_quit();
+		CHECK(window.exit_code() == 0);
+
+		// Idempotent: nothing more to hide, nothing to post.
 		window.close();
 		CHECK_FALSE(quit_is_queued());
 	}

@@ -144,7 +144,9 @@ TEST_CASE("a failed first draw and quit during init never reveal an Application"
 		CHECK(app.run(std::make_unique<RevealState>(
 			&app, &observation, false, true)) == 0);
 		CHECK(observation.draws == 0);
-		CHECK_FALSE(IsWindow(window));
+		CHECK(app.window() == nullptr);
+		CHECK_FALSE(IsWindowVisible(window));
+		CHECK(IsWindow(window));
 	}
 	CHECK_FALSE(observation.first_draw_visible);
 }

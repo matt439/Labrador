@@ -443,8 +443,26 @@ namespace labrador
 		this->stop();
 	}
 
+	namespace
+	{
+		void* active_listener_owner = nullptr;
+		void* active_loop_owner = nullptr;
+	}
+
 	void Window::Impl::listen(bool on)
 	{
+		if (!on && active_listener_owner != this)
+		{
+			return;
+		}
+		if (on)
+		{
+			active_listener_owner = this;
+		}
+		else
+		{
+			active_listener_owner = nullptr;
+		}
 		// Removing is registering a null callback, which is how the html5 API
 		// spells it.
 		void* const user_data = on ? this : nullptr;
@@ -554,7 +572,11 @@ namespace labrador
 		this->closed = true;
 		if (this->looping)
 		{
-			emscripten_cancel_main_loop();
+			if (active_loop_owner == this)
+			{
+				emscripten_cancel_main_loop();
+				active_loop_owner = nullptr;
+			}
 			this->looping = false;
 		}
 		this->listen(false);
@@ -1024,6 +1046,7 @@ namespace labrador
 		// this call throws to the page instead of returning, which is the
 		// unwinding window.h warns about.
 		this->impl_->looping = true;
+		active_loop_owner = this->impl_.get();
 		emscripten_set_main_loop_arg(Impl::frame, this->impl_.get(), 0, true);
 	}
 

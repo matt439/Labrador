@@ -62,6 +62,18 @@ namespace labrador
 		}
 		require(!this->window_class_name.empty(),
 			"ApplicationOptions::window_class_name must not be empty.");
+		require(this->window_class_name.find(L'\0') == std::wstring::npos,
+			"ApplicationOptions::window_class_name must not contain embedded NUL.");
+		ResolutionManager preset_manager;
+		preset_manager.set_resolution(this->resolution);
+		const Vector2I preset_size = preset_manager.resolution_ivec();
+		if (!this->client_size.has_value())
+		{
+			require(preset_size.x >= this->min_window_width,
+				"ApplicationOptions::resolution is narrower than min_window_width.");
+			require(preset_size.y >= this->min_window_height,
+				"ApplicationOptions::resolution is shorter than min_window_height.");
+		}
 	}
 
 	WindowOptions window_options_for(const ApplicationOptions& options,
@@ -281,6 +293,23 @@ namespace labrador
 			throw std::logic_error("Application::run was called before "
 				"Application::initialize().");
 		}
+		if (this->running_)
+		{
+			throw std::logic_error("Application::run is already active.");
+		}
+		if (this->window_->handle() == nullptr)
+		{
+			throw std::logic_error(
+				"Application::run was called on a closed window.");
+		}
+
+		struct RunningGuard
+		{
+			bool& active;
+			explicit RunningGuard(bool& flag) : active(flag) { this->active = true; }
+			~RunningGuard() { this->active = false; }
+		};
+		RunningGuard guard(this->running_);
 
 		// Start the simulation clock when the loop begins rather than
 		// billing initialize() and manifest-loading time as owed updates.
@@ -308,19 +337,39 @@ namespace labrador
 	// been: initialize() sizes the window from them.
 	void Application::set_resolution(ScreenResolution resolution)
 	{
-		this->options_.resolution = resolution;
-		this->options_.client_size.reset();
+		ApplicationOptions requested = this->options_;
+		requested.resolution = resolution;
+		requested.client_size.reset();
+		requested.validate();
 		if (!this->window_ || !this->resolution_manager_)
 		{
+			this->options_ = requested;
 			return;
 		}
-		this->resolution_manager_->set_resolution(resolution);
-
-		// The WM_SIZE this produces re-points the resolution manager at what
-		// the window actually became, which is not always what was asked for -
-		// a size past the monitor's comes back clamped.
-		this->window_->resize_client(
-			this->resolution_manager_->resolution_ivec());
+		ResolutionManager target_manager;
+		target_manager.set_resolution(resolution);
+		const Vector2I target_size = target_manager.resolution_ivec();
+		const ApplicationOptions previous_options = this->options_;
+		const ScreenResolution previous_resolution =
+			this->resolution_manager_->resolution();
+		const Vector2I previous_size =
+			this->resolution_manager_->resolution_ivec();
+		try
+		{
+			this->options_ = requested;
+			this->resolution_manager_->set_resolution(resolution);
+			// The WM_SIZE this produces re-points the resolution manager at what
+			// the window actually became, which is not always what was asked for -
+			// a size past the monitor's comes back clamped.
+			this->window_->resize_client(target_size);
+		}
+		catch (...)
+		{
+			this->options_ = previous_options;
+			this->resolution_manager_->set_resolution(previous_resolution);
+			this->resolution_manager_->set_resolution_exactly(previous_size);
+			throw;
+		}
 	}
 
 	void Application::set_resolution(const Vector2I& client_size)
@@ -331,40 +380,72 @@ namespace labrador
 		requested.client_size = client_size;
 		requested.validate();
 
-		this->options_.client_size = client_size;
 		if (!this->window_ || !this->resolution_manager_)
 		{
+			this->options_.client_size = client_size;
 			return;
 		}
-		this->resolution_manager_->set_resolution_exactly(client_size);
-		this->window_->resize_client(client_size);
+		const ApplicationOptions previous_options = this->options_;
+		const ScreenResolution previous_resolution =
+			this->resolution_manager_->resolution();
+		const Vector2I previous_size =
+			this->resolution_manager_->resolution_ivec();
+		try
+		{
+			this->options_.client_size = client_size;
+			this->resolution_manager_->set_resolution_exactly(client_size);
+			this->window_->resize_client(client_size);
+		}
+		catch (...)
+		{
+			this->options_ = previous_options;
+			this->resolution_manager_->set_resolution(previous_resolution);
+			this->resolution_manager_->set_resolution_exactly(previous_size);
+			throw;
+		}
 	}
 
 	void Application::set_fullscreen(bool fullscreen)
 	{
-		this->options_.fullscreen = fullscreen;
 		if (!this->window_ || !this->resolution_manager_)
 		{
+			this->options_.fullscreen = fullscreen;
 			return;
 		}
 
-		if (fullscreen)
+		const bool previous_fullscreen = this->options_.fullscreen;
+		const ScreenResolution previous_resolution =
+			this->resolution_manager_->resolution();
+		const Vector2I previous_size =
+			this->resolution_manager_->resolution_ivec();
+		try
 		{
-			this->window_->enter_fullscreen();
+			this->options_.fullscreen = fullscreen;
+			if (fullscreen)
+			{
+				this->window_->enter_fullscreen();
+			}
+			else
+			{
+				// BACK TO THE SIZE THE GAME ASKED FOR, WHICH IS NOT THE SIZE THE
+				// MANAGER HOLDS. resolution_ivec() is the live window rather than the
+				// requested preset, so while full screen
+				// it is the monitor - reading it here would keep the window at
+				// monitor size with a caption on it. options_.resolution is the last
+				// thing a game actually requested, with client_size over it when
+				// one is set, so the manager is re-pointed at it, and the WM_SIZE
+				// below then corrects it to whatever client area that yields.
+				this->point_at_requested_size();
+				this->window_->leave_fullscreen(
+					this->resolution_manager_->resolution_ivec());
+			}
 		}
-		else
+		catch (...)
 		{
-			// BACK TO THE SIZE THE GAME ASKED FOR, WHICH IS NOT THE SIZE THE
-			// MANAGER HOLDS. resolution_ivec() is the live window rather than the
-			// requested preset, so while full screen
-			// it is the monitor - reading it here would keep the window at
-			// monitor size with a caption on it. options_.resolution is the last
-			// thing a game actually requested, with client_size over it when
-			// one is set, so the manager is re-pointed at it, and the WM_SIZE
-			// below then corrects it to whatever client area that yields.
-			this->point_at_requested_size();
-			this->window_->leave_fullscreen(
-				this->resolution_manager_->resolution_ivec());
+			this->options_.fullscreen = previous_fullscreen;
+			this->resolution_manager_->set_resolution(previous_resolution);
+			this->resolution_manager_->set_resolution_exactly(previous_size);
+			throw;
 		}
 	}
 

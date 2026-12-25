@@ -502,6 +502,7 @@ namespace labrador
 		std::unique_ptr<Touch> touch_ = nullptr;
 
 		bool content_loaded_ = false;
+		bool running_ = false;
 
 		void update();
 
