@@ -94,10 +94,10 @@ and no engine debug overlay or filled-geometry primitive are introduced.
 its collision shape, layer, mask, tag and contact callback. `shape()` supplies
 both the broad-phase box (its `bounding_box()`) and the geometry the narrow
 phase measures; `bounds()` is the object's extent for culling and layout, which
-collision does not read. Here both come from the same rectangle, which is also
-the sprite destination:
+collision does not read. `CollisionObject::bounds()` defaults to
+`shape()->bounding_box()`, so `Body` only needs to override `shape()`:
 
-<SourceFile path="samples/collision/body.cpp" from="RectangleF Body::bounds() const" to="const Shape* Body::shape() const" />
+<SourceFile path="samples/collision/body.cpp" from="const Shape* Body::shape() const" to="const Shape* Body::shape() const" />
 
 Each registered `CollisionObject` supplies one `Shape`. An ordinary
 `GameObject` can update and draw a whole array of values, but the scene does

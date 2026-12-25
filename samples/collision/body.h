@@ -27,7 +27,6 @@ namespace collision
 
 		void update(float dt) override;
 		void draw(labrador::DrawList& draw_list) const override;
-		labrador::RectangleF bounds() const override;
 		const labrador::Shape* shape() const override;
 		labrador::CollisionLayer layer() const override;
 		labrador::CollisionMask mask() const override;

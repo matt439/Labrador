@@ -131,6 +131,24 @@ namespace audio
 		report_step("stopping loop");
 		board.stop_loop();
 		require(board.loop_state() == SoundState::stopped, "The drone did not stop");
+		report_step("checking streamed Ogg music and sound group");
+		MusicStream* music = resources.music("loop");
+		require(music->audible(), "The sample requires the loop Ogg music asset");
+		const SoundGroupHandle music_group = resources.add_sound_group("music");
+		music->set_group(music_group);
+		music->play(true, 0.3f);
+		require(music->state() == SoundState::playing && music->is_looping(),
+			"The Ogg music did not start: an active audio output device is required");
+		update_for(device, 50);
+		resources.set_group_volume(music_group, 0.5f);
+		music->pause();
+		require(music->state() == SoundState::paused, "The Ogg music did not pause");
+		update_for(device, 50);
+		music->resume();
+		require(music->state() == SoundState::playing, "The Ogg music did not resume");
+		update_for(device, 50);
+		music->stop();
+		require(music->state() == SoundState::stopped, "The Ogg music did not stop");
 #if defined(LABRADOR_AUDIO_SAMPLE_NULL)
 		std::puts("AudioSample smoke passed (null audio: recorded calls, no playback).");
 #else

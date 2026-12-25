@@ -1,6 +1,8 @@
 #pragma once
 
 #include "engine/app/application.h"
+#include "engine/audio/music_stream.h"
+#include "engine/audio/sound_group.h"
 #include "engine/core/state.h"
 #include "engine/render/label.h"
 #include "engine/scene/scene.h"
@@ -14,6 +16,7 @@ namespace audio
 	{
 	public:
 		explicit AudioState(labrador::Application* app);
+		~AudioState() override;
 		void init() override;
 		void update(float dt) override;
 		void draw(labrador::Renderer& renderer) const override;
@@ -28,10 +31,14 @@ namespace audio
 		// Borrowed from the application's audio resources, which outlive this state.
 		labrador::SoundBank* wav_bank_ = nullptr;
 		labrador::SoundBank::WaveHandle wav_ping_;
+		labrador::MusicStream* music_ = nullptr;
+		labrador::SoundGroupHandle music_group_;
 		labrador::Scene scene_{ nullptr, nullptr };
 		// Owned by scene_ and retained until this state is destroyed.
 		labrador::Label* status_ = nullptr;
 		bool resume_loop_ = false;
+		bool resume_music_ = false;
+		bool music_muted_ = false;
 
 		// What the status line shows, so that refresh_status() rebuilds and
 		// re-measures it only when one of them changes rather than every tick
@@ -39,6 +46,8 @@ namespace audio
 		struct StatusValues
 		{
 			labrador::SoundState loop = labrador::SoundState::stopped;
+			labrador::SoundState music = labrador::SoundState::stopped;
+			bool music_muted = false;
 			float volume = 0.0f;
 			float pan = 0.0f;
 			float pitch = 0.0f;

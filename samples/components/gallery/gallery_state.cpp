@@ -1,8 +1,10 @@
 #include "samples/components/gallery/gallery_state.h"
 #include "samples/components/gallery/gallery_pad.h"
+#include "samples/components/gallery/gallery_settings.h"
 #include "samples/components/nine_slice.h"
 #include "samples/components/gallery/touch_demo_state.h"
 
+#include "engine/app/content_root.h"
 #include "engine/input/gamepads.h"
 #include "engine/input/keyboard.h"
 #include "engine/input/mouse.h"
@@ -19,7 +21,9 @@
 #include "engine/render/viewport.h"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <exception>
 #include <optional>
 #include <string>
 #include <utility>
@@ -134,6 +138,17 @@ namespace components
 			return RectangleF(band_left,
 				row_y(row) + text_middle - row_spacing * 0.5f,
 				band_right - band_left, row_spacing);
+		}
+
+		RectangleI clip_rect_for(const DrawList& list, const RectangleF& bounds)
+		{
+			const RectangleI vp = list.viewport().pixel_rect();
+			const RectangleF view = list.camera().calculate_view_rectangle(bounds);
+			const int x0 = vp.x + static_cast<int>(std::floor(view.x));
+			const int y0 = vp.y + static_cast<int>(std::floor(view.y));
+			const int x1 = vp.x + static_cast<int>(std::ceil(view.x + view.width));
+			const int y1 = vp.y + static_cast<int>(std::ceil(view.y + view.height));
+			return RectangleI(x0, y0, x1 - x0, y1 - y0);
 		}
 
 		bool any_key_pressed(const Keyboard& keyboard)
@@ -598,6 +613,50 @@ namespace components
 			this->difficulty_->set_index(1);
 			this->set_status(L"Difficulty reset to Normal.");
 		}
+		if (actions_enabled && keyboard.pressed(Key::f5))
+		{
+			try
+			{
+				GallerySettings settings;
+				settings.difficulty_index = this->difficulty_->index();
+				settings.music_volume = this->music_->value();
+				settings.effects_volume = this->effects_->value();
+				settings.player_name = this->name_->value();
+				const std::string path = gallery_settings_path();
+				save_gallery_settings(path.c_str(), settings);
+				sync_user_save_directory();
+				this->set_status(L"Settings saved (JSON).");
+			}
+			catch (const std::exception&)
+			{
+				this->set_status(L"Failed to save settings (JSON).");
+			}
+		}
+		if (actions_enabled && keyboard.pressed(Key::f9))
+		{
+			try
+			{
+				const std::string path = gallery_settings_path();
+				const std::optional<GallerySettings> loaded =
+					load_gallery_settings(path.c_str());
+				if (loaded.has_value())
+				{
+					this->difficulty_->set_index(loaded->difficulty_index);
+					this->music_->set_value(loaded->music_volume);
+					this->effects_->set_value(loaded->effects_volume);
+					this->name_->set_value(loaded->player_name);
+					this->set_status(L"Settings loaded (JSON).");
+				}
+				else
+				{
+					this->set_status(L"No saved settings found (press F5 to save).");
+				}
+			}
+			catch (const std::exception&)
+			{
+				this->set_status(L"Failed to load settings (JSON).");
+			}
+		}
 
 		this->refresh_view();
 		this->scene_->update(dt);
@@ -829,8 +888,15 @@ namespace components
 				// The previews are pixel art, so they are point-sampled
 				// whatever filter the view was left in before the overlay.
 				list.set_filter(TextureFilter::point);
+				const Colour preview_backdrop(20, 26, 36);
+				list.draw_rect(loop_preview_bounds, preview_backdrop);
+				list.set_clip_rect(clip_rect_for(list, loop_preview_bounds));
 				this->loop_preview_->draw(list, loop_preview_bounds);
+				list.clear_clip_rect();
+				list.draw_rect(once_preview_bounds, preview_backdrop);
+				list.set_clip_rect(clip_rect_for(list, once_preview_bounds));
 				this->once_preview_->draw(list, once_preview_bounds);
+				list.clear_clip_rect();
 			});
 	}
 

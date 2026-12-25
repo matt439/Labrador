@@ -130,9 +130,8 @@ namespace multiplayer
 			const float reserved = world_view.y - viewport.y;
 			list.set_viewport(viewport);
 			list.set_camera(Camera::default_camera);
-			list.draw_sprite(this->white_, RectangleI(0, 0, 1, 1),
-				RectangleF(0.0f, 0.0f, viewport.width, reserved), Colour(12, 18, 27),
-				0.0f, Vector2F::zero, SpriteFlip::none, 0.0f);
+			list.draw_rect(RectangleF(0.0f, 0.0f, viewport.width, reserved),
+				Colour(12, 18, 27));
 			// Very short panes retain the world strip rather than painting
 			// instructions over it when the title cannot fit.
 			if (reserved >= hud_height)
@@ -144,9 +143,8 @@ namespace multiplayer
 			}
 			if (world_view.height > 4.0f)
 			{
-				list.draw_sprite(this->white_, RectangleI(0, 0, 1, 1),
-					RectangleF(0.0f, viewport.height - 2.0f, viewport.width, 2.0f),
-					Arena::player_colour(player), 0.0f, Vector2F::zero, SpriteFlip::none, 0.0f);
+				list.draw_rect(RectangleF(0.0f, viewport.height - 2.0f, viewport.width, 2.0f),
+					Arena::player_colour(player));
 			}
 		});
 	}

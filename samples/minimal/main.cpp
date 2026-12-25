@@ -120,11 +120,10 @@ namespace
 			// sync interval so this check can run on software-only CI.
 			options.vsync = !smoke_test;
 
-			// One pane, so one view's worth of recording state. The default is four
-			// - four-player split-screen, the widest layout the engine has a client
-			// for - and every view above what a frame draws is a deferred context
-			// and a dynamic vertex buffer created at startup and never used.
-			// A game that fans out says so here; this one does not.
+			// One pane, so one view's worth of recording state (also the default).
+			// Every view above what a frame draws reserves extra recording storage at
+			// startup that is never used. Increase this for split-screen or off-screen
+			// render targets; a game that fans out says so here, and this one does not.
 			options.view_capacity = 1;
 
 #if defined(GAME_HAS_ICON_RESOURCE)

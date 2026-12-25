@@ -216,7 +216,7 @@ requirements.
 Known host/preset evidence is dated. The
 [port record](../../docs/port/web-as-built.md)
 records passing Windows `x64-debug`, `x64-debug-null`, `x64-debug-gl`,
-`x64-debug-d3d12`, `x64-debug-vulkan` and `x64-release` runs, and
+`x64-debug-d3d12` (historical; D3D12 was later removed), `x64-debug-vulkan` and `x64-release` runs, and
 `wasm-debug`/`wasm-release` tests under Node from a Windows host. Those are
 historical results, not a fresh qualification of every current configuration.
 `CMakePresets.json` also defines 10 Linux/macOS SDL3 native presets
@@ -656,7 +656,7 @@ with a null blend state and the word "blend" appeared nowhere in
 `engine/render/`. That reading was wrong, and the correction matters because the
 whole visual pitch rests on it.
 
-DirectXTK substituted `CommonStates::AlphaBlend()` for a null blend state, which
+Originally, when Labrador wrapped DirectXTK, it substituted `CommonStates::AlphaBlend()` for a null blend state, which
 is `SrcBlend = ONE`, `DestBlend = INV_SRC_ALPHA`, `BlendOp = ADD` —
 **premultiplied** alpha, not straight alpha. The blend state is the engine's own
 now (`renderer.cpp`, one descriptor, and `RenderPixelTests` pins it), and it is

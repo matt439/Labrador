@@ -90,7 +90,6 @@ namespace collision
 			this->rectangle_, tint, 0.0f, Vector2F::zero, SpriteFlip::none, 0.0f);
 	}
 
-	RectangleF Body::bounds() const { return this->rectangle_; }
 	const Shape* Body::shape() const { return &this->rectangle_; }
 	CollisionTag Body::tag() const { return static_cast<CollisionTag>(this->kind_); }
 	bool Body::for_deletion() const { return false; }
