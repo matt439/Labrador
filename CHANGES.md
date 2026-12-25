@@ -132,6 +132,14 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-25 — Harden Vulkan device-loss recovery, present error handling, and physical-device scoring (F036–F045)
+
+**Silent behaviour changes.**
+- `engine/render/vulkan`: `DeviceResources::try_commands()` reports recovery instead of silently opening a command buffer on a replacement `VkDevice`, preventing cross-device `VkBuffer`/`VkImage` recording in `read_back_buffer()` and null-swapchain/uninitialized-VRAM `present()`.
+- `engine/render/vulkan`: `create_window_size_dependent_resources()` no longer recurses into `handle_device_lost()` during recovery or initial `create_device()`. `handle_device_lost()` guards `on_device_restored()` with pipeline rollback and emits `DeviceNotify::on_device_lost()` at most once per loss event.
+- `engine/render/vulkan`: `present()` guards `abandon_commands()` inside its `catch`, recreates/validates `frame.acquired` before acquiring, handles `VK_ERROR_SURFACE_LOST_KHR` via recovery, and destroys the swapchain after waiting idle on non-`OUT_OF_DATE`/`SUBOPTIMAL` present errors.
+- `engine/render/vulkan`: `read_back_buffer()` triggers device-loss recovery when `VK_ERROR_DEVICE_LOST` surfaces at `wait_for_frame()`, `window_size_changed()`/`create_colour_target()` commit sizes only after creation succeeds (refreshing `present_mode` and resetting swapchain metadata on `destroy_swapchain()`), `create_device()` validates `native_window` before tearing down a live device, `submit()` pre-reserves `cleared_targets`, and `select_vulkan_physical_device()` ranks `DISCRETE_GPU > INTEGRATED_GPU > VIRTUAL_GPU > OTHER > CPU`.
+
 ### 2026-12-25 — Harden SFNT TrueType validation, render helpers, and null Renderer re-init (F013–F024)
 
 **Silent behaviour changes.**

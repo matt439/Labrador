@@ -182,6 +182,19 @@ namespace labrador
 		// frame's submit.
 		VkCommandBuffer commands();
 
+		// Like commands(), but returns false if wait_for_frame() hit
+		// VK_ERROR_DEVICE_LOST and rebuilt a replacement device instead of
+		// opening a fresh command buffer on that replacement device.
+		bool try_commands(VkCommandBuffer& out);
+
+		// Marks initial Renderer::create_device() startup so
+		// create_window_size_dependent_resources() throws instead of entering
+		// handle_device_lost() before the renderer and shell finish init.
+		void set_creating_device(bool creating) noexcept
+		{
+			this->creating_device_ = creating;
+		}
+
 		// Ends and submits it, and moves the timeline on. Does nothing if
 		// nothing opened it.
 		//
@@ -395,7 +408,8 @@ namespace labrador
 		// create_vulkan_image_target destroys any partial handles before
 		// rethrowing, leaving `target` untouched on failure.
 		void create_tracked_image(TrackedImage& target,
-			VkImageUsageFlags usage, const char* what);
+			const VkExtent2D& extent, VkImageUsageFlags usage,
+			const char* what);
 		void destroy_tracked_image(TrackedImage& target);
 
 		// The one barrier transition_colour and transition_scene record.
@@ -513,6 +527,8 @@ namespace labrador
 		// begin: it is a wait and a pool reset first. commands() does both, and
 		// this is how it knows to.
 		bool submitted_ = false;
+		bool recovering_device_ = false;
+		bool creating_device_ = false;
 
 		Vector2I output_size_{ 1, 1 };
 

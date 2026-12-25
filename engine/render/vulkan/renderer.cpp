@@ -245,14 +245,27 @@ namespace labrador
 
 	void Renderer::Impl::on_device_restored()
 	{
-		this->texture_limit.reset();
-		this->create_device_dependent_resources();
-		this->device_info = selected_device(this->device_resources);
-		this->texture_limit = selected_texture_limit(this->device_resources);
-
-		if (this->notify != nullptr)
+		try
 		{
-			this->notify->on_device_restored();
+			this->texture_limit.reset();
+			this->create_device_dependent_resources();
+			this->device_info = selected_device(this->device_resources);
+			this->texture_limit = selected_texture_limit(this->device_resources);
+
+			if (this->notify != nullptr)
+			{
+				this->notify->on_device_restored();
+			}
+		}
+		catch (...)
+		{
+			this->destroy_device_dependent_resources();
+			this->device_info = {};
+			this->texture_limit.reset();
+			this->frame_begun = false;
+			this->frame_submitted = false;
+			this->cleared_targets.clear();
+			throw;
 		}
 	}
 
@@ -271,6 +284,18 @@ namespace labrador
 		int view_capacity)
 	{
 		check_view_capacity(view_capacity);
+		if (native_window == nullptr)
+		{
+			throw std::invalid_argument(
+				"Renderer::create_device requires a valid window handle.");
+		}
+#if defined(_WIN32) && !defined(LABRADOR_WINDOW_SDL3)
+		if (IsWindow(static_cast<HWND>(native_window)) == FALSE)
+		{
+			throw std::invalid_argument(
+				"Renderer::create_device requires a valid Win32 window handle.");
+		}
+#endif
 		this->impl_->texture_limit.reset();
 
 		Impl& impl = *this->impl_;
@@ -290,6 +315,20 @@ namespace labrador
 			impl.device_info = {};
 			impl.texture_limit.reset();
 		}
+
+		struct CreatingGuard
+		{
+			DeviceResources& resources;
+			explicit CreatingGuard(DeviceResources& target) : resources(target)
+			{
+				this->resources.set_creating_device(true);
+			}
+			~CreatingGuard()
+			{
+				this->resources.set_creating_device(false);
+			}
+		};
+		const CreatingGuard creating_guard(impl.device_resources);
 
 		try
 		{
@@ -383,6 +422,12 @@ namespace labrador
 
 		const bool rebuilt =
 			impl.device_resources.window_size_changed(width, height);
+
+		if (rebuilt && !impl.device_info.backend.empty())
+		{
+			impl.device_info.present_mode =
+				impl.device_resources.present_mode_name();
+		}
 
 		if (rebuilt && restart)
 		{
@@ -720,6 +765,10 @@ namespace labrador
 		{
 			return;
 		}
+		if (has_target_view)
+		{
+			impl.cleared_targets.reserve(static_cast<size_t>(impl.view_count));
+		}
 
 		const VkDeviceSize transform_stride =
 			device_resources.owner().uniform_alignment;
@@ -1053,8 +1102,21 @@ namespace labrador
 
 		const VkImageLayout previous = device_resources.colour_layout();
 
+		VkCommandBuffer commands = VK_NULL_HANDLE;
+		if (!device_resources.try_commands(commands) ||
+			device_resources.shared_device() != original_device)
+		{
+			throw std::runtime_error(
+				"Renderer::read_back_buffer lost the Vulkan device during the frame.");
+		}
+
 		device_resources.transition_colour(
 			VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+		if (device_resources.shared_device() != original_device)
+		{
+			throw std::runtime_error(
+				"Renderer::read_back_buffer lost the Vulkan device during the frame.");
+		}
 
 		// TIGHTLY PACKED, SO THERE IS NO ROW PITCH. A zero bufferRowLength
 		// means "as wide as the image", so the copy lands exactly
@@ -1064,7 +1126,7 @@ namespace labrador
 		copy.imageSubresource.layerCount = 1;
 		copy.imageExtent = { extent.width, extent.height, 1 };
 
-		vkCmdCopyImageToBuffer(device_resources.commands(),
+		vkCmdCopyImageToBuffer(commands,
 			device_resources.colour_target(),
 			VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, readback.buffer().buffer,
 			1, &copy);
@@ -1088,7 +1150,7 @@ namespace labrador
 		to_host.offset = 0;
 		to_host.size = VK_WHOLE_SIZE;
 
-		vkCmdPipelineBarrier(device_resources.commands(),
+		vkCmdPipelineBarrier(commands,
 			VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0,
 			0, nullptr, 1, &to_host, 0, nullptr);
 
@@ -1111,8 +1173,9 @@ namespace labrador
 			lost = !device_resources.execute();
 			if (!lost)
 			{
-				// It stalls on the GPU by construction, and the seam says so.
-				device_resources.wait_for_gpu();
+				// It stalls on the GPU by construction, and the seam says so;
+				// wait_for_frame() also triggers recovery on VK_ERROR_DEVICE_LOST.
+				lost = !device_resources.wait_for_frame();
 			}
 		}
 		catch (...)
