@@ -81,8 +81,16 @@ namespace labrador
 			case ShapeType::rectangle:
 			{
 				// Axis-aligned, so its own bounding box is the shape - no
-				// cast needed and no precision lost.
+				// cast needed and no precision lost. Reject non-positive or
+				// non-finite extents so inverted boxes do not act as solid
+				// colliders and narrow_phase stays consistent with test_AABB_AABB.
 				const RectangleF box = shape.bounding_box();
+				if (!std::isfinite(box.x) || !std::isfinite(box.y) ||
+					!std::isfinite(box.width) || !std::isfinite(box.height) ||
+					!(box.width > 0.0f) || !(box.height > 0.0f))
+				{
+					return polygon;
+				}
 				polygon.points[0] = box.top_left();
 				polygon.points[1] = box.top_right();
 				polygon.points[2] = box.bottom_right();

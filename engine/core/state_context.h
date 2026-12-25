@@ -173,6 +173,10 @@ namespace labrador
 		// Prevent a close handler that pumps messages from asking itself again.
 		bool close_request_active_ = false;
 
+		// True while apply_push is running on_suspend() before pushing the new
+		// frame, so pop_frame counts the in-flight frame in projected depth.
+		bool push_in_flight_ = false;
+
 		void queue(PendingOp op);
 		void apply_pending();
 		void apply_transition(std::unique_ptr<State> state);

@@ -177,4 +177,16 @@ TEST_SUITE("Vector2")
 		CHECK(Vector2F::rotate_vector(built, 0.9f).y
 			== doctest::Approx(sum.y));
 	}
+	TEST_CASE("Vector2F length, normalized, distance and angle_between avoid float32 squaring overflow/underflow")
+	{
+		const Vector2F huge(1.0e20f, 0.0f);
+		CHECK(huge.length() == doctest::Approx(1.0e20f));
+		CHECK(huge.normalized() == Vector2F::direction_right);
+		CHECK(Vector2F::angle_between(huge, Vector2F::direction_right) == doctest::Approx(0.0f));
+		CHECK(Vector2F::angle_between(huge, huge) == doctest::Approx(0.0f));
+		CHECK(Vector2F::distance(huge, Vector2F::zero) == doctest::Approx(1.0e20f));
+
+		const Vector2F tiny(1.0e-23f, 0.0f);
+		CHECK(tiny.normalized() == Vector2F::direction_right);
+	}
 }

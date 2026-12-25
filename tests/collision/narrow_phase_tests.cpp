@@ -762,3 +762,19 @@ TEST_CASE("narrow_phase preserves finite overlaps when the opposite separation o
 	CHECK(std::isfinite(circle_hit->penetration));
 	CHECK(circle_hit->penetration > 0.0f);
 }
+
+TEST_CASE("narrow_phase rejects negative-extent rectangles consistently with test_AABB_AABB")
+{
+	const RectangleF solid(0.0f, 0.0f, 20.0f, 20.0f);
+	const Circle circle(Point2F(7.0f, 12.0f), 2.0f);
+	const RectangleF bad_w(10.0f, 10.0f, -5.0f, 5.0f);
+	const RectangleF bad_h(10.0f, 10.0f, 5.0f, -5.0f);
+	const RectangleF bad_both(10.0f, 10.0f, -5.0f, -5.0f);
+	for (const RectangleF& inverted : { bad_w, bad_h, bad_both })
+	{
+		CHECK_FALSE(narrow_phase(inverted, solid).has_value());
+		CHECK_FALSE(narrow_phase(solid, inverted).has_value());
+		CHECK_FALSE(narrow_phase(inverted, circle).has_value());
+		CHECK_FALSE(narrow_phase(circle, inverted).has_value());
+	}
+}

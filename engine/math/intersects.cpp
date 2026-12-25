@@ -9,9 +9,48 @@
 #include "engine/math/ericson_math.h"
 
 #include <array>
+#include <cmath>
+#include <span>
 
 namespace labrador
 {
+	namespace
+	{
+		bool is_finite_point(const Point2F& point)
+		{
+			return std::isfinite(point.x) && std::isfinite(point.y);
+		}
+
+		bool all_finite(std::span<const Point2F> points)
+		{
+			for (const Point2F& point : points)
+			{
+				if (!is_finite_point(point))
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		bool has_nonzero_area(std::span<const Point2F> points)
+		{
+			if (points.size() < 3 || !all_finite(points))
+			{
+				return false;
+			}
+			const Point2F& origin = points[0];
+			double twice_area = 0.0;
+			for (size_t i = 1; i + 1 < points.size(); i++)
+			{
+				twice_area += (static_cast<double>(points[i].x) - origin.x) *
+					(static_cast<double>(points[i + 1].y) - origin.y) -
+					(static_cast<double>(points[i].y) - origin.y) *
+					(static_cast<double>(points[i + 1].x) - origin.x);
+			}
+			return std::isfinite(twice_area) && twice_area != 0.0;
+		}
+	}
 
 	bool rectangle_circle_intersect(const RectangleF& rectangle, const Circle& circle,
 		Point2F& point)
@@ -26,6 +65,11 @@ namespace labrador
 
 	bool rectangle_triangle_intersect(const RectangleF& rectangle, const Triangle& triangle)
 	{
+		if (!all_finite(triangle.points))
+		{
+			return false;
+		}
+
 		// AABB vs AABB
 		if (!rectangle.intersects(triangle.bounding_box()))
 		{
@@ -64,6 +108,11 @@ namespace labrador
 
 	bool rectangle_quad_intersect(const RectangleF& rectangle, const Quad& quad)
 	{
+		if (!has_nonzero_area(quad.points()))
+		{
+			return false;
+		}
+
 		// get the triangles of the quad
 		const std::array<Triangle, 2> triangles = quad.triangles();
 
@@ -94,6 +143,11 @@ namespace labrador
 	bool rectangle_rotated_rectangle_intersect(const RectangleF& rectangle,
 		const RectangleRotated& rectangle_rotated)
 	{
+		if (!has_nonzero_area(rectangle_rotated.points()))
+		{
+			return false;
+		}
+
 		// check if the rectangles' bounding boxes intersect
 		if (!rectangle.intersects(rectangle_rotated.bounding_box()))
 		{
@@ -159,6 +213,11 @@ namespace labrador
 
 	bool circle_quad_intersect(const Circle& circle, const Quad& quad)
 	{
+		if (!has_nonzero_area(quad.points()))
+		{
+			return false;
+		}
+
 		const std::array<Triangle, 2> triangles = quad.triangles();
 
 		for (const Triangle& triangle : triangles)
@@ -174,7 +233,9 @@ namespace labrador
 	bool circle_segment_intersect(const Circle& circle, const Segment& segment, Point2F& point)
 	{
 		// Before point is written; see the rule at the top of intersects.h.
-		if (!circle.is_valid())
+		if (!circle.is_valid() ||
+			!is_finite_point(segment.point_0) ||
+			!is_finite_point(segment.point_1))
 		{
 			return false;
 		}
@@ -236,6 +297,11 @@ namespace labrador
 	bool circle_rectangle_rotated_intersect(const Circle& circle,
 		const RectangleRotated& rectangle_rotated)
 	{
+		if (!has_nonzero_area(rectangle_rotated.points()))
+		{
+			return false;
+		}
+
 		// check if the circle intersects the rectangle's bounding box
 		if (!rectangle_circle_intersect(rectangle_rotated.bounding_box(), circle))
 		{
@@ -263,6 +329,11 @@ namespace labrador
 
 	bool triangles_intersect(const Triangle& a, const Triangle& b)
 	{
+		if (!all_finite(a.points) || !all_finite(b.points))
+		{
+			return false;
+		}
+
 		// check if any of the points are contained within each other
 		for (int i = 0; i < 3; i++)
 		{
@@ -318,6 +389,11 @@ namespace labrador
 
 	bool triangle_quad_intersect(const Triangle& triangle, const Quad& quad)
 	{
+		if (!all_finite(triangle.points) || !has_nonzero_area(quad.points()))
+		{
+			return false;
+		}
+
 		// get the triangles of the quad
 		const std::array<Triangle, 2> triangles = quad.triangles();
 
@@ -353,6 +429,12 @@ namespace labrador
 	bool triangle_rectangle_rotated_intersect(const Triangle& triangle,
 		const RectangleRotated& rectangle_rotated)
 	{
+		if (!all_finite(triangle.points) ||
+			!has_nonzero_area(rectangle_rotated.points()))
+		{
+			return false;
+		}
+
 		// check if the triangle's and the rectangle's bounding boxes intersect
 		if (!rectangle_rotated.bounding_box().intersects(triangle.bounding_box()))
 		{
@@ -391,6 +473,11 @@ namespace labrador
 
 	bool quads_intersect(const Quad& a, const Quad& b)
 	{
+		if (!has_nonzero_area(a.points()) || !has_nonzero_area(b.points()))
+		{
+			return false;
+		}
+
 		// get the triangles of each quad
 		const std::array<Triangle, 2> a_triangles = a.triangles();
 		const std::array<Triangle, 2> b_triangles = b.triangles();
@@ -432,6 +519,12 @@ namespace labrador
 	bool quad_rectangle_rotated_intersect(const Quad& quad,
 		const RectangleRotated& rectangle_rotated)
 	{
+		if (!has_nonzero_area(quad.points()) ||
+			!has_nonzero_area(rectangle_rotated.points()))
+		{
+			return false;
+		}
+
 		// get the triangles of the quad
 		const std::array<Triangle, 2> triangles = quad.triangles();
 
@@ -516,6 +609,11 @@ namespace labrador
 	bool rectangles_rotated_intersect(const RectangleRotated& a,
 		const RectangleRotated& b)
 	{
+		if (!has_nonzero_area(a.points()) || !has_nonzero_area(b.points()))
+		{
+			return false;
+		}
+
 		// check if the rectangles' bounding boxes intersect
 		if (!b.bounding_box().intersects(a.bounding_box()))
 		{

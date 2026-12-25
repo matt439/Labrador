@@ -208,5 +208,21 @@ TEST_SUITE("RectangleRotated")
 				Vector2F::direction_right, Vector2F::direction_down,
 				Vector2F(0.1f, 1.0f));
 		}(), std::invalid_argument);
+
+		// F009: mutators also reject collapsing a valid rectangle to zero-length edges.
+		RectangleRotated small(Point2F(0.0f, 0.0f),
+			Vector2F::direction_right, Vector2F::direction_down,
+			Vector2F(0.1f, 1.0f));
+		CHECK_THROWS_AS([&] { small.set_center(Point2F(1.0e7f, 0.0f)); }(), std::invalid_argument);
+		CHECK_THROWS_AS([&] { small.offset(Vector2F(1.0e7f, 0.0f)); }(), std::invalid_argument);
+		CHECK(small.is_valid());
+
+		RectangleRotated far(Point2F(1.0e7f, 0.0f),
+			Vector2F::direction_right, Vector2F::direction_down,
+			Vector2F(10.0f, 10.0f));
+		CHECK_THROWS_AS([&] { far.set_half_x_width(0.1f); }(), std::invalid_argument);
+		CHECK_THROWS_AS([&] { far.set_half_extents(Vector2F(0.1f, 10.0f)); }(), std::invalid_argument);
+		CHECK_THROWS_AS([&] { far.inflate(-9.9f); }(), std::invalid_argument);
+		CHECK(far.is_valid());
 	}
 }
