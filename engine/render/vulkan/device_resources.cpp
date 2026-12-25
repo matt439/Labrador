@@ -130,6 +130,7 @@ namespace labrador
 		this->frame_index_ = 0;
 		this->timeline_value_ = 0;
 		this->recording_ = false;
+		this->marker_depth_ = 0;
 		this->submitted_ = false;
 	}
 
@@ -238,6 +239,7 @@ namespace labrador
 		}
 
 		this->recording_ = false;
+		this->marker_depth_ = 0;
 		this->submitted_ = false;
 	}
 
@@ -1158,6 +1160,46 @@ namespace labrador
 		return out;
 	}
 
+	void DeviceResources::begin_debug_marker(const char* name)
+	{
+		if (!this->recording_ || !this->owner_ ||
+			this->owner_->cmd_begin_debug_label == nullptr ||
+			this->owner_->cmd_end_debug_label == nullptr)
+		{
+			return;
+		}
+		VkDebugUtilsLabelEXT label = {};
+		label.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT;
+		label.pLabelName = name != nullptr ? name : "";
+		this->owner_->cmd_begin_debug_label(this->frame().commands, &label);
+		++this->marker_depth_;
+	}
+
+	void DeviceResources::end_debug_marker()
+	{
+		if (!this->recording_ || !this->owner_ ||
+			this->owner_->cmd_end_debug_label == nullptr ||
+			this->marker_depth_ <= 0)
+		{
+			return;
+		}
+		this->owner_->cmd_end_debug_label(this->frame().commands);
+		--this->marker_depth_;
+	}
+
+	void DeviceResources::set_debug_marker(const char* name)
+	{
+		if (!this->recording_ || !this->owner_ ||
+			this->owner_->cmd_insert_debug_label == nullptr)
+		{
+			return;
+		}
+		VkDebugUtilsLabelEXT label = {};
+		label.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT;
+		label.pLabelName = name != nullptr ? name : "";
+		this->owner_->cmd_insert_debug_label(this->frame().commands, &label);
+	}
+
 	bool DeviceResources::execute(VkSemaphore wait,
 		VkPipelineStageFlags wait_stage, VkSemaphore signal)
 	{
@@ -1167,6 +1209,15 @@ namespace labrador
 		}
 
 		Frame& frame = this->frame();
+
+		while (this->marker_depth_ > 0)
+		{
+			if (this->owner_ && this->owner_->cmd_end_debug_label != nullptr)
+			{
+				this->owner_->cmd_end_debug_label(frame.commands);
+			}
+			--this->marker_depth_;
+		}
 
 		const VkResult ended = vkEndCommandBuffer(frame.commands);
 		if (ended != VK_SUCCESS)
@@ -1278,6 +1329,7 @@ namespace labrador
 			frame.command_pool, 0),
 			"The frame's command pool could not be reset");
 		this->recording_ = false;
+		this->marker_depth_ = 0;
 		this->submitted_ = false;
 
 		// The descriptor sets this frame allocated go with what recorded them.

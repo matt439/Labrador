@@ -94,4 +94,7 @@ namespace labrador
 	// as recorded_sprites: filled by submit(), cleared by begin_frame(). Empty
 	// when no chain is set.
 	const std::vector<RecordedPass>& recorded_passes(const Renderer& renderer);
+
+	// The clear colour last configured on this renderer (defaults to black).
+	const Colour& recorded_clear_colour(const Renderer& renderer);
 }

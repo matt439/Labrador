@@ -175,12 +175,16 @@ namespace labrador
 			this->context->DrawIndexed(
 				static_cast<UINT>(sprites * indices_per_sprite), 0,
 				static_cast<INT>(this->buffer_position));
+			this->stats.sprite_quads += static_cast<std::uint32_t>(sprites);
 		}
 		else
 		{
 			this->context->Draw(static_cast<UINT>(vertex_count),
 				static_cast<UINT>(this->buffer_position));
+			this->stats.primitive_triangles +=
+				static_cast<std::uint32_t>(vertex_count / 3);
 		}
+		++this->stats.draw_calls;
 
 		this->buffer_position += vertex_count;
 		this->batch.clear();
@@ -247,6 +251,7 @@ namespace labrador
 		this->buffer_position = 0;
 		this->touched = false;
 		this->bound = false;
+		this->stats = {};
 	}
 
 	Microsoft::WRL::ComPtr<ID3D11CommandList> DrawList::View::finish()
@@ -294,6 +299,7 @@ namespace labrador
 		}
 		this->view_->flush();
 		this->view_->clip_rect = rect;
+		++this->view_->stats.clip_changes;
 	}
 
 	void DrawList::clear_clip_rect()
@@ -304,6 +310,7 @@ namespace labrador
 		}
 		this->view_->flush();
 		this->view_->clip_rect.reset();
+		++this->view_->stats.clip_changes;
 	}
 
 	std::optional<RectangleI> DrawList::clip_rect() const
@@ -334,6 +341,12 @@ namespace labrador
 		}
 		this->view_->flush();
 		this->view_->filter = filter;
+		++this->view_->stats.filter_changes;
+	}
+
+	TextureFilter DrawList::filter() const
+	{
+		return this->view_->filter;
 	}
 
 	void DrawList::draw_sprite(TextureHandle texture,
@@ -361,6 +374,36 @@ namespace labrador
 			resolved_texture->view(), resolved_texture->size() };
 		record_sprite(*this->view_, resolved, source, destination, tint,
 			rotation, origin, flip);
+	}
+
+	void DrawList::draw_sprite(TextureHandle texture,
+		const RectangleF& destination,
+		const Colour& tint,
+		float rotation,
+		const Vector2F& origin,
+		SpriteFlip flip)
+	{
+		const RenderResources& resources = require_resources(*this->view_);
+		const Vector2I size =
+			resources.impl()->texture(texture)->texel_size();
+		this->draw_sprite(texture, RectangleI(0, 0, size.x, size.y),
+			destination, tint, rotation, origin, flip, 0.0f);
+	}
+
+	void DrawList::draw_sprite(TextureHandle texture,
+		const Vector2F& position,
+		const Colour& tint,
+		float rotation,
+		const Vector2F& origin,
+		SpriteFlip flip)
+	{
+		const RenderResources& resources = require_resources(*this->view_);
+		const Vector2I size =
+			resources.impl()->texture(texture)->texel_size();
+		this->draw_sprite(texture, RectangleI(0, 0, size.x, size.y),
+			RectangleF(position.x, position.y,
+				static_cast<float>(size.x), static_cast<float>(size.y)),
+			tint, rotation, origin, flip, 0.0f);
 	}
 
 	void DrawList::draw_rect(const RectangleF& destination,

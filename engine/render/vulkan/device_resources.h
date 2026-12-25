@@ -187,6 +187,12 @@ namespace labrador
 		// opening a fresh command buffer on that replacement device.
 		bool try_commands(VkCommandBuffer& out);
 
+		bool is_recording() const noexcept { return this->recording_; }
+
+		void begin_debug_marker(const char* name);
+		void end_debug_marker();
+		void set_debug_marker(const char* name);
+
 		// Marks initial Renderer::create_device() startup so
 		// create_window_size_dependent_resources() throws instead of entering
 		// handle_device_lost() before the renderer and shell finish init.
@@ -515,6 +521,7 @@ namespace labrador
 		Frame frames_[frame_count];
 		int frame_index_ = 0;
 		bool recording_ = false;
+		int marker_depth_ = 0;
 
 		// Whether this frame's command buffer has already been to the queue.
 		//

@@ -73,7 +73,8 @@
 // viewport is flipped rather than the clip space, which is the one term every
 // backend decides for itself (renderer.cpp, submit); block compression is a
 // device feature that is asked for and named in the throw if it is absent
-// (texture_factory.cpp); and the seam's three debug markers do nothing.
+// (texture_factory.cpp); and the seam's three debug markers forward to
+// VK_EXT_debug_utils when available while a frame command buffer is recording.
 
 namespace labrador
 {
@@ -155,6 +156,7 @@ namespace labrador
 		Renderer::Impl* owner = nullptr;
 		TextureHandle target_handle;
 		const VulkanTexture* target_texture = nullptr;
+		RenderFrameStats stats;
 
 		void draw(const VulkanTexture& texture, const SpriteVertex* corners);
 		void draw_triangle(const VulkanTexture& texture,
@@ -164,6 +166,7 @@ namespace labrador
 			RunRecorder<const VulkanTexture*>::reset();
 			this->target_handle = TextureHandle();
 			this->target_texture = nullptr;
+			this->stats = {};
 		}
 	};
 
@@ -205,6 +208,8 @@ namespace labrador
 		// Whether submit() has already run for this frame. renderer.h makes a
 		// second submit a no-op; this is the whole of what that costs.
 		bool frame_submitted = false;
+		Colour clear_colour = Colour::black;
+		RenderFrameStats frame_stats;
 
 		VulkanPipelines pipelines;
 

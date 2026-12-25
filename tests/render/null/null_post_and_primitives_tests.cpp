@@ -437,3 +437,72 @@ TEST_CASE("null begin_overlay restores default back-buffer viewport and tracks c
 	CHECK(triangles[0].order < sprites[1].order);
 	renderer.end_frame();
 }
+
+TEST_CASE("DrawList filter(), whole-texture draw_sprite overloads, clear colour, and frame_stats")
+{
+	Harness harness;
+	Renderer& renderer = harness.renderer();
+	add_white_texture(renderer, harness.resources());
+	const TextureHandle target =
+		add_render_target(renderer, harness.resources(), "stats_rt", 32, 32);
+
+	CHECK(renderer.clear_colour() == Colour::black);
+	const Colour cornflower(0.25f, 0.5f, 0.75f, 1.0f);
+	renderer.set_clear_colour(cornflower);
+	CHECK(renderer.clear_colour() == cornflower);
+	CHECK(recorded_clear_colour(renderer) == cornflower);
+
+	const PostEffect chain[] = { PostEffect::identity };
+	renderer.set_post_effects(chain);
+
+	DrawList view0 = harness.begin(2);
+	CHECK(view0.filter() == TextureFilter::point);
+	view0.set_filter(TextureFilter::linear);
+	CHECK(view0.filter() == TextureFilter::linear);
+	view0.set_filter(TextureFilter::linear);
+	view0.set_clip_rect(RectangleI(2, 3, 20, 20));
+	view0.draw_sprite(harness.quad, RectangleF(4.0f, 5.0f, 16.0f, 12.0f),
+		Colour::white);
+	view0.draw_sprite(harness.quad, Vector2F(10.0f, 20.0f), Colour::red);
+	const PrimitiveVertex tri[3] = {
+		{ Vector2F(0.0f, 0.0f), Colour::white },
+		{ Vector2F(4.0f, 0.0f), Colour::white },
+		{ Vector2F(0.0f, 4.0f), Colour::white },
+	};
+	view0.draw_triangles(tri);
+	view0.clear_clip_rect();
+
+	renderer.set_view_target(1, target);
+	DrawList view1 = renderer.view(1);
+	view1.draw_sprite(harness.quad, Vector2F(0.0f, 0.0f));
+
+	const std::vector<RecordedSprite> sprites = harness.end();
+	REQUIRE(sprites.size() == 3);
+	CHECK(sprites[0].corners[0].position == Vector2F(4.0f, 5.0f));
+	CHECK(sprites[0].corners[3].position == Vector2F(20.0f, 17.0f));
+	CHECK(sprites[1].corners[0].position == Vector2F(10.0f, 20.0f));
+	CHECK(sprites[1].corners[3].position == Vector2F(12.0f, 22.0f));
+	CHECK(sprites[1].corners[0].colour == Colour::red);
+
+	const RenderFrameStats stats = renderer.frame_stats();
+	CHECK(stats.views_submitted == 2u);
+	CHECK(stats.sprite_quads == 3u);
+	CHECK(stats.primitive_triangles == 1u);
+	CHECK(stats.filter_changes == 1u);
+	CHECK(stats.clip_changes == 2u);
+	CHECK(stats.target_switches == 2u);
+	CHECK(stats.draw_calls == 4u);
+
+	renderer.end_frame();
+	renderer.begin_frame();
+	const RenderFrameStats reset_stats = renderer.frame_stats();
+	CHECK(reset_stats.views_submitted == 0u);
+	CHECK(reset_stats.draw_calls == 0u);
+	CHECK(reset_stats.sprite_quads == 0u);
+	CHECK(reset_stats.primitive_triangles == 0u);
+	CHECK(reset_stats.clip_changes == 0u);
+	CHECK(reset_stats.filter_changes == 0u);
+	CHECK(reset_stats.target_switches == 0u);
+	renderer.submit();
+	renderer.end_frame();
+}

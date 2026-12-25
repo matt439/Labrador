@@ -86,6 +86,7 @@ namespace labrador
 		this->sprites.clear();
 		this->triangles.clear();
 		this->touched = false;
+		this->stats = {};
 	}
 
 	// --- DrawList ------------------------------------------------------------
@@ -97,11 +98,19 @@ namespace labrador
 
 	void DrawList::set_clip_rect(const RectangleI& rect)
 	{
+		if (this->view_->clip_rect != rect)
+		{
+			++this->view_->stats.clip_changes;
+		}
 		this->view_->clip_rect = rect;
 	}
 
 	void DrawList::clear_clip_rect()
 	{
+		if (this->view_->clip_rect.has_value())
+		{
+			++this->view_->stats.clip_changes;
+		}
 		this->view_->clip_rect.reset();
 	}
 
@@ -127,7 +136,16 @@ namespace labrador
 
 	void DrawList::set_filter(TextureFilter filter)
 	{
+		if (this->view_->filter != filter)
+		{
+			++this->view_->stats.filter_changes;
+		}
 		this->view_->filter = filter;
+	}
+
+	TextureFilter DrawList::filter() const
+	{
+		return this->view_->filter;
 	}
 
 	void DrawList::draw_sprite(TextureHandle texture,
@@ -161,6 +179,44 @@ namespace labrador
 		const ResolvedTexture<TextureHandle> resolved{ texture, size };
 		record_sprite(*this->view_, resolved, source, destination, tint,
 			rotation, origin, flip);
+	}
+
+	void DrawList::draw_sprite(TextureHandle texture,
+		const RectangleF& destination,
+		const Colour& tint,
+		float rotation,
+		const Vector2F& origin,
+		SpriteFlip flip)
+	{
+		if (this->view_->owner == nullptr || this->view_->owner->resources == nullptr)
+		{
+			throw std::logic_error(
+				"DrawList requires Renderer::set_resources to be set before drawing.");
+		}
+		const Vector2I size =
+			this->view_->owner->resources->impl()->texture(texture)->texel_size();
+		this->draw_sprite(texture, RectangleI(0, 0, size.x, size.y),
+			destination, tint, rotation, origin, flip, 0.0f);
+	}
+
+	void DrawList::draw_sprite(TextureHandle texture,
+		const Vector2F& position,
+		const Colour& tint,
+		float rotation,
+		const Vector2F& origin,
+		SpriteFlip flip)
+	{
+		if (this->view_->owner == nullptr || this->view_->owner->resources == nullptr)
+		{
+			throw std::logic_error(
+				"DrawList requires Renderer::set_resources to be set before drawing.");
+		}
+		const Vector2I size =
+			this->view_->owner->resources->impl()->texture(texture)->texel_size();
+		this->draw_sprite(texture, RectangleI(0, 0, size.x, size.y),
+			RectangleF(position.x, position.y,
+				static_cast<float>(size.x), static_cast<float>(size.y)),
+			tint, rotation, origin, flip, 0.0f);
 	}
 
 	void DrawList::draw_rect(const RectangleF& destination,
@@ -356,6 +412,21 @@ namespace labrador
 		return this->impl_->vsync;
 	}
 
+	void Renderer::set_clear_colour(const Colour& colour)
+	{
+		this->impl_->clear_colour = colour;
+	}
+
+	const Colour& Renderer::clear_colour() const
+	{
+		return this->impl_->clear_colour;
+	}
+
+	RenderFrameStats Renderer::frame_stats() const
+	{
+		return this->impl_->frame_stats;
+	}
+
 	bool Renderer::window_size_changed(int width, int height)
 	{
 		// BEFORE THERE IS A DEVICE THERE IS NOTHING TO REBUILD, and the seam
@@ -437,6 +508,7 @@ namespace labrador
 		this->impl_->recorded.clear();
 		this->impl_->recorded_triangles.clear();
 		this->impl_->passes.clear();
+		this->impl_->frame_stats = {};
 
 		this->impl_->reset_views();
 
@@ -529,10 +601,29 @@ namespace labrador
 		// order rather than the order several workers happened to finish in.
 		this->impl_->recorded.clear();
 		this->impl_->recorded_triangles.clear();
+		this->impl_->frame_stats = {};
+		this->impl_->frame_stats.views_submitted =
+			static_cast<std::uint32_t>(this->impl_->view_count);
+		TextureHandle current_target;
 		std::size_t order_base = 0;
 		for (int i = 0; i < this->impl_->view_count; i++)
 		{
 			DrawList::View& view = *this->impl_->views[static_cast<size_t>(i)];
+			this->impl_->frame_stats.clip_changes += view.stats.clip_changes;
+			this->impl_->frame_stats.filter_changes += view.stats.filter_changes;
+			if (view.target_handle != current_target)
+			{
+				++this->impl_->frame_stats.target_switches;
+				current_target = view.target_handle;
+			}
+			this->impl_->frame_stats.sprite_quads +=
+				static_cast<std::uint32_t>(view.sprites.size());
+			this->impl_->frame_stats.primitive_triangles +=
+				static_cast<std::uint32_t>(view.triangles.size());
+			this->impl_->frame_stats.draw_calls +=
+				static_cast<std::uint32_t>(
+					(view.sprites.empty() ? 0u : 1u) +
+					(view.triangles.empty() ? 0u : 1u));
 			for (RecordedSprite& sprite : view.sprites)
 			{
 				sprite.view = i;
@@ -573,6 +664,13 @@ namespace labrador
 				effective_post_effect(effect, values);
 			this->impl_->passes.push_back(RecordedPass{ drawn, values,
 				processed, this->impl_->width, this->impl_->height });
+		}
+		if (!this->impl_->passes.empty())
+		{
+			const std::uint32_t pass_count =
+				static_cast<std::uint32_t>(this->impl_->passes.size());
+			this->impl_->frame_stats.target_switches += pass_count;
+			this->impl_->frame_stats.draw_calls += pass_count;
 		}
 	}
 
@@ -673,5 +771,10 @@ namespace labrador
 	const std::vector<RecordedPass>& recorded_passes(const Renderer& renderer)
 	{
 		return renderer.impl()->passes;
+	}
+
+	const Colour& recorded_clear_colour(const Renderer& renderer)
+	{
+		return renderer.impl()->clear_colour;
 	}
 }

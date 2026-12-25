@@ -5,6 +5,7 @@
 #include "engine/render/renderer_checks.h"
 #include "engine/render/sprite_geometry.h"
 #include "engine/render/sprite_vertex.h"
+#include "engine/render/text_encoding.h"
 
 #include <algorithm>
 #include <cctype>
@@ -185,13 +186,11 @@ namespace labrador
 				VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 		}
 
-		// Opaque black, spelt out - the clear colour is a term RenderPixelTests
-		// pins, so it is worth being able to read it here.
-		VkClearColorValue black = {};
-		black.float32[0] = 0.0f;
-		black.float32[1] = 0.0f;
-		black.float32[2] = 0.0f;
-		black.float32[3] = 1.0f;
+		VkClearColorValue clear_value = {};
+		clear_value.float32[0] = this->clear_colour.r;
+		clear_value.float32[1] = this->clear_colour.g;
+		clear_value.float32[2] = this->clear_colour.b;
+		clear_value.float32[3] = this->clear_colour.a;
 
 		VkImageSubresourceRange range = {};
 		range.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -200,12 +199,12 @@ namespace labrador
 
 		vkCmdClearColorImage(this->device_resources.commands(),
 			this->device_resources.colour_target(),
-			VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &range);
+			VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &clear_value, 1, &range);
 		if (scene)
 		{
 			vkCmdClearColorImage(this->device_resources.commands(),
 				this->device_resources.scene_target(),
-				VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &range);
+				VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &clear_value, 1, &range);
 		}
 
 		this->device_resources.transition_colour(
@@ -309,6 +308,7 @@ namespace labrador
 			impl.views.clear();
 			impl.frame_begun = false;
 			impl.frame_submitted = false;
+			impl.frame_stats = {};
 			impl.view_count = 0;
 			impl.overlay_start = -1;
 			impl.cleared_targets.clear();
@@ -481,6 +481,7 @@ namespace labrador
 		// until end_frame, window_size_changed has a frame to restart.
 		impl.frame_begun = true;
 		impl.frame_submitted = false;
+		impl.frame_stats = {};
 
 		impl.open_frame();
 	}
@@ -515,6 +516,21 @@ namespace labrador
 	bool Renderer::vsync() const
 	{
 		return this->impl_->device_resources.vsync();
+	}
+
+	void Renderer::set_clear_colour(const Colour& colour)
+	{
+		this->impl_->clear_colour = colour;
+	}
+
+	const Colour& Renderer::clear_colour() const
+	{
+		return this->impl_->clear_colour;
+	}
+
+	RenderFrameStats Renderer::frame_stats() const
+	{
+		return this->impl_->frame_stats;
 	}
 
 	void Renderer::set_view_count(int count)
@@ -745,12 +761,23 @@ namespace labrador
 		size_t total_runs = 0;
 		bool has_target_view = false;
 
+		impl.frame_stats = {};
+		impl.frame_stats.views_submitted =
+			static_cast<std::uint32_t>(impl.view_count);
+		TextureHandle current_target;
 		for (int i = 0; i < impl.view_count; i++)
 		{
 			DrawList::View& view = *impl.views[static_cast<size_t>(i)];
 			view.close_run();
 			total_vertices += view.vertices.size();
 			total_runs += view.runs.size();
+			impl.frame_stats.clip_changes += view.stats.clip_changes;
+			impl.frame_stats.filter_changes += view.stats.filter_changes;
+			if (view.target_handle != current_target)
+			{
+				++impl.frame_stats.target_switches;
+				current_target = view.target_handle;
+			}
 			if (view.target_texture != nullptr)
 			{
 				has_target_view = true;
@@ -849,6 +876,8 @@ namespace labrador
 		try
 		{
 			impl.draw_post(commands, post_frame_offset);
+			++impl.frame_stats.target_switches;
+			++impl.frame_stats.draw_calls;
 			impl.record_views(commands, post_at, overlay_inline_end,
 				transform_slot, vertex_base);
 		}
@@ -1038,13 +1067,18 @@ namespace labrador
 					vkCmdDrawIndexed(commands,
 						static_cast<uint32_t>(sprites * indices_per_sprite), 1,
 						0, base_vertex, 0);
+					this->frame_stats.sprite_quads +=
+						static_cast<std::uint32_t>(sprites);
 				}
 				else
 				{
 					vkCmdDraw(commands,
 						static_cast<uint32_t>(run.vertex_count), 1,
 						static_cast<uint32_t>(base_vertex), 0);
+					this->frame_stats.primitive_triangles +=
+						static_cast<std::uint32_t>(run.vertex_count / 3);
 				}
+				++this->frame_stats.draw_calls;
 			}
 		}
 	}
@@ -1215,36 +1249,32 @@ namespace labrador
 		}
 	}
 
-	// THE THREE MARKERS DO NOTHING, AND THAT IS THE HONEST ANSWER RATHER THAN
-	// A GAP, because this is an API that has debug labels as an extension.
-	// VK_EXT_debug_utils' labels are real and are in the box. What they are not
-	// is available where this seam puts them WITHOUT A CHOICE THIS FILE WOULD
-	// HAVE TO MAKE: the useful label belongs to a COMMAND BUFFER, and these
-	// three may be called at any point a client likes, including when no frame
-	// is open and nothing is recording. The extension does have a queue-level
-	// pair - vkQueueBeginDebugUtilsLabelEXT and its end - so a marker outside a
-	// frame COULD be forwarded there; what it could not be is the same thing as
-	// a marker inside one, which would make the meaning of a marker depend on
-	// where it was called. D3D11 has no such split, because
-	// ID3DUserDefinedAnnotation hangs off the device context and is always
-	// there. So the honest choices here are a marker that means two things or
-	// one that never does anything, and renderer.h settles the axis for all
-	// backends: markers are advisory, a backend may discard them, and this one
-	// does (T6, T9 - the extension is optional and nothing in this repository
-	// reads a capture).
+	// Forwards debug markers to VK_EXT_debug_utils when available and a frame
+	// command buffer is currently recording. Unclosed labels are popped before
+	// vkEndCommandBuffer in DeviceResources::execute().
 	void Renderer::begin_marker(const wchar_t* name)
 	{
-		std::ignore = name;
+		if (!this->impl_->device_resources.is_recording())
+		{
+			return;
+		}
+		const std::string utf8 = narrow(name != nullptr ? name : L"");
+		this->impl_->device_resources.begin_debug_marker(utf8.c_str());
 	}
 
 	void Renderer::end_marker()
 	{
-
+		this->impl_->device_resources.end_debug_marker();
 	}
 
 	void Renderer::set_marker(const wchar_t* name)
 	{
-		std::ignore = name;
+		if (!this->impl_->device_resources.is_recording())
+		{
+			return;
+		}
+		const std::string utf8 = narrow(name != nullptr ? name : L"");
+		this->impl_->device_resources.set_debug_marker(utf8.c_str());
 	}
 
 	// The post stage API (set_post_*, add_material, begin_overlay) lives in

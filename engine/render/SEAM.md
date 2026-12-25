@@ -311,8 +311,10 @@ range.
 ### What a post chain adds to a frame
 
 With a chain set, `begin_frame` and a resize that restarts a frame clear the
-scene target as well as the back buffer, so a frame begun and never submitted
-still contributes nothing to the next. The views declared before
+scene target as well as the back buffer to `Renderer::clear_colour()` (opaque
+black by default), so a frame begun and never submitted still contributes
+nothing to the next. Game-owned offscreen targets always clear to transparent
+black. The views declared before
 `begin_overlay` draw into the scene; `submit` executes them, draws the pass into
 the back buffer — even with no views — and then executes the overlay views, so
 `read_back_buffer` reads the chain's output. Each backend keeps that order in
@@ -320,6 +322,20 @@ its own terms: D3D11 between command-list executions on the immediate context,
 Vulkan in a render pass on the output image that present copies, GL between
 the scene's framebuffer and framebuffer 0. With no chain, none of it exists
 and every view draws into the back buffer as before.
+
+### Observability: frame stats and debug markers
+
+`Renderer::frame_stats()` returns a read-only `RenderFrameStats` snapshot reset
+at `begin_frame()` and populated by `submit()` with draw calls, sprite quads,
+primitive triangles, target switches, clip changes, filter changes, and views
+submitted. It tracks counters at flush/replay boundaries without adding a
+per-sprite virtual call or GPU query stall (T8).
+
+The advisory marker calls (`begin_marker`, `end_marker`, `set_marker`) forward
+to `ID3DUserDefinedAnnotation` on Direct3D 11, to `GL_KHR_debug` on desktop GL
+when advertised (with unbalanced pops guarded), and to `VK_EXT_debug_utils` on
+Vulkan when loaded and a frame command buffer is recording (with unclosed labels
+popped automatically before `vkEndCommandBuffer`). WebGL2 and null discard them.
 
 `set_post_material` selects one game material instead of the built-in chain;
 `set_post_effects` switches back to built-ins. Both change selection outside

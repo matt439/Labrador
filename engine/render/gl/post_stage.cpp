@@ -214,11 +214,16 @@ namespace labrador
 			return;
 		}
 
-		const float opaque_black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		const float clear_rgba[4] = {
+			this->clear_colour.r,
+			this->clear_colour.g,
+			this->clear_colour.b,
+			this->clear_colour.a
+		};
 		try
 		{
 			const GlOffscreenTarget target = create_gl_offscreen_target(
-				size.x, size.y, opaque_black,
+				size.x, size.y, clear_rgba,
 				"The post stage's scene target");
 			this->scene_texture = target.texture;
 			this->scene_framebuffer = target.framebuffer;

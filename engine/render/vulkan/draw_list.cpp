@@ -12,6 +12,20 @@
 
 namespace labrador
 {
+	namespace
+	{
+		template <typename View>
+		const RenderResources& require_resources(const View& view)
+		{
+			if (view.owner == nullptr || view.owner->resources == nullptr)
+			{
+				throw std::logic_error(
+					"DrawList requires Renderer::set_resources to be set before drawing.");
+			}
+			return *view.owner->resources;
+		}
+	}
+
 	// --- DrawList::View ------------------------------------------------------
 
 	void DrawList::View::draw(const VulkanTexture& texture,
@@ -63,6 +77,7 @@ namespace labrador
 		}
 		this->view_->close_run();
 		this->view_->clip_rect = rect;
+		++this->view_->stats.clip_changes;
 	}
 
 	void DrawList::clear_clip_rect()
@@ -73,6 +88,7 @@ namespace labrador
 		}
 		this->view_->close_run();
 		this->view_->clip_rect.reset();
+		++this->view_->stats.clip_changes;
 	}
 
 	std::optional<RectangleI> DrawList::clip_rect() const
@@ -88,6 +104,12 @@ namespace labrador
 		}
 		this->view_->close_run();
 		this->view_->filter = filter;
+		++this->view_->stats.filter_changes;
+	}
+
+	TextureFilter DrawList::filter() const
+	{
+		return this->view_->filter;
 	}
 
 	void DrawList::draw_sprite(TextureHandle texture,
@@ -102,11 +124,7 @@ namespace labrador
 		// Orders nothing; engine/render/SEAM.md#6 says why it is a parameter.
 		std::ignore = layer_depth;
 
-		const RenderResources& resources =
-			this->view_->owner != nullptr && this->view_->owner->resources != nullptr
-			? *this->view_->owner->resources
-			: throw std::logic_error(
-				"DrawList requires Renderer::set_resources to be set before drawing.");
+		const RenderResources& resources = require_resources(*this->view_);
 		const VulkanTexture& device_texture =
 			*resources.impl()->texture(texture);
 		if (this->view_->target_texture != nullptr &&
@@ -120,6 +138,36 @@ namespace labrador
 			device_texture, device_texture.size() };
 		record_sprite(*this->view_, resolved, source, destination, tint,
 			rotation, origin, flip);
+	}
+
+	void DrawList::draw_sprite(TextureHandle texture,
+		const RectangleF& destination,
+		const Colour& tint,
+		float rotation,
+		const Vector2F& origin,
+		SpriteFlip flip)
+	{
+		const RenderResources& resources = require_resources(*this->view_);
+		const Vector2I size =
+			resources.impl()->texture(texture)->texel_size();
+		this->draw_sprite(texture, RectangleI(0, 0, size.x, size.y),
+			destination, tint, rotation, origin, flip, 0.0f);
+	}
+
+	void DrawList::draw_sprite(TextureHandle texture,
+		const Vector2F& position,
+		const Colour& tint,
+		float rotation,
+		const Vector2F& origin,
+		SpriteFlip flip)
+	{
+		const RenderResources& resources = require_resources(*this->view_);
+		const Vector2I size =
+			resources.impl()->texture(texture)->texel_size();
+		this->draw_sprite(texture, RectangleI(0, 0, size.x, size.y),
+			RectangleF(position.x, position.y,
+				static_cast<float>(size.x), static_cast<float>(size.y)),
+			tint, rotation, origin, flip, 0.0f);
 	}
 
 	void DrawList::draw_rect(const RectangleF& destination,
@@ -184,17 +232,6 @@ namespace labrador
 
 	namespace
 	{
-		template <typename View>
-		const RenderResources& require_resources(const View& view)
-		{
-			if (view.owner == nullptr || view.owner->resources == nullptr)
-			{
-				throw std::logic_error(
-					"DrawList requires Renderer::set_resources to be set before drawing.");
-			}
-			return *view.owner->resources;
-		}
-
 		template <typename View, typename TextView>
 		void draw_text_impl(View& view, FontHandle font,
 			const TextView& text, const Vector2F& position, const Colour& tint,

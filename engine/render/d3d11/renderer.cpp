@@ -76,11 +76,6 @@ namespace labrador
 #endif
 			return info;
 		}
-
-		// Opaque black, spelt out: the clear colour is a term RenderPixelTests
-		// pins. begin_frame clears to it, and so does a resize that restarts a
-		// frame.
-		const float clear_colour[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 	}
 
 	// --- Renderer::Impl ------------------------------------------------------
@@ -94,12 +89,18 @@ namespace labrador
 	{
 		ID3D11DeviceContext1* context =
 			this->device_resources.GetD3DDeviceContext();
+		const float rgba[4] = {
+			this->clear_colour.r,
+			this->clear_colour.g,
+			this->clear_colour.b,
+			this->clear_colour.a
+		};
 		context->ClearRenderTargetView(
-			this->device_resources.GetRenderTargetView(), clear_colour);
+			this->device_resources.GetRenderTargetView(), rgba);
 		if (this->post_stage.has_scene_target())
 		{
 			context->ClearRenderTargetView(
-				this->post_stage.scene_target_view(), clear_colour);
+				this->post_stage.scene_target_view(), rgba);
 		}
 	}
 
@@ -318,6 +319,21 @@ namespace labrador
 		return this->impl_->vsync;
 	}
 
+	void Renderer::set_clear_colour(const Colour& colour)
+	{
+		this->impl_->clear_colour = colour;
+	}
+
+	const Colour& Renderer::clear_colour() const
+	{
+		return this->impl_->clear_colour;
+	}
+
+	RenderFrameStats Renderer::frame_stats() const
+	{
+		return this->impl_->frame_stats;
+	}
+
 	bool Renderer::window_size_changed(int width, int height)
 	{
 		Impl& impl = *this->impl_;
@@ -394,6 +410,7 @@ namespace labrador
 		this->impl_->view_count = 0;
 		this->impl_->frame_begun = true;
 		this->impl_->frame_submitted = false;
+		this->impl_->frame_stats = {};
 	}
 
 	void Renderer::end_frame()
@@ -601,12 +618,18 @@ namespace labrador
 
 		const int capacity = static_cast<int>(impl.views.size());
 		impl.cleared_targets.clear();
+		impl.frame_stats = {};
+		impl.frame_stats.views_submitted =
+			static_cast<std::uint32_t>(impl.view_count);
+		TextureHandle current_target;
 		for (int i = 0; i < capacity; i++)
 		{
 			if (chain && !post_drawn && i == post_at)
 			{
 				impl.draw_post(immediate);
 				post_drawn = true;
+				++impl.frame_stats.target_switches;
+				++impl.frame_stats.draw_calls;
 			}
 
 			DrawList::View& view = *impl.views[static_cast<size_t>(i)];
@@ -618,6 +641,17 @@ namespace labrador
 			Microsoft::WRL::ComPtr<ID3D11CommandList> commands = view.finish();
 			if (i < impl.view_count)
 			{
+				impl.frame_stats.draw_calls += view.stats.draw_calls;
+				impl.frame_stats.sprite_quads += view.stats.sprite_quads;
+				impl.frame_stats.primitive_triangles +=
+					view.stats.primitive_triangles;
+				impl.frame_stats.clip_changes += view.stats.clip_changes;
+				impl.frame_stats.filter_changes += view.stats.filter_changes;
+				if (view.target_handle != current_target)
+				{
+					++impl.frame_stats.target_switches;
+					current_target = view.target_handle;
+				}
 				if (view.target_handle.valid() && impl.resources != nullptr)
 				{
 					const bool already_cleared = std::find(
@@ -643,6 +677,8 @@ namespace labrador
 		if (chain && !post_drawn)
 		{
 			impl.draw_post(immediate);
+			++impl.frame_stats.target_switches;
+			++impl.frame_stats.draw_calls;
 		}
 	}
 

@@ -8,6 +8,7 @@
 #include "engine/render/renderer_checks.h"
 #include "engine/render/sprite_geometry.h"
 #include "engine/render/sprite_vertex.h"
+#include "engine/render/text_encoding.h"
 
 #include <algorithm>
 #include <cctype>
@@ -223,7 +224,8 @@ namespace labrador
 			glDisable(GL_SCISSOR_TEST);
 			glViewport(0, 0, static_cast<GLsizei>(drawable.x),
 				static_cast<GLsizei>(drawable.y));
-			glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+			glClearColor(this->clear_colour.r, this->clear_colour.g,
+				this->clear_colour.b, this->clear_colour.a);
 			if (this->scene_framebuffer != 0)
 			{
 				glBindFramebuffer(GL_FRAMEBUFFER_, this->scene_framebuffer);
@@ -586,12 +588,17 @@ namespace labrador
 				glDrawElements(GL_TRIANGLES,
 					static_cast<GLsizei>(sprites * indices_per_sprite),
 					GL_UNSIGNED_SHORT, nullptr);
+				this->frame_stats.sprite_quads +=
+					static_cast<std::uint32_t>(sprites);
 			}
 			else
 			{
 				glDrawArrays(GL_TRIANGLES, 0,
 					static_cast<GLsizei>(run.vertex_count));
+				this->frame_stats.primitive_triangles +=
+					static_cast<std::uint32_t>(run.vertex_count / 3);
 			}
+			++this->frame_stats.draw_calls;
 		}
 		glDisable(GL_SCISSOR_TEST);
 	}
@@ -627,6 +634,10 @@ namespace labrador
 			this->impl_->overlay_start = -1;
 			this->impl_->frame_begun = false;
 			this->impl_->frame_submitted = false;
+			this->impl_->frame_stats = {};
+#if !defined(__EMSCRIPTEN__)
+			this->impl_->debug_marker_depth = 0;
+#endif
 			this->impl_->cleared_targets.clear();
 			this->impl_->reported_width = 0;
 			this->impl_->reported_height = 0;
@@ -670,6 +681,10 @@ namespace labrador
 			this->impl_->swap_interval_stale = false;
 			this->impl_->frame_begun = false;
 			this->impl_->frame_submitted = false;
+			this->impl_->frame_stats = {};
+#if !defined(__EMSCRIPTEN__)
+			this->impl_->debug_marker_depth = 0;
+#endif
 			this->impl_->overlay_start = -1;
 			this->impl_->device_info = {};
 			this->impl_->texture_limit.reset();
@@ -700,6 +715,21 @@ namespace labrador
 	bool Renderer::vsync() const
 	{
 		return this->impl_->vsync;
+	}
+
+	void Renderer::set_clear_colour(const Colour& colour)
+	{
+		this->impl_->clear_colour = colour;
+	}
+
+	const Colour& Renderer::clear_colour() const
+	{
+		return this->impl_->clear_colour;
+	}
+
+	RenderFrameStats Renderer::frame_stats() const
+	{
+		return this->impl_->frame_stats;
 	}
 
 	bool Renderer::window_size_changed(int width, int height)
@@ -804,6 +834,7 @@ namespace labrador
 		}
 
 		this->impl_->frame_submitted = false;
+		this->impl_->frame_stats = {};
 
 		this->impl_->clear_and_reset_views();
 
@@ -894,6 +925,7 @@ namespace labrador
 			return;
 		}
 		this->impl_->frame_submitted = true;
+		this->impl_->frame_stats = {};
 
 		// INTO NOTHING, WHILE THE CONTEXT IS LOST: the frame was recorded and
 		// is dropped here, which is what the browser would do with it anyway,
@@ -940,16 +972,28 @@ namespace labrador
 		// and here it is the only ordering there is, because a view's recording
 		// is a vector rather than a command list.
 		impl.cleared_targets.clear();
+		impl.frame_stats.views_submitted =
+			static_cast<std::uint32_t>(impl.view_count);
+		TextureHandle current_target;
 		for (int i = 0; i < impl.view_count; i++)
 		{
 			if (chain && !post_drawn && i == post_at)
 			{
 				impl.draw_post(drawable);
 				post_drawn = true;
+				++impl.frame_stats.target_switches;
+				++impl.frame_stats.draw_calls;
 			}
 
 			DrawList::View& view = *impl.views[static_cast<std::size_t>(i)];
 			view.close_run();
+			impl.frame_stats.clip_changes += view.stats.clip_changes;
+			impl.frame_stats.filter_changes += view.stats.filter_changes;
+			if (view.target_handle != current_target)
+			{
+				++impl.frame_stats.target_switches;
+				current_target = view.target_handle;
+			}
 
 			if (view.target_framebuffer != 0)
 			{
@@ -977,6 +1021,8 @@ namespace labrador
 		if (chain && !post_drawn)
 		{
 			impl.draw_post(drawable);
+			++impl.frame_stats.target_switches;
+			++impl.frame_stats.draw_calls;
 		}
 	}
 
@@ -1044,29 +1090,53 @@ namespace labrador
 		}
 	}
 
-	// Debug markers, and this backend has none.
-	//
-	// KHR_debug's glPushDebugGroup is the equivalent and is not wired up: it is
-	// an extension, it is a debugging convenience rather than anything a frame
-	// depends on, and a marker that does nothing is honest where a marker that
-	// silently needs an extension is not. The seam's three calls exist because
-	// ONE backend has PIX to talk to (T1) - d3d11, and it is the only one
-	// that forwards them. vulkan and null discard them exactly as
-	// this does, so the no-op is the ordinary case and not this backend's
-	// exception. renderer.h says what a marker is entitled to assume.
+	// Debug markers forward to GL_KHR_debug on desktop GL when advertised and
+	// are discarded on WebGL2.
 	void Renderer::begin_marker(const wchar_t* name)
 	{
+#if !defined(__EMSCRIPTEN__)
+		if (!this->impl_->context_ready() || glPushDebugGroup_opt == nullptr ||
+			glPopDebugGroup_opt == nullptr)
+		{
+			return;
+		}
+		const std::string utf8 = narrow(name != nullptr ? name : L"");
+		glPushDebugGroup_opt(GL_DEBUG_SOURCE_APPLICATION_, 0u,
+			static_cast<GLsizei>(utf8.size()), utf8.c_str());
+		++this->impl_->debug_marker_depth;
+#else
 		std::ignore = name;
+#endif
 	}
 
 	void Renderer::end_marker()
 	{
-
+#if !defined(__EMSCRIPTEN__)
+		if (!this->impl_->context_ready() || glPopDebugGroup_opt == nullptr ||
+			this->impl_->debug_marker_depth <= 0)
+		{
+			return;
+		}
+		glPopDebugGroup_opt();
+		--this->impl_->debug_marker_depth;
+#endif
 	}
 
 	void Renderer::set_marker(const wchar_t* name)
 	{
+#if !defined(__EMSCRIPTEN__)
+		if (!this->impl_->context_ready() ||
+			glDebugMessageInsert_opt == nullptr)
+		{
+			return;
+		}
+		const std::string utf8 = narrow(name != nullptr ? name : L"");
+		glDebugMessageInsert_opt(GL_DEBUG_SOURCE_APPLICATION_,
+			GL_DEBUG_TYPE_MARKER_, 0u, GL_DEBUG_SEVERITY_NOTIFICATION_,
+			static_cast<GLsizei>(utf8.size()), utf8.c_str());
+#else
 		std::ignore = name;
+#endif
 	}
 
 	// Post-stage methods live in post_stage.cpp.

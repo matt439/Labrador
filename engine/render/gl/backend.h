@@ -67,7 +67,8 @@
 // backend will not take is refused by name (texture_factory.cpp); the vertex
 // store grows without a cap where D3D11 wraps a fixed buffer; the depth range
 // a Viewport carries is dropped, there being no depth buffer to apply it to;
-// and the seam's three debug markers do nothing.
+// and the seam's three debug markers forward to GL_KHR_debug on desktop GL
+// when advertised and do nothing on WebGL2.
 
 namespace labrador
 {
@@ -170,6 +171,7 @@ namespace labrador
 		TextureHandle target_handle;
 		GLuint target_texture = 0;
 		GLuint target_framebuffer = 0;
+		RenderFrameStats stats;
 
 		void draw(const GlTexture& texture, const SpriteVertex* corners);
 		void draw_triangle(const GlTexture& texture,
@@ -180,6 +182,7 @@ namespace labrador
 			this->target_handle = TextureHandle();
 			this->target_texture = 0;
 			this->target_framebuffer = 0;
+			this->stats = {};
 		}
 	};
 
@@ -233,12 +236,17 @@ namespace labrador
 		RenderDeviceInfo device_info;
 		std::optional<std::uint32_t> texture_limit;
 
-		// What set_vsync last asked, and whether the context has yet to hear
+		// Whether set_vsync last asked, and whether the context has yet to hear
 		// it. A swap interval is the context's, so a change made after
 		// create_context is applied by the next present, where the context
 		// is current. A browser has no interval and never reads either.
 		bool vsync = true;
 		bool swap_interval_stale = false;
+		Colour clear_colour = Colour::black;
+		RenderFrameStats frame_stats;
+#if !defined(__EMSCRIPTEN__)
+		int debug_marker_depth = 0;
+#endif
 
 		// WHAT THE CONTEXT ANSWERED, filled in by create_context and read by
 		// the files that do not know which context they are in.

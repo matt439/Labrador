@@ -84,6 +84,9 @@ namespace labrador
 	const GLenum GL_READ_FRAMEBUFFER_ = 0x8CA8;
 	const GLenum GL_COLOR_ATTACHMENT0_ = 0x8CE0;
 	const GLenum GL_FRAMEBUFFER_COMPLETE_ = 0x8CD5;
+	const GLenum GL_DEBUG_SOURCE_APPLICATION_ = 0x824A;
+	const GLenum GL_DEBUG_TYPE_MARKER_ = 0x8268;
+	const GLenum GL_DEBUG_SEVERITY_NOTIFICATION_ = 0x826B;
 
 #if defined(_WIN32) && !defined(LABRADOR_WINDOW_SDL3)
 	// The context attributes wglCreateContextAttribsARB takes.
@@ -157,6 +160,16 @@ namespace labrador
 	extern result (LABRADOR_GL_APIENTRY* name) parameters;
 	LABRADOR_GL_FUNCTIONS(LABRADOR_GL_DECLARE)
 #undef LABRADOR_GL_DECLARE
+
+	// Optional GL_KHR_debug entry points kept outside LABRADOR_GL_FUNCTIONS so
+	// gl_function_count() stays exact and drivers without the extension still
+	// initialize cleanly.
+	extern void (LABRADOR_GL_APIENTRY* glPushDebugGroup_opt)(GLenum source,
+		GLuint id, GLsizei length, const GLchar* message);
+	extern void (LABRADOR_GL_APIENTRY* glPopDebugGroup_opt)(void);
+	extern void (LABRADOR_GL_APIENTRY* glDebugMessageInsert_opt)(GLenum source,
+		GLenum type, GLuint id, GLenum severity, GLsizei length,
+		const GLchar* buf);
 
 	// How many entry points the list above declares, counted from the list
 	// (T5). It is constexpr because the only caller is a message, and a

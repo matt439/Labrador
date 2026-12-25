@@ -69,6 +69,9 @@ namespace labrador
 
 		VkInstance instance = VK_NULL_HANDLE;
 		VkDebugUtilsMessengerEXT messenger = VK_NULL_HANDLE;
+		PFN_vkCmdBeginDebugUtilsLabelEXT cmd_begin_debug_label = nullptr;
+		PFN_vkCmdEndDebugUtilsLabelEXT cmd_end_debug_label = nullptr;
+		PFN_vkCmdInsertDebugUtilsLabelEXT cmd_insert_debug_label = nullptr;
 		VkPhysicalDevice physical_device = VK_NULL_HANDLE;
 		VkDevice device = VK_NULL_HANDLE;
 		VkQueue queue = VK_NULL_HANDLE;

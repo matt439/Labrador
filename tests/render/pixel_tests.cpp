@@ -7,6 +7,7 @@
 #include "engine/render/renderer.h"
 #include "tests/render/pixel_test_harness.h"
 
+#include <cstdlib>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -536,4 +537,53 @@ TEST_CASE("CONTRACT: a frame submitted and never presented contributes nothing t
 		0.0f, Vector2F::zero, SpriteFlip::none, 0.0f);
 	harness.end();
 	CHECK(harness.snapshot() == expected);
+}
+
+TEST_CASE("PIXEL: set_clear_colour fills empty direct and post-processed frames and markers balance safely")
+{
+	Harness harness;
+	Renderer& renderer = harness.renderer();
+	const Colour clear(0.25f, 0.5f, 0.75f, 1.0f);
+	renderer.set_clear_colour(clear);
+	CHECK(renderer.clear_colour() == clear);
+
+	auto close_to = [](unsigned char actual, int expected)
+	{
+		return std::abs(static_cast<int>(actual) - expected) <= 2;
+	};
+
+	// Direct back-buffer clear + balanced and unbalanced markers.
+	// Analytic assertion against the configured clear colour (no golden PNG).
+	renderer.begin_marker(L"outer_unbalanced");
+	DrawList direct = harness.begin(1);
+	std::ignore = direct;
+	renderer.set_marker(L"empty_frame");
+	renderer.begin_marker(L"inner_balanced");
+	renderer.end_marker();
+	harness.end_not_comparable();
+	const Pixel direct_pixel = harness.at(16, 16);
+	CHECK(close_to(direct_pixel.r, 64));
+	CHECK(close_to(direct_pixel.g, 128));
+	CHECK(close_to(direct_pixel.b, 191));
+	CHECK(close_to(direct_pixel.a, 255));
+	renderer.end_frame();
+
+	// With a post chain active, the scene target clears to the same colour.
+	const PostEffect chain[] = { PostEffect::identity };
+	renderer.set_post_effects(chain);
+	DrawList post = harness.begin(1);
+	post.set_filter(TextureFilter::linear);
+	CHECK(post.filter() == TextureFilter::linear);
+	renderer.begin_marker(L"post_frame");
+	harness.end_not_comparable();
+	const Pixel post_pixel = harness.at(32, 32);
+	CHECK(close_to(post_pixel.r, 64));
+	CHECK(close_to(post_pixel.g, 128));
+	CHECK(close_to(post_pixel.b, 191));
+	CHECK(close_to(post_pixel.a, 255));
+	CHECK(renderer.frame_stats().views_submitted == 1u);
+	CHECK(renderer.frame_stats().filter_changes == 1u);
+	CHECK(renderer.frame_stats().draw_calls == 1u);
+	renderer.end_marker();
+	renderer.end_frame();
 }

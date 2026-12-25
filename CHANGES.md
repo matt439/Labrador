@@ -132,6 +132,16 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-25 — Render/text ergonomics and GPU observability
+
+**Additive API and silent behaviour changes.**
+- `engine/render/colour.h`: added `Colour::premultiplied()` and `Colour::premultiplied(float alpha)` for premultiplied-alpha blending; documented `Colour::with_alpha()` as straight alpha and pointed `Colour(const std::string&)` to `colour_from_hex()`.
+- `engine/render/post_effect.{h,cpp}`: added `PostValues::set_slot(int slot, float x, float y, float z, float w)` (throws `std::out_of_range` outside `[0, 7]`).
+- `engine/render/renderer.h` (all four backends): added `RenderFrameStats`, `Renderer::set_clear_colour(const Colour&)`, `Renderer::clear_colour() const`, `Renderer::frame_stats() const`, `DrawList::filter() const`, and two whole-texture `DrawList::draw_sprite()` overloads (`RectangleF destination` and `Vector2F position`).
+- `engine/render/gl/` & `engine/render/vulkan/`: desktop GL now forwards `begin_marker`/`end_marker`/`set_marker` via optional `GL_KHR_debug` entry points when advertised (WebGL2 discards them); Vulkan now enables `VK_EXT_debug_utils` when advertised and forwards markers while a frame command buffer is recording (automatically closing unclosed labels before `vkEndCommandBuffer`).
+- `engine/render/null/recording.h`: added `recorded_clear_colour(const Renderer&)`.
+- `engine/render/draw_object.h`: corrected stale collision draw-order comment and pointed new standalone drawables to `Sprite`/`Label`.
+
 ### 2026-12-25 — Core, math, collision, scene, and input ergonomics
 
 **Silent behaviour changes and additive API.**
