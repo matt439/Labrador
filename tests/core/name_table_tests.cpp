@@ -139,8 +139,14 @@ TEST_SUITE("NameTableTests")
 	TEST_CASE("contains reports membership")
 	{
 		NameTable<Element> table("element");
+		CHECK(table.empty());
+		CHECK(table.size() == 0u);
 		CHECK_FALSE(table.contains("walk"));
 		table.add("walk", Element(1));
-		CHECK(table.contains("walk"));
+		CHECK_FALSE(table.empty());
+		CHECK(table.size() == 1u);
+		const std::string_view view = "walk";
+		CHECK(table.contains(view));
+		CHECK(table.get(table.resolve(view)).id == 1);
 	}
 }

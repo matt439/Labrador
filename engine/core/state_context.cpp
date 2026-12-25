@@ -233,6 +233,23 @@ namespace labrador
 		return this->active_;
 	}
 
+	void StateContext::notify_window_size_changed(int width, int height)
+	{
+		if (width <= 0 || height <= 0)
+		{
+			return;
+		}
+		{
+			const Deferral deferral(this->deferring_);
+			for (size_t i = this->frames_.size(); i > 0; i--)
+			{
+				this->frames_[i - 1].state->on_window_size_changed(
+					width, height);
+			}
+		}
+		this->apply_pending();
+	}
+
 	bool StateContext::notify_close_requested()
 	{
 		if (this->close_request_active_)

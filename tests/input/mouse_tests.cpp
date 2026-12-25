@@ -3,6 +3,8 @@
 #include "engine/math/vector2i.h"
 
 #include <initializer_list>
+#include <ostream>
+#include <string_view>
 
 using namespace labrador;
 
@@ -453,5 +455,22 @@ TEST_SUITE("MouseTests")
 		mouse.on_move(Vector2I(200, 300));
 		mouse.poll();
 		CHECK(mouse.motion() == Vector2I::zero);
+	}
+
+	TEST_CASE("mouse_button_name and mouse_button_from_name round-trip all buttons")
+	{
+		for (unsigned int index = static_cast<unsigned int>(MouseButton::left);
+			index < static_cast<unsigned int>(MouseButton::count); ++index)
+		{
+			const MouseButton button = static_cast<MouseButton>(index);
+			const std::string_view token = mouse_button_name(button);
+			CHECK_FALSE(token.empty());
+			CHECK(mouse_button_from_name(token) == button);
+		}
+		CHECK(mouse_button_name(MouseButton::none).empty());
+		CHECK(mouse_button_name(MouseButton::count).empty());
+		CHECK_FALSE(mouse_button_from_name("none").has_value());
+		CHECK_FALSE(mouse_button_from_name("LEFT").has_value());
+		CHECK_FALSE(mouse_button_from_name("unknown").has_value());
 	}
 }

@@ -8,6 +8,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -93,13 +94,14 @@ namespace labrador
 		//
 		// Resolving is deliberately separate from reading, so a name can be turned
 		// into a handle once and the handle kept for the object's lifetime.
-		handle resolve(const std::string& name) const
+		handle resolve(std::string_view name) const
 		{
 			const std::optional<int> found = this->names_.find(name);
 			if (!found)
 			{
 				throw std::out_of_range(
-					std::string(this->kind_) + " '" + name + "' was never loaded.");
+					std::string(this->kind_) + " '" + std::string(name) +
+					"' was never loaded.");
 			}
 			return handle(*found);
 		}
@@ -126,7 +128,7 @@ namespace labrador
 			return resource;
 		}
 
-		Resource* get(const std::string& name) const
+		Resource* get(std::string_view name) const
 		{
 			return this->get(this->resolve(name));
 		}
@@ -147,13 +149,25 @@ namespace labrador
 		// True only if the name currently holds a resource. Missing names and
 		// empty or released slots answer false. A released name keeps its slot
 		// and can still resolve to its handle; get() throws until it is refilled.
-		bool contains(const std::string& name) const
+		bool contains(std::string_view name) const
 		{
 			const std::optional<int> found = this->names_.find(name);
 			return found &&
 				RegistryStorage<Storage>::pointer(
 					this->entries_[static_cast<size_t>(*found)].resource) !=
 				nullptr;
+		}
+
+		// Number of claimed slots, including released ones whose names still
+		// resolve to those slots.
+		size_t size() const noexcept
+		{
+			return this->entries_.size();
+		}
+
+		bool empty() const noexcept
+		{
+			return this->entries_.empty();
 		}
 
 		// Empties a single slot while keeping its name mapping, so any handle

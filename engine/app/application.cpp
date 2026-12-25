@@ -816,6 +816,7 @@ namespace labrador
 			Vector2I(width, height));
 
 		std::ignore = this->renderer_->window_size_changed(width, height);
+		this->notify_window_size_changed(width, height);
 	}
 
 	void Application::on_device_lost()

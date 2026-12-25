@@ -96,6 +96,23 @@ namespace labrador
 		return this->pairs_;
 	}
 
+	void BroadPhase::query_aabb(const RectangleF& region,
+		std::vector<int>& indices) const
+	{
+		indices.clear();
+		if (has_nan(region) || region.width < 0.0f || region.height < 0.0f)
+		{
+			return;
+		}
+		for (size_t i = 0; i < this->candidates_.size(); ++i)
+		{
+			if (this->boxes_[i].intersects(region))
+			{
+				indices.push_back(this->candidates_[i]);
+			}
+		}
+	}
+
 	int BroadPhase::large_object_count() const
 	{
 		return static_cast<int>(this->large_.size());

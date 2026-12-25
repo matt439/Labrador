@@ -87,6 +87,13 @@ namespace labrador
 		// find_pairs itself may pass its own vector instead.
 		std::vector<std::pair<int, int>>& pairs_buffer();
 
+		// Clears `indices` and appends the caller-index of every live object
+		// from the last find_pairs / find_colliding_pairs call whose bounding
+		// box intersects `region`, in ascending index order. Const and
+		// allocation-free once `indices` has capacity.
+		void query_aabb(const RectangleF& region,
+			std::vector<int>& indices) const;
+
 	private:
 		// Cells are addressed by a packed pair of 32-bit signed coordinates,
 		// so the grid is sparse and the world needs no origin or extent.

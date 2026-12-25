@@ -132,6 +132,19 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-25 — Core, math, collision, scene, and input ergonomics
+
+**Silent behaviour changes and additive API.**
+- `engine/math/random.h` & `engine/core/random.h`: moved `Random` into `LabradorMath` so math-only rules libraries can use it directly (`REV#35`). `engine/core/random.h` remains as a forwarding header so existing includes keep compiling unchanged.
+- `engine/collision/collision_object.h`: `CollisionObject::bounds()` now provides a default override returning `shape()->bounding_box()` (or `RectangleF::zero` if null), reducing required pure virtuals from 9 to 8.
+- `engine/collision/queries.{h,cpp}`: `segment_cast()`, `raycast()`, and `query_region()` now throw `std::invalid_argument` on live, layer-matching objects with `ShapeType::none` (matching `narrow_phase()` and `shape() == nullptr`).
+- `engine/collision/broad_phase.{h,cpp}`: added `BroadPhase::query_aabb()` to query caller indices from the last `find_pairs()`/`find_colliding_pairs()` call without allocating.
+- `engine/scene/scene.{h,cpp}`: Debug builds emit a one-shot `report_diagnostic()` message when `Scene::draw()` runs with pending additions and zero admitted objects (missing `Scene::end_tick()` after `init()`).
+- `engine/core/state.h`, `engine/core/state_context.{h,cpp}`, `engine/app/application.cpp`: added `State::on_window_size_changed(int width, int height)` and `StateContext::notify_window_size_changed(int width, int height)`, broadcast top-down to every live state including covered states beneath modal overlays.
+- `engine/math/rectangle_rotated.{h,cpp}`: added `RectangleRotated::from_angle()` and `set_angle()` using clockwise y-down screen axes matching `DrawList::draw_sprite` rotation.
+- `engine/input/mouse.{h,cpp}` & `engine/input/gamepad.{h,cpp}`: added `mouse_button_name()`/`mouse_button_from_name()`, `gamepad_button_name()`/`gamepad_button_from_name()`, and `gamepad_trigger_name()`/`gamepad_trigger_from_name()` mirroring `keyboard.h`.
+- `engine/core/handle.h`, `engine/core/name_index.h`, `engine/core/registry.h`, `engine/core/name_table.h`: added `std::hash<labrador::Handle<Resource>>`, transparent `std::string_view` lookups (`resolve`, `get`, `contains`), and `size()`/`empty()`.
+
 ### 2026-12-25 — Harden consumer packaging, dependency diagnostics, and release/CI tools (BCT-01..BCT-10)
 
 **Consumer build-input behaviour changes.**

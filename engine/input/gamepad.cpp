@@ -135,4 +135,65 @@ namespace labrador
 		const float scaled = (magnitude - deadzone) / (1.0f - deadzone);
 		return stick * (scaled / magnitude);
 	}
+
+	std::string_view gamepad_button_name(GamepadButton button) noexcept
+	{
+		switch (button)
+		{
+		case GamepadButton::a: return "a";
+		case GamepadButton::b: return "b";
+		case GamepadButton::x: return "x";
+		case GamepadButton::y: return "y";
+		case GamepadButton::left_shoulder: return "left_shoulder";
+		case GamepadButton::right_shoulder: return "right_shoulder";
+		case GamepadButton::left_stick: return "left_stick";
+		case GamepadButton::right_stick: return "right_stick";
+		case GamepadButton::back: return "back";
+		case GamepadButton::start: return "start";
+		case GamepadButton::dpad_up: return "dpad_up";
+		case GamepadButton::dpad_down: return "dpad_down";
+		case GamepadButton::dpad_left: return "dpad_left";
+		case GamepadButton::dpad_right: return "dpad_right";
+		}
+		return {};
+	}
+
+	std::optional<GamepadButton> gamepad_button_from_name(
+		std::string_view name) noexcept
+	{
+		for (unsigned int index = static_cast<unsigned int>(GamepadButton::a);
+			index <= static_cast<unsigned int>(GamepadButton::dpad_right); ++index)
+		{
+			const GamepadButton button = static_cast<GamepadButton>(index);
+			if (gamepad_button_name(button) == name)
+			{
+				return button;
+			}
+		}
+		return std::nullopt;
+	}
+
+	std::string_view gamepad_trigger_name(GamepadTrigger trigger) noexcept
+	{
+		switch (trigger)
+		{
+		case GamepadTrigger::left: return "left";
+		case GamepadTrigger::right: return "right";
+		}
+		return {};
+	}
+
+	std::optional<GamepadTrigger> gamepad_trigger_from_name(
+		std::string_view name) noexcept
+	{
+		if (name == "left")
+		{
+			return GamepadTrigger::left;
+		}
+		if (name == "right")
+		{
+			return GamepadTrigger::right;
+		}
+		return std::nullopt;
+	}
 }

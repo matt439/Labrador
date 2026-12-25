@@ -1,8 +1,10 @@
 #include <doctest/doctest.h>
 
 #include "engine/scene/scene.h"
+#include "engine/core/diagnostic.h"
 #include "engine/math/rectanglef.h"
 #include "engine/math/vector2f.h"
+#include "engine/render/renderer.h"
 #include "tests/collision/stub_collider.h"
 
 #include <functional>
@@ -840,3 +842,44 @@ TEST_CASE("Scene::end_tick defers destructors until scene invariants are restore
 	scene.end_tick();
 	CHECK_FALSE(holds(scene, peer));
 }
+
+#ifndef NDEBUG
+TEST_CASE("Scene::draw warns once in Debug when pending objects exist with none admitted")
+{
+	struct Capture
+	{
+		std::vector<std::string> messages;
+		static void on_message(std::string_view message, void* context) noexcept
+		{
+			try
+			{
+				static_cast<Capture*>(context)->messages.emplace_back(message);
+			}
+			catch (...)
+			{
+			}
+		}
+	};
+
+	Capture capture;
+	labrador::set_diagnostic_callback(&Capture::on_message, &capture);
+
+	Scene scene;
+	scene.add(std::make_unique<TestObject>(RectangleF(0.0f, 0.0f, 10.0f, 10.0f)));
+
+	labrador::Renderer renderer;
+	scene.draw(renderer);
+	scene.draw(renderer);
+
+	labrador::set_diagnostic_callback(nullptr, nullptr);
+	CHECK(capture.messages.size() == 1u);
+	CHECK(capture.messages[0].find("end_tick()") != std::string::npos);
+
+	scene.end_tick();
+	capture.messages.clear();
+	labrador::set_diagnostic_callback(&Capture::on_message, &capture);
+	scene.draw(renderer);
+	labrador::set_diagnostic_callback(nullptr, nullptr);
+	CHECK(capture.messages.empty());
+}
+#endif

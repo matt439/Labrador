@@ -485,4 +485,27 @@ TEST_SUITE("BroadPhaseTests")
 		CHECK(pairs.empty());
 		CHECK(broad_phase.cell_size() == 0.0f);
 	}
+
+	TEST_CASE("query_aabb returns matching caller indices from the last find_pairs call")
+	{
+		std::vector<std::unique_ptr<Box>> boxes;
+		boxes.push_back(std::make_unique<Box>(
+			RectangleF(0.0f, 0.0f, 10.0f, 10.0f), world_layer, mover_layer));
+		boxes.push_back(std::make_unique<Box>(
+			RectangleF(100.0f, 100.0f, 10.0f, 10.0f), world_layer, mover_layer));
+		boxes.push_back(std::make_unique<Box>(
+			RectangleF(5.0f, 5.0f, 15.0f, 15.0f), mover_layer, world_layer));
+
+		const std::vector<CollisionObject*> objects = pointers(boxes);
+		BroadPhase broad_phase;
+		std::vector<std::pair<int, int>> pairs;
+		broad_phase.find_pairs(objects, pairs);
+
+		std::vector<int> hits;
+		broad_phase.query_aabb(RectangleF(8.0f, 8.0f, 4.0f, 4.0f), hits);
+		CHECK(hits == std::vector<int>{ 0, 2 });
+
+		broad_phase.query_aabb(RectangleF(0.0f, 0.0f, -1.0f, 10.0f), hits);
+		CHECK(hits.empty());
+	}
 }

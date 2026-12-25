@@ -9,6 +9,7 @@
 #include "engine/render/camera.h"
 #include "engine/render/viewport.h"
 
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -415,5 +416,11 @@ namespace labrador
 		// scratch owned by the one thread driving the fan-out, never read by
 		// a worker.
 		mutable std::vector<std::pair<int, int>> draw_ranges_;
+
+#ifndef NDEBUG
+		// One-shot diagnostic guard when draw() runs with pending additions
+		// and zero admitted objects (missing Scene::end_tick() after init()).
+		mutable std::atomic<bool> warned_unadmitted_draw_{ false };
+#endif
 	};
 }

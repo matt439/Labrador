@@ -38,6 +38,12 @@ namespace labrador
 		}
 	}
 
+	RectangleF CollisionObject::bounds() const
+	{
+		const Shape* const current = this->shape();
+		return current != nullptr ? current->bounding_box() : RectangleF::zero;
+	}
+
 	void CollisionObject::validate_finite_shape() const
 	{
 		const Shape* const shape = this->shape();

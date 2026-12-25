@@ -134,7 +134,7 @@ cd /d C:\dev\mygame
    beside its other `engine/core/` includes:
 
    ```cpp
-   #include "engine/core/random.h"
+   #include "engine/math/random.h"
    ```
 
    Search for `Motion motion_;` and add one member after it:
@@ -209,7 +209,7 @@ and resuming the existing state keeps its position. There is no hidden global st
 The C++ standard specifies its random engines, but does not prescribe the algorithms of
 `std::uniform_int_distribution` and `std::uniform_real_distribution`. They can map the same
 engine output differently in MSVC's library and the browser's libc++. Labrador's
-[`Random`](/docs/reference/core/random/) defines its mapping too, and its engine tests pin
+[`Random`](/docs/reference/math/random/) defines its mapping too, and its engine tests pin
 the results across native and wasm builds. `uniform_int` may reject a draw to avoid bias;
 one call need not consume exactly one underlying number.
 

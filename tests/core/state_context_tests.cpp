@@ -1151,3 +1151,34 @@ TEST_CASE("StateContext::clear destroys pending queued states LIFO")
 	CHECK(ran_before(log, "second_pending:dtor", "first_pending:dtor"));
 	CHECK(ran_before(log, "first_pending:dtor", "root:dtor"));
 }
+
+TEST_CASE("notify_window_size_changed broadcasts top-down including covered states")
+{
+	struct ResizeState : State
+	{
+		std::string name;
+		std::vector<std::string>* log = nullptr;
+		ResizeState(std::string n, std::vector<std::string>* l) :
+			name(std::move(n)), log(l) {}
+		void init() override {}
+		void update(float) override {}
+		void draw(Renderer&) const override {}
+		void on_window_size_changed(int width, int height) override
+		{
+			this->log->push_back(this->name + ":" + std::to_string(width) +
+				"x" + std::to_string(height));
+		}
+	};
+
+	std::vector<std::string> log;
+	StateContext context;
+	context.push(std::make_unique<ResizeState>("base", &log));
+	context.push(std::make_unique<ResizeState>("modal", &log));
+
+	context.notify_window_size_changed(0, 720);
+	context.notify_window_size_changed(1280, -1);
+	CHECK(log.empty());
+
+	context.notify_window_size_changed(1600, 900);
+	CHECK(log == std::vector<std::string>{ "modal:1600x900", "base:1600x900" });
+}

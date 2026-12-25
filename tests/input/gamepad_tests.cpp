@@ -6,7 +6,9 @@
 
 #include <cstdint>
 #include <initializer_list>
+#include <ostream>
 #include <stdexcept>
+#include <string_view>
 
 using namespace labrador;
 
@@ -238,5 +240,25 @@ TEST_SUITE("GamepadTests")
 	TEST_CASE("Gamepads constructor rejects null GamepadReader")
 	{
 		CHECK_THROWS_AS(labrador::Gamepads(nullptr), std::invalid_argument);
+	}
+
+	TEST_CASE("gamepad button and trigger token helpers round-trip cleanly")
+	{
+		for (unsigned int index = static_cast<unsigned int>(GamepadButton::a);
+			index <= static_cast<unsigned int>(GamepadButton::dpad_right); ++index)
+		{
+			const GamepadButton button = static_cast<GamepadButton>(index);
+			const std::string_view token = gamepad_button_name(button);
+			CHECK_FALSE(token.empty());
+			CHECK(gamepad_button_from_name(token) == button);
+		}
+		CHECK_FALSE(gamepad_button_from_name("unknown").has_value());
+		CHECK_FALSE(gamepad_button_from_name("A").has_value());
+
+		CHECK(gamepad_trigger_name(GamepadTrigger::left) == "left");
+		CHECK(gamepad_trigger_name(GamepadTrigger::right) == "right");
+		CHECK(gamepad_trigger_from_name("left") == GamepadTrigger::left);
+		CHECK(gamepad_trigger_from_name("right") == GamepadTrigger::right);
+		CHECK_FALSE(gamepad_trigger_from_name("center").has_value());
 	}
 }

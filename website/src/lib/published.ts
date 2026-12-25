@@ -107,11 +107,12 @@ export const REFERENCE_MODULES: ReferenceModule[] = [
 			['intersects.h', 'Intersection tests', 'game code'],
 			['inflate.h', 'Inflating shapes', 'game code'],
 			['ericson_math.h', 'Ericson routines', 'game code'],
+			['random.h', 'Random', 'game code'],
 		],
 	},
 	{
 		name: 'core',
-		summary: 'Game objects, the state stack, handles and the tables that issue them, the thread pool and the partitioner that slices its work, and a seeded random stream.',
+		summary: 'Game objects, the state stack, handles and the tables that issue them, the thread pool and the partitioner that slices its work, and reading numbers out of a file.',
 		headers: [
 			['state.h', 'State', 'game code'],
 			['version.h', 'Version', 'game code'],
@@ -126,7 +127,6 @@ export const REFERENCE_MODULES: ReferenceModule[] = [
 			['diagnostic.h', 'Diagnostics', 'game code'],
 			['file_path.h', 'UTF-8 paths', 'game code'],
 			['step_position.h', 'StepPosition', 'game code'],
-			['random.h', 'Random', 'game code'],
 		],
 	},
 	{
@@ -298,6 +298,10 @@ export const UNPUBLISHED_HEADERS: [source: string, reason: string][] = [
 	[
 		'engine/core/name_index.h',
 		'The name-to-slot map Registry and NameTable share, in labrador::detail; the reference documents what a game calls, in registry.h and name_table.h.',
+	],
+	[
+		'engine/core/random.h',
+		'Backwards-compatible forwarding header for engine/math/random.h; Random lives in LabradorMath so math-only rules libraries can use it.',
 	],
 	[
 		'engine/core/step_timer.h',

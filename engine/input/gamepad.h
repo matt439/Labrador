@@ -3,6 +3,8 @@
 #include "engine/math/vector2f.h"
 
 #include <cstdint>
+#include <optional>
+#include <string_view>
 
 namespace labrador
 {
@@ -43,6 +45,17 @@ namespace labrador
 		left,
 		right,
 	};
+
+	// File-format tokens for saved gamepad bindings, mirroring key_name and
+	// key_from_name in engine/input/keyboard.h. Lower-case ASCII enumerator
+	// spellings ("a", "left_shoulder", "dpad_up", "left", "right"). Empty /
+	// std::nullopt for unrecognised values.
+	std::string_view gamepad_button_name(GamepadButton button) noexcept;
+	std::optional<GamepadButton> gamepad_button_from_name(
+		std::string_view name) noexcept;
+	std::string_view gamepad_trigger_name(GamepadTrigger trigger) noexcept;
+	std::optional<GamepadTrigger> gamepad_trigger_from_name(
+		std::string_view name) noexcept;
 
 	// One frame's pad snapshot. Values may be constructed for edge queries.
 	struct GamepadState

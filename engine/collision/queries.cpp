@@ -492,6 +492,11 @@ namespace labrador
 				throw std::invalid_argument(
 					"segment_cast: collision object has a null shape.");
 			}
+			if (shape->shape_type() == ShapeType::none)
+			{
+				throw std::invalid_argument(
+					"segment_cast: collision object has unsupported ShapeType::none.");
+			}
 			const RectangleF box = shape->bounding_box();
 			if (is_finite_rectangle(segment_box) && is_finite_rectangle(box) &&
 				box.width >= 0.0f && box.height >= 0.0f &&
@@ -579,6 +584,11 @@ namespace labrador
 			{
 				throw std::invalid_argument(
 					"query_region: collision object has a null shape.");
+			}
+			if (shape->shape_type() == ShapeType::none)
+			{
+				throw std::invalid_argument(
+					"query_region: collision object has unsupported ShapeType::none.");
 			}
 			const RectangleF box = shape->bounding_box();
 			if (is_finite_rectangle(box) && box.width >= 0.0f && box.height >= 0.0f &&

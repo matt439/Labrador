@@ -7,6 +7,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -56,13 +57,13 @@ namespace labrador
 		// Throws std::out_of_range naming the element and the kind if the table
 		// has no such name - a sheet asked for a frame it does not contain is a
 		// content bug, and it should say so at load rather than draw nothing.
-		Handle<Element> resolve(const std::string& name) const
+		Handle<Element> resolve(std::string_view name) const
 		{
 			const std::optional<int> found = this->names_.find(name);
 			if (!found)
 			{
 				throw std::out_of_range(std::string("no ") + this->kind_ +
-					" named '" + name + "'");
+					" named '" + std::string(name) + "'");
 			}
 			return Handle<Element>(*found);
 		}
@@ -80,9 +81,19 @@ namespace labrador
 			return this->elements_[index];
 		}
 
-		bool contains(const std::string& name) const
+		bool contains(std::string_view name) const
 		{
 			return this->names_.find(name).has_value();
+		}
+
+		size_t size() const noexcept
+		{
+			return this->elements_.size();
+		}
+
+		bool empty() const noexcept
+		{
+			return this->elements_.empty();
 		}
 
 	private:
