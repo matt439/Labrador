@@ -149,11 +149,12 @@ cd /d C:\dev\mygame
 
    <SourceFile
    	path="samples/minimal/states/hello_state.cpp"
-   	from="marker->set_position(Vector2F("
+   	from="marker->set_position("
    	to="touch_marker_offset);"
    />
 
-   Replace those four lines with:
+   The current starter already converts pointer coordinates with `camera.world_position(...)`.
+   If an older starter copy still passes `points[i].position` directly, replace that call with:
 
    ```cpp
    			const Scene::View& view = this->scene_->view(0);

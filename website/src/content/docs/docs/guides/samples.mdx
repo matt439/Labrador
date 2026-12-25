@@ -275,8 +275,7 @@ ctest --preset wasm-debug
 
 Standalone configures build the engine's tests by default, including authored-material fixtures
 that need host `dxc` and `spirv-cross`. Pass `-DVCPKG_MANIFEST_FEATURES=materials` unless those
-tools are already installed from the Vulkan SDK (or pass `-DLABRADOR_BUILD_TESTS=OFF` if you only
-want to build the samples without tests).
+tools are already installed from the Vulkan SDK.
 
 For `wasm-debug`, `ctest` registers **41** entries with Chromium (or **42** on `wasm-release`),
 11 more when Firefox is found, and **20** without either browser. The configure also prints the

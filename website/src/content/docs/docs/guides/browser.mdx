@@ -546,7 +546,7 @@ start-up and the quit path; it does not compare pictures or replace playing the 
 To see a failure, add `console.error("deliberate page-check failure");` just after the opening
 `<script>` tag in the built `out\build\wasm-debug\game\MyGame.html` and run the same command: it
 prints that message and `1`. A build with no source change does not replace the file: it prints
-only `[1/1] Checking that no engine file includes a game header`, and the check fails again. To
+`ninja: no work to do.`, and the check fails again. To
 put it right, delete the page and build again:
 
 ```bat
@@ -554,7 +554,7 @@ del out\build\wasm-debug\game\MyGame.html
 cmake --build --preset wasm-debug
 ```
 
-The build ends `[2/2] Linking CXX executable game\MyGame.html`, and the check passes again.
+The build ends `[1/1] Linking CXX executable game\MyGame.html`, and the check passes again.
 
 ## The release page
 
@@ -619,6 +619,8 @@ set "emscripten=%EMSDK%\upstream\emscripten"
   --licence "Labrador=%engine%\LICENSE" ^
   --licence "Microsoft sample code=game\web\Microsoft-LICENSE.txt" ^
   --licence "RapidJSON=%engine%\external\rapidjson\license.txt" ^
+  --licence "LodePNG=out\build\wasm-release\vcpkg_installed\wasm32-emscripten\share\lodepng\copyright" ^
+  --licence "stb=out\build\wasm-release\vcpkg_installed\wasm32-emscripten\share\stb\copyright" ^
   --licence "JetBrains Mono=game\content\fonts\OFL.txt" ^
   --licence "Emscripten=%emscripten%\LICENSE" ^
   --licence "libc++=%emscripten%\system\lib\libcxx\LICENSE.TXT" ^
@@ -654,6 +656,7 @@ read it. The notices cover the template's default WebGL2/Web Audio build:
 | --- | --- |
 | Labrador, Microsoft's shared timer code and the collision routines adapted from *Real-Time Collision Detection* | The engine's `NOTICE` attribution record, its MIT `LICENSE`, and the preserved Microsoft MIT text |
 | RapidJSON | The vendored `license.txt` |
+| LodePNG and stb | Their vcpkg `share/lodepng/copyright` and `share/stb/copyright` files (stb covers the MIT option alongside the public-domain option) |
 | The template's JetBrains Mono atlas | The game's `content/fonts/OFL.txt`, in full even though it is also embedded with the atlas |
 | Emscripten's JavaScript runtime and system libraries | `LICENSE` in the same Emscripten install that built the module |
 | libc++, libc++abi, libunwind and compiler-rt | Their licence texts in that install's `system/lib`, including the LLVM Exceptions |
@@ -670,7 +673,9 @@ sources or flags an older module used.
 Windows DLLs, SDL3 and the MSVC runtime are absent from this browser release. The rules-test
 framework, doctest, is used only by the test program, which is not in the folder you upload.
 lodepng (PNG textures) and stb (TrueType fonts and Ogg Vorbis streaming) are compiled into the
-game's `.wasm`; their licences ask nothing of a program built from them.
+game's `.wasm`, and the command above includes their copyright files in `NOTICE.txt` (matching
+LineSweeper's bundle and `ReleaseNotices.astro`; stb's notice covers its MIT option alongside
+public domain).
 
 Your game's own code and content have their own terms. Add a `--licence "Your game=LICENSE"`
 argument if you have a licence file to include, and add the notices of any libraries or content

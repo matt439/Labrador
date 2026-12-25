@@ -499,11 +499,10 @@ was compiled before the link failed, so the build that follows only links.
 ### The game has not changed after an edit, and the build printed no `Building` line
 
 The build compiles only the files that changed since the last build. When it finds none, it
-prints only its last steps, in a starter project these two:
+prints only its last step, in a starter project this one:
 
 ```text title="Output"
-[1/2] Running utility command for game_content
-[2/2] Checking that no engine file includes a game header
+[1/1] Running utility command for game_content
 ```
 
 with no `Building` or `Linking` line, and then the tests pass and the game opens as before. The
@@ -511,7 +510,7 @@ edit never reached the file the build reads: it was not saved, or it was made in
 of the same name, such as a copy outside `C:\dev\mygame\game`. Open the file from the project's
 `game` folder again, check that your edit is there, press **Ctrl+S**, and run the build again.
 A build that compiles your change prints a line such as
-`[3/4] Building CXX object game\CMakeFiles\MyGame.dir\states\hello_state.cpp.obj` naming the
+`[2/3] Building CXX object game\CMakeFiles\MyGame.dir\states\hello_state.cpp.obj` naming the
 file.
 
 ### `labrador_settings` is defined twice
@@ -618,9 +617,10 @@ C:\dev\mygame\game\states\hello_state.cpp(177): error C2664: 'void labrador::Tex
 ```
 
 A value between a call's brackets is of a type the function does not take. The message names
-the function, which argument, counting from 1, and both types. The commonest cause in a
-Labrador game is text without its `L`: the engine's text is `std::wstring`, a wide string, so
-write `L""` and `L"Score"`, not `""` and `"Score"`.
+the function, which argument, counting from 1, and both types. On `v0.5.0` and newer, `Label`,
+`Text` and `DrawList::draw_text` accept UTF-8 `std::string_view` as well as `std::wstring`, so
+`""` and `"Score"` compile directly there. `UiText`'s constructor and earlier engine releases
+(`<= v0.4.0`) still require wide strings (`std::wstring`, written `L""` and `L"Score"`).
 
 `C2665` is the same mistake made through `std::make_unique`, which a scene's `add` line uses. It
 starts with a file in Visual Studio's own folder, such as `...\include\memory(3666)`, and is

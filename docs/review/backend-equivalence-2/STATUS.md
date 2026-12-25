@@ -51,7 +51,7 @@
 
 ## 1. The eight findings
 
-From [README.md](README.md) §5 — the candidates that survived two adversarial
+From README.md (README.md, archived) §5 — the candidates that survived two adversarial
 lenses. None puts a wrong pixel on a screen. Ranked as the README ranks them.
 
 - [x] **1. CI runs `RenderPixelTests` where the WARP fallback is compiled out**
@@ -90,7 +90,7 @@ lenses. None puts a wrong pixel on a screen. Ranked as the README ranks them.
 
 ## 2. Documentation drift
 
-All 110 claims from [DRIFT.md](DRIFT.md) that the adversarial pass did not
+All 110 claims from DRIFT.md (DRIFT.md, archived) that the adversarial pass did not
 refute, grouped by file. **66 are marked *(unchecked)* — verify those before
 amending.** The rule this list exists to serve is CLAUDE.md's: a document changes
 in the same commit as the change that fights it. These have no such commit coming,
@@ -370,7 +370,7 @@ in §1 as well: the two `check_engine_includes.cmake` items (finding 5) and
 
 ## 3. Tests and checks that never landed
 
-From [LEDGER.md](LEDGER.md). These are the 34 adjudicated items whose answer
+From LEDGER.md (LEDGER.md, archived). These are the 34 adjudicated items whose answer
 was that nothing was built. Several are deliberate and should be ticked with a
 reason rather than implemented — the ledger says which, and TEST-GAP's own
 "if only seven land" line is the prior audit's attempt at the same triage.
@@ -524,7 +524,7 @@ long enough that the sweep found it twice.
       this as open and it still is. The sweep recommends keeping the three methods
       and amending `renderer.h:490-502` to declare markers advisory (T6), and says
       the amendment has to answer TEST-GAP **A2** in the same commit — neither half
-      of that 2026-08-19 either/or was ever done. See [LEDGER.md](LEDGER.md) M1–M8.
+      of that 2026-08-19 either/or was ever done. See LEDGER.md (LEDGER.md, archived) M1–M8.
 - [ ] **What is the low tier's CPU half, and what are its per-claim measurements?** `c8176ef` named
       the machine and said which half is measured. The GPU half is named; the CPU
       half is neither named nor measured, and **no p99 has been taken on the
@@ -552,7 +552,7 @@ long enough that the sweep found it twice.
       with synchronised presentation. CPU phase and cadence results complete
       only their part; this box stays open until the pipeline-latency claims
       also have separately correlated GPU-completion/presentation evidence
-      with stated endpoints. See [LEDGER.md](LEDGER.md) R1–R11.
+      with stated endpoints. See LEDGER.md (LEDGER.md, archived) R1–R11.
 - [x] **B13 — does a minified draw sample level 0 or the chain?** TEST-GAP called
       it blocked on a decision in 2026-08-19 and proposed declaring level 0. The
       ledger records what the five backends answer now. Decide it, then the test.
@@ -596,7 +596,7 @@ long enough that the sweep found it twice.
 
 ## 5. Finishing the sweep
 
-From [GAPS.md](GAPS.md). The sweep is incomplete in ways it can name, and these
+From GAPS.md (GAPS.md, archived). The sweep is incomplete in ways it can name, and these
 close it.
 
 - [x] **Read one CI log** for `x64-release` and settle finding 1. Cheapest item in

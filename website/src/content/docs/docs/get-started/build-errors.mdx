@@ -20,9 +20,8 @@ one slip: in `game\states\hello_state.cpp`, `font_name` was typed as `font_nam`.
 shows:
 
 ```text title="Output"
-[1/4] Running utility command for game_content
-[2/4] Checking that no engine file includes a game header
-[3/4] Building CXX object game\CMakeFiles\MyGame.dir\states\hello_state.cpp.obj
+[1/3] Running utility command for game_content
+[2/3] Building CXX object game\CMakeFiles\MyGame.dir\states\hello_state.cpp.obj
 FAILED: [code=2] game/CMakeFiles/MyGame.dir/states/hello_state.cpp.obj
 C:\PROGRA~1\MICROS~1\18\COMMUN~1\VC\Tools\MSVC\1451~1.362\bin\Hostx64\x64\cl.exe  /nologo /TP ...
 C:\dev\mygame\game\states\hello_state.cpp(87): error C2065: 'font_nam': undeclared identifier
@@ -129,36 +128,42 @@ line of its own. The file and line to fix are the same in each.
 
 ## When the error names a file you did not write
 
-The error that comes first is not always in your code. Leaving out the `L` before the greeting's
-quotation marks gives an error that starts with a file in Visual Studio's own folder, then more
-than sixty lines of notes:
+The error that comes first is not always in your code. Passing a value of the wrong type to
+`std::make_unique<Label>` (for example, passing a number where a colour is expected) gives an
+error that starts with a file in Visual Studio's own folder, then dozens of lines of notes:
 
 ```text title="Output"
 C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231\include\memory(3666): error C2665: 'labrador::Label::Label': no overloaded function could convert all the argument types
 C:\dev\mygame\external\labrador\engine/render/label.h(42): note: could be 'labrador::Label::Label(const std::wstring &,const std::string &,const labrador::Vector2F &,labrador::RenderResources *,const labrador::Colour &,float,float,const labrador::Vector2F &,float)'
-C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231\include\memory(3666): note: 'labrador::Label::Label(...)': cannot convert argument 1 from 'const char [23]' to 'const std::wstring &'
+C:\dev\mygame\external\labrador\engine/render/label.h(58): note: or       'labrador::Label::Label(std::string_view,const std::string &,const labrador::Vector2F &,labrador::RenderResources *,const labrador::Colour &,float,float,const labrador::Vector2F &,float)'
+C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.51.36231\include\memory(3666): note: 'labrador::Label::Label(...)': cannot convert argument 5 from 'int' to 'const labrador::Colour &'
 ...
-C:\dev\mygame\game\states\hello_state.cpp(86): note: see reference to function template instantiation 'std::unique_ptr<labrador::Label,...> std::make_unique<labrador::Label,const char(&)[23],...>(...)' being compiled
+C:\dev\mygame\game\states\hello_state.cpp(86): note: see reference to function template instantiation 'std::unique_ptr<labrador::Label,...> std::make_unique<labrador::Label,...,int>(...)' being compiled
 ```
 
 The file in `Microsoft Visual Studio`, and anything under `external\labrador`, is not where the
 slip is: those are the standard library and the engine, and they are not wrong. Look down the
 notes for the first line that names a file in your `game` folder. Here it is the last line,
 `hello_state.cpp(86)`, the line that makes the greeting. Then read the note that says what could
-not be done: `cannot convert argument 1 from 'const char [23]' to 'const std::wstring &'`.
-Argument 1 is the first thing between the brackets, the text. `const char [23]` is a plain
-string, and its number is the length of the text plus one. `std::wstring` is a wide string,
-which is what the engine's text takes and what the `L` makes. Put the `L` back.
+not be done: `cannot convert argument 5 from 'int' to 'const labrador::Colour &'`.
+Argument 5 is the fifth thing between the brackets, the colour. Replace the number with a
+`labrador::Colour` value such as `labrador::Colour::white`.
 
 Two kinds of line in these notes can be skipped: blocks that start `with` and list names in
 square brackets, which spell out what a short name such as `_Elem` stands for, and long names
 starting `std::basic_string`, which is the full name of `std::wstring`.
 
+(Since `v0.5.0`, `Label`, `Text` and `DrawList::draw_text` accept UTF-8 `std::string_view` as
+well as `std::wstring`, so omitting `L` on a string literal compiles cleanly. `UiText` still
+takes `std::wstring`.)
+
 ## Warnings stop the build
 
 A warning is the compiler pointing at code that is allowed but probably not what you meant.
-Labrador builds your game with warnings turned into errors, so a warning stops the build too.
-It comes as a `C2220` line followed by one or more warning lines, with the same file and line:
+The engine, samples and tests link `labrador_strict_warnings`, which turns warnings into errors.
+A starter game links only `labrador_settings`, so warnings appear as warnings unless your
+project opts into `labrador_strict_warnings`. When strict warnings are enabled, a warning stops
+the build as a `C2220` line followed by one or more warning lines, with the same file and line:
 
 ```text title="Output"
 C:\dev\mygame\game\states\hello_state.cpp(81): error C2220: the following warning is treated as an error
@@ -167,8 +172,7 @@ C:\dev\mygame\game\states\hello_state.cpp(81): warning C4189: 'unused_scale': lo
 
 `C2220` only says that the line after it is being treated as an error. Read the `warning` line
 under it: here a variable is made and never used. Fix what the warning says, here by using
-the variable or deleting it. Do not turn the setting off. The warnings it catches are often real
-mistakes, and the engine, the samples and the tests are all built this way.
+the variable or deleting it. The warnings it catches are often real mistakes.
 
 The warnings you are most likely to see are in
 [Troubleshooting](/docs/troubleshooting/#c2220-the-following-warning-is-treated-as-an-error).
@@ -236,10 +240,11 @@ wasm-ld: error: game/CMakeFiles/MyGame.dir/states/hello_state.cpp.o: undefined s
 
 It has the same causes as `LNK2019`.
 
-The two compilers do not warn about the same things. In these checks, writing `1.2` where a
-`float` was meant, or putting a `float` into an `int`, stopped the Windows build and not the
-browser one. Build both before you rely on code built in only one of them. The browser build
-alone stopped at a loop counter declared `int` and compared with a container's size:
+The two compilers do not warn about the same things. When strict warnings
+(`labrador_strict_warnings`) are linked, writing `1.2` where a `float` was meant, or putting a
+`float` into an `int`, stopped the Windows build and not the browser one. Build both before you
+rely on code built in only one of them. The browser build alone flagged a loop counter declared
+`int` and compared with a container's size:
 
 ```text title="Output"
 C:/dev/mygame/game/states/hello_state.cpp:164:20: error: comparison of integers of different signs: 'int' and 'size_type' (aka 'unsigned long') [-Werror,-Wsign-compare]
@@ -262,7 +267,7 @@ Troubleshooting has each of these with a real example, what usually causes it an
 | [`C2065`, `C3861`](/docs/troubleshooting/#c2065-undeclared-identifier-or-c3861-identifier-not-found) | `undeclared identifier`, `identifier not found` | A name is misspelt, or its header is not included. |
 | [`C3646`, `C4430`](/docs/troubleshooting/#c3646-unknown-override-specifier-and-c4430-missing-type-specifier) | `unknown override specifier`, `missing type specifier` | A type in a header is misspelt or lacks its `labrador::`. |
 | [`C2039`](/docs/troubleshooting/#c2039-is-not-a-member-of) | `is not a member of` | The name after `.`, `->` or `::` is misspelt. |
-| [`C2664`, `C2665`](/docs/troubleshooting/#c2664-cannot-convert-argument-or-c2665-no-overloaded-function-could-convert) | `cannot convert argument` | A value of the wrong type, such as text without its `L`. |
+| [`C2664`, `C2665`](/docs/troubleshooting/#c2664-cannot-convert-argument-or-c2665-no-overloaded-function-could-convert) | `cannot convert argument` | A value of the wrong type (such as passing a narrow string to `UiText`, which takes `std::wstring`). |
 | [`C2660`](/docs/troubleshooting/#c2660-function-does-not-take-n-arguments) | `function does not take` | A call has too many or too few values between its brackets. |
 | [`C1083`](/docs/troubleshooting/#c1083-cannot-open-include-file) | `Cannot open include file` | An `#include` names a file that is not there. |
 | [`C1075`](/docs/troubleshooting/#c1075--no-matching-token-found) | `'{': no matching token found` | A `}` is missing. |

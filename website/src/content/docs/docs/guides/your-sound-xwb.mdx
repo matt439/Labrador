@@ -302,11 +302,10 @@ that is meant to repeat. The starter project already has it, in the engine's fol
 
    ```text title="Output"
    -- Build files have been written to: C:/dev/mygame/out/build/x64-debug
-   [1/6] Running utility command for game_content
-   [2/6] Checking that no engine file includes a game header
-   [3/6] Building CXX object game\CMakeFiles\MyGame.dir\states\hello_state.cpp.obj
-   [4/6] Building CXX object game\CMakeFiles\MyGame.dir\main.cpp.obj
-   [5/6] Linking CXX executable game\MyGame.exe
+   [1/5] Running utility command for game_content
+   [2/5] Building CXX object game\CMakeFiles\MyGame.dir\states\hello_state.cpp.obj
+   [3/5] Building CXX object game\CMakeFiles\MyGame.dir\main.cpp.obj
+   [4/5] Linking CXX executable game\MyGame.exe
    Test project C:/dev/mygame/out/build/x64-debug
        Start 1: MyGameTests
    1/2 Test #1: MyGameTests ......................   Passed    0.03 sec
@@ -983,6 +982,7 @@ Notepad saves it, gave `offset 110`, where the first version of the page had sai
 title now gives 110.
 
 The speaker icon, the volume mixer and an unplugged output were not tried: the advice about a
-missing output comes from the engine's XAudio2 code, which looks for one again each second.
+missing output comes from the engine's SDL3 audio recovery code (`engine/audio/sdl3/device_recovery.h`),
+which replaced XAudio2 after `v0.4.0` and looks for an output again each second.
 Copying from the Downloads folder itself was not tried, and no run listened to the browser build's
 sound after its first key.

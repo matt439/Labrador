@@ -12,7 +12,7 @@
 > [ci.yml](../../../.github/workflows/ci.yml)), the tests, and the six documents
 > the same commit amended.
 >
-> **Unlike the [Direct3D 12 review](../d3d12/README.md), part of this one was
+> **Unlike the Direct3D 12 review (../d3d12/README.md, archived), part of this one was
 > run.** The 177 agents read source and nothing else — no build, no `ctest`, no
 > device, and every finding below §2 was written from reading. But this backend
 > is the one whose own commit message says "a Vulkan mistake is usually silent,
@@ -25,7 +25,7 @@
 > is the reason §3.2 is a must-fix rather than an argument.
 >
 > **This document is the review as written, and is not updated as findings are
-> fixed.** Like the [backend equivalence audit](../backend-equivalence/README.md)
+> fixed.** Like the backend equivalence audit (../backend-equivalence/README.md, archived)
 > and the D3D12 review it postdates the repo split, so it cites no `game/` path,
 > and its line numbers were current at `4d91b91`.
 
@@ -37,7 +37,7 @@ they are questions in §7, not findings.
 | Document | What it holds |
 |---|---|
 | **README.md** (this file) | The verdict, what the layers said, the findings merged and argued, what was refuted, and where the coverage is thin |
-| [all-findings.md](all-findings.md) | Every finding as the run produced it — evidence, failure scenario, fix — with both refuters' reasoning printed underneath, and the refutations that killed the rest |
+| all-findings.md (all-findings.md, archived) | Every finding as the run produced it — evidence, failure scenario, fix — with both refuters' reasoning printed underneath, and the refutations that killed the rest |
 
 ---
 
@@ -56,7 +56,7 @@ inside the folder, the documents the commit amended, the commit message itself,
 conventions, simplification, and degenerate inputs. Each was given the three
 design documents, `CLAUDE.md`, the four sibling backends, and the standard that
 a comment the code does not match is a defect — which is
-[DRIFT.md](../backend-equivalence/DRIFT.md)'s, and which this backend's unusually
+DRIFT.md (../backend-equivalence/DRIFT.md, archived)'s, and which this backend's unusually
 argumentative comments make load-bearing.
 
 **One lens died and is not in the count.** `include-discipline` — the walls, and
@@ -215,7 +215,7 @@ execute.
 ### 3.1 The minimised swapchain: a guard that cannot fire, and a state with no exit — `engine/render/vulkan/device_resources.cpp:1059` and `:1495`
 
 Seven findings reached this branch independently — C1, C2, C3 and C13 in
-[all-findings.md](all-findings.md), from four of the five triage areas, plus
+all-findings.md (all-findings.md, archived), from four of the five triage areas, plus
 G1, G2 and G3, raised by three separate gap probes. C16 and G4 are the second
 half of it and are §4.2.
 
@@ -482,7 +482,7 @@ The comment justifying answer-rather-than-throw points at "the device-lost
 branch a few lines below", and one is there: `if (!this->try_wait_for_gpu())`
 at `:1223`, which calls `handle_device_lost` and returns. What did not come
 across is the *second* recovery the sentence it was copied from depends on.
-[d3d12/device_resources.cpp:315](../../../engine/render/d3d12/device_resources.cpp)
+d3d12/device_resources.cpp:315 (../../../engine/render/d3d12/device_resources.cpp)
 closes with "Same recovery, reached from the wait as well as from
 ResizeBuffers", and `:339` is that other end — `DXGI_ERROR_DEVICE_REMOVED` out
 of `ResizeBuffers`, answered rather than thrown. Here everything after the wait
@@ -619,7 +619,7 @@ disclosed; nothing in `engine/render/vulkan/` discloses this one.
 Sixty-five findings were ranked, listed and never checked — no refuter read
 them, no adjudicator saw them, and the severity on each is the raising agent's
 own. They are enumerated at the end of
-[all-findings.md](all-findings.md#never-verified--ranked-below-the-budget).
+all-findings.md (all-findings.md#never-verified--ranked-below-the-budget, archived).
 
 They are questions, not findings. The D3D12 review's §6 is the precedent for
 what happens to a list like this: two of its nine were counts a reader could
@@ -635,7 +635,7 @@ need a device.
 Eleven findings were raised, ranked, and then killed — nine by both of their
 refuters, one by the adjudicator its split went to, and one (R11) on a split
 that was never adjudicated and is filed here on the second refuter's reading.
-They are in [all-findings.md](all-findings.md) with the reasoning, so that
+They are in all-findings.md (all-findings.md, archived) with the reasoning, so that
 nobody spends the budget re-deriving them. The four worth knowing about:
 
 - **A second `OUT_OF_DATE` from the retry acquire throws out of `end_frame`.**

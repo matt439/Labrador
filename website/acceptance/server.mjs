@@ -73,7 +73,12 @@ function hasExactCase(root, file) {
 }
 
 function isServedFile(root, file) {
-	return isFile(file) && hasExactCase(root, file);
+	if (!isFile(file) || !hasExactCase(root, file)) return false;
+	try {
+		return isInside(realpathSync(file), realpathSync(root));
+	} catch {
+		return false;
+	}
 }
 
 /** Whether child is parent or a path inside it. */

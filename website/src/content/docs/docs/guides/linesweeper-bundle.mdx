@@ -52,8 +52,7 @@ C:\dev\emsdk\emsdk_env.bat
 
    Standalone configures build the engine's tests by default, including authored-material fixtures
    that need host `dxc` and `spirv-cross`. Pass `-DVCPKG_MANIFEST_FEATURES=materials` unless those
-   tools are already installed from the Vulkan SDK (or pass `-DLABRADOR_BUILD_TESTS=OFF` if you only
-   need the sample bundle without tests).
+   tools are already installed from the Vulkan SDK.
 
    The configure prints a `CMake Warning` that this version of CMake `does not support emscripten
    shared libraries` three times, which does not matter here, as in

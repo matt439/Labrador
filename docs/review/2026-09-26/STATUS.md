@@ -46,7 +46,7 @@ Do not rewrite the historical finding to make it appear never to have existed.
 | R26-23 | P3 | Implemented and verified | Accepted frame-rate options always produce a positive timer period |
 
 All numbered findings are resolved; the verification scope and remaining
-hardware/manual coverage limits are recorded in [FIXES.md](FIXES.md). The
+hardware/manual coverage limits are recorded in FIXES.md (FIXES.md, archived). The
 README's hardening candidates and coverage limits are not automatically an
 implementation backlog.
 

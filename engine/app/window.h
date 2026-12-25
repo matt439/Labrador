@@ -338,7 +338,7 @@ namespace labrador
 		// frames, release the WebGL2 context or unregister window listeners.
 		// Optional page callbacks are Module.onQuit(), Module.onError(message),
 		// Module.onContextLost() and Module.onContextRestored(). See the
-		// [page contract](https://labradorengine.com/docs/guides/browser/#the-page-and-what-it-owes-the-module)
+		// browser guide's page contract section (docs/guides/browser/)
 		// for their arguments, timing and the canvas's lifetime.
 		//
 		// On desktop: one message/event if one is waiting, and otherwise

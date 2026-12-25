@@ -119,9 +119,9 @@ draws outside its bounds (a glow, a shadow, text snapped to whole pixels) says s
 ## What a draw looks like
 
 Objects draw into a `DrawList`: a recording target for one view, which already carries that
-view's viewport and camera. It has four drawing calls — `draw_sprite`, `draw_text`, and (since
-`v0.5.0`) untextured filled primitives `draw_triangles` and `draw_polygon` — plus scissor clipping
-via `set_clip_rect`:
+view's viewport and camera. It has five drawing calls — `draw_sprite`, `draw_text`, and (since
+`v0.5.0`) `draw_rect` plus untextured filled primitives `draw_triangles` and `draw_polygon` — plus
+scissor clipping via `set_clip_rect`:
 
 <SourceFile
 	path="engine/render/renderer.h"

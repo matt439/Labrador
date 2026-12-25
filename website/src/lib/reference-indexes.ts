@@ -98,6 +98,32 @@ export function createReferenceIndexes(layout: (header: ReferenceHeader) => Layo
 				const slugger = new GithubSlugger();
 				const walk = (items: Item[], owners: string[] = []) => {
 					for (const item of items) {
+						if (item.kind === 'group' && owners.length === 0 && item.access !== 'private') {
+							// Match reference-pages.ts filtering and heading slug order
+							// without calling layout() (which would recurse via typesUsed()).
+							const declarations = item.declarations.filter((declaration) => {
+								const flat = declaration.text.replace(/\s+/g, ' ').replace(/^template\s*<[^]*?>\s*/, '');
+								const call = flat.indexOf('(');
+								const outOfLine = call >= 0 && /[A-Za-z_]\w*::~?[A-Za-z_]\w*\s*$/.test(flat.slice(0, call));
+								return !outOfLine && !declaration.text.startsWith('static_assert');
+							});
+							if (declarations.length === 0) {
+								continue;
+							}
+							const names = [...new Set(declarations.map((declaration) => declaration.name))];
+							const anchor = slugger.slug(names.join(' · '));
+							for (const declaration of declarations) {
+								const flat = declaration.text.replace(/\s+/g, ' ').replace(/^template\s*<[^]*?>\s*/, '').trim();
+								if (!/^using\s+[A-Za-z_]\w*\s*=/.test(flat)) {
+									continue;
+								}
+								const target: SymbolTarget = { header, url: `${page}#${anchor}` };
+								bareFound.set(declaration.name, [...(bareFound.get(declaration.name) ?? []), target]);
+								const qualified = [declaration.namespace, declaration.name].filter(Boolean).join('::');
+								qualifiedFound.set(qualified, [...(qualifiedFound.get(qualified) ?? []), target]);
+							}
+							continue;
+						}
 						if (item.kind !== 'type' || item.access === 'private') {
 							continue;
 						}

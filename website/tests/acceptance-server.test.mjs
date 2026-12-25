@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -113,6 +113,15 @@ test('path traversal is refused and never reads outside the root', async (t) => 
 		assert.equal(response.status, 400, target);
 		assert.doesNotMatch(response.text, /outside the root/, target);
 	}
+});
+
+test('symlinks pointing outside the root are never served', async (t) => {
+	const server = await serveSite(t);
+	const parent = path.dirname(server.root);
+	symlinkSync(parent, path.join(server.root, 'escape'), process.platform === 'win32' ? 'junction' : 'dir');
+	const response = await get(server, '/escape/secret.txt');
+	assert.equal(response.status, 404);
+	assert.doesNotMatch(await response.text(), /outside the root/);
 });
 
 test('content types cover search index files and WebAssembly', async (t) => {
