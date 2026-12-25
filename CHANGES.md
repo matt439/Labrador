@@ -132,6 +132,15 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-25 — Harden Audio streaming, Web Audio context guards, WaveHandle bounds, and Gamepads null check (F058–F065)
+
+**Silent behaviour changes and new API.**
+- `engine/audio/audio_device.h` & `engine/audio/wave_tables.h`: added `AudioDevice::wave_count(WaveBankHandle)` (implemented across `null`, `sdl3`, and `webaudio`) and validated `WaveHandle` bounds in `SoundBank::set_wave_group()` before resizing `wave_groups_`.
+- `engine/audio/ogg_vorbis_stream.cpp`: `rewind()` drains stale `stb_vorbis` errors, calls `stb_vorbis_flush_pushdata()` before `stb_vorbis_seek_start()`, and records seek errors in `last_error_`.
+- `engine/audio/sdl3` & `engine/audio/webaudio`: cleared `looping` (and `eof_reached` in `SoftwareMixer::push_stream_frames()`) whenever a music stream transitions to `SoundState::stopped`, including SDL3 `play_stream()` rewind failures; SDL3 `play_stream()` now refills streams when resuming from pause; SDL3 `resume()` destroys/nulls the stream if `SDL_ResumeAudioStreamDevice()` fails and `SdlOutputAdapter::update()` treats unexpected paused output as unhealthy; `SoftwareMixer::mix()` sanitizes stream volume and non-finite ring samples before accumulation.
+- `engine/audio/webaudio/audio_library.js` & `engine/audio/webaudio/audio_stream_library.js`: guarded `resume_context()`, `stream_needs_frames()`, and `stream_push()` against missing or externally closed `AudioContext`s.
+- `engine/input/gamepads.h` & `engine/input/gamepads.cpp`: `Gamepads::Gamepads(GamepadReader*)` now throws `std::invalid_argument` when passed `nullptr`.
+
 ### 2026-12-25 — Harden Scene transitions/view reset, UI null/NaN guards, and Assets validation (F046–F057)
 
 **Silent behaviour changes.**

@@ -1,10 +1,12 @@
 #include <doctest/doctest.h>
 
 #include "engine/input/gamepad.h"
+#include "engine/input/gamepads.h"
 #include "engine/math/vector2f.h"
 
 #include <cstdint>
 #include <initializer_list>
+#include <stdexcept>
 
 using namespace labrador;
 
@@ -231,5 +233,10 @@ TEST_SUITE("GamepadTests")
 		CHECK(absent.trigger(GamepadTrigger::left) == doctest::Approx(0.0f));
 		CHECK(absent.left_stick == labrador::Vector2F::zero);
 		CHECK(absent.right_stick == labrador::Vector2F::zero);
+	}
+
+	TEST_CASE("Gamepads constructor rejects null GamepadReader")
+	{
+		CHECK_THROWS_AS(labrador::Gamepads(nullptr), std::invalid_argument);
 	}
 }

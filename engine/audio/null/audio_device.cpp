@@ -129,6 +129,11 @@ namespace labrador
 		return this->impl_->tables.wave_index(bank, wave_name);
 	}
 
+	int AudioDevice::wave_count(WaveBankHandle bank) const
+	{
+		return this->impl_->tables.wave_count(bank);
+	}
+
 	AudioDevice::VoiceHandle AudioDevice::create_voice(WaveBankHandle bank,
 		int wave_index)
 	{

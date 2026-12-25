@@ -137,7 +137,8 @@ addToLibrary({
 		}
 
 		function resume_context(device) {
-			if (device.closing || device.resume_pending || device.context.state === "running") {
+			if (device.closing || device.resume_pending || !device.context ||
+				device.context.state === "running" || device.context.state === "closed") {
 				return;
 			}
 			const context = device.context;

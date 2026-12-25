@@ -606,3 +606,27 @@ TEST_CASE("SDL3 StreamDecoder owns scratch sizing and resamples 24, 44.1, and 96
 		CHECK_FALSE(decoder.eof_reached);
 	}
 }
+
+TEST_CASE("SoftwareMixer sanitizes non-finite stream samples/volume and clears looping at EOF")
+{
+	detail::SoftwareMixer mixer;
+	const int stream = mixer.add_stream(16);
+	mixer.play_stream(stream, true, std::numeric_limits<float>::quiet_NaN());
+	const std::uint64_t generation = mixer.stream_generation(stream);
+
+	const float bad_frames[4] = {
+		std::numeric_limits<float>::quiet_NaN(), 0.5f,
+		std::numeric_limits<float>::infinity(), -0.5f
+	};
+	mixer.push_stream_frames(stream, bad_frames, 2, true, generation);
+
+	std::array<float, 8> out{};
+	mixer.mix(out.data(), 4);
+	for (const float sample : out)
+	{
+		CHECK(std::isfinite(sample));
+		CHECK(sample == doctest::Approx(0.0f));
+	}
+	CHECK(mixer.stream_state(stream) == SoundState::stopped);
+	CHECK_FALSE(mixer.is_stream_looping(stream));
+}

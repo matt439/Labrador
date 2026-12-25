@@ -144,3 +144,17 @@ TEST_CASE("OggVorbisStream loops cleanly on EOF and preserves mid-stream errors 
 	CHECK(saw_eof == 1);
 	CHECK(corrupt.last_error() != 0);
 }
+
+TEST_CASE("OggVorbisStream rewind after non-frame-aligned prefix replays bit-identically")
+{
+	OggVorbisStream stream = OggVorbisStream::open_file("./content/tone.ogg");
+	std::vector<float> first(500u * 2u, 0.0f);
+	const int first_frames = stream.read_interleaved_stereo_float(first.data(), 500);
+	REQUIRE(first_frames == 500);
+
+	REQUIRE(stream.rewind());
+	std::vector<float> replayed(500u * 2u, 0.0f);
+	const int replayed_frames = stream.read_interleaved_stereo_float(replayed.data(), 500);
+	REQUIRE(replayed_frames == 500);
+	CHECK(first == replayed);
+}

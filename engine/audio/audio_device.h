@@ -155,6 +155,10 @@ namespace labrador
 		// bank, which is why SoundBank hands it back inside a WaveHandle.
 		int wave_index(WaveBankHandle bank, const std::string& wave_name) const;
 
+		// The number of waves in `bank`. Throws std::out_of_range for an
+		// unresolved or unknown bank handle.
+		int wave_count(WaveBankHandle bank) const;
+
 		// Load-time. A voice that plays wave `wave_index` from `bank`, for a
 		// caller that wants to stop, loop or adjust it later.
 		VoiceHandle create_voice(WaveBankHandle bank, int wave_index);

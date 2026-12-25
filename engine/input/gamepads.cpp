@@ -8,6 +8,11 @@ namespace labrador
 	Gamepads::Gamepads(GamepadReader* reader) :
 		reader_(reader)
 	{
+		if (this->reader_ == nullptr)
+		{
+			throw std::invalid_argument(
+				"Gamepads requires a non-null GamepadReader.");
+		}
 	}
 
 	void Gamepads::poll()

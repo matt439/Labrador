@@ -96,6 +96,11 @@ namespace labrador
 		}
 
 		const size_t index = static_cast<size_t>(wave.index());
+		if (index >= static_cast<size_t>(this->device_->wave_count(this->wave_bank_)))
+		{
+			throw std::out_of_range(
+				"Wave handle index is out of range for this sound bank.");
+		}
 		if (index >= this->wave_groups_.size())
 		{
 			this->wave_groups_.resize(index + 1);
