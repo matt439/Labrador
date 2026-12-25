@@ -237,8 +237,7 @@ namespace labrador
 		// for the caller, and the blend is premultiplied (SEAM.md#5), so a tint
 		// with zero alpha still adds its colour channels: the tint that draws
 		// nothing is Colour(0, 0, 0, 0).
-		void draw_sprite(TextureHandle texture,
-			const RectangleI& source,
+		void draw_sprite(TextureHandle texture, const RectangleI& source,
 			const RectangleF& destination,
 			const Colour& tint = Colour::white,
 			float rotation = 0.0f,
@@ -250,15 +249,13 @@ namespace labrador
 		// texel rectangle from the attached RenderResources and forward to the
 		// 8-argument draw_sprite above. Throw std::logic_error if resources are
 		// unset and std::out_of_range for an unresolved texture handle.
-		void draw_sprite(TextureHandle texture,
-			const RectangleF& destination,
+		void draw_sprite(TextureHandle texture, const RectangleF& destination,
 			const Colour& tint = Colour::white,
 			float rotation = 0.0f,
 			const Vector2F& origin = Vector2F::zero,
 			SpriteFlip flip = SpriteFlip::none);
 
-		void draw_sprite(TextureHandle texture,
-			const Vector2F& position,
+		void draw_sprite(TextureHandle texture, const Vector2F& position,
 			const Colour& tint = Colour::white,
 			float rotation = 0.0f,
 			const Vector2F& origin = Vector2F::zero,

@@ -2,9 +2,9 @@
 param(
     [ValidateSet('build', 'test', 'play')]
     [string] $Action = 'build',
-    [ValidateSet('x64-debug', 'x64-release')]
     [string] $Preset = 'x64-debug',
-    [switch] $SmokeTest
+    [switch] $SmokeTest,
+    [switch] $Reconfigure
 )
 
 Set-StrictMode -Version Latest
@@ -181,8 +181,86 @@ function Invoke-StarterTool {
     }
 }
 
+function Get-NativeStarterPresets {
+    param([Parameter(Mandatory)] [string] $Project)
+
+    $defaultPresets = @('x64-debug', 'x64-release', 'x64-debug-null')
+    $presetsFile = Join-Path $Project 'CMakePresets.json'
+    if (-not (Test-Path -LiteralPath $presetsFile -PathType Leaf)) {
+        return $defaultPresets
+    }
+    try {
+        $parsed = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($presetsFile, [Text.Encoding]::UTF8))
+    } catch {
+        return $defaultPresets
+    }
+    if (-not $parsed.PSObject.Properties['configurePresets']) {
+        return $defaultPresets
+    }
+    $configurePresets = @($parsed.configurePresets)
+    if ($configurePresets.Count -eq 0) {
+        return $defaultPresets
+    }
+    $byName = @{}
+    foreach ($entry in $configurePresets) {
+        if ($entry.PSObject.Properties['name'] -and -not [string]::IsNullOrWhiteSpace([string] $entry.name)) {
+            $byName[[string] $entry.name] = $entry
+        }
+    }
+    $allowed = @()
+    foreach ($entry in $configurePresets) {
+        if (-not $entry.PSObject.Properties['name']) { continue }
+        $name = [string] $entry.name
+        if ([string]::IsNullOrWhiteSpace($name)) { continue }
+        $isHidden = $entry.PSObject.Properties['hidden'] -and [bool] $entry.hidden
+        if ($isHidden) { continue }
+        if ($name -match '^(wasm|linux|macos)-') { continue }
+
+        $excluded = $false
+        $queue = [Collections.Generic.Queue[object]]::new()
+        $seen = @{}
+        $queue.Enqueue($entry)
+        while ($queue.Count -gt 0 -and -not $excluded) {
+            $node = $queue.Dequeue()
+            $nodeName = if ($node.PSObject.Properties['name']) { [string] $node.name } else { '' }
+            if ($nodeName -and $seen.ContainsKey($nodeName)) { continue }
+            if ($nodeName) { $seen[$nodeName] = $true }
+            if ($nodeName -in @('wasm-base', 'linux-base', 'macos-base')) { $excluded = $true; break }
+            if ($node.PSObject.Properties['cacheVariables'] -and $null -ne $node.cacheVariables) {
+                $vars = $node.cacheVariables
+                if ($vars.PSObject.Properties['VCPKG_TARGET_TRIPLET'] -and
+                    [string] $vars.VCPKG_TARGET_TRIPLET -eq 'wasm32-emscripten') {
+                    $excluded = $true
+                    break
+                }
+            }
+            if ($node.PSObject.Properties['condition'] -and $null -ne $node.condition) {
+                $cond = $node.condition
+                if ($cond.PSObject.Properties['type'] -and [string] $cond.type -eq 'equals' -and
+                    $cond.PSObject.Properties['lhs'] -and [string] $cond.lhs -eq '${hostSystemName}' -and
+                    $cond.PSObject.Properties['rhs'] -and [string] $cond.rhs -ne 'Windows') {
+                    $excluded = $true
+                    break
+                }
+            }
+            if ($node.PSObject.Properties['inherits'] -and $null -ne $node.inherits) {
+                foreach ($parentName in @($node.inherits)) {
+                    $parentKey = [string] $parentName
+                    if ($parentKey -in @('wasm-base', 'linux-base', 'macos-base')) { $excluded = $true; break }
+                    if ($byName.ContainsKey($parentKey)) { $queue.Enqueue($byName[$parentKey]) }
+                }
+            }
+        }
+        if (-not $excluded) { $allowed += $name }
+    }
+    if ($allowed.Count -eq 0) {
+        return $defaultPresets
+    }
+    return @($allowed)
+}
+
 function Invoke-StarterCommand {
-    param([string] $Project, [string] $Intent, [string] $SelectedPreset, [switch] $StartupCheck)
+    param([string] $Project, [string] $Intent, [string] $SelectedPreset, [switch] $StartupCheck, [switch] $ForceReconfigure)
 
     if ($StartupCheck -and $Intent -ne 'play') { throw '-SmokeTest is available with play.cmd only; test.cmd already runs the startup test.' }
     foreach ($file in @('CMakeLists.txt', 'CMakePresets.json', 'game\CMakeLists.txt')) {
@@ -190,16 +268,27 @@ function Invoke-StarterCommand {
             throw "This helper needs the starter project, including '$file'. Keep the helper files together in the extracted project."
         }
     }
+    $allowedPresets = @(Get-NativeStarterPresets $Project)
+    if ($SelectedPreset -notmatch '^[A-Za-z0-9_.-]+$' -or $SelectedPreset -notin $allowedPresets) {
+        throw "Unsupported native preset '$SelectedPreset'. Available Windows presets: $($allowedPresets -join ', ')."
+    }
     $tools = Find-StarterTools
     Write-Host "Visual Studio $($tools.Version): $($tools.Installation)"
     Write-Host "Project: $Project"
     Write-Host "Action: $Intent; preset: $SelectedPreset"
     $environment = Get-StarterEnvironment $tools.VcVars
     $environment['VCPKG_ROOT'] = $tools.Vcpkg
-    $commands = @(
-        [pscustomobject]@{ File = $tools.CMake; Arguments = @('--preset', $SelectedPreset); Display = "cmake --preset $SelectedPreset"; Phase = 'Configure' },
-        [pscustomobject]@{ File = $tools.CMake; Arguments = @('--build', '--preset', $SelectedPreset); Display = "cmake --build --preset $SelectedPreset"; Phase = 'Build' }
-    )
+    $cacheFile = Join-Path $Project "out\build\$SelectedPreset\CMakeCache.txt"
+    $ninjaFile = Join-Path $Project "out\build\$SelectedPreset\build.ninja"
+    $commands = @()
+    if (-not $ForceReconfigure -and
+        (Test-Path -LiteralPath $cacheFile -PathType Leaf) -and
+        (Test-Path -LiteralPath $ninjaFile -PathType Leaf)) {
+        Write-Host "Build already configured in out\build\$SelectedPreset (pass -Reconfigure to reconfigure)."
+    } else {
+        $commands += [pscustomobject]@{ File = $tools.CMake; Arguments = @('--preset', $SelectedPreset); Display = "cmake --preset $SelectedPreset"; Phase = 'Configure' }
+    }
+    $commands += [pscustomobject]@{ File = $tools.CMake; Arguments = @('--build', '--preset', $SelectedPreset); Display = "cmake --build --preset $SelectedPreset"; Phase = 'Build' }
     if ($Intent -eq 'test') {
         $commands += [pscustomobject]@{ File = $tools.CTest; Arguments = @('--preset', $SelectedPreset); Display = "ctest --preset $SelectedPreset"; Phase = 'Tests' }
     }
@@ -232,7 +321,7 @@ function Invoke-StarterCommand {
 if ($MyInvocation.InvocationName -ne '.') {
     try {
         $project = [IO.Directory]::GetParent($PSScriptRoot).FullName
-        exit (Invoke-StarterCommand $project $Action $Preset -StartupCheck:$SmokeTest)
+        exit (Invoke-StarterCommand $project $Action $Preset -StartupCheck:$SmokeTest -ForceReconfigure:$Reconfigure)
     } catch {
         [Console]::Error.WriteLine("Starter command: $($_.Exception.Message)")
         if ($_.Exception.Data.Contains('ExitCode')) { exit [int] $_.Exception.Data['ExitCode'] }

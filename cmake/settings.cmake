@@ -25,12 +25,10 @@ target_link_libraries(labrador_settings INTERFACE labrador_base_settings)
 # clang for gnu++20. MSVC has no dialect to ask for, and /permissive- below is
 # the same refusal in its spelling.
 #
-# UNLIKE EVERYTHING ELSE IN THIS FILE, THIS DOES NOT TRAVEL WITH
-# labrador_settings. It is a directory variable, so it applies to the targets
-# this repository's tree creates and not to a consumer's: a game that adds the
-# engine with add_subdirectory and links labrador_settings still compiles its
-# own targets as gnu++20 under clang unless it sets CMAKE_CXX_EXTENSIONS OFF
-# itself.
+# set(CMAKE_CXX_EXTENSIONS OFF) configures targets created in this repository's
+# directory tree. Under GCC, Clang and Emscripten, labrador_base_settings also
+# propagates -std=c++20 for C++ sources so consumer targets linking
+# labrador_settings compile in strict ISO C++20 mode without GNU extensions.
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(MSVC)
@@ -70,6 +68,10 @@ else()
         -Werror
     )
     target_compile_options(labrador_base_settings INTERFACE
+        # Strict ISO C++20 (without GNU extensions) for both engine and consumer
+        # targets linking labrador_settings.
+        $<$<COMPILE_LANGUAGE:CXX>:-std=c++20>
+
         # /fp:precise, argued again rather than translated, because clang
         # has no switch that means it. Of what the MSVC build does not do,
         # reassociation and NaN elimination come under clang only with

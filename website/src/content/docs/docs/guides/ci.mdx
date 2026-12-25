@@ -55,9 +55,12 @@ the engine's build calls, on the path. `vswhere` finds it in whichever Visual St
 runner image has, and each step that runs CMake calls it first, because a step's environment
 does not carry over to the next one.
 
-**Configure, build and test are the commands you type.** The test step runs your project's
-ctest, which holds your game's tests. The starter's Debug startup check can
-use the Direct3D WARP fallback on the runner.
+**Configure, build and test are the commands you type.** The first pass runs `x64-debug`, whose
+ctest holds your game's tests and uses the Direct3D WARP fallback on the runner. The second pass
+runs `x64-debug-null` to check the headless null backends without a graphics or audio device. The
+third pass builds `x64-release`, runs its rules tests (excluding `SmokeTests` because hosted
+runners have no hardware GPU and Release refuses software adapters), and runs `cmake --install`
+into `out/release` to verify the release install rules on every push.
 
 ## See it run
 
