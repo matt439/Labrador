@@ -132,6 +132,13 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-25 — Harden Scene transitions/view reset, UI null/NaN guards, and Assets validation (F046–F057)
+
+**Silent behaviour changes.**
+- `engine/scene`: `Scene::end_tick()` now defers destroying retired and removed objects until `owned_`, `removals_`, pending lists, and `collidables_` are consistent (zero allocations on steady-state ticks). `Scene::draw_views()` now calls `clear_clip_rect()` and `set_filter(TextureFilter::point)` at the start of every view so reused default-target slots cannot leak prior scissor or filter state.
+- `engine/ui` & `engine/render`: `UiContainer::bounds()` now unions child `bounds()` (while `cull_bounds()` unions child `cull_bounds()`), and both skip non-finite child boxes to prevent order-dependent NaN poisoning. Parameterized `SpriteSheetObject` and `TextObject` constructors reject null `RenderResources*` with `std::invalid_argument`, `UiTexture::draw()`/`UiText::draw()` return early when unattached, and resource-dependent setters/accessors throw `std::logic_error`.
+- `engine/assets` & `engine/audio/wave_tables.h`: `JsonWriter::key()`/`string()` validate bounded UTF-8 via `next_utf8_code_point()`; `JsonWriter::begin_object()`/`begin_array()` grow the nesting stack geometrically; `write_json_file()` rejects `"."` and `".."` filenames before creating directories or temp files; `JsonValue::child("")` renders empty keys as `""` instead of leaving `context_` empty. `read_sprite_sheet()` rejects non-positive `frame_time`. `ResourceLoader`, `read_truetype_font_definition()`, `resource_factory.cpp`, and `wave_tables.h` normalize missing trailing slashes and reject embedded NULs in `load_sound_bank()`/`read_truetype_font_definition()`. `build_sound_bank()` rejects duplicate effect names and resolves all wave indices before allocating voices.
+
 ### 2026-12-25 — Harden D3D11, OpenGL/WebGL2 recovery, texture upload, and DrawList parity (F025–F035)
 
 **Silent behaviour changes.**

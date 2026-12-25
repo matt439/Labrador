@@ -6,11 +6,26 @@
 #include "engine/render/sprite_geometry.h"
 #include "engine/render/text_encoding.h"
 
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
 namespace labrador
 {
+	namespace
+	{
+		RenderResources* require_resources(RenderResources* render_resources,
+			const char* caller)
+		{
+			if (render_resources == nullptr)
+			{
+				throw std::invalid_argument(std::string(caller) +
+					" requires a non-null RenderResources.");
+			}
+			return render_resources;
+		}
+	}
+
 	TextObject::TextObject(const std::wstring& text,
 		const std::string& font_name,
 		const Vector2F& position,
@@ -20,7 +35,7 @@ namespace labrador
 		float rotation,
 		const Vector2F& origin,
 		float layer_depth) :
-		DrawObject(render_resources, colour,
+		DrawObject(require_resources(render_resources, "TextObject"), colour,
 			rotation, origin, SpriteFlip::none, layer_depth),
 		text_(text),
 		font_(render_resources->resolve_sprite_font(font_name)),
@@ -104,6 +119,11 @@ namespace labrador
 	}
 	void TextObject::set_font(const std::string& font_name)
 	{
+		if (this->render_resources() == nullptr)
+		{
+			throw std::logic_error(
+				"TextObject::set_font requires attached RenderResources.");
+		}
 		const FontHandle next_font =
 			this->render_resources()->resolve_sprite_font(font_name);
 		const RectangleF bounds = this->measure_bounds(next_font, this->text_);
@@ -113,6 +133,11 @@ namespace labrador
 	RectangleF TextObject::measure_bounds(FontHandle font,
 		std::wstring_view text) const
 	{
+		if (this->render_resources() == nullptr)
+		{
+			throw std::logic_error(
+				"TextObject has no attached RenderResources.");
+		}
 		// Layout keeps the line spacing; culling also needs cells whose
 		// bearings or whitespace metrics put ink outside that rectangle.
 		// Both walks are eager and shared with drawing, with no backend call

@@ -344,8 +344,9 @@ namespace labrador
 		// follows scene order, then each scene's view order; overlay callback
 		// indices stay local. An empty scene leaves the existing frame alone.
 		//
-		// Fills each one: the world through that view's camera, culled to what
-		// that view can see, then the game's overlay over it.
+		// Fills each one: resets clip_rect and texture filter to point, sets
+		// that view's viewport and camera, draws the world culled to what that
+		// view can see, then calls the game's overlay over it.
 		//
 		// WHAT DRAWS OVER WHAT IS THIS ORDER, because the seam reads no depth
 		// and a later draw covers an earlier one (DrawList::draw_sprite). In

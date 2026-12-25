@@ -20,8 +20,9 @@ namespace labrador
 	// unsupported fields must be removed or corrected instead of being silently
 	// ignored. A negative animation-strip `frame_count`, one above
 	// max_texture_dimension (texture_data.h), or a positive one whose first
-	// frame has zero width or height throws std::runtime_error naming the
-	// path, strip and field. Zero frames define an empty strip.
+	// frame has zero width or height, or a non-positive `frame_time`, throws
+	// std::runtime_error naming the path, strip and field. Zero frames define
+	// an empty strip.
 	// An unrepresentable cached strip x coordinate throws std::runtime_error
 	// naming the path, strip and frame coordinate.
 	// Signed rectangle endpoints must fit within [0, texture_size.x] and

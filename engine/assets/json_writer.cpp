@@ -1,6 +1,7 @@
 #include "engine/assets/json.h"
 
 #include "engine/core/file_path.h"
+#include "engine/core/utf8.h"
 
 #include <rapidjson/prettywriter.h>
 #include <rapidjson/stringbuffer.h>
@@ -109,6 +110,24 @@ namespace labrador
 			}
 		}
 
+		void reserve_stack()
+		{
+			if (this->stack.size() < this->stack.capacity())
+			{
+				return;
+			}
+			const std::size_t current = this->stack.capacity();
+			const std::size_t max_size = this->stack.max_size();
+			if (current == max_size)
+			{
+				throw std::length_error(
+					"JsonWriter nesting stack has reached maximum capacity.");
+			}
+			const std::size_t grown = current < 16 ? 16 :
+				(current > max_size / 2 ? max_size : current * 2);
+			this->stack.reserve(grown);
+		}
+
 		rapidjson::StringBuffer buffer;
 		WriterVariant writer;
 		std::vector<Container> stack;
@@ -126,10 +145,30 @@ namespace labrador
 	JsonWriter::JsonWriter(JsonWriter&&) noexcept = default;
 	JsonWriter& JsonWriter::operator=(JsonWriter&&) noexcept = default;
 
+	namespace
+	{
+		void require_valid_utf8(std::string_view text, const char* caller)
+		{
+			std::size_t index = 0;
+			while (index < text.size())
+			{
+				const std::size_t start = index;
+				const char32_t code_point = next_utf8_code_point(text, index);
+				if (code_point == 0xFFFDu &&
+					text.substr(start, index - start) != "\xEF\xBF\xBD")
+				{
+					throw std::invalid_argument(
+						std::string("JsonWriter::") + caller +
+						" - input is not valid UTF-8.");
+				}
+			}
+		}
+	}
+
 	void JsonWriter::begin_object()
 	{
 		this->impl_->check_value_slot("begin_object");
-		this->impl_->stack.reserve(this->impl_->stack.size() + 1);
+		this->impl_->reserve_stack();
 		this->impl_->dispatch_write("begin_object",
 			[](auto& w) { return w.StartObject(); });
 		this->impl_->commit_value_slot();
@@ -153,7 +192,7 @@ namespace labrador
 	void JsonWriter::begin_array()
 	{
 		this->impl_->check_value_slot("begin_array");
-		this->impl_->stack.reserve(this->impl_->stack.size() + 1);
+		this->impl_->reserve_stack();
 		this->impl_->dispatch_write("begin_array",
 			[](auto& w) { return w.StartArray(); });
 		this->impl_->commit_value_slot();
@@ -187,6 +226,7 @@ namespace labrador
 			throw std::length_error(
 				"JsonWriter::key - key exceeds RapidJSON maximum length.");
 		}
+		require_valid_utf8(name, "key");
 		const char* data = name.empty() ? "" : name.data();
 		const rapidjson::SizeType length =
 			static_cast<rapidjson::SizeType>(name.size());
@@ -202,6 +242,7 @@ namespace labrador
 			throw std::length_error(
 				"JsonWriter::string - string exceeds RapidJSON maximum length.");
 		}
+		require_valid_utf8(value, "string");
 		this->impl_->check_value_slot("string");
 		const char* data = value.empty() ? "" : value.data();
 		const rapidjson::SizeType length =
@@ -281,11 +322,12 @@ namespace labrador
 				"write_json_file - path must not be null or empty.");
 		}
 		const std::filesystem::path target = path_from_utf8(path);
-		if (target.filename().empty())
+		const std::filesystem::path filename = target.filename();
+		if (filename.empty() || filename == "." || filename == "..")
 		{
 			throw std::invalid_argument(
 				std::string("write_json_file - path '") + path +
-				"' has no filename.");
+				"' has no valid filename.");
 		}
 		const std::filesystem::path parent = target.parent_path();
 		if (!parent.empty())

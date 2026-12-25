@@ -4,16 +4,20 @@
 #include "engine/ui/widget.h"
 #include "tests/ui/stub_widget.h"
 
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
 
 using labrador::Activation;
 using labrador::Colour;
+using labrador::DrawList;
 using labrador::FocusGroup;
 using labrador::FocusStyle;
+using labrador::RectangleF;
 using labrador::UiContainer;
 using labrador::UiObject;
+using labrador::UiText;
 using labrador::UiTexture;
 using labrador::UiWidget;
 
@@ -289,4 +293,48 @@ TEST_CASE("a leaf can be derived from and still be held as a widget")
 	// Destroyed through UiWidget*, which is safe because the destructor is
 	// virtual from GameObject down.
 	owned.reset();
+}
+
+TEST_CASE("UiContainer skips NaN boxes regardless of order and separates bounds from cull_bounds")
+{
+	struct CustomBoundsWidget : UiWidget
+	{
+		RectangleF layout_box;
+		RectangleF cull_box;
+		CustomBoundsWidget(const std::string& name, RectangleF b, RectangleF c)
+			: UiWidget(name), layout_box(b), cull_box(c) {}
+		void update(float /*dt*/) override {}
+		void draw(DrawList& /*draw_list*/) const override {}
+		void set_colour(const Colour& /*colour*/) override {}
+		RectangleF bounds() const override { return this->layout_box; }
+		RectangleF cull_bounds(float /*upp*/) const override { return this->cull_box; }
+	};
+
+	const float nan = std::numeric_limits<float>::quiet_NaN();
+	CustomBoundsWidget poisoned("nan",
+		RectangleF(nan, 0.0f, 10.0f, 10.0f),
+		RectangleF(nan, 0.0f, 10.0f, 10.0f));
+	CustomBoundsWidget valid("ok",
+		RectangleF(10.0f, 20.0f, 30.0f, 40.0f),
+		RectangleF(0.0f, 0.0f, 100.0f, 100.0f));
+
+	UiContainer container("root");
+	container.add_child(&poisoned);
+	container.add_child(&valid);
+
+	CHECK(container.bounds() == RectangleF(10.0f, 20.0f, 30.0f, 40.0f));
+	CHECK(container.cull_bounds(1.0f) == RectangleF(0.0f, 0.0f, 100.0f, 100.0f));
+}
+
+TEST_CASE("default-constructed UiTexture and UiText guard null RenderResources")
+{
+	UiTexture texture;
+	CHECK_THROWS_AS(texture.set_sprite_frame("idle"), std::logic_error);
+
+	struct ExposedText : UiText
+	{
+		using TextObject::set_font;
+	};
+	ExposedText text;
+	CHECK_THROWS_AS(text.set_font("missing"), std::logic_error);
 }

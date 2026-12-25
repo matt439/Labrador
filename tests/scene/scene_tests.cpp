@@ -798,3 +798,45 @@ TEST_CASE("Scene::add rejects null objects and set_bounds rejects non-finite bou
 	CHECK_THROWS_AS(scene.set_bounds(RectangleF(0.0f, 0.0f, nan, 10.0f)),
 		std::invalid_argument);
 }
+
+TEST_CASE("Scene::end_tick defers destructors until scene invariants are restored")
+{
+	Scene scene = make_scene();
+	struct ReentrantObject : GameObject
+	{
+		Scene* scene = nullptr;
+		const GameObject* peer = nullptr;
+		bool* ran = nullptr;
+		ReentrantObject(Scene* s, const GameObject* p, bool* r)
+			: scene(s), peer(p), ran(r) {}
+		~ReentrantObject() override
+		{
+			if (this->scene != nullptr && this->peer != nullptr)
+			{
+				this->scene->remove(this->peer);
+				this->scene->add(std::make_unique<TestObject>(
+					RectangleF(5.0f, 5.0f, 2.0f, 2.0f)));
+				*this->ran = true;
+			}
+		}
+		void update(float /*dt*/) override {}
+		void draw(labrador::DrawList& /*list*/) const override {}
+		RectangleF bounds() const override { return RectangleF(0.0f, 0.0f, 1.0f, 1.0f); }
+	};
+
+	bool ran = false;
+	TestCollider* peer = scene.add(std::make_unique<TestCollider>(
+		RectangleF(1.0f, 1.0f, 2.0f, 2.0f), player_layer, wall_layer));
+	ReentrantObject* first = scene.add(
+		std::make_unique<ReentrantObject>(&scene, peer, &ran));
+	scene.end_tick();
+
+	scene.remove(first);
+	scene.end_tick();
+	CHECK(ran);
+
+	// The peer removal and the replacement add queued from ~ReentrantObject
+	// take effect on the next end_tick() cleanly.
+	scene.end_tick();
+	CHECK_FALSE(holds(scene, peer));
+}

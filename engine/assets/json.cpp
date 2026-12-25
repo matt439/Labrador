@@ -175,9 +175,12 @@ namespace labrador
 			this->fail(std::string("has no '") + key + "'");
 		}
 
+		const std::string segment = (*key == '\0')
+			? std::string("\"\"")
+			: std::string(key);
 		return JsonValue(&member->value, this->source_path_,
-			this->context_.empty() ? std::string(key) :
-				this->context_ + "." + key);
+			this->context_.empty() ? segment :
+				this->context_ + "." + segment);
 	}
 
 	JsonValue JsonValue::element(size_t index) const

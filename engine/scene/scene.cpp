@@ -19,17 +19,28 @@ namespace labrador
 {
 	namespace
 	{
-		// Erases from `list` what `sorted` names, keeping the order of the
-		// rest.
+		// Moves from `list` what `sorted` names into `deferred`, keeping the
+		// order of the rest so destructors never observe a half-transitioned
+		// scene.
 		template <typename T>
-		void erase_named(std::vector<std::unique_ptr<T>>& list,
-			const std::vector<const GameObject*>& sorted)
+		void extract_named(std::vector<std::unique_ptr<T>>& list,
+			const std::vector<const GameObject*>& sorted,
+			std::optional<std::vector<std::unique_ptr<T>>>& deferred)
 		{
-			std::erase_if(list, [&sorted](const std::unique_ptr<T>& held)
+			std::erase_if(list, [&sorted, &deferred](std::unique_ptr<T>& held)
 				{
-					return std::binary_search(sorted.begin(), sorted.end(),
+					if (std::binary_search(sorted.begin(), sorted.end(),
 						static_cast<const GameObject*>(held.get()),
-						std::less<const GameObject*>());
+						std::less<const GameObject*>()))
+					{
+						if (!deferred.has_value())
+						{
+							deferred.emplace();
+						}
+						deferred->push_back(std::move(held));
+						return true;
+					}
+					return false;
 				});
 		}
 	}
@@ -219,15 +230,31 @@ namespace labrador
 			}
 		}
 
+		// Defer destroying retired and removed objects until owned_,
+		// removals_, pending vectors, and collidables_ are all consistent so a
+		// destructor calling into this Scene sees a valid state. Using
+		// std::optional avoids MSVC debug-STL proxy allocations on steady-state
+		// ticks when nothing retires or is removed.
+		std::optional<std::vector<std::unique_ptr<CollisionObject>>>
+			deferred_colliders;
+		std::optional<std::vector<std::unique_ptr<GameObject>>>
+			deferred_objects;
+
 		// Keep survivors in insertion order: Scene::draw uses that order for
 		// layering, so a removal must not reorder later draws. Stable erasure
 		// preserves the pass's linear complexity.
-		const auto retire = [this](const std::unique_ptr<CollisionObject>& object)
+		const auto retire = [this, &deferred_colliders](
+			std::unique_ptr<CollisionObject>& object)
 		{
 			if (object->for_deletion())
 			{
 				this->owned_.erase(
 					static_cast<const GameObject*>(object.get()));
+				if (!deferred_colliders.has_value())
+				{
+					deferred_colliders.emplace();
+				}
+				deferred_colliders->push_back(std::move(object));
 				return true;
 			}
 			return false;
@@ -245,10 +272,13 @@ namespace labrador
 			{
 				this->owned_.erase(removed);
 			}
-			erase_named(this->objects_, this->removals_);
-			erase_named(this->collision_objects_, this->removals_);
-			erase_named(this->pending_objects_, this->removals_);
-			erase_named(this->pending_collision_objects_, this->removals_);
+			extract_named(this->objects_, this->removals_, deferred_objects);
+			extract_named(this->collision_objects_, this->removals_,
+				deferred_colliders);
+			extract_named(this->pending_objects_, this->removals_,
+				deferred_objects);
+			extract_named(this->pending_collision_objects_, this->removals_,
+				deferred_colliders);
 			this->removals_.clear();
 		}
 
@@ -366,6 +396,11 @@ namespace labrador
 			DrawList list = renderer.view(offset + i);
 			list.set_viewport(view.viewport);
 			list.set_camera(view.camera);
+			// Clear inherited scissor and filter state when reusing a prior
+			// scene's final default-target view slot (a zero-flush no-op when
+			// already at defaults).
+			list.clear_clip_rect();
+			list.set_filter(TextureFilter::point);
 
 			// Invert this view's camera transform to find its world-space region:
 			// camera translation plus pane dimensions divided by scale.

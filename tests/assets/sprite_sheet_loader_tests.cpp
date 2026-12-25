@@ -688,3 +688,18 @@ TEST_CASE("an out-of-atlas strip is refused before allocating its rectangle cach
 	CHECK(message.find("outside its atlas of 4 by 32 texels") != std::string::npos);
 }
 #endif
+
+TEST_CASE("authored animation strips reject zero and negative frame_time")
+{
+	const std::array<const char*, 2> bad_values = { "0", "-0.25" };
+	for (const char* bad_time : bad_values)
+	{
+		CAPTURE(bad_time);
+		const std::string strip =
+			std::string(R"({"name":"bad","first_frame":{"x":0,"y":0,"w":4,"h":4},"frame_count":1,"frame_time":)") +
+			bad_time + R"(,"looping":true})";
+		const std::string message = refusal_message(sheet_with_strip(strip));
+		CHECK(message.find("'bad'") != std::string::npos);
+		CHECK(message.find("'frame_time'") != std::string::npos);
+	}
+}

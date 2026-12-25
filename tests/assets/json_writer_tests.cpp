@@ -163,4 +163,24 @@ TEST_SUITE("JsonTests")
 		writer.end_object();
 		CHECK(writer.finish() == R"({"":""})");
 	}
+
+	TEST_CASE("JsonWriter rejects invalid UTF-8 and write_json_file rejects dot paths")
+	{
+		JsonWriter writer(false);
+		writer.begin_object();
+		CHECK_THROWS_AS(writer.key(std::string_view("\xC3", 1)),
+			std::invalid_argument);
+		writer.key("ok");
+		CHECK_THROWS_AS(writer.string(std::string_view("\xFF", 1)),
+			std::invalid_argument);
+		// Valid literal U+FFFD remains accepted.
+		CHECK_NOTHROW(writer.string("\xEF\xBF\xBD"));
+		writer.end_object();
+		CHECK(writer.finish() == "{\"ok\":\"\xEF\xBF\xBD\"}");
+
+		CHECK_THROWS_AS(write_json_file(".", "{}"), std::invalid_argument);
+		CHECK_THROWS_AS(write_json_file("..", "{}"), std::invalid_argument);
+		CHECK_THROWS_AS(write_json_file("dir/.", "{}"), std::invalid_argument);
+		CHECK_THROWS_AS(write_json_file("dir/..", "{}"), std::invalid_argument);
+	}
 }

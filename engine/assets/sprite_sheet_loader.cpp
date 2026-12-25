@@ -207,10 +207,17 @@ namespace labrador
 						throw std::runtime_error(strip.where() +
 							" defines duplicate animation strip '" + name + "'.");
 					}
+					const float frame_time = strip.number("frame_time");
+					if (!(frame_time > 0.0f))
+					{
+						throw std::runtime_error(strip.where() + " ('" + name +
+							"') has non-positive 'frame_time' " +
+							std::to_string(frame_time) + ".");
+					}
 					AnimationStrip animation(
 						first_frame,
 						frame_count,
-						strip.number("frame_time"),
+						frame_time,
 						strip.boolean("looping"));
 					animation_strips.add(name, std::move(animation));
 				}
