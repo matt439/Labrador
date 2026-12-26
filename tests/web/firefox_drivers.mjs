@@ -21,7 +21,7 @@ export function is_pixel_test(name) {
 export const SAMPLE_HOOK = `() => {
 	const heard = { initialized: false, quit: false, errors: [], has_quit: false,
 		clears: 0, draw_calls: 0, elements: 0, raw_api: null, raw_renderer: null,
-		audio: [], keys: [], quit_key_count: null };
+		audio: [], audio_resumes: 0, audio_closes: 0, keys: [], quit_key_count: null };
 	window.labradorFirefox = heard;
 	${module_hook('labradorFirefoxHooked')}
 	if (typeof AudioContext === 'function') {
@@ -33,6 +33,20 @@ export const SAMPLE_HOOK = `() => {
 			ctx.addEventListener('statechange', () => {
 				if (heard.audio[idx].length < 16) heard.audio[idx].push(ctx.state);
 			});
+			if (typeof ctx.resume === 'function') {
+				const resume = ctx.resume.bind(ctx);
+				ctx.resume = function (...resume_args) {
+					++heard.audio_resumes;
+					return resume(...resume_args);
+				};
+			}
+			if (typeof ctx.close === 'function') {
+				const close = ctx.close.bind(ctx);
+				ctx.close = function (...close_args) {
+					++heard.audio_closes;
+					return close(...close_args);
+				};
+			}
 			return ctx;
 		};
 		window.AudioContext.prototype = OriginalAudio.prototype;
@@ -149,15 +163,30 @@ export async function drive_sample(protocol, context, url, sample,
 				throw new Error(`Collision sample did not observe KeyO before onQuit: ${JSON.stringify(heard.keys)}`);
 			}
 		}
-		if (Array.isArray(sample.keys) && sample.keys.includes('KeyA') && sample.keys.includes('KeyS')) {
-			const audio_running = Array.isArray(heard.audio) &&
-				heard.audio.some((states) => Array.isArray(states) && states.includes('running'));
-			if (!audio_running) {
-				throw new Error(`Audio sample never transitioned an AudioContext to running: ${JSON.stringify(heard.audio)}`);
-			}
-		}
 		await evaluate(frames_expression(10));
 		heard = await state();
+		if (Array.isArray(sample.keys) && sample.keys.includes('KeyA') && sample.keys.includes('KeyS')) {
+			if (!heard.keys.includes('KeyA') || !heard.keys.includes('KeyS')) {
+				throw new Error(`Audio sample did not observe KeyA and KeyS before onQuit: ${JSON.stringify(heard.keys)}`);
+			}
+			// On sound-card-less Windows CI VMs, Firefox's cubeb WASAPI backend
+			// leaves AudioContext suspended until quit closes it. Accept either
+			// a running state or a clean resume()-and-close() lifecycle here;
+			// Chromium's AudioPageTests verifies the full running WAV pipeline.
+			const has_context = Array.isArray(heard.audio) && heard.audio.length > 0;
+			const audio_running = has_context &&
+				heard.audio.some((states) => Array.isArray(states) && states.includes('running'));
+			const audio_closed = has_context &&
+				heard.audio.some((states) => Array.isArray(states) && states.includes('closed'));
+			const resumed_and_closed = (heard.audio_resumes ?? 0) > 0 &&
+				(heard.audio_closes ?? 0) > 0 && audio_closed;
+			if (!has_context || (!audio_running && !resumed_and_closed)) {
+				throw new Error(`Audio sample did not exercise Web Audio unlock and teardown: ` +
+					`contexts=${JSON.stringify(heard.audio)} resumes=${heard.audio_resumes} closes=${heard.audio_closes}`);
+			}
+			log(`Firefox audio: contexts=${JSON.stringify(heard.audio)} ` +
+				`resumes=${heard.audio_resumes} closes=${heard.audio_closes} (running=${audio_running})`);
+		}
 		log(`Firefox sample: ${heard.clears} clears, ${heard.draw_calls} drawElements calls, ` +
 			`${heard.elements} submitted elements; onQuit observed. API=${heard.raw_api}; renderer=${heard.raw_renderer}`);
 		return heard;
