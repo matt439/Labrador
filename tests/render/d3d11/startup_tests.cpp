@@ -254,7 +254,10 @@ TEST_SUITE("Direct3DStartupTests")
 		render_tests::TestWindow window(32, 32);
 		labrador::Renderer renderer;
 		renderer.create_device(window.handle(), 32, 32, 1);
-		CHECK(renderer.device_info().kind == labrador::RenderDeviceKind::software);
+		const labrador::RenderDeviceInfo& info = renderer.device_info();
+		CHECK(info.kind == labrador::RenderDeviceKind::software);
+		CHECK(info.vendor_id == 0x1414u);
+		CHECK(info.device_id == 0x8cu);
 	}
 #endif
 
@@ -315,4 +318,28 @@ TEST_SUITE("Direct3DStartupTests")
 		CHECK(adapter.hardware_descriptions > 0);
 #endif
 	}
+
+#if defined(NDEBUG) && !defined(LABRADOR_D3D_SOFTWARE_TEST)
+	TEST_CASE("D3D RECOVERY: Release no-device and software-only recreation throw runtime_error")
+	{
+		for (const render_tests::dxgi_factory::Mode mode : {
+			render_tests::dxgi_factory::Mode::no_devices,
+			render_tests::dxgi_factory::Mode::software_only })
+		{
+			ImportScope imports;
+			render_tests::dxgi_factory::Probe adapters{ mode };
+			render_tests::dxgi_factory::Scope enumeration(adapters);
+			try
+			{
+				create_resources(false);
+				FAIL("Release recovery unexpectedly succeeded without hardware");
+			}
+			catch (const labrador::RenderDeviceUnavailable&)
+			{
+				FAIL("runtime recovery must not throw RenderDeviceUnavailable");
+			}
+			catch (const std::runtime_error&) {}
+		}
+	}
+#endif
 }

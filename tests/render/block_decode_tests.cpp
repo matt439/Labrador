@@ -438,6 +438,44 @@ TEST_CASE("a texture that is not block compressed, or whose levels do not fit, i
 		CHECK_THROWS_AS(decode_block_compressed(texture), std::runtime_error);
 	}
 
+	SUBCASE("non-positive dimensions are refused")
+	{
+		TextureData texture = texture_of(TextureFormat::bc1_unorm, 4, 4, bytes);
+		texture.width = 0;
+		CHECK_THROWS_AS(decode_block_compressed(texture), std::runtime_error);
+		texture.width = -4;
+		CHECK_THROWS_AS(decode_block_compressed(texture), std::runtime_error);
+		texture.width = 4;
+		texture.height = 0;
+		CHECK_THROWS_AS(decode_block_compressed(texture), std::runtime_error);
+	}
+
+	SUBCASE("level offset past pixels buffer is refused")
+	{
+		TextureData texture = texture_of(TextureFormat::bc1_unorm, 4, 4, bytes);
+		texture.levels[0].offset = texture.pixels.size() + 1u;
+		CHECK_THROWS_AS(decode_block_compressed(texture), std::runtime_error);
+	}
+
+	SUBCASE("intermediate 5:6:5 endpoints replicate high bits into low bits")
+	{
+		// R=10 -> (10<<3)|(10>>2)=82, G=20 -> (20<<2)|(20>>4)=81, B=13 -> (13<<3)|(13>>2)=107
+		const unsigned int first = (10u << 11) | (20u << 5) | 13u;
+		// R=21 -> (21<<3)|(21>>2)=173, G=42 -> (42<<2)|(42>>4)=170, B=7 -> (7<<3)|(7>>2)=57
+		const unsigned int second = (21u << 11) | (42u << 5) | 7u;
+		std::vector<unsigned char> block;
+		append_solid_colour(block, second, first, 0);
+		const TextureData decoded = decode_block_compressed(
+			texture_of(TextureFormat::bc1_unorm, 4, 4, block));
+		CHECK(at(decoded, 0, 0, 0) == Rgba{ 173, 170, 57, 255 });
+
+		std::vector<unsigned char> block_second;
+		append_solid_colour(block_second, second, first, 1);
+		const TextureData decoded_second = decode_block_compressed(
+			texture_of(TextureFormat::bc1_unorm, 4, 4, block_second));
+		CHECK(at(decoded_second, 0, 0, 0) == Rgba{ 82, 81, 107, 255 });
+	}
+
 	SUBCASE("mip levels do not halve cleanly")
 	{
 		std::vector<unsigned char> mip_bytes(16, 0);

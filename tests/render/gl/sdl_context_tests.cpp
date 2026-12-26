@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include "engine/render/device_unavailable.h"
 #include "engine/render/renderer.h"
 #include "tests/render/test_window.h"
 
@@ -62,4 +63,35 @@ TEST_CASE("SDL3 GL context reports present mode and tracks set_vsync transitions
 	renderer.end_frame();
 	REQUIRE(renderer.device_info().requested_swap_interval.has_value());
 	CHECK(*renderer.device_info().requested_swap_interval == 1);
+}
+
+TEST_CASE("SDL3 GL context rejects insufficient GL attributes with RenderDeviceUnavailable")
+{
+	REQUIRE(SDL_InitSubSystem(SDL_INIT_VIDEO));
+	struct VideoGuard
+	{
+		~VideoGuard() { SDL_QuitSubSystem(SDL_INIT_VIDEO); }
+	} video_guard;
+
+	SDL_GL_ResetAttributes();
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 0);
+	SDL_Window* window = SDL_CreateWindow("bad gl attrs", 64, 64,
+		SDL_WINDOW_HIDDEN | SDL_WINDOW_OPENGL);
+	struct WindowGuard
+	{
+		SDL_Window* window = nullptr;
+		~WindowGuard()
+		{
+			if (window != nullptr) { SDL_DestroyWindow(window); }
+			SDL_GL_ResetAttributes();
+		}
+	} window_guard{ window };
+	REQUIRE(window != nullptr);
+
+	Renderer renderer;
+	CHECK_THROWS_AS(renderer.create_device(window, 64, 64, 1),
+		labrador::RenderDeviceUnavailable);
 }

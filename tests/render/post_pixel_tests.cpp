@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <vector>
@@ -148,9 +149,7 @@ TEST_CASE("POST: a frame with no views still presents the chain over black")
 
 	harness.renderer().begin_frame();
 	harness.end_not_comparable();
-	CHECK(harness.at(0, 0) == black_pixel);
-	CHECK(harness.at(32, 32) == black_pixel);
-	CHECK(harness.at(63, 63) == black_pixel);
+	CHECK(harness.ink_bounds() == RectangleI(0, 0, 0, 0));
 }
 
 TEST_CASE("POST: a frame begun, drawn and never submitted contributes nothing")
@@ -169,6 +168,7 @@ TEST_CASE("POST: a frame begun, drawn and never submitted contributes nothing")
 		Vector2F::zero, SpriteFlip::none, 0.0f);
 	harness.end_not_comparable();
 
+	CHECK(harness.ink_bounds() == RectangleI(0, 0, 4, 4));
 	CHECK(harness.at(0, 0) == white_pixel);
 	CHECK(harness.at(32, 32) == black_pixel);
 }
@@ -212,6 +212,33 @@ TEST_CASE("POST: the chain and the overlay refuse what they refuse")
 	CHECK_THROWS_AS(renderer.begin_overlay(), std::out_of_range);
 	renderer.submit();
 	renderer.end_frame();
+
+	// >1 effect, absent effect, non-finite values, and value survival across removal.
+	const PostEffect two_effects[] = { PostEffect::identity, PostEffect::crt };
+	CHECK_THROWS_AS(renderer.set_post_effects(two_effects), std::invalid_argument);
+	renderer.set_post_effects(identity_chain);
+	CHECK_THROWS_AS(renderer.set_post_values(PostEffect::crt, PostValues{}),
+		std::invalid_argument);
+	PostValues non_finite;
+	non_finite.values[0] = std::numeric_limits<float>::quiet_NaN();
+	const PostEffect crt_only[] = { PostEffect::crt };
+	renderer.set_post_effects(crt_only);
+	CHECK_THROWS_AS(renderer.set_post_values(PostEffect::crt, non_finite),
+		std::invalid_argument);
+
+	const Vector2F size(static_cast<float>(buffer_side), static_cast<float>(buffer_side));
+	CrtSettings half;
+	half.screen = RectangleF(0.0f, 0.0f, size.x, size.y);
+	half.brightness = 0.5f;
+	renderer.set_post_values(PostEffect::crt, crt_values(half, size));
+	renderer.set_post_effects({});
+	renderer.set_post_effects(crt_only);
+	DrawList list = harness.begin();
+	list.draw_sprite(harness.quad, Harness::white_texel(),
+		RectangleF(0.0f, 0.0f, size.x, size.y), Colour::red, 0.0f,
+		Vector2F::zero, SpriteFlip::none, 0.0f);
+	harness.end_not_comparable();
+	CHECK(std::abs(static_cast<int>(harness.at(32, 32).r) - 128) <= 2);
 }
 
 TEST_CASE("POST: an overlay view above a count lowered earlier still draws over the chain")
@@ -338,6 +365,30 @@ TEST_CASE("CRT: outside the screen every pixel is the direct frame's")
 	}
 	// And the CRT did something inside it.
 	CHECK(inside_changed > 100);
+}
+
+TEST_CASE("CRT: brightness scales colour in isolation and clamps at white")
+{
+	Harness harness;
+	harness.renderer().set_post_effects(crt_chain);
+
+	CrtSettings dim = full_screen();
+	dim.brightness = 0.5f;
+	draw_flat_through_crt(harness, Colour(0.8f, 0.4f, 0.2f, 1.0f), dim);
+	const Pixel half = harness.at(32, 32);
+	CHECK(std::abs(static_cast<int>(half.r) - 102) <= 2);
+	CHECK(std::abs(static_cast<int>(half.g) - 51) <= 2);
+	CHECK(std::abs(static_cast<int>(half.b) - 26) <= 2);
+	CHECK(half.a == 255);
+
+	CrtSettings bright = full_screen();
+	bright.brightness = 2.0f;
+	draw_flat_through_crt(harness, Colour(0.6f, 0.4f, 0.0f, 1.0f), bright);
+	const Pixel doubled = harness.at(32, 32);
+	CHECK(doubled.r == 255);
+	CHECK(std::abs(static_cast<int>(doubled.g) - 204) <= 2);
+	CHECK(doubled.b == 0);
+	CHECK(doubled.a == 255);
 }
 
 TEST_CASE("CRT: curvature blacks out what crt_source_position calls past the tube")

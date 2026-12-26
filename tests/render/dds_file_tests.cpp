@@ -410,3 +410,72 @@ TEST_CASE("DXT2 and DXT4 read as BC2 and BC3, as DXT3 and DXT5 do")
 		CHECK(texture.levels[0].size == 16u);
 	}
 }
+
+TEST_CASE("read_dds_file handles DXT1, RGBA masks, rejects 24-bit, and reads multi-mip chains")
+{
+	SUBCASE("DXT1 reads as bc1_unorm")
+	{
+		std::vector<unsigned char> bytes = quad_bytes();
+		put_u32_le(bytes, pixel_flags, four_cc_flag);
+		put_u32_le(bytes, four_cc_at, four_cc_of("DXT1"));
+		bytes.resize(128u + 8u);
+		const ScratchFile file("dxt1.dds", bytes);
+
+		const TextureData texture = read_dds_file(file.path());
+		CHECK(texture.format == TextureFormat::bc1_unorm);
+		REQUIRE(texture.levels.size() == 1);
+		CHECK(texture.levels[0].size == 8u);
+		CHECK(texture.pixels.size() == 8u);
+	}
+
+	SUBCASE("r8g8b8a8_unorm channel masks")
+	{
+		std::vector<unsigned char> bytes = quad_bytes();
+		put_u32_le(bytes, pixel_flags, 0x41u); // DDPF_ALPHAPIXELS | DDPF_RGB
+		put_u32_le(bytes, 88u, 32u);
+		put_u32_le(bytes, 92u, 0x000000FFu);
+		put_u32_le(bytes, 96u, 0x0000FF00u);
+		put_u32_le(bytes, 100u, 0x00FF0000u);
+		put_u32_le(bytes, alpha_mask, 0xFF000000u);
+		const ScratchFile file("rgba32.dds", bytes);
+
+		const TextureData texture = read_dds_file(file.path());
+		CHECK(texture.format == TextureFormat::r8g8b8a8_unorm);
+		REQUIRE(texture.levels.size() == 1);
+		CHECK(texture.levels[0].size == 16u);
+	}
+
+	SUBCASE("24-bit uncompressed pixel format is rejected")
+	{
+		std::vector<unsigned char> bytes = quad_bytes();
+		put_u32_le(bytes, pixel_flags, 0x40u); // DDPF_RGB
+		put_u32_le(bytes, 88u, 24u);
+		put_u32_le(bytes, 92u, 0x00FF0000u);
+		put_u32_le(bytes, 96u, 0x0000FF00u);
+		put_u32_le(bytes, 100u, 0x000000FFu);
+		put_u32_le(bytes, alpha_mask, 0u);
+		CHECK(refusal_of(bytes, "rgb24.dds").find("24 bits") != std::string::npos);
+	}
+
+	SUBCASE("valid 2-level multi-mip .dds file")
+	{
+		std::vector<unsigned char> bytes = quad_bytes();
+		put_u32_le(bytes, mip_count, 2u);
+		// Level 0 is 2x2 BGRA (16 bytes), level 1 is 1x1 BGRA (4 bytes).
+		bytes.resize(128u + 16u + 4u, 0x7Au);
+		const ScratchFile file("two_mips.dds", bytes);
+
+		const TextureData texture = read_dds_file(file.path());
+		CHECK(texture.format == TextureFormat::b8g8r8a8_unorm);
+		REQUIRE(texture.levels.size() == 2);
+		CHECK(texture.levels[0].width == 2);
+		CHECK(texture.levels[0].height == 2);
+		CHECK(texture.levels[0].offset == 0u);
+		CHECK(texture.levels[0].size == 16u);
+		CHECK(texture.levels[1].width == 1);
+		CHECK(texture.levels[1].height == 1);
+		CHECK(texture.levels[1].offset == 16u);
+		CHECK(texture.levels[1].size == 4u);
+		CHECK(texture.pixels.size() == 20u);
+	}
+}
