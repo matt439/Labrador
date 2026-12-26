@@ -401,10 +401,10 @@ test('only the sampled development hook wires Module to the shared input protoco
 // once the keys have been pressed and released, if its canvas has the
 // keyboard.
 function sample_session({ complaint = null, error = null, draws_after_restore = true, quits = true, focused = true,
-	drop = 0, drop_up = 0, quit_after = 1 } = {}) {
+	drop = 0, drop_up = 0, quit_after = 1, audio_states = null, audio_resumes = 0, audio_closes = 0 } = {}) {
 	const heard = { initialized: false, quit: false, errors: [], has_quit: true, clears: 0, draw_calls: 0,
 		elements: 0, lost: 0, restored: 0, raw_api: 'WebGL 2.0', raw_renderer: 'WebKit WebGL', unmasked_renderer: 'Apple GPU',
-		keys: [], audio: [['suspended@0']] };
+		keys: [], audio: audio_states ?? [['suspended@0']], audio_resumes, audio_closes };
 	let dropped = 0;
 	let dropped_up = 0;
 	const log = [];
@@ -460,7 +460,7 @@ function sample_session({ complaint = null, error = null, draws_after_restore = 
 				const code = action.value === 'a' ? 'KeyA' :
 					action.value === 's' ? 'KeyS' :
 					action.value === '\uE00C' ? 'Escape' : action.value;
-				if (code === 'KeyA' && action.type === 'keyDown') heard.audio[0].push('running@1');
+				if (code === 'KeyA' && action.type === 'keyDown' && audio_states === null) heard.audio[0].push('running@1');
 				heard.keys.push((action.type === 'keyDown' ? '+' : '-') + code);
 			}
 		},
@@ -900,4 +900,24 @@ test('failed test exit writes rejected frames and emits diagnostics before rejec
 	assert.equal(parsed.passing_frames[0].worst, 1);
 	assert.ok(lines.some(line => line.includes(mismatch_fixture)));
 	assert.deepEqual(readFileSync(join(output, 'alpha.png')), bytes);
+});
+
+test('audio sample accepts running or sound-card-less resume-and-close lifecycle and rejects gaps', async () => {
+	for (const options of [
+		{ audio_states: [['suspended@0', 'running@1', 'closed@5']], audio_resumes: 1, audio_closes: 1 },
+		{ audio_states: [['suspended@0', 'closed@5']], audio_resumes: 1, audio_closes: 1 },
+	]) {
+		const lines = [];
+		const run = sample_session(options);
+		await drive_sample(run.session, 'u', SAMPLES.audio, { pause: async () => {}, log: (line) => lines.push(line) });
+		assert.ok(lines.some((line) => line.startsWith('Safari: audio contexts=')));
+	}
+	await assert.rejects(
+		drive_sample(sample_session({ audio_states: [], audio_resumes: 0, audio_closes: 0 }).session,
+			'u', SAMPLES.audio, { pause: async () => {}, log: () => {} }),
+		/did not exercise Web Audio unlock and teardown/);
+	await assert.rejects(
+		drive_sample(sample_session({ audio_states: [['suspended@0', 'closed@5']], audio_resumes: 0, audio_closes: 1 }).session,
+			'u', SAMPLES.audio, { pause: async () => {}, log: () => {} }),
+		/did not exercise Web Audio unlock and teardown/);
 });

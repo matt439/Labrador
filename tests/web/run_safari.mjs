@@ -282,11 +282,6 @@ export async function drive_sample(session, url, sample,
 		log(`${label}: collision keys before first onQuit: ${edges.join(',')}`);
 	}
 	if (sample === SAMPLES.audio) {
-		const became_running = Array.isArray(heard.audio) &&
-			heard.audio.some((states) => Array.isArray(states) && states.some((entry) => String(entry).startsWith('running@')));
-		if (!became_running) {
-			throw new Error(`${label} audio sample never transitioned an AudioContext to running: ${JSON.stringify(heard.audio)}`);
-		}
 		const audio_keys = Array.isArray(heard.keys) ? heard.keys.slice(0, heard.quit_key_count ?? heard.keys.length) : [];
 		if (!audio_keys.some((entry) => String(entry).includes('KeyA'))) {
 			throw new Error(`${label} audio sample did not observe non-quit KeyA delivery before onQuit: ${JSON.stringify(audio_keys)}`);
@@ -301,6 +296,21 @@ export async function drive_sample(session, url, sample,
 	progress.phase = 'drawing after the quit';
 	await evaluate(frames_expression(10));
 	heard = await state();
+	if (sample === SAMPLES.audio) {
+		const has_context = Array.isArray(heard.audio) && heard.audio.length > 0;
+		const became_running = has_context && heard.audio.some((states) => Array.isArray(states) &&
+			states.some((entry) => String(entry).startsWith('running@')));
+		const became_closed = has_context && heard.audio.some((states) => Array.isArray(states) &&
+			states.some((entry) => String(entry).startsWith('closed@')));
+		const resumed_and_closed = (heard.audio_resumes ?? 0) > 0 &&
+			(heard.audio_closes ?? 0) > 0 && became_closed;
+		if (!has_context || (!became_running && !resumed_and_closed)) {
+			throw new Error(`${label} audio sample did not exercise Web Audio unlock and teardown: ` +
+				`contexts=${JSON.stringify(heard.audio)} resumes=${heard.audio_resumes} closes=${heard.audio_closes}`);
+		}
+		log(`${label}: audio contexts=${JSON.stringify(heard.audio)} ` +
+			`resumes=${heard.audio_resumes} closes=${heard.audio_closes} (running=${became_running})`);
+	}
 	log(`${label} sample: ${heard.clears} clears, ${heard.draw_calls} drawElements calls, ` +
 		`${heard.elements} submitted elements; context lost ${heard.lost} and restored ${heard.restored} times; ` +
 		`onQuit observed. VERSION=${heard.raw_api}; RENDERER=${heard.raw_renderer}; ` +

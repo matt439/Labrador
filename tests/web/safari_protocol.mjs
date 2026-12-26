@@ -73,7 +73,7 @@ export function sample_hook(sampled = false, extra = '') {
 		clears: 0, draw_calls: 0, elements: 0, lost: 0, restored: 0,
 		raw_api: null, raw_renderer: null, unmasked_renderer: null,
 		frames: 0, longest_frame_gap_ms: 0, last_frame_ms: null, keys: [], quit_key_count: null,
-		logs: [], audio: [], focus: [] };
+		logs: [], audio: [], audio_resumes: 0, audio_closes: 0, focus: [] };
 	window.labradorSafari = heard;
 	${sampled ? `heard.input = ${SAMPLE_INPUT_HOOK}; window.labradorRun = heard;` : ''}
 	${module_hook('labradorSafariHooked', `
@@ -111,6 +111,20 @@ export function sample_hook(sampled = false, extra = '') {
 			context.addEventListener('statechange', () => {
 				if (heard.audio[index].length < 16) heard.audio[index].push(context.state + '@' + Math.round(performance.now()));
 			});
+			if (typeof context.resume === 'function') {
+				const resume = context.resume.bind(context);
+				context.resume = function (...resume_args) {
+					++heard.audio_resumes;
+					return resume(...resume_args);
+				};
+			}
+			if (typeof context.close === 'function') {
+				const close = context.close.bind(context);
+				context.close = function (...close_args) {
+					++heard.audio_closes;
+					return close(...close_args);
+				};
+			}
 			return context;
 		};
 		window.AudioContext.prototype = Original.prototype;

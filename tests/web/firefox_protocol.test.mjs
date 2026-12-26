@@ -357,7 +357,7 @@ class SampleControl {
 		this.input = false;
 		this.heard = { initialized: true, has_quit: true, quit: false, errors: [], clears: 1,
 			draw_calls: options.no_draw ? 0 : 1, elements: options.no_draw ? 0 : 6,
-			raw_api: 'synthetic', raw_renderer: 'synthetic', audio: [], keys: [] };
+			raw_api: 'synthetic', raw_renderer: 'synthetic', audio: [], audio_resumes: 0, audio_closes: 0, keys: [] };
 	}
 	on(listener) { this.listener = listener; return () => { this.removed = true; this.listener = null; }; }
 	async send(method, params) {
@@ -858,5 +858,45 @@ test('a genuinely foreground test tab replaces the unfocused startup tab', async
 		{method:'browsingContext.create',params:{type:'tab',background:false}},
 		{method:'browsingContext.close',params:{context:'startup'}},
 	]);
+});
+
+test('audio sample accepts running or sound-card-less resume-and-close lifecycle and rejects gaps', async () => {
+	const make_protocol = ({ keys, audio, audio_resumes, audio_closes }) => {
+		const protocol = new SampleControl();
+		const original_send = protocol.send.bind(protocol);
+		protocol.send = async (method, params) => {
+			const result = await original_send(method, params);
+			if (method === 'input.performActions') {
+				protocol.heard.keys = keys;
+				protocol.heard.audio = audio;
+				protocol.heard.audio_resumes = audio_resumes;
+				protocol.heard.audio_closes = audio_closes;
+			}
+			return result;
+		};
+		return protocol;
+	};
+	for (const fixture of [
+		{ keys: ['KeyA', 'KeyS', 'Escape'], audio: [['suspended', 'running', 'closed']], audio_resumes: 1, audio_closes: 1 },
+		{ keys: ['KeyA', 'KeyS', 'Escape'], audio: [['running', 'closed']], audio_resumes: 0, audio_closes: 1 },
+		{ keys: ['KeyA', 'KeyS', 'Escape'], audio: [['suspended', 'closed']], audio_resumes: 1, audio_closes: 1 },
+	]) {
+		const lines = [];
+		await drive_sample(make_protocol(fixture), 'synthetic-tab', 'http://127.0.0.1:1/AudioSample.html', SAMPLES.audio,
+			{ pause: async () => {}, log: (line) => lines.push(line) });
+		assert.ok(lines.some((line) => line.startsWith('Firefox audio: contexts=')));
+	}
+	await assert.rejects(
+		drive_sample(make_protocol({ keys: ['KeyA', 'KeyS', 'Escape'], audio: [], audio_resumes: 0, audio_closes: 0 }),
+			'synthetic-tab', 'http://127.0.0.1:1/AudioSample.html', SAMPLES.audio, { pause: async () => {}, log: () => {} }),
+		/did not exercise Web Audio unlock and teardown/);
+	await assert.rejects(
+		drive_sample(make_protocol({ keys: ['KeyA', 'KeyS', 'Escape'], audio: [['suspended', 'closed']], audio_resumes: 0, audio_closes: 1 }),
+			'synthetic-tab', 'http://127.0.0.1:1/AudioSample.html', SAMPLES.audio, { pause: async () => {}, log: () => {} }),
+		/did not exercise Web Audio unlock and teardown/);
+	await assert.rejects(
+		drive_sample(make_protocol({ keys: ['KeyA', 'Escape'], audio: [['suspended', 'running', 'closed']], audio_resumes: 1, audio_closes: 1 }),
+			'synthetic-tab', 'http://127.0.0.1:1/AudioSample.html', SAMPLES.audio, { pause: async () => {}, log: () => {} }),
+		/did not observe KeyA and KeyS before onQuit/);
 });
 
