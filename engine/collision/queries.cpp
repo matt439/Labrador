@@ -469,11 +469,10 @@ namespace labrador
 				"segment_cast requires finite start and end points.");
 		}
 
-		const float min_x = std::min(start.x, end.x);
-		const float min_y = std::min(start.y, end.y);
-		const float max_x = std::max(start.x, end.x);
-		const float max_y = std::max(start.y, end.y);
-		const RectangleF segment_box(min_x, min_y, max_x - min_x, max_y - min_y);
+		const double seg_min_x = static_cast<double>(std::min(start.x, end.x));
+		const double seg_min_y = static_cast<double>(std::min(start.y, end.y));
+		const double seg_max_x = static_cast<double>(std::max(start.x, end.x));
+		const double seg_max_y = static_cast<double>(std::max(start.y, end.y));
 
 		std::optional<RayHit> best;
 		for (CollisionObject* const object : objects)
@@ -498,11 +497,17 @@ namespace labrador
 					"segment_cast: collision object has unsupported ShapeType::none.");
 			}
 			const RectangleF box = shape->bounding_box();
-			if (is_finite_rectangle(segment_box) && is_finite_rectangle(box) &&
-				box.width >= 0.0f && box.height >= 0.0f &&
-				!segment_box.intersects(box))
+			if (is_finite_rectangle(box) && box.width >= 0.0f && box.height >= 0.0f)
 			{
-				continue;
+				const double box_min_x = static_cast<double>(box.x);
+				const double box_max_x = box_min_x + static_cast<double>(box.width);
+				const double box_min_y = static_cast<double>(box.y);
+				const double box_max_y = box_min_y + static_cast<double>(box.height);
+				if (seg_max_x < box_min_x || box_max_x < seg_min_x ||
+					seg_max_y < box_min_y || box_max_y < seg_min_y)
+				{
+					continue;
+				}
 			}
 
 			const std::optional<ShapeHit> hit =

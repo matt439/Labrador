@@ -33,7 +33,7 @@ namespace labrador
 
 	float lerp(float a, float b, float t)
 	{
-		return a + (b - a) * t;
+		return std::lerp(a, b, t);
 	}
 
 }

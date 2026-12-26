@@ -246,6 +246,16 @@ TEST_SUITE("CollisionQueriesTests")
 			std::invalid_argument);
 	}
 
+	TEST_CASE("segment_cast pre-filter preserves wide spans without float width rounding")
+	{
+		StubCollider target(RectangleF(1.0f, 10.0f, 10.0f, 20.0f), 1u, all_collision_layers, 0);
+		const std::vector<CollisionObject*> objects = { &target };
+		const std::optional<RayHit> hit =
+			segment_cast(objects, Point2F(-1.0e8f, 20.0f), Point2F(3.0f, 20.0f));
+		REQUIRE(hit.has_value());
+		CHECK(hit->object == &target);
+	}
+
 	TEST_CASE("segment_cast_shape and shape_intersects_rectangle handle custom ShapeType::rectangle without downcast")
 	{
 		struct CustomBox final : public Shape

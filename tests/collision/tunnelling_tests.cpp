@@ -85,3 +85,13 @@ TEST_CASE("projected extents cannot rule out a diagonal corner crossing")
 	CHECK(labrador::narrow_phase(fixed, middle).has_value());
 	CHECK_FALSE(labrador::narrow_phase(fixed, after).has_value());
 }
+
+TEST_CASE("out-of-domain inputs behave conservatively")
+{
+	CHECK(can_tunnel(-1.0f, 10.0f, 10.0f));
+	CHECK(can_tunnel(1.0f, 0.0f, 10.0f));
+	CHECK(can_tunnel(1.0f, -5.0f, 10.0f));
+	CHECK(max_safe_displacement(-5.0f, 10.0f) == 0.0f);
+	CHECK(max_safe_speed(10.0f, 10.0f, 0.0f) == 0.0f);
+	CHECK(max_safe_speed(10.0f, 10.0f, -1.0f) == 0.0f);
+}

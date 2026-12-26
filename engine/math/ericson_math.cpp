@@ -9,11 +9,6 @@ namespace labrador
 {
 	namespace
 	{
-		// Counteracts arithmetic error when a segment runs (near) parallel to a
-		// coordinate axis, in test_segment_AABB alone. It is deliberately
-		// not default_epsilon: this is a slab-test fudge two orders of magnitude
-		// tighter than the engine's general float tolerance, and the two are not the same quantity.
-		constexpr float segment_parallel_epsilon = 0.000001f;
 	}
 
 
@@ -21,10 +16,23 @@ namespace labrador
 	bool test_AABB_AABB(const RectangleF& a,
 		const RectangleF& b)
 	{
-		Vector2F a_min = a.top_left();
-		Vector2F a_max = a.bottom_right();
-		Vector2F b_min = b.top_left();
-		Vector2F b_max = b.bottom_right();
+		if (a.width < 0.0f || a.height < 0.0f ||
+			b.width < 0.0f || b.height < 0.0f)
+		{
+			return false;
+		}
+
+		// Promote bounds to double so large finite boxes do not overflow
+		// x + width to +inf while preserving +inf extents produced by valid
+		// finite circles whose doubled radius overflows float32.
+		const double a_min_x = static_cast<double>(a.x);
+		const double a_max_x = a_min_x + static_cast<double>(a.width);
+		const double a_min_y = static_cast<double>(a.y);
+		const double a_max_y = a_min_y + static_cast<double>(a.height);
+		const double b_min_x = static_cast<double>(b.x);
+		const double b_max_x = b_min_x + static_cast<double>(b.width);
+		const double b_min_y = static_cast<double>(b.y);
+		const double b_max_y = b_min_y + static_cast<double>(b.height);
 
 		// Stated as "overlapping on both axes", not as "not separated on
 		// either". The two are the same for real numbers and are not the same
@@ -38,8 +46,8 @@ namespace labrador
 		// The bounds stay closed: boxes that share only an edge intersect, and
 		// contacts.cpp relies on that filter being closed while narrow_phase
 		// is open.
-		const bool overlap_x = a_min.x <= b_max.x && b_min.x <= a_max.x;
-		const bool overlap_y = a_min.y <= b_max.y && b_min.y <= a_max.y;
+		const bool overlap_x = a_min_x <= b_max_x && b_min_x <= a_max_x;
+		const bool overlap_y = a_min_y <= b_max_y && b_min_y <= a_max_y;
 
 		return overlap_x && overlap_y;
 	}
@@ -219,6 +227,15 @@ namespace labrador
 				return;
 			}
 
+			if (va > 0.0 && vb > 0.0 && vc > 0.0)
+			{
+				// Strictly inside the non-degenerate triangle: avoid 1 / sum
+				// reconstruction drift so zero-radius circle queries hit exactly.
+				out_x = p.x;
+				out_y = p.y;
+				return;
+			}
+
 			const double denom = 1.0 / sum;
 			const double v = vb * denom;
 			const double w = vc * denom;
@@ -372,17 +389,16 @@ namespace labrador
 		const double ady = std::abs(d_y);
 		const bool overlap_y = std::abs(m_y) <= e_y + ady;
 
-		// The epsilon term counteracts arithmetic error when the segment runs
-		// (near) parallel to a coordinate axis (see text for detail). It
-		// belongs to the cross test alone, and is added only after the two
-		// axis tests have been decided.
-		const double adx_e = adx + static_cast<double>(segment_parallel_epsilon);
-		const double ady_e = ady + static_cast<double>(segment_parallel_epsilon);
-
+		// Scale the slab cross-test tolerance to product magnitude in double so
+		// large boxes do not turn a fixed float epsilon into a wide corner halo.
 		const double cross_lhs = std::abs(m_x * d_y - m_y * d_x);
-		const double cross_rhs = e_x * ady_e + e_y * adx_e;
+		const double cross_rhs = e_x * ady + e_y * adx;
+		const double cross_tolerance =
+			16.0 * std::numeric_limits<double>::epsilon() *
+			(std::abs(m_x * d_y) + std::abs(m_y * d_x) + cross_rhs);
 		const bool overlap_cross = std::isfinite(cross_lhs) &&
-			std::isfinite(cross_rhs) && cross_lhs <= cross_rhs;
+			std::isfinite(cross_rhs) && std::isfinite(cross_tolerance) &&
+			cross_lhs <= cross_rhs + cross_tolerance;
 
 		// No separating axis found; segment must be overlapping AABB
 		return overlap_x && overlap_y && overlap_cross;
@@ -393,7 +409,11 @@ namespace labrador
 	float signed_2D_tri_area(const Point2F& a,
 		const Point2F& b, const Point2F& c)
 	{
-		return (a.x - c.x) * (b.y - c.y) - (a.y - c.y) * (b.x - c.x);
+		const double ac_x = static_cast<double>(a.x) - c.x;
+		const double ac_y = static_cast<double>(a.y) - c.y;
+		const double bc_x = static_cast<double>(b.x) - c.x;
+		const double bc_y = static_cast<double>(b.y) - c.y;
+		return static_cast<float>(ac_x * bc_y - ac_y * bc_x);
 	}
 
 	bool strictly_opposite_sides(float lhs, float rhs)
@@ -415,14 +435,17 @@ namespace labrador
 		// skip them.
 		const Point2F& origin = polygon[0];
 
-		float twice_area = 0.0f;
+		double twice_area = 0.0;
 		for (size_t i = 1; i + 1 < polygon.size(); i++)
 		{
-			twice_area += Vector2F::cross(polygon[i] - origin,
-				polygon[i + 1] - origin);
+			const double ax = static_cast<double>(polygon[i].x) - origin.x;
+			const double ay = static_cast<double>(polygon[i].y) - origin.y;
+			const double bx = static_cast<double>(polygon[i + 1].x) - origin.x;
+			const double by = static_cast<double>(polygon[i + 1].y) - origin.y;
+			twice_area += ax * by - ay * bx;
 		}
 
-		return twice_area * 0.5f;
+		return static_cast<float>(twice_area * 0.5);
 	}
 
 	bool point_in_convex_polygon(std::span<const Point2F> polygon,
@@ -438,6 +461,20 @@ namespace labrador
 			{
 				return false;
 			}
+		}
+
+		const Point2F& origin = polygon[0];
+		double twice_area = 0.0;
+		for (size_t i = 1; i + 1 < polygon.size(); i++)
+		{
+			twice_area += (static_cast<double>(polygon[i].x) - origin.x) *
+				(static_cast<double>(polygon[i + 1].y) - origin.y) -
+				(static_cast<double>(polygon[i].y) - origin.y) *
+				(static_cast<double>(polygon[i + 1].x) - origin.x);
+		}
+		if (!std::isfinite(twice_area) || twice_area == 0.0)
+		{
+			return false;
 		}
 
 		bool any_left = false;
@@ -691,22 +728,27 @@ namespace labrador
 
 	void closest_pt_point_OBB(const Point2F& p, const OBB& b, Point2F& q)
 	{
-		Vector2F d = p - b.center();
-		// Start result at center of box; make steps from there
-		q = b.center();
+		const double dx = static_cast<double>(p.x) - b.center().x;
+		const double dy = static_cast<double>(p.y) - b.center().y;
+		// Start result at center of box in double so large separations do not
+		// overflow intermediate projections to NaN.
+		double qx = static_cast<double>(b.center().x);
+		double qy = static_cast<double>(b.center().y);
 		// For each OBB axis... (2 in 2D - the textbook version this came from is 3D,
 		// and OBB::axis throws for any index above 1)
 		for (int i = 0; i < 2; i++)
 		{
-			// ...project d onto that axis to get the distance
-			// along the axis of d from the box center
-			float dist = Vector2F::dot(d, b.axis(i));
-			// If distance farther than the box extents, clamp to the box
-			if (dist > b.half_width(i)) dist = b.half_width(i);
-			if (dist < -b.half_width(i)) dist = -b.half_width(i);
-			// Step that distance along the axis to get world coordinate
-			q += dist * b.axis(i);
+			const Vector2F axis = b.axis(i);
+			const double ax = static_cast<double>(axis.x);
+			const double ay = static_cast<double>(axis.y);
+			const double half_width = static_cast<double>(b.half_width(i));
+			double dist = dx * ax + dy * ay;
+			if (dist > half_width) dist = half_width;
+			if (dist < -half_width) dist = -half_width;
+			qx += dist * ax;
+			qy += dist * ay;
 		}
+		q = Point2F(static_cast<float>(qx), static_cast<float>(qy));
 	}
 
 }

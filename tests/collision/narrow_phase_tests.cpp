@@ -778,3 +778,35 @@ TEST_CASE("narrow_phase rejects negative-extent rectangles consistently with tes
 		CHECK_FALSE(narrow_phase(circle, inverted).has_value());
 	}
 }
+
+TEST_CASE("narrow_phase preserves double SAT axes and symmetric tie-breaking")
+{
+	// Touching slanted edge must not report a phantom overlap from float axis truncation.
+	const Triangle left(Point2F(0.0f, 0.0f), Point2F(3.0f, 2.0f), Point2F(0.0f, 2.0f));
+	const Triangle right(Point2F(0.0f, 0.0f), Point2F(3.0f, 0.0f), Point2F(3.0f, 2.0f));
+	CHECK_FALSE(narrow_phase(left, right).has_value());
+
+	const Triangle wedge(Point2F(0.0f, 0.0f), Point2F(7.0f, 24.0f), Point2F(0.0f, 24.0f));
+	const Circle grazing(Point2F(27.5f, 5.0f), 25.0f);
+	CHECK_FALSE(narrow_phase(grazing, wedge).has_value());
+
+	// Distinct concentric rectangles must flip normals on argument swap.
+	const RectangleF inner(2.0f, 2.0f, 6.0f, 6.0f);
+	const RectangleF outer(0.0f, 0.0f, 10.0f, 10.0f);
+	const std::optional<Manifold> io = narrow_phase(inner, outer);
+	const std::optional<Manifold> oi = narrow_phase(outer, inner);
+	REQUIRE(io.has_value());
+	REQUIRE(oi.has_value());
+	CHECK(io->normal == -oi->normal);
+
+	// Tied cross-axis penetrations break deterministically regardless of argument order.
+	const RectangleRotated aligned(Point2F(0.0f, 0.0f),
+		Vector2F::direction_right, Vector2F::direction_down, Vector2F(5.0f, 5.0f));
+	const RectangleRotated tilted = RectangleRotated::from_angle(
+		Point2F(0.0f, 0.0f), 10.0f, 10.0f, 0.78539816339f);
+	const std::optional<Manifold> at = narrow_phase(aligned, tilted);
+	const std::optional<Manifold> ta = narrow_phase(tilted, aligned);
+	REQUIRE(at.has_value());
+	REQUIRE(ta.has_value());
+	CHECK(at->normal == -ta->normal);
+}

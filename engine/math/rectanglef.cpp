@@ -3,6 +3,7 @@
 #include "engine/math/ericson_math.h"
 
 #include <algorithm>
+#include <cmath>
 #include <span>
 
 namespace labrador
@@ -117,10 +118,25 @@ namespace labrador
 	}
 	bool RectangleF::contains(const RectangleF& other) const
 	{
-		return other.x >= this->x &&
-			other.x + other.width <= this->x + this->width &&
-			other.y >= this->y &&
-			other.y + other.height <= this->y + this->height;
+		if (!std::isfinite(this->x) || !std::isfinite(this->y) ||
+			!std::isfinite(this->width) || !std::isfinite(this->height) ||
+			!std::isfinite(other.x) || !std::isfinite(other.y) ||
+			!std::isfinite(other.width) || !std::isfinite(other.height) ||
+			this->width < 0.0f || this->height < 0.0f ||
+			other.width < 0.0f || other.height < 0.0f)
+		{
+			return false;
+		}
+		const double this_left = static_cast<double>(this->x);
+		const double this_top = static_cast<double>(this->y);
+		const double other_left = static_cast<double>(other.x);
+		const double other_top = static_cast<double>(other.y);
+		return other_left >= this_left &&
+			other_left + static_cast<double>(other.width) <=
+				this_left + static_cast<double>(this->width) &&
+			other_top >= this_top &&
+			other_top + static_cast<double>(other.height) <=
+				this_top + static_cast<double>(this->height);
 	}
 	bool RectangleF::intersects(const RectangleF& other) const
 	{
@@ -128,6 +144,11 @@ namespace labrador
 	}
 	void RectangleF::inflate(float horizontal_amount, float vertical_amount)
 	{
+		if (!std::isfinite(horizontal_amount) || !std::isfinite(vertical_amount) ||
+			horizontal_amount < 0.0f || vertical_amount < 0.0f)
+		{
+			return;
+		}
 		this->x -= horizontal_amount;
 		this->y -= vertical_amount;
 		this->width += horizontal_amount * 2.0f;
@@ -135,10 +156,7 @@ namespace labrador
 	}
 	void RectangleF::inflate(const Vector2F& amount)
 	{
-		this->x -= amount.x;
-		this->y -= amount.y;
-		this->width += amount.x * 2.0f;
-		this->height += amount.y * 2.0f;
+		this->inflate(amount.x, amount.y);
 	}
 	void RectangleF::inflate(float amount)
 	{

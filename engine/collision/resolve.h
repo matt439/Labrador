@@ -86,6 +86,7 @@ namespace labrador
 	// separation(), the engine offers the arithmetic and never performs it -
 	// whether a contact should cost an object its speed is a gameplay
 	// question.
+	// Throws std::invalid_argument for non-finite velocity or non-unit normal.
 	Vector2F slide(const Vector2F& velocity,
 		const Vector2F& normal);
 }

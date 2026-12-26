@@ -3,8 +3,26 @@
 #include "engine/math/vector2f.h"
 #include "engine/math/rectanglef.h"
 
+#include <cstdint>
+#include <limits>
+#include <stdexcept>
+
 namespace labrador
 {
+	namespace
+	{
+		int checked_edge(int origin, int extent)
+		{
+			const int64_t sum =
+				static_cast<int64_t>(origin) + static_cast<int64_t>(extent);
+			if (sum < static_cast<int64_t>(std::numeric_limits<int>::min()) ||
+				sum > static_cast<int64_t>(std::numeric_limits<int>::max()))
+			{
+				throw std::overflow_error("RectangleI edge is outside the int range");
+			}
+			return static_cast<int>(sum);
+		}
+	}
 
 	RectangleI::RectangleI(const Vector2I& position,
 		const Vector2I& size)
@@ -33,11 +51,11 @@ namespace labrador
 	}
 	int RectangleI::right() const
 	{
-		return this->x + this->width;
+		return checked_edge(this->x, this->width);
 	}
 	int RectangleI::bottom() const
 	{
-		return this->y + this->height;
+		return checked_edge(this->y, this->height);
 	}
 	Vector2I RectangleI::position() const
 	{
@@ -53,7 +71,9 @@ namespace labrador
 	}
 	Vector2I RectangleI::bottom_right() const
 	{
-		return Vector2I(this->x + this->width, this->y + this->height);
+		return Vector2I(
+			checked_edge(this->x, this->width),
+			checked_edge(this->y, this->height));
 	}
 	bool RectangleI::operator==(const RectangleI& other) const
 	{
@@ -68,19 +88,36 @@ namespace labrador
 	}
 	bool RectangleI::contains(const Vector2I& point) const
 	{
-		return point.x >= this->x &&
-			point.x <= this->x + this->width &&
-			point.y >= this->y &&
-			point.y <= this->y + this->height;
-
+		if (this->width < 0 || this->height < 0)
+		{
+			return false;
+		}
+		const int64_t left_edge = static_cast<int64_t>(this->x);
+		const int64_t top_edge = static_cast<int64_t>(this->y);
+		const int64_t right_edge = left_edge + static_cast<int64_t>(this->width);
+		const int64_t bottom_edge = top_edge + static_cast<int64_t>(this->height);
+		const int64_t px = static_cast<int64_t>(point.x);
+		const int64_t py = static_cast<int64_t>(point.y);
+		return px >= left_edge && px <= right_edge &&
+			py >= top_edge && py <= bottom_edge;
 	}
 	bool RectangleI::contains(const RectangleI& other) const
 	{
-		return other.x >= this->x &&
-			other.x + other.width <= this->x + this->width &&
-			other.y >= this->y &&
-			other.y + other.height <= this->y + this->height;
-
+		if (this->width < 0 || this->height < 0 ||
+			other.width < 0 || other.height < 0)
+		{
+			return false;
+		}
+		const int64_t this_left = static_cast<int64_t>(this->x);
+		const int64_t this_top = static_cast<int64_t>(this->y);
+		const int64_t this_right = this_left + static_cast<int64_t>(this->width);
+		const int64_t this_bottom = this_top + static_cast<int64_t>(this->height);
+		const int64_t other_left = static_cast<int64_t>(other.x);
+		const int64_t other_top = static_cast<int64_t>(other.y);
+		const int64_t other_right = other_left + static_cast<int64_t>(other.width);
+		const int64_t other_bottom = other_top + static_cast<int64_t>(other.height);
+		return other_left >= this_left && other_right <= this_right &&
+			other_top >= this_top && other_bottom <= this_bottom;
 	}
 	void RectangleI::offset(int horizontal_amount, int vertical_amount)
 	{

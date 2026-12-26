@@ -177,3 +177,15 @@ TEST_CASE("separation_along rejects every nonfinite unit-vector component")
 			Vector2F(0.0f, 1.0f)), std::invalid_argument);
 	}
 }
+
+TEST_CASE("separation_along handles overflow and slide validates inputs")
+{
+	CHECK_THROWS_AS(separation_along(Vector2F::direction_right, 2.0e38f,
+		Vector2F(0.5f, 0.8660254f)), std::invalid_argument);
+	CHECK_THROWS_AS(slide(Vector2F(std::numeric_limits<float>::quiet_NaN(), 0.0f),
+		Vector2F::direction_down), std::invalid_argument);
+	CHECK_THROWS_AS(slide(Vector2F(1.0f, 2.0f), Vector2F(0.0f, 2.0f)),
+		std::invalid_argument);
+	CHECK_THROWS_AS(slide(Vector2F(1.0f, 2.0f), Vector2F::zero),
+		std::invalid_argument);
+}

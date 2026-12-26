@@ -49,7 +49,7 @@ namespace labrador
 			// test_segment_convex_polygon give. Leaving the shape alone matches the degenerate-edge
 			// policy a few lines below: still contains the original, refuses
 			// to invent geometry it cannot derive.
-			if (!std::isfinite(amount))
+			if (!std::isfinite(amount) || !(amount > 0.0f))
 			{
 				return;
 			}

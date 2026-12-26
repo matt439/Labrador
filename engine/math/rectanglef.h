@@ -95,5 +95,5 @@ namespace labrador
 		static const RectangleF zero;
 	};
 
-	typedef RectangleF AABB;
+	using AABB = RectangleF;
 }

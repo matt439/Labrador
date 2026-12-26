@@ -139,7 +139,7 @@ namespace labrador
 	}
 	Vector2F Vector2F::lerp(const Vector2F& a, const Vector2F& b, float t)
 	{
-		return Vector2F(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+		return Vector2F(labrador::lerp(a.x, b.x, t), labrador::lerp(a.y, b.y, t));
 	}
 	float Vector2F::distance(const Vector2F& a, const Vector2F& b)
 	{

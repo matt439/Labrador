@@ -297,4 +297,20 @@ TEST_SUITE("RectangleI")
 		CHECK(r != RectangleI(1, 2, 3, 0));
 		CHECK(RectangleI() == RectangleI::zero);
 	}
+
+	TEST_CASE("checked integer overflow and negative containment")
+	{
+		const int max_int = std::numeric_limits<int>::max();
+		const int min_int = std::numeric_limits<int>::min();
+		CHECK_THROWS_AS(Vector2I(max_int, 0) + Vector2I(1, 0), std::overflow_error);
+		CHECK_THROWS_AS(Vector2I(min_int, 0) - Vector2I(1, 0), std::overflow_error);
+		CHECK_THROWS_AS(Vector2I(max_int, 1) * 2, std::overflow_error);
+
+		const RectangleI boundary(max_int, 0, 1, 1);
+		CHECK_THROWS_AS(boundary.right(), std::overflow_error);
+		CHECK_THROWS_AS(boundary.bottom_right(), std::overflow_error);
+		CHECK_FALSE(RectangleI(0, 0, 10, 10).contains(RectangleI(5, 5, -100, -100)));
+		CHECK_FALSE(boundary.contains(Vector2I(max_int, 2)));
+		CHECK(boundary.contains(Vector2I(max_int, 1)));
+	}
 }

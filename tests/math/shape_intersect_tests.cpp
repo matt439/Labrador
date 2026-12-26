@@ -970,4 +970,38 @@ TEST_SUITE("ShapeIntersect")
 		CHECK_FALSE(quad_rectangle_rotated_intersect(Quad(box), invalid_rr));
 		CHECK_FALSE(rectangles_rotated_intersect(invalid_rr, rr));
 	}
+
+	TEST_CASE("Batch 1 math invariants: negative rects, zero-radius circles, degenerate triangles, default rotated frame")
+	{
+		const RectangleF inverted(10.0f, 10.0f, -5.0f, 5.0f);
+		const RectangleF solid(0.0f, 0.0f, 20.0f, 20.0f);
+		CHECK_FALSE(inverted.intersects(solid));
+		CHECK_FALSE(rectangle_point_intersect(inverted, Point2F(8.0f, 12.0f)));
+		CHECK_FALSE(rectangle_triangle_intersect(inverted,
+			Triangle(Point2F(0.0f, 0.0f), Point2F(20.0f, 0.0f), Point2F(0.0f, 20.0f))));
+
+		// Zero-radius circle on segment interior and strictly inside triangle.
+		CHECK(circle_segment_intersect(Circle(Point2F(15.0f, 0.0f), 0.0f),
+			Segment(Point2F(0.0f, 0.0f), Point2F(22.0f, 0.0f))));
+		CHECK(circle_triangle_intersect(Circle(Point2F(1.0f, 1.0f), 0.0f),
+			Triangle(Point2F(0.0f, 0.0f), Point2F(5.0f, 0.0f), Point2F(0.0f, 19.0f))));
+
+		// Degenerate zero-area triangle rejected consistently.
+		const Triangle collinear(Point2F(-5.0f, 0.0f), Point2F(-2.0f, 0.0f), Point2F(15.0f, 0.0f));
+		CHECK_FALSE(rectangle_triangle_intersect(solid, collinear));
+		CHECK_FALSE(triangles_intersect(collinear,
+			Triangle(Point2F(0.0f, -5.0f), Point2F(10.0f, 0.0f), Point2F(0.0f, 10.0f))));
+
+		// Valid high-aspect and off-origin rotated rectangles construct cleanly.
+		const RectangleRotated high_aspect =
+			RectangleRotated::from_angle(Point2F(0.0f, 0.0f), 20000.0f, 2.0f, 0.5f);
+		CHECK(high_aspect.is_valid());
+		const RectangleRotated off_origin =
+			RectangleRotated::from_angle(Point2F(100000.0f, 0.0f), 20.0f, 20.0f, 0.5f);
+		CHECK(off_origin.is_valid());
+
+		// Default rotated rectangle matches y-down screen coordinates.
+		const RectangleRotated default_rect;
+		CHECK(default_rect.y_axis() == Vector2F::direction_down);
+	}
 }

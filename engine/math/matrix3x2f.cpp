@@ -56,15 +56,20 @@ namespace labrador
 	}
 	float Matrix3x2F::determinant() const
 	{
-		return this->m11 * this->m22 - this->m12 * this->m21;
+		const double det =
+			static_cast<double>(this->m11) * static_cast<double>(this->m22) -
+			static_cast<double>(this->m12) * static_cast<double>(this->m21);
+		return static_cast<float>(det);
 	}
 	Matrix3x2F Matrix3x2F::inverse() const
 	{
-		// Named for what it is rather than for the operation that produced it,
-		// because `determinant` here would hide the member function of that
-		// name from the rest of this body.
-		const float area_scale = this->determinant();
-		const float inverse_area_scale = 1.0f / area_scale;
+		// Evaluate determinant and adjugate terms in double so extreme valid
+		// scales do not spuriously overflow or underflow intermediate float32
+		// products before narrowing back to float.
+		const double area_scale =
+			static_cast<double>(this->m11) * static_cast<double>(this->m22) -
+			static_cast<double>(this->m12) * static_cast<double>(this->m21);
+		const double inverse_area_scale = 1.0 / area_scale;
 
 		// Both halves are load-bearing. A zero, denormal or NaN determinant
 		// fails on the reciprocal; an infinite one produces a finite zero
@@ -81,15 +86,19 @@ namespace labrador
 		// bottom row is the translation taken back through that inverted
 		// linear part and negated - undoing the move requires knowing what the
 		// rotation and scale did to it, which is why it is not simply -m31.
+		const double a11 = static_cast<double>(this->m11);
+		const double a12 = static_cast<double>(this->m12);
+		const double a21 = static_cast<double>(this->m21);
+		const double a22 = static_cast<double>(this->m22);
+		const double a31 = static_cast<double>(this->m31);
+		const double a32 = static_cast<double>(this->m32);
 		const Matrix3x2F result(
-			this->m22 * inverse_area_scale,
-			-this->m12 * inverse_area_scale,
-			-this->m21 * inverse_area_scale,
-			this->m11 * inverse_area_scale,
-			(this->m21 * this->m32 - this->m22 * this->m31) *
-				inverse_area_scale,
-			(this->m12 * this->m31 - this->m11 * this->m32) *
-				inverse_area_scale);
+			static_cast<float>(a22 * inverse_area_scale),
+			static_cast<float>(-a12 * inverse_area_scale),
+			static_cast<float>(-a21 * inverse_area_scale),
+			static_cast<float>(a11 * inverse_area_scale),
+			static_cast<float>((a21 * a32 - a22 * a31) * inverse_area_scale),
+			static_cast<float>((a12 * a31 - a11 * a32) * inverse_area_scale));
 		if (!std::isfinite(result.m11) || !std::isfinite(result.m12) ||
 			!std::isfinite(result.m21) || !std::isfinite(result.m22) ||
 			!std::isfinite(result.m31) || !std::isfinite(result.m32))

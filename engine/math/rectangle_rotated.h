@@ -97,7 +97,7 @@ namespace labrador
 	private:
 		Point2F center_ = Point2F::zero;
 		Vector2F x_axis_ = Vector2F::direction_right;
-		Vector2F y_axis_ = Vector2F::direction_up;
+		Vector2F y_axis_ = Vector2F::direction_down;
 		Vector2F half_extents_ = Vector2F::zero;
 
 		// Four points of fixed size, in fixed storage, so constructing,
@@ -118,5 +118,5 @@ namespace labrador
 		bool edges_valid() const;
 	};
 
-	typedef RectangleRotated OBB;
+	using OBB = RectangleRotated;
 }
