@@ -101,7 +101,17 @@ function scan(line: string): { code: string; trailing?: string; parens: number; 
 			continue;
 		}
 		if (character === '"' || character === "'") {
-			quote = character;
+			// C++14/20 digit separators (e.g. 1'000, 0xFF'FF) sit between digits
+			// and do not open a character literal.
+			const isDigitSeparator =
+				character === "'" &&
+				index > 0 &&
+				index + 1 < line.length &&
+				/[0-9A-Fa-f]/.test(line[index - 1]) &&
+				/[0-9A-Fa-f]/.test(line[index + 1]);
+			if (!isDigitSeparator) {
+				quote = character;
+			}
 		} else if (character === '/' && line[index + 1] === '/') {
 			return {
 				code: line.slice(0, index).trimEnd(),
@@ -130,6 +140,97 @@ function dedent(lines: string[]): string {
 	return lines.map((line) => line.slice(common)).join('\n');
 }
 
+// Replace string/character literals, [[...]] attributes, and <...> template
+// arguments with spaces of matching length so callers can locate the declarator
+// and parameter-list parentheses without matching text inside types or defaults.
+function maskNonDeclarator(text: string): string {
+	const chars = text.split('');
+	let index = 0;
+	while (index < text.length) {
+		const ch = text[index];
+		if (ch === '"' || ch === "'") {
+			const quote = ch;
+			const isDigitSep =
+				quote === "'" &&
+				index > 0 &&
+				index + 1 < text.length &&
+				/[0-9A-Fa-f]/.test(text[index - 1]) &&
+				/[0-9A-Fa-f]/.test(text[index + 1]);
+			if (!isDigitSep) {
+				chars[index] = ' ';
+				index++;
+				while (index < text.length) {
+					const inner = text[index];
+					chars[index] = ' ';
+					if (inner === '\\' && index + 1 < text.length) {
+						index++;
+						chars[index] = ' ';
+						index++;
+						continue;
+					}
+					index++;
+					if (inner === quote) break;
+				}
+				continue;
+			}
+		}
+		if (ch === '[' && text[index + 1] === '[') {
+			let depth = 1;
+			chars[index] = ' ';
+			chars[index + 1] = ' ';
+			index += 2;
+			while (index < text.length && depth > 0) {
+				if (text[index] === '[' && text[index + 1] === '[') {
+					depth++;
+					chars[index] = ' ';
+					chars[index + 1] = ' ';
+					index += 2;
+				} else if (text[index] === ']' && text[index + 1] === ']') {
+					depth--;
+					chars[index] = ' ';
+					chars[index + 1] = ' ';
+					index += 2;
+				} else {
+					chars[index] = ' ';
+					index++;
+				}
+			}
+			continue;
+		}
+		if (ch === '<' && !/\boperator\s*$/.test(text.slice(0, index))) {
+			const end = index + 1;
+			// Only treat '<' as template brackets when balanced before ';', '{', or '='
+			// outside nested parens/angles and not an obvious comparison operator.
+			if (text[end] !== '=' && text[end] !== '<') {
+				let depth = 1;
+				let scan = end;
+				let balanced = false;
+				while (scan < text.length) {
+					const sc = text[scan];
+					if (sc === '<') depth++;
+					else if (sc === '>') {
+						depth--;
+						if (depth === 0) {
+							balanced = true;
+							break;
+						}
+					} else if (sc === ';' || sc === '{') {
+						break;
+					}
+					scan++;
+				}
+				if (balanced) {
+					for (let k = index; k <= scan; k++) chars[k] = ' ';
+					index = scan + 1;
+					continue;
+				}
+			}
+		}
+		index++;
+	}
+	return chars.join('');
+}
+
 export function declarationName(text: string): string {
 	const flat = text.replace(/\s+/g, ' ').trim();
 	const alias = flat.match(/^using\s+([A-Za-z_]\w*)\s*=/);
@@ -146,7 +247,8 @@ export function declarationName(text: string): string {
 	// that call names the value, not the member being declared. Function
 	// parameters come first, even when one has a default argument.
 	const declaration = body.replace(/\s*(=[^]*|\{[^]*|;)$/, '');
-	const call = declaration.indexOf('(');
+	const masked = maskNonDeclarator(declaration);
+	const call = masked.indexOf('(');
 	const before = call < 0 ? declaration : declaration.slice(0, call);
 	const name = before.match(/(~?[A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*$/);
 	return name ? name[1] : flat;
@@ -156,20 +258,21 @@ export function declarationName(text: string): string {
 // a constructor's initialiser list, which are implementation and name private
 // members. `= default`, `= delete` and `= 0` stay, because they are contract.
 export function declarationSignature(text: string): string {
-	let open = text.indexOf('(');
+	const masked = maskNonDeclarator(text);
+	let open = masked.indexOf('(');
 	if (open < 0) {
 		return text;
 	}
 	// operator() spells its own parentheses before the parameter list.
 	if (/operator\s*$/.test(text.slice(0, open)) && text.startsWith('()', open)) {
-		open = text.indexOf('(', open + 2);
+		open = masked.indexOf('(', open + 2);
 	}
 	let depth = 0;
 	let close = -1;
-	for (let index = open; index >= 0 && index < text.length; index++) {
-		if (text[index] === '(') {
+	for (let index = open; index >= 0 && index < masked.length; index++) {
+		if (masked[index] === '(') {
 			depth++;
-		} else if (text[index] === ')' && --depth === 0) {
+		} else if (masked[index] === ')' && --depth === 0) {
 			close = index;
 			break;
 		}
@@ -292,12 +395,22 @@ export function parseHeader(path: string, text: string): HeaderDocument {
 				continue;
 			}
 			if (braces === 0 && (code.endsWith(';') || (code.endsWith('}') && code.includes('{')))) {
+				// A constructor member initializer list can close with '}' on
+				// the line immediately before the function body's '{'.
+				if (!code.endsWith(';') && lines[index]?.trim() === '{') {
+					opensBody = true;
+					index++;
+				}
 				break;
 			}
 			if (braces > 0) {
-				// A braced initialiser continued on the next line -
-				// `points_ = { a, b,` - is a value, not a body.
-				if (/=\s*\{/.test(code)) {
+				// A braced initialiser continued on the next line (with '=',
+				// direct-list init, or constructor member initializer) is a
+				// value, not a function/type body opening on the line.
+				const opensScopeOrFunctionBody =
+					/^(?:template\s*<[^]*>\s*)?(?:class|struct|union|enum|namespace)\b/.test(code) ||
+					/\)\s*(?:const\s*)?(?:noexcept(?:\s*\([^)]*\))?\s*)?(?:override\s*|final\s*)*\{$/.test(code);
+				if (/=\s*\{/.test(code) || !opensScopeOrFunctionBody) {
 					continue;
 				}
 				throw new HeaderError(path, start, 'a body opened on the declaration line; engine headers put braces on their own line');

@@ -136,7 +136,9 @@ export async function runSuite(options, { write = (line) => process.stdout.write
 	let cleanupPromise;
 	const trackDriver = (child) => {
 		spawnedDrivers.add(child);
-		child.once('exit', () => spawnedDrivers.delete(child));
+		const untrack = () => spawnedDrivers.delete(child);
+		child.once('exit', untrack);
+		child.once('error', untrack);
 	};
 	const cleanup = (fromSignal = false) => {
 		if (fromSignal) interrupted = true;
@@ -220,24 +222,32 @@ export async function runSuite(options, { write = (line) => process.stdout.write
 					// Safari.
 					if (browser.device) {
 						if (abortController.signal.aborted) break;
-						const prior = browser;
-						browser = undefined;
-						await prior.stop();
-						if (abortController.signal.aborted) break;
-						await restartSimulatorSafari(prior.device.udid, log);
-						if (abortController.signal.aborted) break;
-						const restartedBrowser = await startBrowser(options.target, {
-							driver: options.driver, binary: options.browser, udid: prior.device.udid, log,
-							signal: abortController.signal, onChild: trackDriver,
-						});
-						if (abortController.signal.aborted) {
-							await restartedBrowser.stop().catch(() => {});
+						try {
+							const prior = browser;
+							browser = undefined;
+							await prior.stop();
+							if (abortController.signal.aborted) break;
+							await restartSimulatorSafari(prior.device.udid, log, undefined, abortController.signal);
+							if (abortController.signal.aborted) break;
+							const restartedBrowser = await startBrowser(options.target, {
+								driver: options.driver, binary: options.browser, udid: prior.device.udid, log,
+								signal: abortController.signal, onChild: trackDriver,
+							});
+							if (abortController.signal.aborted) {
+								await restartedBrowser.stop().catch(() => {});
+								break;
+							}
+							browser = restartedBrowser;
+							context.session = browser.session;
+							context.frame = null;
+							context.note('the second run used a new session of a restarted Safari');
+						} catch (restartError) {
+							result.status = 'fail';
+							result.failures = [...earlier.failures, `Safari restart failed before retry: ${restartError.message}`];
+							result.details = [...context.details];
+							result.runs = 1;
 							break;
 						}
-						browser = restartedBrowser;
-						context.session = browser.session;
-						context.frame = null;
-						context.note('the second run used a new session of a restarted Safari');
 					}
 				}
 				await runCheck(check, context, result);

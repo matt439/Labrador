@@ -170,7 +170,8 @@ with it; then, with the machine's usual `emsdk`, both `wasm` presets built,
 Chrome, drew the greeting and quit on Escape and Enter with no console
 message. The page's server command was checked to send `.wasm` as
 `application/wasm`. With `EMSDK` unset, configure stopped with the error the
-page quotes, and with `LABRADOR_RENDER_BACKEND=d3d11` or `vulkan` it stopped
+page quotes (current starter presets instead gate `wasm-base` on `$env{EMSDK}`
+being non-empty so CMake reports them disabled), and with `LABRADOR_RENDER_BACKEND=d3d11` or `vulkan` it stopped
 with the engine's refusal. The page's first step, installing Python on a
 machine or account without it, was not followed.
 

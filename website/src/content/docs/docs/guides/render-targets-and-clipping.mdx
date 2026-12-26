@@ -31,13 +31,13 @@ later view targeting the back buffer:
 
 ```cpp
 renderer.set_view_count(2);
+renderer.set_view_target(0, this->minimap_target_);
 
-labrador::DrawList& offscreen = renderer.view(0);
-offscreen.set_render_target(this->minimap_target_);
+labrador::DrawList offscreen = renderer.view(0);
 offscreen.set_viewport(labrador::Viewport(0.0f, 0.0f, 256.0f, 256.0f));
 offscreen.draw_rect(labrador::RectangleF(20.0f, 20.0f, 64.0f, 64.0f), labrador::Colour::goldenrod);
 
-labrador::DrawList& main = renderer.view(1);
+labrador::DrawList main = renderer.view(1);
 main.set_viewport(main_viewport);
 main.draw_sprite(this->minimap_target_, labrador::RectangleF(16.0f, 16.0f, 128.0f, 128.0f));
 ```

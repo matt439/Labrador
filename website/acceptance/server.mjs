@@ -92,15 +92,22 @@ export function isInside(child, parent) {
  * the root: undecodable escapes, dot segments, NUL, backslashes or a drive.
  */
 function segments(pathname) {
-	let decoded;
-	try {
-		decoded = decodeURIComponent(pathname);
-	} catch {
-		return null;
+	if (!pathname.startsWith('/') || pathname.startsWith('//')) return null;
+	const rawParts = pathname.split('/').slice(1);
+	const parts = [];
+	for (let i = 0; i < rawParts.length; i += 1) {
+		const raw = rawParts[i];
+		// Reject empty interior segments (e.g. /a//b); only a trailing slash leaves the last segment empty.
+		if (raw === '' && i < rawParts.length - 1) return null;
+		let part;
+		try {
+			part = decodeURIComponent(raw);
+		} catch {
+			return null;
+		}
+		if (/[\\/\0]/.test(part) || part === '.' || part === '..' || /^[A-Za-z]:/.test(part)) return null;
+		parts.push(part);
 	}
-	if (!decoded.startsWith('/') || /[\\\0]/.test(decoded)) return null;
-	const parts = decoded.split('/').slice(1);
-	if (parts.some((part) => part === '.' || part === '..' || /^[A-Za-z]:/.test(part))) return null;
 	return parts;
 }
 

@@ -116,16 +116,11 @@ cd /d C:\dev\mygame
    `list`, what is being drawn into. `Camera::default_camera` is no camera at all: what is drawn
    after it is placed in the window's own pixels.
 
-3. **Follow the greeting.** Search for `void HelloState::on_suspend()`. The lines just above it
-   end `update()`:
-
-   <SourceFile
-   	path="samples/minimal/states/hello_state.cpp"
-   	from="this->scene_->update(dt);"
-   	to="this->scene_->end_tick();"
-   />
-
-   Click at the end of `this->scene_->end_tick();`, press **Enter** twice, and paste:
+3. **Follow the greeting.** Search for `void HelloState::refresh_view()`. Current starters call
+   `this->refresh_view();` in `init()`, in `update()` (right before the touch-marker mapping loop),
+   in `on_window_size_changed()`, and in `on_resume()`. That helper resets view 0 to a static
+   1280×720 `Camera::frame` view, so replace the body of `HelloState::refresh_view()` with the
+   following-camera view:
 
    ```cpp
    	// The camera: the point the greeting circles, in the middle of the
@@ -137,6 +132,21 @@ cd /d C:\dev\mygame
    	this->scene_->add_view(window,
    		Camera(this->motion_.centre - window.size() * 0.5f, 1.0f));
    ```
+
+   Also keep the touch-marker loop in `update()` reading `this->scene_->view(0)` after
+   `this->refresh_view();` runs (just before `void HelloState::ask_to_quit()`), and remove any
+   duplicate `this->refresh_view();` if you paste those lines after `this->scene_->end_tick();`
+   instead — otherwise `refresh_view()` would reset the camera back to static 1280×720 right before
+   touch markers are mapped. On an older starter without `refresh_view()`, search for
+   `void HelloState::ask_to_quit()`, go to the end of `update()` ending in:
+
+   <SourceFile
+   	path="samples/minimal/states/hello_state.cpp"
+   	from="this->scene_->update(dt);"
+   	to="this->scene_->end_tick();"
+   />
+
+   and paste the four lines above after `this->scene_->end_tick();`.
 
    A **view** is a rectangle of the window and the camera it is seen through. Every frame, these
    lines take away the view the scene had and give it a new one: the whole window, through a

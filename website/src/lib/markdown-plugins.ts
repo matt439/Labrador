@@ -136,11 +136,34 @@ function enclosing(node: Parameters<MdastVisitorContext['parent']>[0], ctx: Mdas
 export const referenceLinks: MdastPluginEntry = ({ fileURL }) => {
 	const page = (fileURL && sourceOf(fileURL)) ?? 'A page';
 	let linked = new Set<string>();
+	const definitions = new Map<string, string>();
+	const recordManualLink = (rawUrl: string | undefined) => {
+		if (!rawUrl) return;
+		const normalized = stripSiteBase(rawUrl);
+		if (normalized.startsWith('/docs/reference/')) linked.add(normalized);
+	};
 	return defineMdastPlugin({
 		name: 'labrador-reference-links',
+		definition(node) {
+			definitions.set(node.identifier.toLowerCase(), node.url);
+		},
 		link(node) {
-			const normalized = stripSiteBase(node.url);
-			if (normalized.startsWith('/docs/reference/')) linked.add(normalized);
+			recordManualLink(node.url);
+		},
+		linkReference(node) {
+			recordManualLink(definitions.get(node.identifier.toLowerCase()));
+		},
+		mdxJsxFlowElement(node) {
+			if (!isJsxLinkName(node.name) && node.name !== 'LinkCard') return;
+			const href = node.attributes.find((attribute) =>
+				attribute.type === 'mdxJsxAttribute' && attribute.name === 'href' && typeof attribute.value === 'string');
+			if (href && typeof href.value === 'string') recordManualLink(href.value);
+		},
+		mdxJsxTextElement(node) {
+			if (!isJsxLinkName(node.name)) return;
+			const href = node.attributes.find((attribute) =>
+				attribute.type === 'mdxJsxAttribute' && attribute.name === 'href' && typeof attribute.value === 'string');
+			if (href && typeof href.value === 'string') recordManualLink(href.value);
 		},
 		heading(node) {
 			if (node.depth <= 2) {

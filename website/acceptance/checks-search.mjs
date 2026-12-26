@@ -82,13 +82,18 @@ export async function releaseIndex(context) {
 		context.expect(card.archive && card.archive.name === asset && card.archive.href.endsWith(`/releases/download/${tag}/${asset}`)
 			&& card.archive.sha256 === entry.sha256 && /^[0-9a-f]{64}$/.test(card.archive.sha256),
 		`${where}: the archive is ${JSON.stringify(card.archive)}, expected ${asset} with SHA-256 ${entry.sha256}.`);
-		const errata = card.heading === OLDEST ? 1 : 0;
+		const errata = card.heading === OLDEST || card.heading === 'v0.4.0' ? 1 : 0;
 		context.expect(card.errata.length === errata, `${where}: ${card.errata.length} errata, expected ${errata}.`);
 		if (card.heading === OLDEST && card.errata[0]) {
 			context.expect(card.errata[0].href === FIXTURE_ONLY_PATH, `${OLDEST}'s erratum links to ${card.errata[0].href}.`);
 			context.expect(/^\d{4}-\d{2}-\d{2}: /.test(card.errata[0].text) && card.errata[0].text.includes(ERRATUM_TITLE),
 				`${OLDEST}'s erratum reads "${card.errata[0].text}", expected a date and "${ERRATUM_TITLE}".`);
 			context.note(`${OLDEST} erratum: ${card.errata[0].text}`);
+		}
+		if (card.heading === 'v0.4.0' && card.errata[0]) {
+			context.expect(card.errata[0].text.includes(`(the v0.4.0 page it corrects)`),
+				`v0.4.0's erratum reads "${card.errata[0].text}", expected "(the v0.4.0 page it corrects)".`);
+			context.note(`v0.4.0 erratum: ${card.errata[0].text}`);
 		}
 		context.note(`${tag}: ${card.facts} commit ${card.commit?.text}; ${card.archive?.name} ${card.archive?.sha256}`);
 	}

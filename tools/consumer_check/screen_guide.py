@@ -43,7 +43,14 @@ def prepare(project: Path, guide: Guide) -> None:
     web_after = guide.snippet("cpp", "return app.run(std::make_unique<TitleState>(&app));").strip()
 
     for before, after in cmake_edits:
-        apply_text(project / "game/CMakeLists.txt", before, after)
+        path = project / "game/CMakeLists.txt"
+        text = path.read_text(encoding="utf-8")
+        if text.count(before) == 1:
+            apply_text(path, before, after)
+        else:
+            indented_before = "".join("    " + line if line.strip() else line for line in before.splitlines(keepends=True))
+            indented_after = "".join("    " + line if line.strip() else line for line in after.splitlines(keepends=True))
+            apply_text(path, indented_before, indented_after)
     for name, before, after in (("main.cpp", native_before, native_after),
                                 ("main_web.cpp", web_before, web_after)):
         entry = project / "game" / name

@@ -269,3 +269,11 @@ test('startIndexProxy skips upstream forwarding for aborted held requests and re
 	await new Promise((resolve) => setTimeout(resolve, 40));
 	assert.equal(upstreamHits, 0);
 });
+
+test('leading double slashes, empty interior segments, and encoded slashes return 400', async (t) => {
+	const server = await serveSite(t);
+	for (const target of ['//docs', '//docs/', '/docs//index.html', '/docs%2findex.html', '/docs%2Fguides/ci/']) {
+		const response = await rawRequest(server, target);
+		assert.equal(response.status, 400, `${target}: expected 400, got ${response.status}`);
+	}
+});

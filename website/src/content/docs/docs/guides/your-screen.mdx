@@ -534,20 +534,20 @@ CMake Error at C:/Program Files/Microsoft Visual Studio/18/Community/VC/vcpkg/sc
 
     states/titel_state.cpp
 Call Stack (most recent call first):
-  game/CMakeLists.txt:65 (add_executable)
+  game/CMakeLists.txt:78 (add_executable)
 
 
 CMake Error at C:/Program Files/Microsoft Visual Studio/18/Community/VC/vcpkg/scripts/buildsystems/vcpkg.cmake:614 (_add_executable):
   No SOURCES given to target: MyGame
 Call Stack (most recent call first):
-  game/CMakeLists.txt:65 (add_executable)
+  game/CMakeLists.txt:78 (add_executable)
 
 
 CMake Generate step failed.  Build files cannot be regenerated correctly.
 ```
 
-The line after `Call Stack` says which list: `game/CMakeLists.txt:65` is the Windows one. A
-misspelling in the browser's list shows only in the browser build, as `game/CMakeLists.txt:36`.
+The line after `Call Stack` says which list: `game/CMakeLists.txt:78` is the Windows one. A
+misspelling in the browser's list shows only in the browser build, as `game/CMakeLists.txt:43`.
 The second error, `No SOURCES given to target: MyGame`, follows from the first. Correct the name
 to match the file in `dir game\states`, save, and build again; the build re-reads the list by
 itself.
@@ -680,7 +680,7 @@ after Going back to the title, the extra `LNK2001`, `C3668` and `C2259` lines un
 `hello_state.cpp` and the `C2065` at `hello_state.cpp(144)`; the spaces to type in step 3; and the
 `shell.html` line after Going back. Those messages were made in its starter, and the misspelt
 name was made again in each list in the first starter, with Windows reporting
-`game/CMakeLists.txt:65` and `wasm-debug` reporting line 36; each build recovered once the name
+`game/CMakeLists.txt:78` and `wasm-debug` reporting line 43; each build recovered once the name
 was corrected. A gamepad was not used: A and B were read from the code, which reads them as
 `HelloState` and `ConfirmState` do. The **OK** button on the error box was not clicked; that the game then closes is read from
 `main.cpp`, which shows the box and then returns.

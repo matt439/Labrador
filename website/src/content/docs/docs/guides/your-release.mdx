@@ -272,9 +272,9 @@ which machines that helps, and which it does not. To ship it as `MyGame-gl.exe` 
    ```
 
    If you have not changed it, press **Ctrl+A** and paste this whole file in its place, then save
-   and close Notepad. It is the starter's file with three entries added, each called
-   `x64-release-gl`: a configure preset that asks for the OpenGL renderer, and a build and a test
-   preset that use it.
+   and close Notepad. It is the current starter's file (including `x64-debug-null` and the Linux
+   and macOS presets) with three entries added, each called `x64-release-gl`: a configure preset
+   that asks for the OpenGL renderer, and a build and a test preset that use it.
 
    ```json title="CMakePresets.json"
    {
@@ -310,8 +310,84 @@ which machines that helps, and which it does not. To ship it as `MyGame-gl.exe` 
          "cacheVariables": { "LABRADOR_RENDER_BACKEND": "gl" }
        },
        {
+         "name": "x64-debug-null",
+         "inherits": "base",
+         "cacheVariables": {
+           "CMAKE_BUILD_TYPE": "Debug",
+           "LABRADOR_RENDER_BACKEND": "null",
+           "LABRADOR_AUDIO_BACKEND": "null"
+         }
+       },
+       {
+         "name": "linux-base",
+         "hidden": true,
+         "condition": {
+           "type": "equals",
+           "lhs": "${hostSystemName}",
+           "rhs": "Linux"
+         },
+         "generator": "Ninja",
+         "binaryDir": "${sourceDir}/out/build/${presetName}",
+         "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+       },
+       {
+         "name": "linux-debug",
+         "inherits": "linux-base",
+         "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+       },
+       {
+         "name": "linux-release",
+         "inherits": "linux-base",
+         "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+       },
+       {
+         "name": "linux-debug-null",
+         "inherits": "linux-base",
+         "cacheVariables": {
+           "CMAKE_BUILD_TYPE": "Debug",
+           "LABRADOR_RENDER_BACKEND": "null",
+           "LABRADOR_AUDIO_BACKEND": "null"
+         }
+       },
+       {
+         "name": "macos-base",
+         "hidden": true,
+         "condition": {
+           "type": "equals",
+           "lhs": "${hostSystemName}",
+           "rhs": "Darwin"
+         },
+         "generator": "Ninja",
+         "binaryDir": "${sourceDir}/out/build/${presetName}",
+         "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+       },
+       {
+         "name": "macos-debug",
+         "inherits": "macos-base",
+         "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+       },
+       {
+         "name": "macos-release",
+         "inherits": "macos-base",
+         "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+       },
+       {
+         "name": "macos-debug-null",
+         "inherits": "macos-base",
+         "cacheVariables": {
+           "CMAKE_BUILD_TYPE": "Debug",
+           "LABRADOR_RENDER_BACKEND": "null",
+           "LABRADOR_AUDIO_BACKEND": "null"
+         }
+       },
+       {
          "name": "wasm-base",
          "hidden": true,
+         "condition": {
+           "type": "notEquals",
+           "lhs": "$env{EMSDK}",
+           "rhs": ""
+         },
          "generator": "Ninja",
          "binaryDir": "${sourceDir}/out/build/${presetName}",
          "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
@@ -335,6 +411,13 @@ which machines that helps, and which it does not. To ship it as `MyGame-gl.exe` 
        { "name": "x64-debug", "configurePreset": "x64-debug" },
        { "name": "x64-release", "configurePreset": "x64-release" },
        { "name": "x64-release-gl", "configurePreset": "x64-release-gl" },
+       { "name": "x64-debug-null", "configurePreset": "x64-debug-null" },
+       { "name": "linux-debug", "configurePreset": "linux-debug" },
+       { "name": "linux-release", "configurePreset": "linux-release" },
+       { "name": "linux-debug-null", "configurePreset": "linux-debug-null" },
+       { "name": "macos-debug", "configurePreset": "macos-debug" },
+       { "name": "macos-release", "configurePreset": "macos-release" },
+       { "name": "macos-debug-null", "configurePreset": "macos-debug-null" },
        { "name": "wasm-debug", "configurePreset": "wasm-debug" },
        { "name": "wasm-release", "configurePreset": "wasm-release" }
      ],
@@ -352,6 +435,41 @@ which machines that helps, and which it does not. To ship it as `MyGame-gl.exe` 
        {
          "name": "x64-release-gl",
          "configurePreset": "x64-release-gl",
+         "output": { "outputOnFailure": true }
+       },
+       {
+         "name": "x64-debug-null",
+         "configurePreset": "x64-debug-null",
+         "output": { "outputOnFailure": true }
+       },
+       {
+         "name": "linux-debug",
+         "configurePreset": "linux-debug",
+         "output": { "outputOnFailure": true }
+       },
+       {
+         "name": "linux-release",
+         "configurePreset": "linux-release",
+         "output": { "outputOnFailure": true }
+       },
+       {
+         "name": "linux-debug-null",
+         "configurePreset": "linux-debug-null",
+         "output": { "outputOnFailure": true }
+       },
+       {
+         "name": "macos-debug",
+         "configurePreset": "macos-debug",
+         "output": { "outputOnFailure": true }
+       },
+       {
+         "name": "macos-release",
+         "configurePreset": "macos-release",
+         "output": { "outputOnFailure": true }
+       },
+       {
+         "name": "macos-debug-null",
+         "configurePreset": "macos-debug-null",
          "output": { "outputOnFailure": true }
        },
        {

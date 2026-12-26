@@ -60,10 +60,10 @@ drawing and scene culling, throw `std::invalid_argument` when they consume a zer
 non-finite scale, even if it was assigned directly after construction. A negative scale does
 not provide a mirrored view; use a sprite's `SpriteFlip` for a texture flip.
 The default camera, `Camera::default_camera`, is the identity: world coordinates are pane pixels.
-A view added without a camera gets it. The minimal sample and the audio sample keep it, with one
-view covering the window, which makes their world coordinates the same as window pixels:
+A view added without a camera gets it. The minimal sample and the audio sample frame a logical
+1280×720 world into the window with `Camera::frame`:
 
-<SourceFile path="samples/minimal/states/hello_state.cpp" from="this->scene_->add_view(" to="this->scene_->add_view(" />
+<SourceFile path="samples/minimal/states/hello_state.cpp" from="this->scene_->add_view(" to="Camera::frame(RectangleF(0.0f, 0.0f, 1280.0f, 720.0f), viewport));" />
 
 `Camera::frame(world_rectangle, viewport)` builds the camera that fits a region of the world into
 a pane without stretching it. LineSweeper, the collision sample and the components gallery lay

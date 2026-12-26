@@ -206,12 +206,18 @@ export function withinBudget(timeoutMs, remaining) {
 	return Math.max(1, Math.min(timeoutMs, Math.floor(left)));
 }
 
+function combineSignals(signal, other) {
+	if (signal && other) return AbortSignal.any([signal, other]);
+	return signal ?? other;
+}
+
 // A hosted runner's first simctl command can wait on CoreSimulator starting
 // and outlast its timeout with nothing on stderr; it is asked again.
-async function listSimulators(log, remaining) {
+async function listSimulators(log, remaining, signal) {
+	const activeSignal = combineSignals(signal, remaining?.signal);
 	for (let attempt = 1; ; attempt += 1) {
 		try {
-			return JSON.parse(await simctl(['list', 'devices', 'available', '--json'], withinBudget(SIMULATOR_LIST_TIMEOUT_MS, remaining), remaining?.signal));
+			return JSON.parse(await simctl(['list', 'devices', 'available', '--json'], withinBudget(SIMULATOR_LIST_TIMEOUT_MS, remaining), activeSignal));
 		} catch (error) {
 			if (attempt >= SIMULATOR_LIST_ATTEMPTS) {
 				throw new Error(`Listing the simulators failed in ${SIMULATOR_LIST_ATTEMPTS} attempts: ${error.message}`, { cause: error });
@@ -223,8 +229,9 @@ async function listSimulators(log, remaining) {
 }
 
 // Chooses and boots the simulator, returning { udid, name, runtime }.
-export async function prepareSimulator({ udid = process.env.LABRADOR_IOS_UDID, log = () => {}, remaining } = {}) {
-	const list = await listSimulators(log, remaining);
+export async function prepareSimulator({ udid = process.env.LABRADOR_IOS_UDID, log = () => {}, remaining, signal } = {}) {
+	const activeSignal = combineSignals(signal, remaining?.signal);
+	const list = await listSimulators(log, remaining, activeSignal);
 	const device = udid ? findDevice(list, udid) : chooseIosDevice(list);
 	if (!device) {
 		throw new Error(udid ? `No available simulator has UDID ${udid}.` : 'No available iPhone simulator was found.');
@@ -234,32 +241,33 @@ export async function prepareSimulator({ udid = process.env.LABRADOR_IOS_UDID, l
 	// shut down and booted again.
 	for (let attempt = 1; ; attempt += 1) {
 		try {
-			if (attempt > 1 || device.state !== 'Booted') await simctl(['boot', device.udid], withinBudget(120_000, remaining), remaining?.signal).catch((error) => {
+			if (attempt > 1 || device.state !== 'Booted') await simctl(['boot', device.udid], withinBudget(120_000, remaining), activeSignal).catch((error) => {
 				if (!/current state: Booted/i.test(String(error.stderr ?? error.message))) throw error;
 			});
-			await simctl(['bootstatus', device.udid, '-b'], withinBudget(SIMULATOR_BOOT_TIMEOUT_MS, remaining), remaining?.signal);
+			await simctl(['bootstatus', device.udid, '-b'], withinBudget(SIMULATOR_BOOT_TIMEOUT_MS, remaining), activeSignal);
 			break;
 		} catch (error) {
 			if (attempt >= SIMULATOR_BOOT_ATTEMPTS) {
 				throw new Error(`The simulator did not boot in ${SIMULATOR_BOOT_ATTEMPTS} attempts: ${error.message}`, { cause: error });
 			}
 			log(`boot attempt ${attempt} failed (${error.message.split('\n')[0]}); shutting the simulator down and booting it again`);
-			await simctl(['shutdown', device.udid], withinBudget(120_000, remaining), remaining?.signal).catch(() => {});
+			await simctl(['shutdown', device.udid], withinBudget(120_000, remaining), activeSignal).catch(() => {});
 		}
 	}
 	// A freshly booted simulator's first Safari launch can outlast
 	// safaridriver's own connection timeout; launching it once here takes
 	// that cost before the session is asked for.
-	await simctl(['launch', device.udid, 'com.apple.mobilesafari'], withinBudget(120_000, remaining), remaining?.signal)
+	await simctl(['launch', device.udid, 'com.apple.mobilesafari'], withinBudget(120_000, remaining), activeSignal)
 		.catch((error) => log(`launching Safari in the simulator failed: ${error.message}`));
 	return device;
 }
 
 // Quits the simulator's Safari and starts it again.
-export async function restartSimulatorSafari(udid, log = () => {}, remaining) {
-	await simctl(['terminate', udid, 'com.apple.mobilesafari'], withinBudget(60_000, remaining), remaining?.signal)
+export async function restartSimulatorSafari(udid, log = () => {}, remaining, signal) {
+	const activeSignal = combineSignals(signal, remaining?.signal);
+	await simctl(['terminate', udid, 'com.apple.mobilesafari'], withinBudget(60_000, remaining), activeSignal)
 		.catch((error) => log(`quitting Safari in the simulator failed: ${error.message}`));
-	await simctl(['launch', udid, 'com.apple.mobilesafari'], withinBudget(120_000, remaining), remaining?.signal)
+	await simctl(['launch', udid, 'com.apple.mobilesafari'], withinBudget(120_000, remaining), activeSignal)
 		.catch((error) => log(`launching Safari in the simulator failed: ${error.message}`));
 	await new Promise((resolve) => setTimeout(resolve, withinBudget(SAFARI_RELAUNCH_PAUSE_MS, remaining)));
 }
@@ -337,13 +345,21 @@ function tail(text) {
 }
 
 function waitForExit(child, timeoutMs) {
-	if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
+	if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined) return Promise.resolve(true);
 	return new Promise((resolve) => {
-		const timer = setTimeout(() => resolve(false), timeoutMs);
-		child.once('exit', () => {
+		const done = () => {
 			clearTimeout(timer);
+			child.off('exit', done);
+			child.off('error', done);
 			resolve(true);
-		});
+		};
+		const timer = setTimeout(() => {
+			child.off('exit', done);
+			child.off('error', done);
+			resolve(false);
+		}, timeoutMs);
+		child.once('exit', done);
+		child.once('error', done);
 	});
 }
 
@@ -351,7 +367,8 @@ function waitForExit(child, timeoutMs) {
 // process ID only. On Windows a killed driver leaves its browser running, so
 // the whole tree is ended; elsewhere the driver leads its own process group.
 export async function killDriver(child, { log = () => {} } = {}) {
-	if (child.exitCode === null && child.signalCode === null && child.pid !== undefined) {
+	if (child.pid === undefined) return;
+	if (child.exitCode === null && child.signalCode === null) {
 		if (process.platform === 'win32') {
 			spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true, timeout: 30_000 });
 		} else {
@@ -462,7 +479,7 @@ export async function startBrowser(target, {
 	const flags = TARGETS[target];
 	if (!flags) throw new Error(`Unknown target "${target}"; expected one of ${Object.keys(TARGETS).join(', ')}.`);
 	throwIfAborted(signal);
-	const device = target === 'ios' ? await prepareSimulator({ udid, log, remaining }) : null;
+	const device = target === 'ios' ? await prepareSimulator({ udid, log, remaining, signal }) : null;
 	throwIfAborted(signal);
 	const capabilities = targetCapabilities(target, { binary, udid: device?.udid, window });
 	const executable = resolveDriver(target, { driver });
@@ -487,7 +504,7 @@ export async function startBrowser(target, {
 				log(`session attempt ${attempt} failed (${error.message}); trying again`);
 				// A simulator's Safari that never became ready for the driver
 				// is quit and started again before the next attempt.
-				if (device) await restartSimulatorSafari(device.udid, log, remaining);
+				if (device) await restartSimulatorSafari(device.udid, log, remaining, signal);
 			}
 		}
 		throwIfAborted(signal);

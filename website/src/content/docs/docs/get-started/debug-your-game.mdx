@@ -319,7 +319,7 @@ every time it is reached.
 1. **Move the breakpoint.** After **F5** the game's window comes to the front and can cover
    Visual Studio, and keys go to whichever window is in front: click in Visual Studio's code
    first. Go to line 76 with **Ctrl+G** and press **F9** to take its dot away.
-   Then go to line 155 and press **F9** there. It is the line that moves the greeting:
+   Then go to line 149 and press **F9** there. It is the line that moves the greeting:
 
    <SourceFile
    	path="samples/minimal/states/hello_state.cpp"
@@ -328,17 +328,17 @@ every time it is reached.
    />
 
    If the game is still running, it stops at once: you can set a breakpoint at any time. If not,
-   press **F5**. The yellow arrow is on line 155. Locals shows `dt`, the time this frame stands
+   press **F5**. The yellow arrow is on line 149. Locals shows `dt`, the time this frame stands
    for, as `0.0166666005`: a sixtieth of a second. Locals can open scrolled down, at names such
    as `pads` and `points`; scroll it to the top if `dt` is not in sight.
 
 2. **Step into a function: F11**, or **Debug > Step Into**. It goes *into* the next function
    called, rather than over it. The next one is not `step_motion` but `keyboard_direction`, at
-   line 44: C++ works out a call's values before making it, so the function that reads the keys
+   line 43: C++ works out a call's values before making it, so the function that reads the keys
    runs first. Locals shows `keyboard`.
 
 3. **Step out: Shift+F11**, or **Debug > Step Out**. It runs to the end of the function and
-   stops back on line 155, where grey text says
+   stops back on line 149, where grey text says
    `keyboard_direction returned: {x=0.00000000 y=0.00000000}`: no key was held.
 
 4. **F11** again goes into `step_motion`, in `game\rules\motion.cpp`, which opens in a new tab at
@@ -351,7 +351,7 @@ every time it is reached.
 
 **Call Stack**, at the bottom right, lists which function called which to get here, the
 current one at the top: `MyGame.exe!step_motion(...) Line 19`, then
-`MyGame.exe!HelloState::update(float dt) Line 155`, then the engine's functions that run every
+`MyGame.exe!HelloState::update(float dt) Line 149`, then the engine's functions that run every
 frame. **Debug > Windows > Call Stack** (**Ctrl+Alt+C**) shows it if it is hidden; like Locals,
 it is in that menu only while the debugger is running.
 
