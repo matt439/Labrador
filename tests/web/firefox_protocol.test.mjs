@@ -357,7 +357,7 @@ class SampleControl {
 		this.input = false;
 		this.heard = { initialized: true, has_quit: true, quit: false, errors: [], clears: 1,
 			draw_calls: options.no_draw ? 0 : 1, elements: options.no_draw ? 0 : 6,
-			raw_api: 'synthetic', raw_renderer: 'synthetic' };
+			raw_api: 'synthetic', raw_renderer: 'synthetic', audio: [], keys: [] };
 	}
 	on(listener) { this.listener = listener; return () => { this.removed = true; this.listener = null; }; }
 	async send(method, params) {
@@ -367,6 +367,7 @@ class SampleControl {
 	}
 	async evaluate(context, expression) {
 		if (expression === 'document.hasFocus()') return true;
+		if (expression.includes('document.activeElement === document.querySelector("canvas")')) return true;
 		assert.equal(context, 'synthetic-tab');
 		if (expression.startsWith('JSON.stringify')) {
 			++this.reads;
@@ -560,6 +561,7 @@ class WindowControl {
 	async send(method, params) { this.calls.push({ method, params }); return {}; }
 	async evaluate(context, expression, timeout_ms, options) {
 		if (expression === 'document.hasFocus()') return true;
+		if (expression.includes('document.activeElement === document.querySelector("canvas")')) return true;
 		assert.equal(context, 'synthetic-tab');
 		assert.ok(timeout_ms > 0 && timeout_ms <= 10000);
 		this.evaluations.push({ expression, options });
@@ -667,6 +669,7 @@ test('bundle control installs the prelude, loads the page and fails on a complai
 		fail() {},
 		async evaluate(_context, expression) {
 			if (expression === 'document.hasFocus()') return true;
+		if (expression.includes('document.activeElement === document.querySelector("canvas")')) return true;
 			listener({ method: 'log.entryAdded', params: { level: 'warn', text: 'synthetic bundle warning' } });
 			return JSON.stringify({ value: false });
 		},
@@ -714,6 +717,7 @@ test('pixel driver accepts baseline, preserves files and rejects failed exit/bac
 			},
 			async evaluate(_context, expression) {
 				if (expression === 'document.hasFocus()') return true;
+		if (expression.includes('document.activeElement === document.querySelector("canvas")')) return true;
 				if (expression.includes('await window.labradorExit')) return JSON.stringify(result);
 				if (expression.includes('labradorPixelDevices')) return JSON.stringify([{ renderer, s3tc }]);
 				assert.equal(expression, PIXEL_FILES);
@@ -783,6 +787,7 @@ test('Firefox pixel variants install the appropriate WebGL preloader and navigat
 			},
 			async evaluate(_context, expression) {
 				if (expression === 'document.hasFocus()') return true;
+		if (expression.includes('document.activeElement === document.querySelector("canvas")')) return true;
 				if (expression === PIXEL_FILES) return '{}';
 				return vm.runInContext(expression, page);
 			},
@@ -802,6 +807,7 @@ test('pixel page rejects a missing exit protocol and releases its listener', asy
 		async send() {},
 		async evaluate(_context, expression) {
 			if (expression === 'document.hasFocus()') return true;
+		if (expression.includes('document.activeElement === document.querySelector("canvas")')) return true;
 			return vm.runInNewContext(expression, {window: {}});
 		},
 	};

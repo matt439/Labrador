@@ -404,7 +404,7 @@ function sample_session({ complaint = null, error = null, draws_after_restore = 
 	drop = 0, drop_up = 0, quit_after = 1 } = {}) {
 	const heard = { initialized: false, quit: false, errors: [], has_quit: true, clears: 0, draw_calls: 0,
 		elements: 0, lost: 0, restored: 0, raw_api: 'WebGL 2.0', raw_renderer: 'WebKit WebGL', unmasked_renderer: 'Apple GPU',
-		keys: [] };
+		keys: [], audio: [['suspended@0']] };
 	let dropped = 0;
 	let dropped_up = 0;
 	const log = [];
@@ -457,7 +457,11 @@ function sample_session({ complaint = null, error = null, draws_after_restore = 
 			for (const action of actions[0].actions) {
 				if (action.type === 'keyDown' && dropped < drop) { dropped += 1; continue; }
 				if (action.type === 'keyUp' && dropped_up < drop_up) { dropped_up += 1; continue; }
-				heard.keys.push((action.type === 'keyDown' ? '+' : '-') + action.value);
+				const code = action.value === 'a' ? 'KeyA' :
+					action.value === 's' ? 'KeyS' :
+					action.value === '\uE00C' ? 'Escape' : action.value;
+				if (code === 'KeyA' && action.type === 'keyDown') heard.audio[0].push('running@1');
+				heard.keys.push((action.type === 'keyDown' ? '+' : '-') + code);
 			}
 		},
 		release: async () => { log.push(['release']); if (pressed && quits) heard.quit = true; },

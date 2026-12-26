@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { CONTENT_TYPES } from '../../website/acceptance/server.mjs';
 
 export function serve(directory) {
+	const root = realpathSync(resolve(directory));
 	const server = createServer((request, response) => {
 		let wanted;
 		try {
@@ -20,8 +21,21 @@ export function serve(directory) {
 			response.writeHead(204).end();
 			return;
 		}
-		const file = normalize(join(directory, wanted));
-		if (!file.startsWith(directory + sep)) {
+		const candidate = resolve(join(root, wanted));
+		const rel_candidate = relative(root, candidate);
+		if (rel_candidate.startsWith('..') || isAbsolute(rel_candidate)) {
+			response.writeHead(403).end();
+			return;
+		}
+		let file;
+		try {
+			file = realpathSync(candidate);
+		} catch {
+			response.writeHead(404).end();
+			return;
+		}
+		const rel_file = relative(root, file);
+		if (rel_file.startsWith('..') || isAbsolute(rel_file)) {
 			response.writeHead(403).end();
 			return;
 		}
@@ -85,8 +99,9 @@ export function launch(browser, profile, headed) {
 			}
 		});
 		child.on('error', refused);
-		child.on('exit', (code) => refused(new Error(
+		child.on('close', (code) => refused(new Error(
 			`the browser exited (${code}) before it was listening:\n${stderr_tail}`)));
 	});
+	endpoint.catch(() => {});
 	return { child, endpoint, diagnostics };
 }

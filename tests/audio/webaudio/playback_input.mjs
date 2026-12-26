@@ -103,6 +103,7 @@ export const PROBE = `(() => {
 			native: record?.native, destination_connected: record?.connected, gain: record?.gain, pan: record?.pan,
 			playback_rate: record?.rate, loop: record?.loop, stop_calls: record?.stops,
 			context_state: record?.context.state, context_sample_rate: record?.context.sampleRate,
+			device_context_state: devices.find((device) => device.context)?.context?.state,
 			ended: record?.ended !== null && record?.ended !== undefined,
 			ended_trusted: record?.ended_trusted, complete_wave: record?.complete_wave,
 			context_elapsed: record?.ended === null ? null : record?.ended - record?.started };
@@ -144,7 +145,7 @@ export default async function drive(page) {
 	// Unlock AudioContext with a non-playing key first so asynchronous resume()
 	// completes before KeyA triggers play_wave (which drops while suspended).
 	await press_sample_key(page, { code: 'KeyU', key: 'u', windowsVirtualKeyCode: 85, nativeVirtualKeyCode: 85 });
-	await until((value) => value.context_state === 'running', 'AudioContext did not reach running before KeyA');
+	await until((value) => value.device_context_state === 'running', 'AudioContext did not reach running before KeyA');
 	await press_sample_key(page, { code: 'KeyA', key: 'a', windowsVirtualKeyCode: 65, nativeVirtualKeyCode: 65 });
 	const played = await until((value) => value.ended && value.context_state === 'running', 'the WAV source did not naturally finish');
 	assert_playback(played, reference);

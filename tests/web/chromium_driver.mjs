@@ -166,11 +166,20 @@ export function collect_expression(folder) {
 	})()`;
 }
 
-// Whether a context made now still offers `name`.
+// Whether the page created at least one WebGL2 context and `name` stayed hidden
+// across both getExtension() and getSupportedExtensions().
 export function extension_present_expression(name) {
 	return `(() => {
+		const observed = window.__labradorHiddenExtCheck;
+		if (observed) {
+			if (observed.contexts === 0) { return true; }
+			return observed.leaked === true;
+		}
 		const gl = document.createElement('canvas').getContext('webgl2');
-		return gl ? gl.getExtension(${JSON.stringify(name)}) !== null : false;
+		if (!gl) { return true; }
+		const supported = gl.getSupportedExtensions();
+		return gl.getExtension(${JSON.stringify(name)}) !== null ||
+			(Array.isArray(supported) && supported.includes(${JSON.stringify(name)}));
 	})()`;
 }
 

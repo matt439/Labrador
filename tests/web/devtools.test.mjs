@@ -79,6 +79,25 @@ test('browser identity keeps the product version and uses the browser session', 
 	assert.equal(await identity, 'HeadlessChrome/142.0.7444.60 (DevTools 1.3, revision @fixture)');
 });
 
+test('idle refuse_all records sticky failure for non-Browser.close commands', async () => {
+	const devtools = new DevTools('ws://fixture', FixtureSocket);
+	devtools.refuse_all('idle crash');
+	await assert.rejects(devtools.send('Runtime.evaluate'), /Runtime\.evaluate: idle crash/);
+	const closing = devtools.send('Browser.close');
+	devtools.socket.reply({ id: 1, result: { ok: true } });
+	assert.deepEqual(await closing, { ok: true });
+});
+
+test('opened rejects promptly if socket errored or is already closing/closed', async () => {
+	const errored = new DevTools('ws://fixture', FixtureSocket);
+	errored.socket.dispatchEvent(new Event('error'));
+	await assert.rejects(errored.opened(), /could not reach the browser's DevTools endpoint/);
+
+	const closed_state = new DevTools('ws://fixture', FixtureSocket);
+	closed_state.socket.readyState = 3; // WebSocket.CLOSED
+	await assert.rejects(closed_state.opened(), /closing or closed/);
+});
+
 test('each wording of a navigation race is one, and other failures are not', () => {
 	for (const message of [
 		'Runtime.evaluate: Execution context was destroyed.',
@@ -134,9 +153,10 @@ test('a malformed message or a throwing listener refuses waiting commands withou
 	const malformed = assert.rejects(first, /Runtime.enable: malformed DevTools message/);
 	devtools.socket.reply_text('{ not json');
 	await malformed;
-	devtools.on(() => { throw new Error('listener broke'); });
-	const second = devtools.send('Log.enable', {}, 'page-1');
+	const second_devtools = new DevTools('ws://fixture', FixtureSocket);
+	second_devtools.on(() => { throw new Error('listener broke'); });
+	const second = second_devtools.send('Log.enable', {}, 'page-1');
 	const thrown = assert.rejects(second, /Log.enable: DevTools event listener failed: listener broke/);
-	devtools.socket.reply({ method: 'Runtime.consoleAPICalled', sessionId: 'page-1', params: {} });
+	second_devtools.socket.reply({ method: 'Runtime.consoleAPICalled', sessionId: 'page-1', params: {} });
 	await thrown;
 });

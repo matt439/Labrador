@@ -22,9 +22,11 @@ const state = { refused: 0, interception_errors: [], diagnostics: [] };
 
 export const ready = "document.getElementById('status') !== null";
 
+export const strict_complaints = true;
+
 // What the refused download makes the browser and Emscripten's loader say.
-// The run is not strict, so recognising these fails nothing either way; they
-// are kept so that the drive below can require the loader's own report.
+// Kept so that the drive below can require the loader's own report while
+// strict_complaints rejects any unrelated error or warning.
 export function expected_complaint({ source, level, text }) {
 	const expected = level === 'error' && (
 		(source === 'browser' && /Failed to load resource/.test(text)) ||

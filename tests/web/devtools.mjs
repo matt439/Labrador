@@ -14,6 +14,11 @@ export class DevTools {
 		this.pending = new Map();
 		this.listeners = [];
 		this.closed = null;
+		this.failure = null;
+		this.socket_error = null;
+		this.socket.addEventListener('error', () => {
+			this.socket_error = 'could not reach the browser\'s DevTools endpoint';
+		});
 		this.socket.addEventListener('close', () => {
 			this.closed = 'the browser went away';
 			this.refuse_all(this.closed);
@@ -58,8 +63,14 @@ export class DevTools {
 		if (this.closed !== null) {
 			return Promise.reject(new Error(`could not reach the browser's DevTools endpoint: ${this.closed}`));
 		}
+		if (this.socket_error !== null) {
+			return Promise.reject(new Error(this.socket_error));
+		}
 		if (this.socket.readyState === WebSocket.OPEN) {
 			return Promise.resolve();
+		}
+		if (this.socket.readyState !== undefined && this.socket.readyState !== WebSocket.CONNECTING) {
+			return Promise.reject(new Error('could not reach the browser\'s DevTools endpoint: socket is closing or closed'));
 		}
 		return new Promise((found, refused) => {
 			let settled = false;
@@ -87,6 +98,9 @@ export class DevTools {
 	// which is what an evaluation that awaits the page's whole run needs.
 	send(method, params = {}, session_id = undefined, { timeout_ms } = {}) {
 		if (this.closed !== null) { return Promise.reject(new Error(`${method}: ${this.closed}`)); }
+		if (this.failure !== null && method !== 'Browser.close') {
+			return Promise.reject(new Error(`${method}: ${this.failure}`));
+		}
 		const id = this.next_id++;
 		const message = { id, method, params };
 		if (session_id) { message.sessionId = session_id; }
@@ -118,6 +132,9 @@ export class DevTools {
 	}
 
 	refuse_all(why) {
+		if (this.failure === null) {
+			this.failure = why;
+		}
 		for (const waiting of this.pending.values()) {
 			clearTimeout(waiting.timer);
 			waiting.refused(new Error(`${waiting.method}: ${why}`));

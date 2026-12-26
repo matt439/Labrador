@@ -214,6 +214,7 @@ async function run_once(options) {
 				drive_window_page(protocol, context, service.url, drive_window,
 					{ ...options, expected_complaint: window_expected_complaint }) :
 				drive_sample(protocol, context, service.url, SAMPLES[options.sample], options);
+		driven.catch(() => {});
 		await bounded(Promise.race([service.failed, driven]),
 			options.timeout_ms, 'Firefox page timed out.', () => protocol.fail('Firefox page deadline expired'));
 		console.log(is_pixel_test(options.test) ? `Firefox ${options.test}: pixel exit protocol passed.` : options.bundle !== undefined ?

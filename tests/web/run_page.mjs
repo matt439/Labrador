@@ -435,8 +435,25 @@ async function run() {
 				`${JSON.stringify(options.network_conditions)} (desktop emulation, not a device)\n`);
 		}
 		if (options['hide-extension']) {
+			const hidden_name = JSON.stringify(options['hide-extension']);
 			await setup('Page.addScriptToEvaluateOnNewDocument', {
-				source: hide_extension_script(options['hide-extension']),
+				source: `(() => {
+					const state = { contexts: 0, leaked: false };
+					window.__labradorHiddenExtCheck = state;
+					const origGet = HTMLCanvasElement.prototype.getContext;
+					HTMLCanvasElement.prototype.getContext = function (...args) {
+						const ctx = origGet.apply(this, args);
+						if (args[0] === 'webgl2' && ctx) {
+							state.contexts++;
+							const ext = ctx.getExtension(${hidden_name});
+							const list = ctx.getSupportedExtensions();
+							if (ext !== null || (Array.isArray(list) && list.includes(${hidden_name}))) {
+								state.leaked = true;
+							}
+						}
+						return ctx;
+					};
+				})();\n` + hide_extension_script(options['hide-extension']),
 			}, session);
 			process.stdout.write(`run_page: hiding ${options['hide-extension']} from the page\n`);
 		}
