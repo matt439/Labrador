@@ -36,9 +36,13 @@ namespace labrador
 		}
 		this->buttons_.emplace_back(visual, std::move(on_activate));
 
-		if (this->buttons_.size() == 1)
+		const int added_index = static_cast<int>(this->buttons_.size()) - 1;
+		for (int& slot_focus : this->focused_)
 		{
-			std::fill(this->focused_.begin(), this->focused_.end(), 0);
+			if (slot_focus < 0)
+			{
+				slot_focus = added_index;
+			}
 		}
 		if (this->auto_paint_)
 		{
@@ -60,9 +64,13 @@ namespace labrador
 		}
 		this->buttons_.emplace_back(visual, std::move(on_activate));
 
-		if (this->buttons_.size() == 1)
+		const int added_index = static_cast<int>(this->buttons_.size()) - 1;
+		for (int& slot_focus : this->focused_)
 		{
-			std::fill(this->focused_.begin(), this->focused_.end(), 0);
+			if (slot_focus < 0)
+			{
+				slot_focus = added_index;
+			}
 		}
 		if (this->auto_paint_)
 		{
@@ -113,6 +121,10 @@ namespace labrador
 							break;
 						}
 					}
+				}
+				if (fallback < 0 && count > 0)
+				{
+					fallback = std::min(removed, count - 1);
 				}
 				slot_focus = fallback;
 			}
@@ -211,7 +223,30 @@ namespace labrador
 		int target_pos = 0;
 		if (found == reachable.end())
 		{
-			target_pos = delta > 0 ? 0 : count - 1;
+			if (current < 0)
+			{
+				target_pos = delta > 0 ? 0 : count - 1;
+			}
+			else
+			{
+				const std::vector<int>::const_iterator after =
+					std::lower_bound(reachable.begin(), reachable.end(), current);
+				const int insert_pos = static_cast<int>(after - reachable.begin());
+				if (delta > 0)
+				{
+					const int raw = insert_pos + (delta - 1);
+					target_pos = wrap
+						? (((raw % count) + count) % count)
+						: std::clamp(raw, 0, count - 1);
+				}
+				else
+				{
+					const int raw = insert_pos + delta;
+					target_pos = wrap
+						? (((raw % count) + count) % count)
+						: std::clamp(raw, 0, count - 1);
+				}
+			}
 		}
 		else
 		{

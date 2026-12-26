@@ -106,9 +106,11 @@ namespace labrador
 				!(box.width > 0.0f && box.height > 0.0f);
 		}
 
+		template <typename BoxAt>
 		int find_nearest_index(const RectangleF& from,
 			Direction direction,
-			const std::vector<RectangleF>& candidates,
+			int count,
+			BoxAt box_at,
 			bool wrap,
 			bool skip_equal_box)
 		{
@@ -116,37 +118,30 @@ namespace labrador
 			{
 				return -1;
 			}
-			int forward = -1;
-			float forward_gap = 0.0f;
-			float forward_cross = 0.0f;
-			int wrapped = -1;
-			float wrapped_gap = 0.0f;
-			float wrapped_cross = 0.0f;
 			const Direction back = opposite(direction);
-			const int count = static_cast<int>(candidates.size());
 			constexpr float gap_tie_tolerance = 2.0f;
-			for (int i = 0; i < count; i++)
+
+			// Pass 1: anchor tolerance bands to the global min_ahead and
+			// max_behind so candidate registration order cannot drift the band.
+			bool have_forward = false;
+			float min_ahead = 0.0f;
+			bool have_wrapped = false;
+			float max_behind = 0.0f;
+			for (int i = 0; i < count; ++i)
 			{
-				const RectangleF& candidate = candidates[i];
+				const RectangleF candidate = box_at(i);
 				if (is_invalid_box(candidate) || (skip_equal_box && candidate == from))
 				{
 					continue;
 				}
-				const float cross = cross_distance(from, candidate, direction);
 				const float tolerance = -overlap_tolerance(from, candidate, direction);
 				const float ahead = gap(from, candidate, direction);
 				if (ahead >= tolerance)
 				{
-					const bool closer_gap = forward >= 0 &&
-						ahead < forward_gap - gap_tie_tolerance;
-					const bool tied_gap = forward >= 0 &&
-						std::abs(ahead - forward_gap) <= gap_tie_tolerance;
-					if (forward < 0 || closer_gap ||
-						(tied_gap && cross < forward_cross))
+					if (!have_forward || ahead < min_ahead)
 					{
-						forward = i;
-						forward_gap = ahead;
-						forward_cross = cross;
+						have_forward = true;
+						min_ahead = ahead;
 					}
 					continue;
 				}
@@ -157,24 +152,71 @@ namespace labrador
 				const float behind = gap(from, candidate, back);
 				if (behind >= tolerance)
 				{
-					const bool farther_back = wrapped >= 0 &&
-						behind > wrapped_gap + gap_tie_tolerance;
-					const bool tied_back = wrapped >= 0 &&
-						std::abs(behind - wrapped_gap) <= gap_tie_tolerance;
-					if (wrapped < 0 || farther_back ||
-						(tied_back && cross < wrapped_cross))
+					if (!have_wrapped || behind > max_behind)
 					{
-						wrapped = i;
-						wrapped_gap = behind;
-						wrapped_cross = cross;
+						have_wrapped = true;
+						max_behind = behind;
 					}
 				}
 			}
-			if (forward >= 0)
+
+			if (!have_forward && (!wrap || !have_wrapped))
 			{
-				return forward;
+				return -1;
 			}
-			return wrap ? wrapped : -1;
+
+			// Pass 2: rank candidates inside the fixed tolerance band
+			// lexicographically by (cross, gap, index).
+			int best = -1;
+			float best_cross = 0.0f;
+			float best_gap = 0.0f;
+			for (int i = 0; i < count; ++i)
+			{
+				const RectangleF candidate = box_at(i);
+				if (is_invalid_box(candidate) || (skip_equal_box && candidate == from))
+				{
+					continue;
+				}
+				const float tolerance = -overlap_tolerance(from, candidate, direction);
+				if (have_forward)
+				{
+					const float ahead = gap(from, candidate, direction);
+					if (ahead < tolerance || ahead > min_ahead + gap_tie_tolerance)
+					{
+						continue;
+					}
+					const float cross = cross_distance(from, candidate, direction);
+					if (best < 0 || cross < best_cross ||
+						(cross == best_cross && ahead < best_gap))
+					{
+						best = i;
+						best_cross = cross;
+						best_gap = ahead;
+					}
+				}
+				else
+				{
+					const float ahead = gap(from, candidate, direction);
+					if (ahead >= tolerance)
+					{
+						continue;
+					}
+					const float behind = gap(from, candidate, back);
+					if (behind < tolerance || behind < max_behind - gap_tie_tolerance)
+					{
+						continue;
+					}
+					const float cross = cross_distance(from, candidate, direction);
+					if (best < 0 || cross < best_cross ||
+						(cross == best_cross && behind > best_gap))
+					{
+						best = i;
+						best_cross = cross;
+						best_gap = behind;
+					}
+				}
+			}
+			return best;
 		}
 	}
 
@@ -183,7 +225,13 @@ namespace labrador
 		const std::vector<RectangleF>& candidates,
 		bool wrap)
 	{
-		return find_nearest_index(from, direction, candidates, wrap, true);
+		return find_nearest_index(from, direction,
+			static_cast<int>(candidates.size()),
+			[&candidates](int index) -> RectangleF
+			{
+				return candidates[static_cast<size_t>(index)];
+			},
+			wrap, true);
 	}
 
 	UiWidget* nearest_in_direction(const UiWidget& from,
@@ -191,24 +239,18 @@ namespace labrador
 		const std::vector<UiWidget*>& candidates,
 		bool wrap)
 	{
-		const RectangleF origin = from.bounds();
-		if (is_invalid_box(origin))
-		{
-			return nullptr;
-		}
-		std::vector<RectangleF> boxes;
-		boxes.reserve(candidates.size());
-		for (const UiWidget* candidate : candidates)
-		{
-			boxes.push_back(candidate == nullptr || candidate == &from
-				? RectangleF::zero
-				: candidate->bounds());
-		}
-
 		// Exclude `from` by pointer before delegating with skip_equal_box =
 		// false (distinct widgets sharing `from.bounds()` are already
 		// non-navigable under the edge-gap rule).
-		const int index = find_nearest_index(origin, direction, boxes, wrap, false);
+		const int index = find_nearest_index(from.bounds(), direction,
+			static_cast<int>(candidates.size()),
+			[&from, &candidates](int i) -> RectangleF
+			{
+				const UiWidget* candidate = candidates[static_cast<size_t>(i)];
+				return (candidate == nullptr || candidate == &from)
+					? RectangleF::zero : candidate->bounds();
+			},
+			wrap, false);
 		return index < 0 ? nullptr : candidates[static_cast<size_t>(index)];
 	}
 }

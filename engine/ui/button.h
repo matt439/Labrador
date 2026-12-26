@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <functional>
 #include <memory>
 
@@ -31,7 +32,8 @@ namespace labrador
 		// focusable rows that change a value on left/right and do nothing on
 		// A. activate() on one of those is a no-op, not a throw.
 		explicit Button(UiWidget* visual, Action on_activate = nullptr);
-		Button(UiWidget* visual, SlotAction on_slot_activate);
+		explicit Button(UiWidget* visual, std::nullptr_t);
+		explicit Button(UiWidget* visual, SlotAction on_slot_activate);
 		// Copies copy the stored std::function into independent action storage.
 		// Captures and reference-wrapped objects retain their own copying,
 		// sharing, or borrowing semantics.

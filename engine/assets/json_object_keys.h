@@ -2,14 +2,10 @@
 
 #include "engine/assets/json.h"
 
-#include <algorithm>
-#include <cstddef>
 #include <initializer_list>
 #include <span>
-#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <vector>
 
 // Fixed-schema checks private to the asset loaders (manifest, sprite-sheet,
 // sound-bank and TrueType font definition loaders).

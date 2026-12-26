@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <string>
@@ -224,6 +225,8 @@ namespace labrador
 		// then handles close, then SDL_QuitSubSystem(SDL_INIT_GAMEPAD) runs.
 		SdlGamepadSubsystem subsystem;
 		bool suspended = false;
+		bool unobserved_suspend = false;
+		std::uint64_t discontinuity_epoch = 0;
 		SdlGamepadSlots slot_ids = {};
 		SdlGamepadHandles handles;
 		GamepadState states[Gamepads::max_count];
@@ -280,6 +283,7 @@ namespace labrador
 
 		if (this->impl_->suspended)
 		{
+			this->impl_->unobserved_suspend = false;
 			for (GamepadState& state : this->impl_->states)
 			{
 				state = GamepadState();
@@ -390,6 +394,10 @@ namespace labrador
 		}
 
 		this->impl_->vibration.suspend();
+		if (!this->impl_->suspended)
+		{
+			this->impl_->unobserved_suspend = true;
+		}
 		this->impl_->suspended = true;
 	}
 
@@ -401,8 +409,22 @@ namespace labrador
 			return;
 		}
 
+		if (this->impl_->unobserved_suspend)
+		{
+			++this->impl_->discontinuity_epoch;
+			this->impl_->unobserved_suspend = false;
+		}
 		this->impl_->suspended = false;
 		this->impl_->vibration.resume();
+	}
+
+	std::uint64_t GamepadReader::discontinuity_epoch() const
+	{
+		if (this->scripted_)
+		{
+			return this->scripted_->discontinuity_epoch();
+		}
+		return this->impl_->discontinuity_epoch;
 	}
 
 	bool GamepadReader::vibrate(int slot, const Vibration& vibration)

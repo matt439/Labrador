@@ -1,5 +1,7 @@
 #include "engine/input/mouse.h"
 
+#include <cmath>
+
 namespace labrador
 {
 	namespace
@@ -116,7 +118,7 @@ namespace labrador
 
 	void Mouse::on_wheel(float notches)
 	{
-		if (!this->live_.focused)
+		if (!this->live_.focused || !std::isfinite(notches))
 		{
 			return;
 		}
@@ -125,7 +127,7 @@ namespace labrador
 
 	void Mouse::on_wheel_horizontal(float notches)
 	{
-		if (!this->live_.focused)
+		if (!this->live_.focused || !std::isfinite(notches))
 		{
 			return;
 		}

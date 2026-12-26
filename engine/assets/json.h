@@ -80,7 +80,11 @@ namespace labrador
 		// Type predicates for this node.
 		bool is_null() const;
 		bool is_boolean() const;
+		// True for signed 64-bit JSON integers in [INT64_MIN, INT64_MAX].
 		bool is_integer() const;
+		// True for unsigned 64-bit JSON integers in [0, UINT64_MAX], including
+		// values above INT64_MAX for which is_integer() returns false.
+		bool is_uinteger64() const;
 		bool is_number() const;
 		bool is_string() const;
 		bool is_array() const;

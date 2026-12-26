@@ -2,6 +2,7 @@
 
 #include "engine/input/gamepad.h"
 
+#include <cstdint>
 #include <memory>
 
 namespace labrador
@@ -86,6 +87,9 @@ namespace labrador
 		void stop_vibration(int slot);
 
 	private:
+		friend class Gamepads;
+		std::uint64_t discontinuity_epoch() const;
+
 		struct Impl;
 		std::unique_ptr<Impl> impl_;
 		ScriptedGamepadSource* scripted_ = nullptr;

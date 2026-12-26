@@ -147,6 +147,18 @@ namespace labrador
 
 	namespace
 	{
+		template <typename ImplType>
+		void require_writer_impl(const std::unique_ptr<ImplType>& impl,
+			const char* caller)
+		{
+			if (!impl)
+			{
+				throw std::logic_error(
+					std::string("JsonWriter::") + caller +
+					" - writer has been moved from.");
+			}
+		}
+
 		void require_valid_utf8(std::string_view text, const char* caller)
 		{
 			std::size_t index = 0;
@@ -167,6 +179,7 @@ namespace labrador
 
 	void JsonWriter::begin_object()
 	{
+		require_writer_impl(this->impl_, "begin_object");
 		this->impl_->check_value_slot("begin_object");
 		this->impl_->reserve_stack();
 		this->impl_->dispatch_write("begin_object",
@@ -177,6 +190,7 @@ namespace labrador
 
 	void JsonWriter::end_object()
 	{
+		require_writer_impl(this->impl_, "end_object");
 		if (this->impl_->finished || this->impl_->stack.empty() ||
 			this->impl_->stack.back() != Impl::Container::object ||
 			this->impl_->has_key)
@@ -191,6 +205,7 @@ namespace labrador
 
 	void JsonWriter::begin_array()
 	{
+		require_writer_impl(this->impl_, "begin_array");
 		this->impl_->check_value_slot("begin_array");
 		this->impl_->reserve_stack();
 		this->impl_->dispatch_write("begin_array",
@@ -201,6 +216,7 @@ namespace labrador
 
 	void JsonWriter::end_array()
 	{
+		require_writer_impl(this->impl_, "end_array");
 		if (this->impl_->finished || this->impl_->stack.empty() ||
 			this->impl_->stack.back() != Impl::Container::array)
 		{
@@ -214,6 +230,7 @@ namespace labrador
 
 	void JsonWriter::key(std::string_view name)
 	{
+		require_writer_impl(this->impl_, "key");
 		if (this->impl_->finished || this->impl_->stack.empty() ||
 			this->impl_->stack.back() != Impl::Container::object ||
 			this->impl_->has_key)
@@ -237,13 +254,14 @@ namespace labrador
 
 	void JsonWriter::string(std::string_view value)
 	{
+		require_writer_impl(this->impl_, "string");
+		this->impl_->check_value_slot("string");
 		if (value.size() > std::numeric_limits<rapidjson::SizeType>::max())
 		{
 			throw std::length_error(
 				"JsonWriter::string - string exceeds RapidJSON maximum length.");
 		}
 		require_valid_utf8(value, "string");
-		this->impl_->check_value_slot("string");
 		const char* data = value.empty() ? "" : value.data();
 		const rapidjson::SizeType length =
 			static_cast<rapidjson::SizeType>(value.size());
@@ -254,6 +272,7 @@ namespace labrador
 
 	void JsonWriter::integer(std::int64_t value)
 	{
+		require_writer_impl(this->impl_, "integer");
 		this->impl_->check_value_slot("integer");
 		this->impl_->dispatch_write("integer",
 			[value](auto& w) { return w.Int64(value); });
@@ -262,6 +281,7 @@ namespace labrador
 
 	void JsonWriter::uinteger(std::uint64_t value)
 	{
+		require_writer_impl(this->impl_, "uinteger");
 		this->impl_->check_value_slot("uinteger");
 		this->impl_->dispatch_write("uinteger",
 			[value](auto& w) { return w.Uint64(value); });
@@ -270,12 +290,13 @@ namespace labrador
 
 	void JsonWriter::number(double value)
 	{
+		require_writer_impl(this->impl_, "number");
+		this->impl_->check_value_slot("number");
 		if (!std::isfinite(value))
 		{
 			throw std::invalid_argument(
 				"JsonWriter::number - JSON numbers must be finite.");
 		}
-		this->impl_->check_value_slot("number");
 		this->impl_->dispatch_write("number",
 			[value](auto& w) { return w.Double(value); });
 		this->impl_->commit_value_slot();
@@ -283,6 +304,7 @@ namespace labrador
 
 	void JsonWriter::boolean(bool value)
 	{
+		require_writer_impl(this->impl_, "boolean");
 		this->impl_->check_value_slot("boolean");
 		this->impl_->dispatch_write("boolean",
 			[value](auto& w) { return w.Bool(value); });
@@ -291,6 +313,7 @@ namespace labrador
 
 	void JsonWriter::null_value()
 	{
+		require_writer_impl(this->impl_, "null_value");
 		this->impl_->check_value_slot("null_value");
 		this->impl_->dispatch_write("null_value",
 			[](auto& w) { return w.Null(); });
@@ -299,6 +322,7 @@ namespace labrador
 
 	std::string JsonWriter::finish()
 	{
+		require_writer_impl(this->impl_, "finish");
 		if (this->impl_->finished)
 		{
 			throw std::logic_error("JsonWriter::finish - writer has already finished.");

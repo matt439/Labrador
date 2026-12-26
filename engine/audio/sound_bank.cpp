@@ -12,7 +12,7 @@
 
 namespace labrador
 {
-	SoundBank::SoundBank(const AudioDevice* device,
+	SoundBank::SoundBank(AudioDevice* device,
 		AudioDevice::WaveBankHandle wave_bank,
 		Registry<SoundEffect> effects) :
 		device_(device),
@@ -392,7 +392,7 @@ namespace labrador
 		return (*this->group_volumes_)[static_cast<size_t>(group.index())];
 	}
 
-	void SoundBank::apply_group_volume(SoundGroupHandle group) const
+	void SoundBank::apply_group_volume(SoundGroupHandle group)
 	{
 		if (!this->audible())
 		{

@@ -345,7 +345,7 @@ namespace labrador
 		return this->impl_->tables.wave_count(bank);
 	}
 
-	void AudioDevice::close_wave_bank(WaveBankHandle bank) const
+	void AudioDevice::close_wave_bank(WaveBankHandle bank)
 	{
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		if (this->impl_->tables.close_bank(bank))
@@ -367,7 +367,7 @@ namespace labrador
 		return VoiceHandle(table_index);
 	}
 
-	void AudioDevice::destroy_voice(VoiceHandle voice) const
+	void AudioDevice::destroy_voice(VoiceHandle voice)
 	{
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		if (this->impl_->tables.close_voice(voice))
@@ -377,7 +377,7 @@ namespace labrador
 	}
 
 	void AudioDevice::play_wave(WaveBankHandle bank, int wave_index,
-		float volume, float pitch, float pan) const
+		float volume, float pitch, float pan)
 	{
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		this->impl_->tables.check_played_wave(bank, wave_index);
@@ -386,49 +386,49 @@ namespace labrador
 	}
 
 	void AudioDevice::play_voice(VoiceHandle voice, bool loop, float volume,
-		float pitch, float pan) const
+		float pitch, float pan)
 	{
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		std::ignore = this->impl_->tables.voice(voice);
 		this->impl_->mixer.play_voice(voice.index(), loop, volume, pitch, pan);
 	}
 
-	void AudioDevice::stop_voice(VoiceHandle voice, bool immediate) const
+	void AudioDevice::stop_voice(VoiceHandle voice, bool immediate)
 	{
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		std::ignore = this->impl_->tables.voice(voice);
 		this->impl_->mixer.stop_voice(voice.index(), immediate);
 	}
 
-	void AudioDevice::pause_voice(VoiceHandle voice) const
+	void AudioDevice::pause_voice(VoiceHandle voice)
 	{
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		std::ignore = this->impl_->tables.voice(voice);
 		this->impl_->mixer.pause_voice(voice.index());
 	}
 
-	void AudioDevice::resume_voice(VoiceHandle voice) const
+	void AudioDevice::resume_voice(VoiceHandle voice)
 	{
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		std::ignore = this->impl_->tables.voice(voice);
 		this->impl_->mixer.resume_voice(voice.index());
 	}
 
-	void AudioDevice::set_voice_volume(VoiceHandle voice, float volume) const
+	void AudioDevice::set_voice_volume(VoiceHandle voice, float volume)
 	{
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		std::ignore = this->impl_->tables.voice(voice);
 		this->impl_->mixer.set_voice_volume(voice.index(), volume);
 	}
 
-	void AudioDevice::set_voice_pitch(VoiceHandle voice, float pitch) const
+	void AudioDevice::set_voice_pitch(VoiceHandle voice, float pitch)
 	{
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		std::ignore = this->impl_->tables.voice(voice);
 		this->impl_->mixer.set_voice_pitch(voice.index(), pitch);
 	}
 
-	void AudioDevice::set_voice_pan(VoiceHandle voice, float pan) const
+	void AudioDevice::set_voice_pan(VoiceHandle voice, float pan)
 	{
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		std::ignore = this->impl_->tables.voice(voice);
@@ -472,7 +472,7 @@ namespace labrador
 		return StreamHandle(index);
 	}
 
-	void AudioDevice::close_music_stream(StreamHandle stream) const
+	void AudioDevice::close_music_stream(StreamHandle stream)
 	{
 		this->impl_->check_stream_index(stream);
 		detail::StreamDecoder& entry =
@@ -486,7 +486,7 @@ namespace labrador
 	}
 
 	void AudioDevice::play_stream(StreamHandle stream, bool loop,
-		float volume) const
+		float volume)
 	{
 		bool started_fresh = false;
 		bool resumed_from_pause = false;
@@ -539,21 +539,21 @@ namespace labrador
 		this->impl_->refill_stream(stream.index(), generation);
 	}
 
-	void AudioDevice::stop_stream(StreamHandle stream) const
+	void AudioDevice::stop_stream(StreamHandle stream)
 	{
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		this->impl_->check_stream(stream);
 		this->impl_->mixer.stop_stream(stream.index());
 	}
 
-	void AudioDevice::pause_stream(StreamHandle stream) const
+	void AudioDevice::pause_stream(StreamHandle stream)
 	{
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		this->impl_->check_stream(stream);
 		this->impl_->mixer.pause_stream(stream.index());
 	}
 
-	void AudioDevice::resume_stream(StreamHandle stream) const
+	void AudioDevice::resume_stream(StreamHandle stream)
 	{
 		std::uint64_t generation = 0;
 		{
@@ -565,7 +565,7 @@ namespace labrador
 		this->impl_->refill_stream(stream.index(), generation);
 	}
 
-	void AudioDevice::set_stream_volume(StreamHandle stream, float volume) const
+	void AudioDevice::set_stream_volume(StreamHandle stream, float volume)
 	{
 		const std::lock_guard<std::mutex> lock(this->impl_->mutex);
 		this->impl_->check_stream(stream);

@@ -75,7 +75,7 @@ namespace labrador
 		// declares them in the order that keeps it (application.h).
 		// Throws std::invalid_argument if `device` is null and
 		// std::out_of_range if `wave_bank` is invalid.
-		SoundBank(const AudioDevice* device,
+		SoundBank(AudioDevice* device,
 			AudioDevice::WaveBankHandle wave_bank,
 			Registry<SoundEffect> effects);
 		~SoundBank() noexcept;
@@ -199,7 +199,7 @@ namespace labrador
 		explicit SoundBank(SilentTag) noexcept;
 
 		// Borrowed, and null for a silent bank - which is what audible() reads.
-		const AudioDevice* device_ = nullptr;
+		AudioDevice* device_ = nullptr;
 
 		AudioDevice::WaveBankHandle wave_bank_;
 		Registry<SoundEffect> effects_{ "SoundEffect" };
@@ -226,7 +226,7 @@ namespace labrador
 
 		// AudioResources' half of set_group_volume: pushes the new product to
 		// every playing or paused effect in `group`.
-		void apply_group_volume(SoundGroupHandle group) const;
+		void apply_group_volume(SoundGroupHandle group);
 
 		// The voice behind a named effect, and the engine half of every call
 		// that takes one.

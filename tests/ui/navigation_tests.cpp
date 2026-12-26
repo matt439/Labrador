@@ -298,3 +298,17 @@ TEST_CASE("navigation keeps the same column within forward gap tie tolerance")
 	};
 	CHECK(nearest_in_direction(from, Direction::down, candidates, false) == 1);
 }
+
+TEST_CASE("navigation gap tie tolerance band is anchored globally and order-independent")
+{
+	const RectangleF from(100.0f, 0.0f, 100.0f, 20.0f);
+	const RectangleF a(200.0f, 40.0f, 100.0f, 20.0f);   // gap = 20.0, cross = 100
+	const RectangleF b(150.0f, 41.5f, 100.0f, 20.0f);   // gap = 21.5, cross = 50
+	const RectangleF c(100.0f, 43.0f, 100.0f, 20.0f);   // gap = 23.0, cross = 0 (> 20.0 + 2.0)
+
+	const std::vector<RectangleF> forward_order = { a, b, c };
+	const std::vector<RectangleF> reverse_order = { c, b, a };
+	// Global min_ahead = 20.0; only a and b are within [20.0, 22.0], so b wins in both orders.
+	CHECK(nearest_in_direction(from, Direction::down, forward_order, false) == 1);
+	CHECK(nearest_in_direction(from, Direction::down, reverse_order, false) == 1);
+}

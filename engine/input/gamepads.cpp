@@ -13,14 +13,19 @@ namespace labrador
 			throw std::invalid_argument(
 				"Gamepads requires a non-null GamepadReader.");
 		}
+		this->seen_discontinuity_epoch_ = this->reader_->discontinuity_epoch();
 	}
 
 	void Gamepads::poll()
 	{
 		this->reader_->sample();
+		const std::uint64_t epoch = this->reader_->discontinuity_epoch();
+		const bool discontinued = (epoch != this->seen_discontinuity_epoch_);
+		this->seen_discontinuity_epoch_ = epoch;
 		for (int slot = 0; slot < max_count; ++slot)
 		{
-			this->previous_[slot] = this->current_[slot];
+			this->previous_[slot] = discontinued
+				? GamepadState() : this->current_[slot];
 			this->current_[slot] = this->reader_->read(slot);
 		}
 	}

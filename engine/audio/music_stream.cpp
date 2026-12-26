@@ -8,7 +8,7 @@
 
 namespace labrador
 {
-	MusicStream::MusicStream(const AudioDevice* device,
+	MusicStream::MusicStream(AudioDevice* device,
 		AudioDevice::StreamHandle stream) :
 		device_(device),
 		stream_(stream)

@@ -174,7 +174,8 @@ addToLibrary({
 			const stream = device.streams[index];
 			stream.paused = false;
 			stream.next_time = 0;
-			if (device.context && stream.paused_chunks.length > 0) {
+			if (device.context && device.context.state !== "closed" &&
+				stream.paused_chunks.length > 0) {
 				if (!stream.gain) {
 					stream.gain = new GainNode(device.context, { gain: stream.volume });
 					stream.gain.connect(device.context.destination);

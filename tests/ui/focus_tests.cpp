@@ -553,11 +553,15 @@ TEST_CASE("FocusGroup supports slot actions, hidden skipping, remove, step, slot
 	CHECK(a.colour() == labrador::Colour::cyan);
 
 	// Hidden widget is skipped by move/step and refused by activate.
+	// Stepping +1 off hidden middle widget `b` lands on `c` in registration
+	// order, then wraps to `a`.
 	b.set_hidden(true);
 	CHECK(group.step(0, 1, true));
 	CHECK(group.focused(0) == &c);
 	CHECK(group.set_focused(0, &b));
 	CHECK(group.activate(0) == Activation::refused);
+	CHECK(group.step(0, 1, true));
+	CHECK(group.focused(0) == &c);
 	CHECK(group.step(0, 1, true));
 	CHECK(group.focused(0) == &a);
 
@@ -577,4 +581,42 @@ TEST_CASE("FocusGroup supports slot actions, hidden skipping, remove, step, slot
 	CHECK(c.colour() == labrador::Colour::magenta);
 	group.refresh_style();
 	CHECK(c.colour() == labrador::Colour::blue);
+}
+
+TEST_CASE("FocusGroup preserves non-null focus invariant when all remaining widgets are disabled and steps relative to current index")
+{
+	StubWidget a(0.0f, 0.0f, 100.0f, 20.0f);
+	StubWidget b(0.0f, 40.0f, 100.0f, 20.0f);
+	StubWidget c(0.0f, 80.0f, 100.0f, 20.0f);
+
+	FocusGroup group(1, test_style());
+	group.add(&a);
+	group.add(&b);
+	group.add(&c);
+	group.set_enabled(&b, false);
+	REQUIRE(group.set_focused(0, &b));
+
+	// Stepping off disabled middle widget b moves to adjacent reachable entry in registration order.
+	CHECK(group.step(0, 1, false));
+	CHECK(group.focused(0) == &c);
+	REQUIRE(group.set_focused(0, &b));
+	CHECK(group.step(0, -1, false));
+	CHECK(group.focused(0) == &a);
+
+	// Removing focused widget when all remaining widgets are disabled keeps a non-null focus.
+	group.set_enabled(&a, false);
+	group.set_enabled(&c, false);
+	REQUIRE(group.set_focused(0, &b));
+	CHECK(group.remove(&b));
+	CHECK(group.focused(0) != nullptr);
+	CHECK(group.activate(0) == Activation::refused);
+}
+
+TEST_CASE("default-constructed widgets carry empty name and Button(widget, nullptr) compiles unambiguously")
+{
+	const labrador::UiContainer empty;
+	CHECK(empty.name().empty());
+	StubWidget w(0.0f, 0.0f, 10.0f, 10.0f);
+	const labrador::Button button(&w, nullptr);
+	CHECK_FALSE(button.activate());
 }

@@ -20,6 +20,20 @@ namespace labrador
 {
 	namespace
 	{
+		template <typename T>
+		void reserve_geometric(std::vector<T>& vec, size_t needed)
+		{
+			if (needed <= vec.capacity())
+			{
+				return;
+			}
+			const size_t cap = vec.capacity();
+			const size_t half = cap / 2u;
+			const size_t grown = (half <= vec.max_size() - cap)
+				? (cap + half) : vec.max_size();
+			vec.reserve(std::max(needed, grown));
+		}
+
 		// Moves from `list` what `sorted` names into `deferred`, keeping the
 		// order of the rest so destructors never observe a half-transitioned
 		// scene.
@@ -165,8 +179,26 @@ namespace labrador
 
 	void Scene::resolve()
 	{
+		if (this->in_dispatch_)
+		{
+			throw std::logic_error(
+				"Scene::resolve() cannot be reentered during contact dispatch.");
+		}
 		find_contacts(this->collidables_, this->contacts_,
 			&this->broad_phase_);
+		struct DispatchGuard
+		{
+			bool& active;
+			explicit DispatchGuard(bool& flag) noexcept : active(flag)
+			{
+				this->active = true;
+			}
+			~DispatchGuard() noexcept
+			{
+				this->active = false;
+			}
+		};
+		const DispatchGuard guard(this->in_dispatch_);
 		dispatch_contacts(this->contacts_);
 	}
 
@@ -177,6 +209,11 @@ namespace labrador
 
 	void Scene::end_tick()
 	{
+		if (this->in_dispatch_)
+		{
+			throw std::logic_error(
+				"Scene::end_tick() cannot be called during contact dispatch.");
+		}
 		// Contacts borrow their participants. Expire the whole tick's snapshot
 		// before any participant can be destroyed, even when none retires.
 		this->contacts_.clear();
@@ -207,11 +244,12 @@ namespace labrador
 		// Reserve destination storage before mutating deletion flags or
 		// destroying retired/removed objects so moving pending additions and
 		// rebuilding collidables_ cannot throw and leave partial mutations.
-		this->objects_.reserve(
+		// Geometric growth avoids O(N^2) churn across incremental spawns (T8).
+		reserve_geometric(this->objects_,
 			this->objects_.size() + this->pending_objects_.size());
-		this->collision_objects_.reserve(
+		reserve_geometric(this->collision_objects_,
 			this->collision_objects_.size() + this->pending_collision_objects_.size());
-		this->collidables_.reserve(
+		reserve_geometric(this->collidables_,
 			this->collision_objects_.size() + this->pending_collision_objects_.size());
 
 		// Mark out-of-bounds objects for the same retirement pass as explicit
@@ -411,6 +449,23 @@ namespace labrador
 		{
 			const View& view = this->views_[static_cast<size_t>(i)];
 
+			if (!std::isfinite(view.camera.translation.x) ||
+				!std::isfinite(view.camera.translation.y))
+			{
+				throw std::invalid_argument(
+					"Scene::draw: view camera translation must be finite.");
+			}
+			// Validate viewport finiteness consistently across all backends
+			// and widen the cull extent to cover the rasterized pixel_rect().
+			const RectangleI pixels = view.viewport.pixel_rect();
+			const Viewport cull_viewport(
+				view.viewport.x,
+				view.viewport.y,
+				std::max(view.viewport.width, static_cast<float>(pixels.width)),
+				std::max(view.viewport.height, static_cast<float>(pixels.height)),
+				view.viewport.min_depth,
+				view.viewport.max_depth);
+
 			DrawList list = renderer.view(offset + i);
 			list.set_viewport(view.viewport);
 			list.set_camera(view.camera);
@@ -423,7 +478,7 @@ namespace labrador
 			// Invert this view's camera transform to find its world-space region:
 			// camera translation plus pane dimensions divided by scale.
 			const RectangleF visible =
-				view.camera.visible_rectangle(view.viewport);
+				view.camera.visible_rectangle(cull_viewport);
 
 			// Cull both object lists for every view. Drawables provide conservative
 			// extents for this camera's world units per pixel, including any

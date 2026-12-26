@@ -23,7 +23,7 @@ namespace labrador
 		// `device` is borrowed and must outlive this MusicStream (and any
 		// AudioResources table holding it). Throws std::invalid_argument if
 		// `device` is null and std::out_of_range if `stream` is invalid.
-		MusicStream(const AudioDevice* device,
+		MusicStream(AudioDevice* device,
 			AudioDevice::StreamHandle stream);
 		~MusicStream() noexcept;
 
@@ -62,7 +62,7 @@ namespace labrador
 		void check_group(SoundGroupHandle group) const;
 		void apply_group_volume(SoundGroupHandle group);
 
-		const AudioDevice* device_ = nullptr;
+		AudioDevice* device_ = nullptr;
 		AudioDevice::StreamHandle stream_;
 		float volume_ = 1.0f;
 		SoundGroupHandle group_;

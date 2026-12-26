@@ -131,7 +131,7 @@ TEST_CASE("read_truetype_font_definition propagates out-of-range integer stand_i
 	temp.write_file("bad_utf8.json", "{\"pixel_height\":20,\"characters\":\"\xFF\"}");
 	CHECK_THROWS_WITH_AS(
 		read_truetype_font_definition(temp.dir_string(), "bad_utf8"),
-		doctest::Contains("ill-formed UTF-8"),
+		doctest::Contains("Invalid encoding in string"),
 		std::runtime_error);
 
 	temp.write_file("empty_ranges.json", R"({"pixel_height":20,"ranges":[]})");

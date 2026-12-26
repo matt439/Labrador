@@ -79,6 +79,11 @@ namespace labrador
 				// needs one - so hoisting it adds no failure, it only decides
 				// which of two complaints a doubly-broken frame gets.
 				const std::string name = frame.identifier("name");
+				if (name.empty())
+				{
+					throw std::runtime_error(frame.where() +
+						": sprite frame 'name' must be non-empty.");
+				}
 				detail::reject_unknown_keys(frame, { "name", "position", "size", "origin", "rotated" });
 
 				const JsonValue position = frame.object("position");
@@ -165,6 +170,11 @@ namespace labrador
 					first_frame_json.integer("h"));
 
 				const std::string name = strip.identifier("name");
+				if (name.empty())
+				{
+					throw std::runtime_error(strip.where() +
+						": animation strip 'name' must be non-empty.");
+				}
 				const int frame_count = strip.integer("frame_count");
 				// Refuse before the signed count becomes a vector capacity.
 				if (frame_count < 0)

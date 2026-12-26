@@ -3,6 +3,7 @@
 #include "engine/input/gamepad.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 
@@ -75,6 +76,7 @@ namespace labrador
 		GamepadState read(int slot) const;
 		void suspend();
 		void resume();
+		std::uint64_t discontinuity_epoch() const;
 		bool vibrate(int slot, const Vibration& vibration);
 		void stop_vibration(int slot);
 

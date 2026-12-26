@@ -3,6 +3,7 @@
 #include "engine/math/vector2i.h"
 
 #include <initializer_list>
+#include <limits>
 #include <ostream>
 #include <string_view>
 
@@ -472,5 +473,20 @@ TEST_SUITE("MouseTests")
 		CHECK_FALSE(mouse_button_from_name("none").has_value());
 		CHECK_FALSE(mouse_button_from_name("LEFT").has_value());
 		CHECK_FALSE(mouse_button_from_name("unknown").has_value());
+	}
+
+	TEST_CASE("non-finite wheel deltas are ignored")
+	{
+		Mouse mouse;
+		settle(mouse);
+		mouse.on_wheel(1.5f);
+		mouse.on_wheel(std::numeric_limits<float>::quiet_NaN());
+		mouse.on_wheel(std::numeric_limits<float>::infinity());
+		mouse.on_wheel_horizontal(-2.0f);
+		mouse.on_wheel_horizontal(-std::numeric_limits<float>::infinity());
+		mouse.on_wheel_horizontal(std::numeric_limits<float>::quiet_NaN());
+		mouse.poll();
+		CHECK(mouse.wheel() == doctest::Approx(1.5f));
+		CHECK(mouse.wheel_horizontal() == doctest::Approx(-2.0f));
 	}
 }

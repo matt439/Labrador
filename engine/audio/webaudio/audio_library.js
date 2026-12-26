@@ -78,9 +78,32 @@ addToLibrary({
 			return { source: source, gain: gain, panner: panner };
 		}
 
+		function stop_one_shot(entry) {
+			const nodes = entry.nodes;
+			nodes.source.onended = null;
+			try {
+				nodes.source.stop();
+			} catch (refused) {
+				if (refused.name !== "InvalidStateError") {
+					throw refused;
+				}
+			}
+			nodes.source.disconnect();
+			nodes.gain.disconnect();
+			nodes.panner.disconnect();
+		}
+
 		function start(device, voice) {
 			const wave = device.banks[voice.bank][voice.wave];
 			if (!device.context || voice.source) {
+				return;
+			}
+			if (device.context.state === "closed") {
+				if (!voice.loop) {
+					voice.offset = 0;
+					voice.ended = true;
+					voice.active = false;
+				}
 				return;
 			}
 			if (!voice.loop && voice.offset >= wave.duration) {
@@ -181,9 +204,11 @@ addToLibrary({
 			}
 			if (!device.context) {
 				device.context = new Context({ latencyHint: "interactive" });
-				for (const voice of device.voices) {
-					if (voice && voice.active) {
-						start(device, voice);
+				if (!device.suspended) {
+					for (const voice of device.voices) {
+						if (voice && voice.active) {
+							start(device, voice);
+						}
 					}
 				}
 			}
@@ -212,6 +237,7 @@ addToLibrary({
 					banks: [],
 					bank_error: null,
 					voices: [],
+					one_shots: [],
 					streams: [],
 					listener: null,
 				};
@@ -249,6 +275,13 @@ addToLibrary({
 					} catch (ignored) {
 					}
 				}
+				for (const entry of device.one_shots) {
+					try {
+						stop_one_shot(entry);
+					} catch (ignored) {
+					}
+				}
+				device.one_shots = [];
 				for (const stream of device.streams) {
 					try {
 						if (this.detach_stream) {
@@ -337,6 +370,16 @@ addToLibrary({
 						device.voices[i] = null;
 					}
 				}
+				for (let i = device.one_shots.length - 1; i >= 0; i--) {
+					const entry = device.one_shots[i];
+					if (entry.bank === bank) {
+						device.one_shots.splice(i, 1);
+						try {
+							stop_one_shot(entry);
+						} catch (ignored) {
+						}
+					}
+				}
 				if (bank >= 0 && bank < device.banks.length) {
 					device.banks[bank] = null;
 				}
@@ -372,7 +415,13 @@ addToLibrary({
 					return;
 				}
 				const nodes = connect(device, wave, volume, rate, pan, false);
+				const entry = { bank: bank, nodes: nodes };
+				device.one_shots.push(entry);
 				nodes.source.onended = () => {
+					const pos = device.one_shots.indexOf(entry);
+					if (pos >= 0) {
+						device.one_shots.splice(pos, 1);
+					}
 					nodes.source.disconnect();
 					nodes.gain.disconnect();
 					nodes.panner.disconnect();
@@ -491,6 +540,13 @@ addToLibrary({
 				device.suspended = false;
 				if (device.context) {
 					resume_context(device);
+					if (device.context.state !== "closed") {
+						for (const voice of device.voices) {
+							if (voice && voice.active && !voice.source) {
+								start(device, voice);
+							}
+						}
+					}
 				}
 			},
 		};

@@ -1,11 +1,10 @@
 #include "engine/ui/widget.h"
 
-#include <cmath>
-#include <stdexcept>
-#include "engine/render/sprite_geometry.h"
 #include "engine/math/rectanglef.h"
 #include "engine/math/vector2f.h"
+#include "engine/render/sprite_geometry.h"
 
+#include <cmath>
 #include <stdexcept>
 #include <string>
 #include <utility>

@@ -51,6 +51,8 @@ namespace labrador
 		bool overflowed = false;
 		bool attached = false;
 		bool suspended = false;
+		bool unobserved_suspend = false;
+		std::uint64_t discontinuity_epoch = 0;
 		// Last, so teardown stops can still append to the owned record buffer.
 		detail::VibrationOutput<Transport> vibration{ Transport{ this } };
 	};
@@ -122,6 +124,7 @@ namespace labrador
 		}
 		this->impl_->attached = true;
 		this->impl_->suspended = false;
+		this->impl_->unobserved_suspend = false;
 		this->impl_->current.fill(GamepadState());
 		this->impl_->vibration.resume();
 	}
@@ -136,6 +139,10 @@ namespace labrador
 	{
 		Impl& impl = *this->impl_;
 		impl.record(ScriptedGamepadEvent::sample);
+		if (impl.suspended)
+		{
+			impl.unobserved_suspend = false;
+		}
 		for (int slot = 0; slot < Gamepads::max_count; ++slot)
 		{
 			impl.current[slot] = impl.suspended ? GamepadState() : impl.supplied[slot];
@@ -152,15 +159,29 @@ namespace labrador
 	void ScriptedGamepadSource::suspend()
 	{
 		this->impl_->vibration.suspend();
+		if (!this->impl_->suspended)
+		{
+			this->impl_->unobserved_suspend = true;
+		}
 		this->impl_->suspended = true;
 		this->impl_->record(ScriptedGamepadEvent::suspend);
 	}
 
 	void ScriptedGamepadSource::resume()
 	{
+		if (this->impl_->unobserved_suspend)
+		{
+			++this->impl_->discontinuity_epoch;
+			this->impl_->unobserved_suspend = false;
+		}
 		this->impl_->suspended = false;
 		this->impl_->vibration.resume();
 		this->impl_->record(ScriptedGamepadEvent::resume);
+	}
+
+	std::uint64_t ScriptedGamepadSource::discontinuity_epoch() const
+	{
+		return this->impl_->discontinuity_epoch;
 	}
 
 	bool ScriptedGamepadSource::vibrate(int slot, const Vibration& vibration)

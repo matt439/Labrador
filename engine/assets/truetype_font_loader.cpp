@@ -2,6 +2,7 @@
 
 #include "engine/assets/json.h"
 #include "engine/assets/json_object_keys.h"
+#include "engine/core/file_path.h"
 #include "engine/core/utf8.h"
 
 #include <cmath>
@@ -108,6 +109,35 @@ namespace labrador
 			{
 				throw std::runtime_error(root.where() +
 					" 'file' must be a non-empty filename.");
+			}
+			const bool has_drive = file_name.size() >= 2u &&
+				file_name[1] == ':' &&
+				((file_name[0] >= 'A' && file_name[0] <= 'Z') ||
+				 (file_name[0] >= 'a' && file_name[0] <= 'z'));
+			if (file_name[0] == '/' || file_name[0] == '\\' || has_drive ||
+				path_from_utf8(file_name).is_absolute())
+			{
+				throw std::runtime_error(root.where() +
+					" 'file' must be a path relative to the manifest directory.");
+			}
+			size_t seg_start = 0;
+			while (seg_start <= file_name.size())
+			{
+				size_t seg_end = file_name.find_first_of("/\\", seg_start);
+				if (seg_end == std::string::npos)
+				{
+					seg_end = file_name.size();
+				}
+				if (file_name.substr(seg_start, seg_end - seg_start) == "..")
+				{
+					throw std::runtime_error(root.where() +
+						" 'file' must not contain '..' path segments.");
+				}
+				if (seg_end == file_name.size())
+				{
+					break;
+				}
+				seg_start = seg_end + 1;
 			}
 			definition.font_path = join_asset_path(directory, file_name);
 		}

@@ -883,3 +883,38 @@ TEST_CASE("Scene::draw warns once in Debug when pending objects exist with none 
 	CHECK(capture.messages.empty());
 }
 #endif
+
+TEST_CASE("Scene::resolve and Scene::end_tick throw on reentrancy during contact dispatch")
+{
+	Scene scene(nullptr, nullptr);
+	std::vector<ContactPair> calls;
+	std::vector<labrador::CollisionTag> destroyed;
+	ContactLifetimeCollider* a = scene.add(std::make_unique<ContactLifetimeCollider>(
+		1, &calls, &destroyed));
+	scene.add(std::make_unique<ContactLifetimeCollider>(2, &calls, &destroyed));
+	bool caught_resolve = false;
+	bool caught_end_tick = false;
+	a->set_response([&](CollisionObject&)
+	{
+		try
+		{
+			scene.resolve();
+		}
+		catch (const std::logic_error&)
+		{
+			caught_resolve = true;
+		}
+		try
+		{
+			scene.end_tick();
+		}
+		catch (const std::logic_error&)
+		{
+			caught_end_tick = true;
+		}
+	});
+	scene.end_tick();
+	scene.resolve();
+	CHECK(caught_resolve);
+	CHECK(caught_end_tick);
+}

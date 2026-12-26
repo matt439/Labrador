@@ -201,3 +201,24 @@ TEST_CASE("scripted time and bounded records have explicit failure behaviour")
 	reader.sample();
 	CHECK(reader.read(0).connected);
 }
+
+TEST_CASE("Gamepads suppresses spurious button edges across zero-frame suspend and resume")
+{
+	ScriptedGamepadSource source;
+	GamepadReader reader(source);
+	Gamepads pads(&reader);
+
+	source.set_state(0, connected_pad(0));
+	pads.poll();
+	REQUIRE(pads.connected(0));
+
+	// Zero polls occur while suspended (hidden browser tab).
+	reader.suspend();
+	source.set_state(0, connected_pad(gamepad_button_bit(GamepadButton::a)));
+	reader.resume();
+
+	pads.poll();
+	CHECK(pads.held(0, GamepadButton::a));
+	CHECK_FALSE(pads.pressed(0, GamepadButton::a));
+	CHECK(pads.just_connected(0));
+}
