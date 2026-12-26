@@ -5,8 +5,8 @@
 [public issue](https://github.com/matt439/Labrador/issues/122) requires a
 consumer's tests to script Gamepads while linking the same configured engine
 library as the game. The earlier configured-null scope alone does not meet
-that requirement. The additive construction API implements that seam; this
-record does not post a tracker response or close the issue.
+that requirement. The additive construction API implements that seam; issue
+#122 was subsequently answered and closed on 2026-12-13 (see [README.md](README.md)).
 
 ## The accepted pad scope
 
@@ -93,7 +93,8 @@ and repository ctest inventory retain their existing entries.
 The fixture's two offline preparation/refusal tests and the CMake citation,
 include-wall and whitespace checks pass locally. The combined engine/browser
 matrix, website gate and hosted CI are separate integration gates. No
-physical-pad qualification or public tracker response is claimed here.
+physical-pad qualification is claimed here. Issue #122 was answered and closed
+on 2026-12-13 (see [README.md](README.md)).
 ## Registry rider
 
 **Decline name forgetting and slot recycling in the current Registry.** A

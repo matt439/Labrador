@@ -82,7 +82,7 @@ private:
 | **Non-goals** | No editor, no scripting, no 3D, no online | No editor | Not an engine | No editor | Batteries-included |
 
 Choose Labrador when you want ordinary C++20, explicit data ownership, a
-readable ~50k-line engine you can step into in a debugger, and deterministic
+readable ~63k-line engine you can step into in a debugger, and deterministic
 unit-testable game rules. Choose Godot if you want a visual editor or scripting;
 see [Why Labrador?](https://labradorengine.com/why/) and
 [What Labrador is not](https://labradorengine.com/#what-labrador-is-not).
@@ -95,7 +95,7 @@ paint-shooter that consumes this repository as a Git submodule (nothing in this
 repository depends on it — see [The wall](#the-wall)).
 
 Six samples ship in this repository:
-- `samples/minimal` — starter template (~960 lines of C++ including rules
+- `samples/minimal` — starter template (~1,000 lines of C++ including rules
   tests, smoke test, and WebGL2 entry point).
 - `samples/linesweeper` — complete falling-block game with a zero-dependency
   rules library tested byte-for-byte in `ctest` ([README](samples/linesweeper/README.md)).
@@ -109,9 +109,9 @@ Six samples ship in this repository:
   ([README](samples/components/README.md)).
 
 ```
-engine/    ~50k lines   ten modules with a fixed dependency direction
+engine/    ~63k lines   ten modules with a fixed dependency direction
 samples/                starter template, LineSweeper, focused examples, copyable components
-tests/     ~59k lines   doctest unit, pixel, and browser suites run by ctest
+tests/     ~60k lines   doctest unit, pixel, and browser suites run by ctest
 bench/                  complexity-class benchmarks run by ctest
 docs/                   design docs, backlog, port plans, and live review ledgers
 website/                public docs and API reference, built from this checkout
@@ -420,7 +420,7 @@ ctest --preset x64-debug
 ```
 
 What to check is `ctest`'s last line, `100% tests passed, 0 tests failed out
-of N`. N is 22 on the Direct3D 11, OpenGL and Vulkan presets: eighteen
+of N`. N is 22 on the Direct3D 11, OpenGL and Vulkan presets: seventeen
 doctest targets, the pixel tests run a second time through the post stage, the
 minimal and collision samples' start-up checks and the benchmark. The
 `-null` presets have 23: the pixel tests need a device and are left out, and
@@ -498,7 +498,9 @@ record rather than compatibility; [PHILOSOPHY](docs/design/PHILOSOPHY.md),
 
 MIT — see [LICENSE](LICENSE). [NOTICE](NOTICE) records the third-party code
 carried here: Microsoft's `DeviceResources` and `StepTimer`, Christer Ericson's
-collision routines, and rapidjson. It also records the one piece of content
-that MIT does not cover: the samples' font atlas, rendered from JetBrains Mono
-and licensed under the SIL Open Font License 1.1, whose text travels beside
-every copy of it as `OFL.txt`.
+collision routines, and rapidjson. It also records the content that MIT does
+not cover: the samples' font atlas, rendered from JetBrains Mono (licensed under
+the SIL Open Font License 1.1, whose text travels beside every copy as
+`OFL.txt`), and `tests/render/content/test_font.ttf`, KaTeX_Typewriter-Regular
+(SIL Open Font License 1.1, Reserved Font Name `KaTeX_Typewriter`, licence text
+in `tests/render/content/OFL-katex.txt`).

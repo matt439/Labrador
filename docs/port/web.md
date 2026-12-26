@@ -749,8 +749,8 @@ changes that commit does not hold, and such a bundle should not be deployed.
 
 **`NOTICE.txt` is not optional.** The module statically links libc++,
 libc++abi, libunwind, compiler-rt's builtins, Emscripten's musl-derived C
-library and its JavaScript runtime, besides RapidJSON, and the page links to
-the file. The licence texts are read from the Emscripten install that linked
+library and its JavaScript runtime, besides RapidJSON, lodepng, stb, and the
+JetBrains Mono font atlas (`OFL.txt`), and the page links to the file. The licence texts are read from the Emscripten install that linked
 the module, so they are the versions in it. The repository's `NOTICE` lists
 the same set. The bundle also carries that attribution record and the full
 Microsoft MIT text for the shared timer code, preserved in

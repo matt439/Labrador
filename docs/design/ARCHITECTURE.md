@@ -58,6 +58,7 @@ flowchart TD
     subgraph libs["static libraries"]
         engine["LabradorEngine"]
         math["LabradorMath"]
+        minimal_rules["MinimalRules"]
         rules["LineSweeperRules"]
         collision_example["CollisionExample"]
         multiplayer_example["LocalMultiplayerExample"]
@@ -71,6 +72,8 @@ flowchart TD
     end
     game --> engine
     sample --> engine
+    sample --> minimal_rules
+    minimal_rules --> math
     linesweeper --> engine
     linesweeper --> rules
     collision_sample --> collision_example
@@ -88,6 +91,7 @@ flowchart TD
     tests --> engine
     tests --> math
     tests --> rules
+    tests --> minimal_rules
     engine --> math
     engine --> sdks
     engine --> rapidjson
@@ -144,8 +148,9 @@ being load-bearing.
 ├── CMakeLists.txt          the root build file: lists the targets, nothing else
 ├── CMakePresets.json       the configurations: debug and release for each
 │                           of the four render backends on Windows, SDL3
-│                           GL/null presets for Linux and macOS, the browser
-│                           builds, and native-null ASan qualification
+│                           GL/Vulkan/null presets for Linux and GL/null presets
+│                           for macOS, the browser builds, and native-null ASan
+│                           qualification
 ├── vcpkg.json              the bought edge, declared (T9)
 ├── cmake/                  the shared settings target, helper modules
 ├── engine/                 the product
