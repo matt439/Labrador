@@ -33,7 +33,7 @@ test cases are described below.
 
 The Direct3D, Vulkan and GL startup paths now share the category for
 identified device or context refusals. The existing
-[COM exception helper](../../../engine/render/throw_if_failed.h) describes a
+[COM exception helper](../../../engine/render/d3d11/throw_if_failed.h) describes a
 failed native call and is broader than this selected semantic failure. It
 does not justify classifying every failed call as renderer unavailability.
 

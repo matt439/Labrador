@@ -46,24 +46,24 @@ namespace labrador
 
 	}
 
-	SpriteSheet::frame_handle SpriteSheet::resolve_sprite_frame(
+	SpriteSheet::FrameHandle SpriteSheet::resolve_sprite_frame(
 		const std::string& name) const
 	{
 		return this->sprite_frames_.resolve(name);
 	}
 
-	SpriteSheet::strip_handle SpriteSheet::resolve_animation_strip(
+	SpriteSheet::StripHandle SpriteSheet::resolve_animation_strip(
 		const std::string& name) const
 	{
 		return this->animation_strips_.resolve(name);
 	}
 
-	const SpriteFrame& SpriteSheet::sprite_frame(frame_handle frame) const
+	const SpriteFrame& SpriteSheet::sprite_frame(FrameHandle frame) const
 	{
 		return this->sprite_frames_.get(frame);
 	}
 
-	const AnimationStrip& SpriteSheet::animation_strip(strip_handle strip) const
+	const AnimationStrip& SpriteSheet::animation_strip(StripHandle strip) const
 	{
 		return this->animation_strips_.get(strip);
 	}
@@ -74,7 +74,7 @@ namespace labrador
 	}
 
 	void SpriteSheet::draw(DrawList& draw_list,
-		frame_handle frame,
+		FrameHandle frame,
 		const RectangleF& destination,
 		const Colour& colour,
 		float rotation,
@@ -89,7 +89,7 @@ namespace labrador
 	}
 
 	void SpriteSheet::draw(DrawList& draw_list,
-		frame_handle frame,
+		FrameHandle frame,
 		const Vector2F& position,
 		const Colour& colour,
 		float rotation,

@@ -529,12 +529,14 @@ namespace labrador
 	}
 
 	bool DeviceResources::choose_swapchain_format(VkSurfaceFormatKHR& out,
-		bool allow_device_lost) const
+		bool allow_recovery) const
 	{
 		uint32_t formats = 0;
 		const VkResult count_result = vkGetPhysicalDeviceSurfaceFormatsKHR(
 			this->owner_->physical_device, this->surface_, &formats, nullptr);
-		if (count_result == VK_ERROR_DEVICE_LOST && allow_device_lost)
+		if ((count_result == VK_ERROR_DEVICE_LOST ||
+				count_result == VK_ERROR_SURFACE_LOST_KHR) &&
+			allow_recovery)
 		{
 			return false;
 		}
@@ -546,7 +548,9 @@ namespace labrador
 			const VkResult list_result = vkGetPhysicalDeviceSurfaceFormatsKHR(
 				this->owner_->physical_device, this->surface_, &formats,
 				surface_formats.data());
-			if (list_result == VK_ERROR_DEVICE_LOST && allow_device_lost)
+			if ((list_result == VK_ERROR_DEVICE_LOST ||
+					list_result == VK_ERROR_SURFACE_LOST_KHR) &&
+				allow_recovery)
 			{
 				return false;
 			}
@@ -646,12 +650,15 @@ namespace labrador
 	{
 		VkDevice device = this->owner_->device;
 		VkSwapchainKHR previous = this->swapchain_;
-		const bool had_previous = previous != VK_NULL_HANDLE;
+		const bool allow_recovery =
+			!this->recovering_device_ && !this->creating_device_;
 
 		VkSurfaceCapabilitiesKHR capabilities = {};
 		const VkResult caps_result = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
 			this->owner_->physical_device, this->surface_, &capabilities);
-		if (caps_result == VK_ERROR_DEVICE_LOST && had_previous)
+		if ((caps_result == VK_ERROR_DEVICE_LOST ||
+				caps_result == VK_ERROR_SURFACE_LOST_KHR) &&
+			allow_recovery)
 		{
 			this->destroy_swapchain();
 			return false;
@@ -713,7 +720,7 @@ namespace labrador
 		}
 
 		VkSurfaceFormatKHR chosen = {};
-		if (!this->choose_swapchain_format(chosen, had_previous))
+		if (!this->choose_swapchain_format(chosen, allow_recovery))
 		{
 			this->destroy_swapchain();
 			return false;
@@ -746,7 +753,7 @@ namespace labrador
 		// choose_present_mode. FIFO is vsync-locked, the same answer the
 		// Direct3D 11 backend gives by presenting with a sync interval of 1.
 		VkPresentModeKHR present_mode = VK_PRESENT_MODE_FIFO_KHR;
-		if (!this->choose_present_mode(present_mode, had_previous))
+		if (!this->choose_present_mode(present_mode, allow_recovery))
 		{
 			this->destroy_swapchain();
 			return false;
@@ -764,7 +771,9 @@ namespace labrador
 		// legal thing left is to destroy it.
 		this->destroy_swapchain();
 
-		if (created == VK_ERROR_DEVICE_LOST && had_previous)
+		if ((created == VK_ERROR_DEVICE_LOST ||
+				created == VK_ERROR_SURFACE_LOST_KHR) &&
+			allow_recovery)
 		{
 			return false;
 		}
@@ -799,7 +808,7 @@ namespace labrador
 	}
 
 	bool DeviceResources::choose_present_mode(VkPresentModeKHR& out,
-		bool allow_device_lost) const
+		bool allow_recovery) const
 	{
 		if (this->vsync_)
 		{
@@ -810,7 +819,9 @@ namespace labrador
 		uint32_t count = 0;
 		const VkResult count_result = vkGetPhysicalDeviceSurfacePresentModesKHR(
 			this->owner_->physical_device, this->surface_, &count, nullptr);
-		if (count_result == VK_ERROR_DEVICE_LOST && allow_device_lost)
+		if ((count_result == VK_ERROR_DEVICE_LOST ||
+				count_result == VK_ERROR_SURFACE_LOST_KHR) &&
+			allow_recovery)
 		{
 			return false;
 		}
@@ -822,7 +833,9 @@ namespace labrador
 			const VkResult list_result = vkGetPhysicalDeviceSurfacePresentModesKHR(
 				this->owner_->physical_device, this->surface_, &count,
 				modes.data());
-			if (list_result == VK_ERROR_DEVICE_LOST && allow_device_lost)
+			if ((list_result == VK_ERROR_DEVICE_LOST ||
+					list_result == VK_ERROR_SURFACE_LOST_KHR) &&
+				allow_recovery)
 			{
 				return false;
 			}
@@ -867,33 +880,51 @@ namespace labrador
 		}
 	}
 
-	bool DeviceResources::surface_has_area() const noexcept
+	DeviceResources::SurfaceAreaState DeviceResources::query_surface_area() const
 	{
 		if (!this->owner_ ||
 			this->owner_->physical_device == VK_NULL_HANDLE ||
 			this->surface_ == VK_NULL_HANDLE)
 		{
-			return false;
+			return SurfaceAreaState::zero;
 		}
 
 		VkSurfaceCapabilitiesKHR capabilities = {};
-		if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
-			this->owner_->physical_device, this->surface_, &capabilities) !=
-			VK_SUCCESS)
+		const VkResult result = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
+			this->owner_->physical_device, this->surface_, &capabilities);
+		if (result == VK_ERROR_DEVICE_LOST ||
+			result == VK_ERROR_SURFACE_LOST_KHR)
 		{
-			return false;
+			return SurfaceAreaState::lost;
 		}
+		check_vk(result, "This window's Vulkan surface could not be queried");
 
 		// On Wayland a minimized surface may report currentExtent = UINT32_MAX
 		// with maxImageExtent = {0, 0}.
 		if (capabilities.currentExtent.width == extent_chosen_by_swapchain)
 		{
-			return capabilities.maxImageExtent.width != 0u &&
-				capabilities.maxImageExtent.height != 0u;
+			return (capabilities.maxImageExtent.width != 0u &&
+					capabilities.maxImageExtent.height != 0u)
+				? SurfaceAreaState::has_area
+				: SurfaceAreaState::zero;
 		}
 
-		return capabilities.currentExtent.width != 0u &&
-			capabilities.currentExtent.height != 0u;
+		return (capabilities.currentExtent.width != 0u &&
+				capabilities.currentExtent.height != 0u)
+			? SurfaceAreaState::has_area
+			: SurfaceAreaState::zero;
+	}
+
+	bool DeviceResources::surface_has_area() const noexcept
+	{
+		try
+		{
+			return this->query_surface_area() == SurfaceAreaState::has_area;
+		}
+		catch (...)
+		{
+			return false;
+		}
 	}
 
 	bool DeviceResources::rebuild_swapchain()
@@ -1026,15 +1057,17 @@ namespace labrador
 
 		const Vector2I previous_size = this->output_size_;
 		this->output_size_ = Vector2I(width, height);
+		const VkImage previous_colour = this->colour_.target.image;
 		try
 		{
 			this->create_window_size_dependent_resources();
 		}
 		catch (...)
 		{
-			// Restore previous output_size_ only if colour target creation did
-			// not succeed, so retrying the failed size is not short-circuited.
-			if (this->colour_.target.image == VK_NULL_HANDLE)
+			// Restore previous output_size_ whenever the resize threw before
+			// replacing the colour target (including early wait/idle throws).
+			if (this->colour_.target.image == VK_NULL_HANDLE ||
+				this->colour_.target.image == previous_colour)
 			{
 				this->output_size_ = previous_size;
 			}
@@ -1071,24 +1104,24 @@ namespace labrador
 			std::ignore = vkDeviceWaitIdle(this->owner_->device);
 		}
 
-		if (this->notify_ != nullptr)
-		{
-			// AND IT IS WHAT KEEPS THE OLD DEVICE ALIVE JUST LONG ENOUGH. The
-			// shell answers this by emptying the texture table
-			// (render_resources.h, release_device_resources), and every texture
-			// in it holds a shared_ptr to the VulkanDevice being replaced - so
-			// the images are destroyed against the device that made them, in
-			// the only window where that is still possible.
-			this->notify_->on_device_lost();
-		}
-
-		this->destroy_device_objects();
-
-		this->frame_index_ = 0;
-		this->timeline_value_ = 0;
-
 		try
 		{
+			if (this->notify_ != nullptr)
+			{
+				// AND IT IS WHAT KEEPS THE OLD DEVICE ALIVE JUST LONG ENOUGH. The
+				// shell answers this by emptying the texture table
+				// (render_resources.h, release_device_resources), and every texture
+				// in it holds a shared_ptr to the VulkanDevice being replaced - so
+				// the images are destroyed against the device that made them, in
+				// the only window where that is still possible.
+				this->notify_->on_device_lost();
+			}
+
+			this->destroy_device_objects();
+
+			this->frame_index_ = 0;
+			this->timeline_value_ = 0;
+
 			this->create_device_resources();
 			this->create_window_size_dependent_resources();
 			if (this->notify_ != nullptr)
@@ -1410,23 +1443,16 @@ namespace labrador
 			return;
 		}
 
-		// AND THIS IS WHERE THE WINDOW COMING BACK IS NOTICED, because
-		// nothing else in the tree will notice it.
-		// engine/app/win32/window.cpp turns a restore into on_resuming and
-		// forwards no size, so window_size_changed is never called and
-		// create_window_size_dependent_resources never runs - which would
-		// make the state create_swapchain calls temporary permanent
-		// instead, and a window that stops drawing when it is restored is
-		// worse than one that dies when it is minimised.
-		//
-		// ASKED OF THE SURFACE RATHER THAN OF THE SHELL, for the same
-		// reason create_swapchain takes its extent from there: the surface
-		// is the only thing that knows, and the presentation engine
-		// saying so with no window message anywhere near it is the term
-		// this backend exists to stress (device_resources.h). It costs one
-		// capabilities probe per frame in a state where nothing is being
-		// drawn to a screen at all.
-		if (this->surface_has_area() && !this->rebuild_swapchain())
+		// Probe the surface for restore: restore may still arrive without a
+		// size change (e.g. same pre-minimize size or during in_sizemove).
+		// Surface or device loss must recover rather than strand presentation.
+		const SurfaceAreaState area = this->query_surface_area();
+		if (area == SurfaceAreaState::lost)
+		{
+			this->handle_device_lost();
+			return;
+		}
+		if (area == SurfaceAreaState::has_area && !this->rebuild_swapchain())
 		{
 			return;
 		}

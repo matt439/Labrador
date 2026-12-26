@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/render/device_unavailable.h"
-#include "engine/render/throw_if_failed.h"
+#include "engine/render/d3d11/throw_if_failed.h"
 
 #include <string>
 

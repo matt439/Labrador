@@ -141,7 +141,7 @@ namespace labrador
 		};
 	}
 
-	void add_texture_asset(const Renderer& renderer,
+	void add_texture_asset(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& name,
 		const TextureData& texture)
@@ -183,8 +183,23 @@ namespace labrador
 		// the path is the uncompressed one below and not a third. Decoding
 		// before anything is allocated keeps a refusal here leaving GL as it
 		// found it, like the format check.
+		const auto s3tc_dimensions_aligned = [](const TextureData& data) -> bool
+		{
+			for (std::size_t i = 0; i < data.levels.size(); ++i)
+			{
+				const TextureLevel& level = data.levels[i];
+				const bool width_ok = (level.width % 4) == 0 || (i > 0 && level.width <= 2);
+				const bool height_ok = (level.height % 4) == 0 || (i > 0 && level.height <= 2);
+				if (!width_ok || !height_ok)
+				{
+					return false;
+				}
+			}
+			return true;
+		};
+
 		const bool decode = is_block_compressed(texture.format) &&
-			!renderer.impl()->block_compression;
+			(!renderer.impl()->block_compression || !s3tc_dimensions_aligned(texture));
 		const TextureData decoded = decode
 			? decoded_for(texture, name)
 			: TextureData();
@@ -286,7 +301,7 @@ namespace labrador
 		resources.forget_render_target_named(name);
 	}
 
-	TextureHandle add_render_target(const Renderer& renderer,
+	TextureHandle add_render_target(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& name,
 		int width,

@@ -2,6 +2,7 @@
 
 #include "engine/render/texture_format.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
@@ -243,6 +244,11 @@ namespace labrador
 			const TextureLevel& level = texture.levels[i];
 			if (i > 0)
 			{
+				if (expected_width == 1 && expected_height == 1)
+				{
+					throw std::runtime_error(level_error(i, "exceeds the "
+						"texture's mip chain length."));
+				}
 				expected_width = std::max(1, expected_width / 2);
 				expected_height = std::max(1, expected_height / 2);
 			}

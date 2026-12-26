@@ -84,10 +84,12 @@ if(LABRADOR_RENDER_BACKEND STREQUAL "d3d11")
     target_sources(RenderTests PRIVATE d3d11/texture_limit_tests.cpp)
 endif()
 
-# The Direct3D 11 backend's HRESULT translation, which is Windows code by
-# construction and so is tested only where it compiles.
+# The Direct3D 11 backend's HRESULT and startup classification helpers, which
+# are Windows code by construction and so are tested only where they compile.
 if(WIN32)
-    target_sources(RenderTests PRIVATE throw_if_failed_tests.cpp)
+    target_sources(RenderTests PRIVATE
+        d3d11/direct3d_startup_tests.cpp
+        d3d11/throw_if_failed_tests.cpp)
 endif()
 
 # RenderPixelTests — the drawing half, on a real device.

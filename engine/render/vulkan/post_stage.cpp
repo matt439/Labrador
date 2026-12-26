@@ -201,8 +201,9 @@ namespace labrador
 	void Renderer::begin_overlay()
 	{
 		Impl& impl = *this->impl_;
-		check_begin_overlay(impl.frame_begun, impl.overlay_start,
-			impl.view_count, static_cast<int>(impl.views.size()));
+		check_begin_overlay(impl.frame_begun, impl.frame_submitted,
+			impl.overlay_start, impl.view_count,
+			static_cast<int>(impl.views.size()));
 		const int overlay = impl.view_count;
 
 		// EVERY VIEW FROM THE OVERLAY UP STARTS AFRESH, as on the other

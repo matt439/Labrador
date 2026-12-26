@@ -98,7 +98,16 @@ namespace labrador
 
 	void MaterialTable::remove_last() noexcept
 	{
+		if (this->materials_.empty())
+		{
+			return;
+		}
 		this->materials_.pop_back();
+		if (this->selected_.valid() &&
+			static_cast<std::size_t>(this->selected_.index()) >= this->materials_.size())
+		{
+			this->selected_ = MaterialHandle();
+		}
 	}
 
 	std::size_t MaterialTable::size() const

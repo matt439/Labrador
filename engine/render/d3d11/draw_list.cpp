@@ -7,7 +7,7 @@
 #include "engine/render/renderer_checks.h"
 #include "engine/render/sprite_geometry.h"
 #include "engine/render/sprite_vertex.h"
-#include "engine/render/throw_if_failed.h"
+#include "engine/render/d3d11/throw_if_failed.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -27,7 +27,7 @@ namespace labrador
 			static_cast<float>(pixels.y),
 			static_cast<float>((std::max)(0, pixels.width)),
 			static_cast<float>((std::max)(0, pixels.height)),
-			viewport.minDepth, viewport.maxDepth };
+			viewport.min_depth, viewport.max_depth };
 	}
 
 	namespace
@@ -139,35 +139,7 @@ namespace labrador
 			this->batch.size() * sizeof(SpriteVertex));
 		this->context->Unmap(this->vertices.Get(), 0);
 
-		const D3D11SpritePipeline& pipeline = this->owner->sprite_pipeline;
-
-		const UINT stride = sizeof(SpriteVertex);
-		const UINT offset = 0;
-		ID3D11Buffer* vertex_buffer = this->vertices.Get();
-		ID3D11Buffer* constant_buffer = this->transform.Get();
-		ID3D11SamplerState* sampler = pipeline.sampler(this->filter);
-		const float blend_factor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-
-		this->context->IASetInputLayout(pipeline.input_layout.Get());
-		this->context->IASetPrimitiveTopology(
-			D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-		this->context->IASetVertexBuffers(0, 1, &vertex_buffer, &stride,
-			&offset);
-		this->context->IASetIndexBuffer(pipeline.indices.Get(),
-			DXGI_FORMAT_R16_UINT, 0);
-
-		this->context->VSSetShader(pipeline.vertex_shader.Get(), nullptr, 0);
-		this->context->VSSetConstantBuffers(0, 1, &constant_buffer);
-
-		this->context->PSSetShader(pipeline.pixel_shader.Get(), nullptr, 0);
 		this->context->PSSetShaderResources(0, 1, &this->batch_texture);
-		this->context->PSSetSamplers(0, 1, &sampler);
-
-		this->context->OMSetBlendState(pipeline.blend.Get(), blend_factor,
-			0xFFFFFFFFu);
-		this->context->OMSetDepthStencilState(pipeline.depth.Get(), 0);
-		this->context->RSSetState(pipeline.rasterizer.Get());
-		this->apply_scissor();
 
 		if (this->batch_topology == RunTopology::quads)
 		{
@@ -235,6 +207,32 @@ namespace labrador
 		this->set_transform(pane);
 		this->viewport = Viewport(pane.TopLeftX, pane.TopLeftY, pane.Width,
 			pane.Height, pane.MinDepth, pane.MaxDepth);
+
+		const D3D11SpritePipeline& pipeline = this->owner->sprite_pipeline;
+		const UINT stride = sizeof(SpriteVertex);
+		const UINT offset = 0;
+		ID3D11Buffer* vertex_buffer = this->vertices.Get();
+		ID3D11Buffer* constant_buffer = this->transform.Get();
+		ID3D11SamplerState* sampler = pipeline.sampler(this->filter);
+		const float blend_factor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+
+		this->context->IASetInputLayout(pipeline.input_layout.Get());
+		this->context->IASetPrimitiveTopology(
+			D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+		this->context->IASetVertexBuffers(0, 1, &vertex_buffer, &stride,
+			&offset);
+		this->context->IASetIndexBuffer(pipeline.indices.Get(),
+			DXGI_FORMAT_R16_UINT, 0);
+		this->context->VSSetShader(pipeline.vertex_shader.Get(), nullptr, 0);
+		this->context->VSSetConstantBuffers(0, 1, &constant_buffer);
+		this->context->PSSetShader(pipeline.pixel_shader.Get(), nullptr, 0);
+		this->context->PSSetSamplers(0, 1, &sampler);
+		this->context->OMSetBlendState(pipeline.blend.Get(), blend_factor,
+			0xFFFFFFFFu);
+		this->context->OMSetDepthStencilState(pipeline.depth.Get(), 0);
+		this->context->RSSetState(pipeline.rasterizer.Get());
+		this->apply_scissor();
+
 		this->bound = true;
 	}
 
@@ -283,12 +281,17 @@ namespace labrador
 
 	void DrawList::set_viewport(const Viewport& viewport)
 	{
+		if (this->view_->viewport == viewport)
+		{
+			return;
+		}
 		this->view_->flush();
 
 		const D3D11_VIEWPORT d3d_viewport = to_d3d_viewport(viewport);
 		this->view_->context->RSSetViewports(1, &d3d_viewport);
 		this->view_->set_transform(d3d_viewport);
 		this->view_->viewport = viewport;
+		this->view_->apply_scissor();
 	}
 
 	void DrawList::set_clip_rect(const RectangleI& rect)
@@ -299,6 +302,7 @@ namespace labrador
 		}
 		this->view_->flush();
 		this->view_->clip_rect = rect;
+		this->view_->apply_scissor();
 		++this->view_->stats.clip_changes;
 	}
 
@@ -310,6 +314,7 @@ namespace labrador
 		}
 		this->view_->flush();
 		this->view_->clip_rect.reset();
+		this->view_->apply_scissor();
 		++this->view_->stats.clip_changes;
 	}
 
@@ -341,6 +346,9 @@ namespace labrador
 		}
 		this->view_->flush();
 		this->view_->filter = filter;
+		ID3D11SamplerState* sampler =
+			this->view_->owner->sprite_pipeline.sampler(filter);
+		this->view_->context->PSSetSamplers(0, 1, &sampler);
 		++this->view_->stats.filter_changes;
 	}
 

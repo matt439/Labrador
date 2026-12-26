@@ -8,9 +8,8 @@
 // The Direct3D 11 backend's answer to RenderDeviceInfo::kind, computed from
 // plain values so that every configuration can test it.
 //
-// It lives beside throw_if_failed.h for the same reason: its only engine
-// caller is d3d11/, and it includes no Windows header so it compiles and is
-// tested by RenderTests in the browser and null configurations too.
+// It lives in engine/render/ because it includes no Windows header, so it
+// compiles and is tested by RenderTests in every configuration.
 
 namespace labrador
 {

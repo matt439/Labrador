@@ -22,11 +22,9 @@ fragment of a sample's own header rather than a file in its own right:
   wrapper for the Direct3D 11 device and swapchain"
 - `engine/core/step_timer.h` — "StepTimer.h - A simple timer that provides
   elapsed time information"
-- `engine/render/throw_if_failed.h` — `com_exception` and `ThrowIfFailed`,
-  which DirectXTK's samples carry inside their own headers. It is a separate
-  file here because `device_resources` is not its only caller; historically a
-  retired second Direct3D backend also shared it, which is what decided where
-  it lives.
+- `engine/render/d3d11/throw_if_failed.h` — `com_exception` and `ThrowIfFailed`,
+  which DirectXTK's samples carry inside their own headers. It lives inside
+  the Direct3D 11 backend folder alongside `device_resources`.
 
 Copyright (c) Microsoft Corporation. Licensed under the MIT License.
 Source: https://github.com/microsoft/DirectXTK
@@ -36,12 +34,9 @@ summarised, because "recognisably Microsoft's" is only checkable if the
 departures from upstream are written down:
 
 - All three were brought into the `labrador` namespace, and two of them have
-  moved since: `device_resources` into the D3D11 backend folder when the
-  renderer seam was cut, and `throw_if_failed.h` out of `engine/core/` and into
-  `engine/render/`, because the one module everything may lean on was carrying
-  `<Windows.h>` and an `HRESULT` for the sole benefit of the Direct3D 11
-  backend (and, before its removal, a second Direct3D backend). It sits outside
-  `d3d11/` for that historical sharing; the file itself carries that argument.
+  moved since: `device_resources` and `throw_if_failed.h` into the D3D11
+  backend folder (`engine/render/d3d11/`), keeping `<Windows.h>` and `HRESULT`
+  confined to that backend.
 - `device_resources.h` renames upstream's `IDeviceNotify` to
   `D3DDeviceNotify`, because `DeviceNotify` is now the engine seam's name in
   `engine/render/renderer.h` and is what a game implements.

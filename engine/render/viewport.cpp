@@ -8,31 +8,31 @@
 namespace labrador
 {
 	Viewport::Viewport(float x, float y, float width, float height,
-		float minDepth, float maxDepth) :
+		float min_depth, float max_depth) :
 		x(x), y(y), width(width), height(height),
-		minDepth(minDepth), maxDepth(maxDepth)
+		min_depth(min_depth), max_depth(max_depth)
 	{
 
 	}
 	Viewport::Viewport(const RectangleF& rectangle,
-		float minDepth, float maxDepth)
+		float min_depth, float max_depth)
 	{
 		this->x = rectangle.x;
 		this->y = rectangle.y;
 		this->width = rectangle.width;
 		this->height = rectangle.height;
-		this->minDepth = minDepth;
-		this->maxDepth = maxDepth;
+		this->min_depth = min_depth;
+		this->max_depth = max_depth;
 	}
 	Viewport::Viewport(const RectangleI& rectangle,
-		float minDepth, float maxDepth)
+		float min_depth, float max_depth)
 	{
 		this->x = static_cast<float>(rectangle.x);
 		this->y = static_cast<float>(rectangle.y);
 		this->width = static_cast<float>(rectangle.width);
 		this->height = static_cast<float>(rectangle.height);
-		this->minDepth = minDepth;
-		this->maxDepth = maxDepth;
+		this->min_depth = min_depth;
+		this->max_depth = max_depth;
 	}
 	RectangleF Viewport::rectangle() const
 	{
@@ -101,8 +101,8 @@ namespace labrador
 			this->y == other.y &&
 			this->width == other.width &&
 			this->height == other.height &&
-			this->minDepth == other.minDepth &&
-			this->maxDepth == other.maxDepth;
+			this->min_depth == other.min_depth &&
+			this->max_depth == other.max_depth;
 	}
 	bool Viewport::operator!=(const Viewport& other) const
 	{

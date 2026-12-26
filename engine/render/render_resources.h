@@ -8,6 +8,7 @@
 #include "engine/math/vector2f.h"
 #include "engine/math/vector2i.h"
 
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -15,6 +16,7 @@
 
 namespace labrador
 {
+	struct TextureData;
 	// Everything drawing reads from, cached by name: the textures the GPU holds,
 	// the fonts built from them, and the sheets that index them. Named resources
 	// in, handles out - the loader that fills it decides what a name means and
@@ -175,7 +177,7 @@ namespace labrador
 			SheetFrame() = default;
 
 			SpriteSheetHandle sheet() const { return this->sheet_; }
-			SpriteSheet::frame_handle frame() const { return this->frame_; }
+			SpriteSheet::FrameHandle frame() const { return this->frame_; }
 
 			bool operator==(const SheetFrame& other) const = default;
 
@@ -183,11 +185,11 @@ namespace labrador
 			friend class RenderResources;
 
 			SheetFrame(SpriteSheetHandle sheet,
-				SpriteSheet::frame_handle frame) :
+				SpriteSheet::FrameHandle frame) :
 				sheet_(sheet), frame_(frame) {}
 
 			SpriteSheetHandle sheet_;
-			SpriteSheet::frame_handle frame_;
+			SpriteSheet::FrameHandle frame_;
 		};
 
 		// The same, for an animation strip: strip() in place of frame(), made
@@ -198,7 +200,7 @@ namespace labrador
 			SheetStrip() = default;
 
 			SpriteSheetHandle sheet() const { return this->sheet_; }
-			SpriteSheet::strip_handle strip() const { return this->strip_; }
+			SpriteSheet::StripHandle strip() const { return this->strip_; }
 
 			bool operator==(const SheetStrip& other) const = default;
 
@@ -206,11 +208,11 @@ namespace labrador
 			friend class RenderResources;
 
 			SheetStrip(SpriteSheetHandle sheet,
-				SpriteSheet::strip_handle strip) :
+				SpriteSheet::StripHandle strip) :
 				sheet_(sheet), strip_(strip) {}
 
 			SpriteSheetHandle sheet_;
-			SpriteSheet::strip_handle strip_;
+			SpriteSheet::StripHandle strip_;
 		};
 
 		// Load-time, like the resolves above: each resolves the sheet and then
@@ -307,7 +309,6 @@ namespace labrador
 		// DrawList::draw_rect can draw solid rectangles without a per-frame
 		// name lookup. Unresolved until add_white_texture runs.
 		TextureHandle white_texture() const { return this->white_texture_; }
-		void set_white_texture(TextureHandle texture) { this->white_texture_ = texture; }
 
 		// Recorded metadata for game-owned render targets created via
 		// add_render_target, preserved across device loss so
@@ -324,12 +325,6 @@ namespace labrador
 		// Throws std::out_of_range if `texture` is unresolved.
 		bool is_render_target(TextureHandle texture) const;
 
-		// Internal resource-factory hooks (called by engine/render/<backend>/
-		// when creating, overwriting, or releasing textures and targets).
-		void record_render_target(const std::string& name, TextureHandle handle,
-			int width, int height);
-		void forget_render_target(TextureHandle handle);
-		void forget_render_target_named(std::string_view name);
 		const std::vector<RenderTargetDescriptor>& render_target_descriptors() const
 		{
 			return this->render_targets_;
@@ -341,6 +336,21 @@ namespace labrador
 		Impl* impl() const { return this->impl_.get(); }
 
 	private:
+		friend void add_white_texture(Renderer& renderer,
+			RenderResources& resources);
+		friend void add_texture_asset(Renderer& renderer,
+			RenderResources& resources, const std::string& name,
+			const TextureData& texture);
+		friend TextureHandle add_render_target(Renderer& renderer,
+			RenderResources& resources, const std::string& name,
+			int width, int height);
+
+		void set_white_texture(TextureHandle texture) { this->white_texture_ = texture; }
+		void record_render_target(const std::string& name, TextureHandle handle,
+			int width, int height);
+		void forget_render_target(TextureHandle handle);
+		void forget_render_target_named(std::string_view name);
+
 		// The two tables whose resource type is an engine type, so neither needs
 		// hiding. A device loss touches neither: a font's device half is its
 		// atlas, which is a texture handle, and a sheet's is the same.

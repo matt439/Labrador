@@ -980,11 +980,12 @@ namespace labrador
 				// subtracting from the framebuffer height, and says so there.
 				VkViewport pane = {};
 				pane.x = static_cast<float>(pixels.x);
-				pane.y = static_cast<float>(pixels.y + pixels.height);
+				pane.y = static_cast<float>(
+					static_cast<std::int64_t>(pixels.y) + pixels.height);
 				pane.width = static_cast<float>(pixels.width);
 				pane.height = -static_cast<float>(pixels.height);
-				pane.minDepth = run.viewport.minDepth;
-				pane.maxDepth = run.viewport.maxDepth;
+				pane.minDepth = run.viewport.min_depth;
+				pane.maxDepth = run.viewport.max_depth;
 				vkCmdSetViewport(commands, 0, 1, &pane);
 
 				// The scissor is not optional and is not the viewport: this API

@@ -44,6 +44,10 @@ namespace labrador
 
 	void DrawList::set_viewport(const Viewport& viewport)
 	{
+		if (this->view_->viewport == viewport)
+		{
+			return;
+		}
 		// Recorded rather than applied. glViewport is a call on a context this
 		// thread may not own, and everything already recorded belongs to the
 		// old viewport - so the run closes and the new one carries the new
@@ -173,12 +177,8 @@ namespace labrador
 	void DrawList::draw_rect(const RectangleF& destination,
 		const Colour& colour, float rotation, const Vector2F& origin)
 	{
-		if (this->view_->owner == nullptr || this->view_->owner->resources == nullptr)
-		{
-			throw std::logic_error(
-				"DrawList requires Renderer::set_resources to be set before drawing.");
-		}
-		this->draw_sprite(this->view_->owner->resources->white_texture(),
+		const RenderResources& resources = require_resources(*this->view_);
+		this->draw_sprite(resources.white_texture(),
 			RectangleI(0, 0, 1, 1), destination, colour, rotation, origin,
 			SpriteFlip::none, 0.0f);
 	}
@@ -189,14 +189,9 @@ namespace labrador
 		{
 			return;
 		}
-		if (this->view_->owner == nullptr || this->view_->owner->resources == nullptr)
-		{
-			throw std::logic_error(
-				"DrawList requires Renderer::set_resources to be set before drawing.");
-		}
+		const RenderResources& resources = require_resources(*this->view_);
 		const GlTexture& white =
-			*this->view_->owner->resources->impl()->texture(
-				this->view_->owner->resources->white_texture());
+			*resources.impl()->texture(resources.white_texture());
 		if (this->view_->target_framebuffer != 0 &&
 			white.name() == this->view_->target_texture)
 		{
@@ -213,14 +208,9 @@ namespace labrador
 		{
 			return;
 		}
-		if (this->view_->owner == nullptr || this->view_->owner->resources == nullptr)
-		{
-			throw std::logic_error(
-				"DrawList requires Renderer::set_resources to be set before drawing.");
-		}
+		const RenderResources& resources = require_resources(*this->view_);
 		const GlTexture& white =
-			*this->view_->owner->resources->impl()->texture(
-				this->view_->owner->resources->white_texture());
+			*resources.impl()->texture(resources.white_texture());
 		if (this->view_->target_framebuffer != 0 &&
 			white.name() == this->view_->target_texture)
 		{

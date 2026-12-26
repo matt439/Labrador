@@ -44,6 +44,10 @@ namespace labrador
 
 	void DrawList::set_viewport(const Viewport& viewport)
 	{
+		if (this->view_->viewport == viewport)
+		{
+			return;
+		}
 		// Recorded rather than applied. vkCmdSetViewport is a call on a command
 		// buffer this thread does not own, and everything already recorded
 		// belongs to the old viewport - so the run closes and the new one

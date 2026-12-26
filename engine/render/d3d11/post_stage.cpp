@@ -1,7 +1,7 @@
 #include "engine/render/d3d11/post_stage.h"
 
 #include "engine/render/renderer_checks.h"
-#include "engine/render/throw_if_failed.h"
+#include "engine/render/d3d11/throw_if_failed.h"
 
 // The post-stage shaders, as bytes this build compiled.
 #include "engine/render/d3d11/post_crt_pixel_shader.h"

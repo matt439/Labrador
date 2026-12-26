@@ -7,24 +7,16 @@
 
 namespace labrador
 {
-    // WHERE THIS LIVES, and why it is not in core/. Its engine includer is
-    // the Direct3D 11 backend, and tests/render/throw_if_failed_tests.cpp pins
-    // its exception type in every Windows configuration (not in browser
-    // builds). Keeping it here rather than inside d3d11/ lets that test
-    // include it without crossing a backend-folder boundary.
-    //
-    // NOT core/. This file carries <Windows.h> and an HRESULT, which is
-    // exactly what the one module everything may lean on must not.
+    // Internal Direct3D 11 COM error helper. This file carries <Windows.h>
+    // and HRESULT, so it lives inside engine/render/d3d11/ and is never
+    // included outside the Direct3D 11 backend or its Windows tests.
     //
     // THE NAMES ARE MICROSOFT'S AND STAY THAT WAY. NOTICE lists this file
     // among those adopted from the DirectX samples. ThrowIfFailed is
     // PascalCase where CONVENTIONS wants snake_case and com_exception is
-    // snake_case where it wants PascalCase, because upstream spells them so -
-    // and one of the callers is upstream's own file, carried with upstream's
-    // naming: engine/render/d3d11/device_resources.cpp calls it throughout.
-    // Renaming would make that file call an engine function in the
-    // engine's style, which is the one thing NOTICE says these files do not
-    // do. The two-argument overloads keep upstream's names so that one call
+    // snake_case where it wants PascalCase, because upstream spells them so,
+    // and engine/render/d3d11/device_resources.cpp calls it throughout.
+    // The two-argument overloads keep upstream's names so that one call
     // spelling covers both forms; hresult_name is the engine's own and is
     // spelt the engine's way.
 

@@ -35,7 +35,7 @@ set(filtered_sources "")
 foreach(source IN LISTS tab_indented)
     file(RELATIVE_PATH rel "${REPO_DIR}" "${source}")
     if(rel MATCHES "(^|/)node_modules/|(^|/)out/"
-        OR rel MATCHES "^engine/core/step_timer\\.h$|^engine/render/throw_if_failed\\.h$|^engine/render/d3d11/device_resources\\.(h|cpp)$")
+        OR rel MATCHES "^engine/core/step_timer\\.h$|^engine/render/d3d11/throw_if_failed\\.h$|^engine/render/d3d11/device_resources\\.(h|cpp)$")
         continue()
     endif()
     list(APPEND filtered_sources "${source}")

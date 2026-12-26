@@ -2,7 +2,7 @@
 
 #include "engine/render/sprite_geometry.h"
 #include "engine/render/sprite_vertex.h"
-#include "engine/render/throw_if_failed.h"
+#include "engine/render/d3d11/throw_if_failed.h"
 
 // The shaders, as bytes this build compiled (cmake/compile_shaders.cmake).
 #include "engine/render/d3d11/sprite_pixel_shader.h"

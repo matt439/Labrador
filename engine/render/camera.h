@@ -31,7 +31,7 @@ namespace labrador
 		// translation unit that copies it can never read it before it is set.
 		constexpr Camera(float x, float y, float scale) :
 			translation(x, y), scale(scale) {}
-		Camera(const Viewport& viewport, float scale = 1.0f);
+		explicit Camera(const Viewport& viewport, float scale = 1.0f);
 
 		bool operator==(const Camera& other) const;
 		bool operator!=(const Camera& other) const;
@@ -61,8 +61,9 @@ namespace labrador
 		// reports a visible region 31 times too small in each axis and a cull
 		// built on it throws away almost everything on screen.
 		//
-		// Throws std::invalid_argument unless scale is finite and positive.
-		// Camera::frame always returns a supported scale.
+		// Throws std::invalid_argument unless scale is finite and positive, or
+		// if viewport width or height is not finite. Negative viewport extents
+		// clamp to zero. Camera::frame always returns a supported scale.
 		RectangleF visible_rectangle(const Viewport& viewport) const;
 
 		// The world point under a back-buffer pixel seen through `viewport`

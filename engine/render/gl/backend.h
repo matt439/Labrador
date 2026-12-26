@@ -328,13 +328,12 @@ namespace labrador
 		std::vector<MaterialProgram> material_programs;
 
 		// The full-screen pass: the identity material's program and the
-		// CRT material's, the location of each one's eleven-vec4 frame, and
-		// the attribute-less vertex array a core profile needs to draw at
-		// all. Made whether or not a chain is set, with the sprite program.
-		GLuint post_program = 0;
-		GLint post_frame_uniform = -1;
-		GLuint post_crt_program = 0;
-		GLint post_crt_frame_uniform = -1;
+		// CRT material's, per-element uniform locations for each eleven-vec4
+		// frame, and the attribute-less vertex array a core profile needs to
+		// draw at all. Made whether or not a chain is set, with the sprite
+		// program.
+		MaterialProgram post_program;
+		MaterialProgram post_crt_program;
 		GLuint post_vertex_array = 0;
 
 		// The scene: a GL_RGBA8 texture at the drawable's size, the colour
@@ -348,10 +347,10 @@ namespace labrador
 		Vector2I scene_size;
 
 		// Makes, remakes or releases the scene target to match the chain and
-		// the drawable's size now, and clears a new one to opaque black. GL
-		// has no resize hook, so every frame start asks, and submit() asks
-		// again in case the drawable changed in between. Does nothing while
-		// the context is lost.
+		// the drawable's size now, and clears a new one to clear_colour
+		// (opaque black by default). GL has no resize hook, so every frame
+		// start asks, and submit() asks again in case the drawable changed in
+		// between. Does nothing while the context is lost.
 		void update_scene_target();
 		void update_scene_target(Vector2I size);
 
@@ -444,11 +443,12 @@ namespace labrador
 
 		// The start of a frame, for begin_frame and for a resize that
 		// restarts one: unless the context is lost, brings the scene target
-		// to the drawable's size and clears it and the drawable to opaque
-		// black - both, with a chain, so a frame begun and never submitted
-		// presents black rather than the last frame's post output - and
-		// resets every view to hold nothing, with the default camera and the
-		// whole drawable as its viewport.
+		// to the drawable's size and clears it and the drawable to
+		// clear_colour (opaque black by default) - both, with a chain, so a
+		// frame begun and never submitted presents clear_colour rather than
+		// the last frame's post output - and resets every view to hold
+		// nothing, with the default camera and the whole drawable as its
+		// viewport.
 		void clear_and_reset_views();
 
 		// The programs, the buffers, the samplers and the scene target.

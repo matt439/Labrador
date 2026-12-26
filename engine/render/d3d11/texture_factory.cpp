@@ -6,7 +6,7 @@
 #include "engine/render/renderer_checks.h"
 #include "engine/render/texture_data.h"
 #include "engine/render/texture_format.h"
-#include "engine/render/throw_if_failed.h"
+#include "engine/render/d3d11/throw_if_failed.h"
 
 #include <wrl/client.h>
 
@@ -89,7 +89,7 @@ namespace labrador
 	// what comes out (engine/render/texture_data.h).
 	//
 	// IMMUTABLE, because nothing ever writes to one of these.
-	void add_texture_asset(const Renderer& renderer,
+	void add_texture_asset(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& name,
 		const TextureData& texture)
@@ -151,7 +151,7 @@ namespace labrador
 		resources.forget_render_target_named(name);
 	}
 
-	TextureHandle add_render_target(const Renderer& renderer,
+	TextureHandle add_render_target(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& name,
 		int width,

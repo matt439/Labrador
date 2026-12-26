@@ -107,10 +107,16 @@ namespace labrador
 	RectangleF Camera::visible_rectangle(const Viewport& viewport) const
 	{
 		check_scale(this->scale, "Camera::visible_rectangle");
+		if (!std::isfinite(viewport.width) || !std::isfinite(viewport.height))
+		{
+			throw std::invalid_argument(
+				"Camera::visible_rectangle: viewport width and height must be finite");
+		}
+		const float width = std::max(0.0f, viewport.width);
+		const float height = std::max(0.0f, viewport.height);
 
 		return RectangleF(this->translation,
-			Vector2F(viewport.width / this->scale,
-				viewport.height / this->scale));
+			Vector2F(width / this->scale, height / this->scale));
 	}
 	Vector2F Camera::world_position(const Vector2I& buffer_point,
 		const Viewport& viewport) const

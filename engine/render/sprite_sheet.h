@@ -26,8 +26,8 @@ namespace labrador
 		// What a frame name and a strip name become once resolved. They are
 		// distinct types on purpose: both are an index into this sheet, and the
 		// two tables are not the same table.
-		using frame_handle = Handle<SpriteFrame>;
-		using strip_handle = Handle<AnimationStrip>;
+		using FrameHandle = Handle<SpriteFrame>;
+		using StripHandle = Handle<AnimationStrip>;
 
 		// Built by read_sprite_sheet (engine/assets/) from an already-parsed
 		// definition: the sheet indexes and draws, it does not read files.
@@ -41,12 +41,12 @@ namespace labrador
 		//
 		// A handle is an index into *this* sheet and means nothing against
 		// another, so whatever holds one holds the sheet it came from too.
-		frame_handle resolve_sprite_frame(const std::string& name) const;
-		strip_handle resolve_animation_strip(const std::string& name) const;
+		FrameHandle resolve_sprite_frame(const std::string& name) const;
+		StripHandle resolve_animation_strip(const std::string& name) const;
 
 		// Per-frame. No name, no map: an index into a contiguous table.
-		const SpriteFrame& sprite_frame(frame_handle frame) const;
-		const AnimationStrip& animation_strip(strip_handle strip) const;
+		const SpriteFrame& sprite_frame(FrameHandle frame) const;
+		const AnimationStrip& animation_strip(StripHandle strip) const;
 
 		TextureHandle texture() const;
 
@@ -72,7 +72,7 @@ namespace labrador
 		// whether a Vector2F happened to be zero. A frame with no authored
 		// pivot adds zero, so the caller's origin is the whole of it.
 		void draw(DrawList& draw_list,
-			frame_handle frame,
+			FrameHandle frame,
 			const RectangleF& destination,
 			const Colour& colour = Colour::white,
 			float rotation = 0.0f,
@@ -81,7 +81,7 @@ namespace labrador
 			float layer_depth = 0.0f) const;
 
 		void draw(DrawList& draw_list,
-			frame_handle frame,
+			FrameHandle frame,
 			const Vector2F& position,
 			const Colour& colour = Colour::white,
 			float rotation = 0.0f,

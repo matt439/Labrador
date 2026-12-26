@@ -48,7 +48,7 @@ namespace labrador
 	// problem (T6). One throw carrying an eight-digit HRESULT makes
 	// "the artist has not exported it yet" and "the artist exported a cube map"
 	// the same message.
-	void load_texture_asset(const Renderer& renderer,
+	void load_texture_asset(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& directory,
 		const std::string& name);
@@ -61,7 +61,7 @@ namespace labrador
 	// filename. A font is engine data over a texture handle (font.h), and its
 	// atlas has to be in the table like any other texture so that a device loss
 	// empties it and a reload refills the same slot.
-	void load_font_asset(const Renderer& renderer,
+	void load_font_asset(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& directory,
 		const std::string& name);
@@ -69,14 +69,14 @@ namespace labrador
 	// Installs a decoded or baked SpriteFontFile onto the renderer's device
 	// under `name` (storing its atlas under "font:<name>") and installs the
 	// stand-in glyph.
-	void add_font_asset(const Renderer& renderer,
+	void add_font_asset(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& name,
 		const SpriteFontFile& file);
 
 	// Bakes the TrueType/OpenType font at UTF-8 `path` using `options` and
 	// installs it into `resources` under `name` via add_font_asset.
-	void load_truetype_font_asset(const Renderer& renderer,
+	void load_truetype_font_asset(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& path,
 		const std::string& name,
@@ -98,7 +98,7 @@ namespace labrador
 	// restore, so a game run by the shell only resolves the name. A caller
 	// that builds its own Renderer and table - a test, a tool - calls it
 	// itself, after create_device.
-	void add_white_texture(const Renderer& renderer, RenderResources& resources);
+	void add_white_texture(Renderer& renderer, RenderResources& resources);
 
 	// BACKEND-SUPPLIED TEXTURE CREATION. Makes a texture on the
 	// renderer's device from bytes the engine has already decoded
@@ -137,7 +137,7 @@ namespace labrador
 	// makes this undefined rather than merely dangerous: the backends behave
 	// two ways, and no caller could tell them apart on purpose. Load content
 	// between frames.
-	void add_texture_asset(const Renderer& renderer,
+	void add_texture_asset(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& name,
 		const TextureData& texture);
@@ -152,7 +152,7 @@ namespace labrador
 	// if dimensions exceed renderer.texture_dimension_limit() or the backend
 	// refuses creation. Recorded in `resources` so restore_render_targets can
 	// recreate it empty after device loss.
-	TextureHandle add_render_target(const Renderer& renderer,
+	TextureHandle add_render_target(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& name,
 		int width,
@@ -161,6 +161,6 @@ namespace labrador
 	// Recreates every game-owned render target recorded in `resources` empty
 	// after a device restore. Application calls this automatically in
 	// on_device_restored().
-	void restore_render_targets(const Renderer& renderer,
+	void restore_render_targets(Renderer& renderer,
 		RenderResources& resources);
 }

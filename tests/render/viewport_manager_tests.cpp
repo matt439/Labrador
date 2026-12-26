@@ -205,3 +205,15 @@ TEST_CASE("the layout follows a window size that is not a preset")
 	CHECK(dividers[0].width == doctest::Approx(1600.0f));
 	CHECK(dividers[0].center().y == doctest::Approx(450.0f));
 }
+
+TEST_CASE("ViewportManager rejects null ResolutionManager and invalid ScreenLayout")
+{
+	CHECK_THROWS_AS(ViewportManager(nullptr), std::invalid_argument);
+
+	ResolutionManager resolution = default_resolution();
+	ViewportManager manager(&resolution);
+	manager.set_layout(ScreenLayout::two_player);
+	CHECK_THROWS_AS(manager.set_layout(static_cast<ScreenLayout>(99)),
+		std::invalid_argument);
+	CHECK(manager.layout() == ScreenLayout::two_player);
+}
