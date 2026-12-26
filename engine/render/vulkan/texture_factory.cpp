@@ -76,8 +76,8 @@ namespace labrador
 
 			if (!block_compression)
 			{
-				throw std::runtime_error("Texture '" + name + "' is block "
-					"compressed and this Vulkan device has no "
+				throw std::runtime_error("Texture '" + name + "' is " +
+					format_name(format) + " (block compressed) and this Vulkan device has no "
 					"textureCompressionBC. Desktop drivers all provide it; most "
 					"mobile GPUs do not. Block-compressed .dds is the common "
 					"form for art and every font atlas is one, so a device "
@@ -118,7 +118,7 @@ namespace labrador
 	// the alternative - keeping every staging buffer alive until some later
 	// timeline value - is a pool and a lifetime rule for a path that reads
 	// files off a disk.
-	void add_texture_asset(const Renderer& renderer,
+	void add_texture_asset(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& name,
 		const TextureData& texture)
@@ -238,19 +238,38 @@ namespace labrador
 			check_vk(vkBindImageMemory(device, image, memory, 0),
 				"A texture image's memory could not be bound");
 
-			// The staging copy, which is the engine's own bytes unchanged.
-			// TextureData packs every level contiguously and says what each
-			// one's offset is, so this is one memcpy and a copy region per
-			// level rather than a row walk with padding.
+			// Pack each mip level at 16-byte-aligned staging offsets so
+			// VkBufferImageCopy::bufferOffset satisfies RGBA8/BGRA8 (4),
+			// BC1 (8), and BC2/BC3 (16) block-alignment requirements even
+			// for manually constructed TextureData.
+			constexpr VkDeviceSize offset_alignment = 16;
+			std::vector<VkDeviceSize> packed_offsets(texture.levels.size(), 0);
+			VkDeviceSize staging_size = 0;
+			for (size_t i = 0; i < texture.levels.size(); i++)
+			{
+				const VkDeviceSize aligned =
+					(staging_size + offset_alignment - 1) &
+					~(offset_alignment - 1);
+				packed_offsets[i] = aligned;
+				staging_size = aligned +
+					static_cast<VkDeviceSize>(texture.levels[i].size);
+			}
+
 			staging.emplace(device_resources.shared_device(),
-				static_cast<VkDeviceSize>(texture.pixels.size()),
+				staging_size,
 				VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
 				VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
 				VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
 				"A texture's staging copy");
 
-			std::memcpy(staging->buffer().mapped, texture.pixels.data(),
-				texture.pixels.size());
+			unsigned char* staging_bytes =
+				static_cast<unsigned char*>(staging->buffer().mapped);
+			for (size_t i = 0; i < texture.levels.size(); i++)
+			{
+				const TextureLevel& level = texture.levels[i];
+				std::memcpy(staging_bytes + packed_offsets[i],
+					texture.pixels.data() + level.offset, level.size);
+			}
 
 			constexpr size_t stack_copy_capacity = 16;
 			VkBufferImageCopy stack_copies[stack_copy_capacity] = {};
@@ -266,7 +285,7 @@ namespace labrador
 				const TextureLevel& level = texture.levels[i];
 
 				VkBufferImageCopy copy = {};
-				copy.bufferOffset = static_cast<VkDeviceSize>(level.offset);
+				copy.bufferOffset = packed_offsets[i];
 
 				// ZERO MEANS "AS WIDE AS THE IMAGE", and that is exactly what
 				// both of this engine's readers produce - tightly packed rows,
@@ -395,7 +414,7 @@ namespace labrador
 		resources.forget_render_target_named(name);
 	}
 
-	TextureHandle add_render_target(const Renderer& renderer,
+	TextureHandle add_render_target(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& name,
 		int width,

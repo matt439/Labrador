@@ -291,7 +291,7 @@ TEST_CASE("a zero-count authored strip remains empty")
 	const std::unique_ptr<SpriteSheet> sheet = load(sheet_with_strip(
 		R"({"name":"empty","first_frame":{"x":4,"y":8,"w":16,"h":32},)"
 		R"("frame_count":0,"frame_time":0.5,"looping":true})"));
-	const SpriteSheet::strip_handle handle = sheet->resolve_animation_strip("empty");
+	const SpriteSheet::StripHandle handle = sheet->resolve_animation_strip("empty");
 	CHECK(handle.valid());
 	const AnimationStrip& strip = sheet->animation_strip(handle);
 

@@ -450,4 +450,18 @@ TEST_CASE("a texture that is not block compressed, or whose levels do not fit, i
 		texture.pixels = mip_bytes;
 		CHECK_THROWS_AS(decode_block_compressed(texture), std::runtime_error);
 	}
+
+	SUBCASE("trailing 1x1 mip levels past chain length are rejected")
+	{
+		std::vector<unsigned char> mip_bytes(24, 0);
+		TextureData texture;
+		texture.width = 2;
+		texture.height = 2;
+		texture.format = TextureFormat::bc1_unorm;
+		texture.levels.push_back(texture_level(texture.format, 2, 2, 0));
+		texture.levels.push_back(texture_level(texture.format, 1, 1, 8));
+		texture.levels.push_back(texture_level(texture.format, 1, 1, 16));
+		texture.pixels = mip_bytes;
+		CHECK_THROWS_AS(decode_block_compressed(texture), std::runtime_error);
+	}
 }

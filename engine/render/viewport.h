@@ -10,12 +10,8 @@ namespace labrador
 	// graphics API wants it. A render type and not a math one, because
 	// the math library depends on nothing and knows nothing about drawing.
 	//
-	// minDepth and maxDepth are camelCase because they mirror D3D11_VIEWPORT's
-	// last two fields, which that header spells MinDepth and MaxDepth - so this
-	// is the API's name lowered to CONVENTIONS' initial letter rather than the
-	// API's name verbatim. The other four are not mirrored at all: this struct
-	// says x/y/width/height where D3D11_VIEWPORT says TopLeftX/TopLeftY/Width/
-	// Height.
+	// min_depth and max_depth match the depth range fields every graphics API
+	// expects on a viewport (e.g. D3D11_VIEWPORT and VkViewport).
 	struct Viewport
 	{
 	public:
@@ -23,18 +19,18 @@ namespace labrador
 		float y = 0.0f;
 		float width = 0.0f;
 		float height = 0.0f;
-		float minDepth = 0.0f;
-		float maxDepth = 1.0f;
+		float min_depth = 0.0f;
+		float max_depth = 1.0f;
 
 		Viewport() {}
 		Viewport(const Viewport&) = default;
 		Viewport& operator=(const Viewport&) = default;
 		Viewport(float x, float y, float width, float height,
-			float minDepth = 0.0f, float maxDepth = 1.0f);
-		Viewport(const RectangleF& rectangle,
-			float minDepth = 0.0f, float maxDepth = 1.0f);
-		Viewport(const RectangleI& rectangle,
-			float minDepth = 0.0f, float maxDepth = 1.0f);
+			float min_depth = 0.0f, float max_depth = 1.0f);
+		explicit Viewport(const RectangleF& rectangle,
+			float min_depth = 0.0f, float max_depth = 1.0f);
+		explicit Viewport(const RectangleI& rectangle,
+			float min_depth = 0.0f, float max_depth = 1.0f);
 
 		RectangleF rectangle() const;
 		Vector2F position() const;

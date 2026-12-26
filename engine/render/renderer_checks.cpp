@@ -214,13 +214,13 @@ namespace labrador
 		}
 	}
 
-	void check_begin_overlay(bool frame_begun, int overlay_start,
-		int view_count, int capacity)
+	void check_begin_overlay(bool frame_begun, bool frame_submitted,
+		int overlay_start, int view_count, int capacity)
 	{
-		if (!frame_begun)
+		if (!frame_begun || frame_submitted)
 		{
-			throw std::logic_error("begin_overlay was called outside a frame. "
-				"Call it between begin_frame and submit.");
+			throw std::logic_error("begin_overlay was called outside a frame "
+				"or after submit. Call it between begin_frame and submit.");
 		}
 		if (overlay_start >= 0)
 		{

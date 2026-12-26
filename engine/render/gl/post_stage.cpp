@@ -15,8 +15,6 @@ namespace labrador
 {
 	namespace
 	{
-		const GLsizei post_frame_vectors = 11;
-
 		template <typename GetParameter, typename GetLog>
 		std::string info_log(GLuint object, GetParameter get_parameter,
 			GetLog get_log)
@@ -60,6 +58,24 @@ namespace labrador
 			return program;
 		}
 
+		void query_post_frame_uniforms(Renderer::Impl::MaterialProgram& material)
+		{
+			// A driver may shorten an active array or remove it entirely. Each
+			// element is queried separately so uploading a small material's frame
+			// never overruns the linked uniform's active size.
+			const char* const uniforms[] = {
+				"post_frame[0]", "post_frame[1]", "post_frame[2]",
+				"post_frame[3]", "post_frame[4]", "post_frame[5]",
+				"post_frame[6]", "post_frame[7]", "post_frame[8]",
+				"post_frame[9]", "post_frame[10]",
+			};
+			for (std::size_t i = 0; i < material.frame_uniforms.size(); ++i)
+			{
+				material.frame_uniforms[i] = glGetUniformLocation(material.program,
+					uniforms[i]);
+			}
+		}
+
 		Renderer::Impl::MaterialProgram create_gl_material_program(
 			const char* prelude, const MaterialSource& source)
 		{
@@ -72,20 +88,7 @@ namespace labrador
 			Renderer::Impl::MaterialProgram result;
 			result.program = link_post_program(vertex.name, pixel.name,
 				name.c_str());
-			// A driver may shorten an active array or remove it entirely. Each
-			// element is queried separately so uploading a small material's frame
-			// never overruns the linked uniform's active size.
-			const char* const uniforms[] = {
-				"post_frame[0]", "post_frame[1]", "post_frame[2]",
-				"post_frame[3]", "post_frame[4]", "post_frame[5]",
-				"post_frame[6]", "post_frame[7]", "post_frame[8]",
-				"post_frame[9]", "post_frame[10]",
-			};
-			for (std::size_t i = 0; i < result.frame_uniforms.size(); ++i)
-			{
-				result.frame_uniforms[i] = glGetUniformLocation(result.program,
-					uniforms[i]);
-			}
+			query_post_frame_uniforms(result);
 			return result;
 		}
 	}
@@ -144,14 +147,14 @@ namespace labrador
 				post_frame_pixel_shader, post_crt_material },
 			"CRT post fragment"));
 
-		this->post_program = link_post_program(post_vertex.name,
+		this->post_program = {};
+		this->post_program.program = link_post_program(post_vertex.name,
 			post_identity_pixel.name, "identity post");
-		this->post_frame_uniform =
-			glGetUniformLocation(this->post_program, "post_frame");
-		this->post_crt_program = link_post_program(post_vertex.name,
+		query_post_frame_uniforms(this->post_program);
+		this->post_crt_program = {};
+		this->post_crt_program.program = link_post_program(post_vertex.name,
 			post_crt_pixel.name, "CRT post");
-		this->post_crt_frame_uniform =
-			glGetUniformLocation(this->post_crt_program, "post_frame");
+		query_post_frame_uniforms(this->post_crt_program);
 		std::vector<MaterialProgram> made_materials;
 		made_materials.reserve(this->materials.size());
 		try
@@ -281,13 +284,13 @@ namespace labrador
 					glDeleteProgram(material.program);
 				}
 			}
-			if (this->post_crt_program != 0)
+			if (this->post_crt_program.program != 0)
 			{
-				glDeleteProgram(this->post_crt_program);
+				glDeleteProgram(this->post_crt_program.program);
 			}
-			if (this->post_program != 0)
+			if (this->post_program.program != 0)
 			{
-				glDeleteProgram(this->post_program);
+				glDeleteProgram(this->post_program.program);
 			}
 			if (this->post_vertex_array != 0)
 			{
@@ -298,10 +301,8 @@ namespace labrador
 		this->scene_texture = 0;
 		this->scene_size = Vector2I();
 		this->material_programs.clear();
-		this->post_crt_program = 0;
-		this->post_crt_frame_uniform = -1;
-		this->post_program = 0;
-		this->post_frame_uniform = -1;
+		this->post_crt_program = {};
+		this->post_program = {};
 		this->post_vertex_array = 0;
 	}
 
@@ -326,37 +327,25 @@ namespace labrador
 		glViewport(0, 0, static_cast<GLsizei>(output.x),
 			static_cast<GLsizei>(output.y));
 
-		GLuint material_program = this->post_program;
-		GLint frame_uniform = this->post_frame_uniform;
+		const MaterialProgram* active_program = &this->post_program;
 		if (this->materials.has_selection())
 		{
-			material_program = this->material_programs[static_cast<std::size_t>(
-				this->materials.selected().index())].program;
+			active_program = &this->material_programs[static_cast<std::size_t>(
+				this->materials.selected().index())];
 		}
 		else if (effective_post_effect(effect, values) == PostEffect::crt)
 		{
-			material_program = this->post_crt_program;
-			frame_uniform = this->post_crt_frame_uniform;
+			active_program = &this->post_crt_program;
 		}
 
-		glUseProgram(material_program);
-		if (this->materials.has_selection())
+		glUseProgram(active_program->program);
+		const GLfloat* frame = reinterpret_cast<const GLfloat*>(&constants);
+		for (std::size_t i = 0; i < active_program->frame_uniforms.size(); ++i)
 		{
-			const MaterialProgram& material = this->material_programs[
-				static_cast<std::size_t>(this->materials.selected().index())];
-			const GLfloat* frame = reinterpret_cast<const GLfloat*>(&constants);
-			for (std::size_t i = 0; i < material.frame_uniforms.size(); ++i)
+			if (active_program->frame_uniforms[i] >= 0)
 			{
-				if (material.frame_uniforms[i] >= 0)
-				{
-					glUniform4fv(material.frame_uniforms[i], 1, frame + i * 4);
-				}
+				glUniform4fv(active_program->frame_uniforms[i], 1, frame + i * 4);
 			}
-		}
-		else
-		{
-			glUniform4fv(frame_uniform, post_frame_vectors,
-				reinterpret_cast<const GLfloat*>(&constants));
 		}
 
 		glActiveTexture(GL_TEXTURE0_ + 1);

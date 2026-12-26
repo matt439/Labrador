@@ -421,14 +421,14 @@ namespace labrador
 		// The one barrier transition_colour and transition_scene record.
 		void transition(TrackedImage& target, VkImageLayout layout);
 
-		// ANSWERS FALSE WHEN THE DEVICE WAS LOST, for the same reason execute()
-		// does and only where there was a swapchain to replace. A minimised
+		// ANSWERS FALSE WHEN THE DEVICE OR SURFACE WAS LOST during runtime
+		// (outside initial device creation and active recovery). A minimised
 		// window is not a failure: it answers true, having RELEASED the
 		// swapchain rather than kept one it cannot use - which is what makes
 		// present()'s null-swapchain branch reachable at all.
 		bool create_swapchain();
 		bool choose_swapchain_format(VkSurfaceFormatKHR& out,
-			bool allow_device_lost) const;
+			bool allow_recovery) const;
 		VkCompositeAlphaFlagBitsKHR choose_composite_alpha(
 			const VkSurfaceCapabilitiesKHR& capabilities) const;
 		void create_present_semaphores(size_t count);
@@ -440,13 +440,20 @@ namespace labrador
 		// FIFO when vsync is on; otherwise the first of MAILBOX and IMMEDIATE
 		// this surface offers, and FIFO when it offers neither.
 		bool choose_present_mode(VkPresentModeKHR& out,
-			bool allow_device_lost) const;
+			bool allow_recovery) const;
 
 		// Whether the surface has any area to present into, asked of the
-		// surface rather than of the shell. It is how present() notices a
-		// minimised window coming back, because no Win32 message says so:
-		// engine/app/win32/window.cpp's restore branch sends on_resuming and no
-		// size.
+		// surface rather than of the shell. Restore may arrive without a size
+		// change (e.g., same pre-minimize size or during in_sizemove).
+		// On surface or device loss, returns false and triggers recovery (when
+		// callers handle loss) rather than silently swallowing the error.
+		enum class SurfaceAreaState : uint8_t
+		{
+			zero,
+			has_area,
+			lost,
+		};
+		SurfaceAreaState query_surface_area() const;
 		bool surface_has_area() const noexcept;
 
 		// The swapchain alone, waited for and remade. What present() does about

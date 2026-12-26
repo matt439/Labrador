@@ -85,7 +85,7 @@ namespace labrador
 		}
 	}
 
-	void load_texture_asset(const Renderer& renderer,
+	void load_texture_asset(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& directory,
 		const std::string& name)
@@ -115,7 +115,7 @@ namespace labrador
 		add_texture_asset(renderer, resources, name, read_dds_file(dds));
 	}
 
-	void add_white_texture(const Renderer& renderer, RenderResources& resources)
+	void add_white_texture(Renderer& renderer, RenderResources& resources)
 	{
 		TextureData texture;
 		texture.width = 1;
@@ -127,7 +127,7 @@ namespace labrador
 			resources.resolve_texture(white_texture_name));
 	}
 
-	void add_font_asset(const Renderer& renderer,
+	void add_font_asset(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& name,
 		const SpriteFontFile& file)
@@ -150,7 +150,7 @@ namespace labrador
 		resources.add_font(name, std::move(font));
 	}
 
-	void load_font_asset(const Renderer& renderer,
+	void load_font_asset(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& directory,
 		const std::string& name)
@@ -160,7 +160,7 @@ namespace labrador
 		add_font_asset(renderer, resources, name, file);
 	}
 
-	void load_truetype_font_asset(const Renderer& renderer,
+	void load_truetype_font_asset(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& path,
 		const std::string& name,
@@ -170,7 +170,7 @@ namespace labrador
 		add_font_asset(renderer, resources, name, file);
 	}
 
-	void restore_render_targets(const Renderer& renderer,
+	void restore_render_targets(Renderer& renderer,
 		RenderResources& resources)
 	{
 		const std::vector<RenderResources::RenderTargetDescriptor> descriptors =

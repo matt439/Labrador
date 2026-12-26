@@ -23,7 +23,7 @@ namespace labrador
 	// a truncated .spritefont - and the only thing it does not get is a
 	// picture. That is why this is a backend rather than a stub in the loader:
 	// the load path is the real one.
-	void add_texture_asset(const Renderer& renderer,
+	void add_texture_asset(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& name,
 		const TextureData& texture)
@@ -51,7 +51,7 @@ namespace labrador
 		resources.forget_render_target_named(name);
 	}
 
-	TextureHandle add_render_target(const Renderer& renderer,
+	TextureHandle add_render_target(Renderer& renderer,
 		RenderResources& resources,
 		const std::string& name,
 		int width,

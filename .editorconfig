@@ -22,7 +22,7 @@ indent_size = 2
 [*.{md,mdx}]
 trim_trailing_whitespace = false
 
-[{engine/core/step_timer.h,engine/render/throw_if_failed.h,engine/render/d3d11/device_resources.*}]
+[{engine/core/step_timer.h,engine/render/d3d11/throw_if_failed.h,engine/render/d3d11/device_resources.*}]
 indent_style = space
 indent_size = 4
 

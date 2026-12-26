@@ -1,5 +1,8 @@
 #pragma once
 
+#if !defined(__EMSCRIPTEN__) && !defined(__APPLE__)
+#include <cstddef>
+#endif
 #if defined(__EMSCRIPTEN__)
 #include <GLES3/gl3.h>
 #elif defined(_WIN32)
@@ -14,7 +17,6 @@
 #define LABRADOR_GL_APIENTRY
 #else
 #include <GL/gl.h>
-#include <cstddef>
 #define LABRADOR_GL_APIENTRY
 #endif
 
@@ -56,7 +58,7 @@ namespace labrador
 	// The types the post-1.1 signatures need. <GL/gl.h> has neither of them,
 	// because neither existed in 1.1. <GLES3/gl3.h> and <OpenGL/gl3.h> have both.
 	using GLchar = char;
-	using GLsizeiptr = ptrdiff_t;
+	using GLsizeiptr = std::ptrdiff_t;
 #endif
 
 	// The constants likewise. Each is the value the registry assigns it; a

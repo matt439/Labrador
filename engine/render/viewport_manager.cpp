@@ -2,6 +2,7 @@
 
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace labrador
@@ -9,6 +10,11 @@ namespace labrador
 	ViewportManager::ViewportManager(ResolutionManager* resolution_manager) :
 		resolution_manager_(resolution_manager)
 	{
+		if (this->resolution_manager_ == nullptr)
+		{
+			throw std::invalid_argument(
+				"ViewportManager requires a non-null ResolutionManager.");
+		}
 	}
 
 	Viewport ViewportManager::fullscreen_viewport() const
@@ -19,6 +25,7 @@ namespace labrador
 
 	void ViewportManager::set_layout(ScreenLayout layout)
 	{
+		std::ignore = this->viewport_count_from_layout(layout);
 		this->layout_ = layout;
 	}
 

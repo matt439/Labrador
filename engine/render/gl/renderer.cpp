@@ -472,19 +472,18 @@ namespace labrador
 		}
 		catch (const std::exception&)
 		{
-			if (this->context_lost())
-			{
-				this->release_gl_resources();
-				this->texture_limit.reset();
-				return;
-			}
+			// on_device_lost() already released shell resources, so rethrow
+			// even if a second context loss occurred during restore.
+			this->release_gl_resources();
+			this->texture_limit.reset();
 			throw;
 		}
 		if (this->context_lost())
 		{
 			this->release_gl_resources();
 			this->texture_limit.reset();
-			return;
+			throw std::runtime_error(
+				"WebGL2 context was lost again during device restoration.");
 		}
 
 		// And the host page last, once there is something to show it.
@@ -1144,8 +1143,9 @@ namespace labrador
 	void Renderer::begin_overlay()
 	{
 		Impl& impl = *this->impl_;
-		check_begin_overlay(impl.frame_begun, impl.overlay_start,
-			impl.view_count, static_cast<int>(impl.views.size()));
+		check_begin_overlay(impl.frame_begun, impl.frame_submitted,
+			impl.overlay_start, impl.view_count,
+			static_cast<int>(impl.views.size()));
 		const int overlay = impl.view_count;
 
 		// EVERY VIEW FROM THE OVERLAY UP STARTS EMPTY, as begin_frame left it.

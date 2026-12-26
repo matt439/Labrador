@@ -278,6 +278,23 @@ TEST_SUITE("Camera::frame")
 			CHECK_THROWS_AS(infinite.visible_rectangle(screen),
 				std::invalid_argument);
 		}
+
+		SUBCASE("non-finite viewport extents are refused and negative extents clamp to zero")
+		{
+			const Camera camera(Vector2F(10.0f, 20.0f), 2.0f);
+			CHECK_THROWS_AS(camera.visible_rectangle(Viewport(0.0f, 0.0f,
+				std::numeric_limits<float>::quiet_NaN(), 100.0f)),
+				std::invalid_argument);
+			CHECK_THROWS_AS(camera.visible_rectangle(Viewport(0.0f, 0.0f,
+				100.0f, std::numeric_limits<float>::infinity())),
+				std::invalid_argument);
+			const RectangleF clamped = camera.visible_rectangle(
+				Viewport(0.0f, 0.0f, -50.0f, -20.0f));
+			CHECK(clamped.x == 10.0f);
+			CHECK(clamped.y == 20.0f);
+			CHECK(clamped.width == 0.0f);
+			CHECK(clamped.height == 0.0f);
+		}
 	}
 }
 

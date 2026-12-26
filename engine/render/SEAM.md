@@ -117,12 +117,15 @@ explicitly requests swap interval one through `WGL_EXT_swap_control`. That WGL
 extension is required there: device creation throws if it is absent or the
 setter fails, rather than inheriting an unreported driver default. OpenGL
 records the setter's request and `wglGetSwapIntervalEXT`'s answer separately;
-Direct3D 11 has no corresponding query and its reported interval is absent. The
-null backend reports `none`, with no intervals. The same GL backend on its
-browser context reports `browser_animation_frame`, with no intervals: WebGL
-offers no interval to request or read back, and the browser presents at a rate
-it chooses. These are API configuration records, not a claim that a
-compositor or virtual display obeyed them, and no value measures scan-out.
+on its SDL3 desktop context it requests and queries swap interval through
+`SDL_GL_SetSwapInterval` and `SDL_GL_GetSwapInterval`, reporting `std::nullopt`
+for the interval if the query fails. Direct3D 11 has no corresponding query and
+its reported interval is absent. The null backend reports `none`, with no
+intervals. The same GL backend on its browser context reports
+`browser_animation_frame`, with no intervals: WebGL offers no interval to
+request or read back, and the browser presents at a rate it chooses. These are
+API configuration records, not a claim that a compositor or virtual display
+obeyed them, and no value measures scan-out.
 
 DirectXTK is no longer used anywhere in the engine (`v0.5.0` replaced desktop
 audio and gamepad reading with SDL3).
@@ -194,7 +197,8 @@ unclassified null context preserves its browser diagnostic as an ordinary
 runtime error. The category is not an exhaustive browser-availability test.
 
 **The second file is where they diverge least.** `render_resources.cpp` is a
-constructor, a destructor, two moves and two lookups. The rest is
+constructor, a destructor, two moves, `resolve_texture`, `release_texture`,
+`texture_size`, `is_render_target` and `release_device_resources`. The rest is
 `engine/render/render_resources.cpp` — a shared file with a backend sibling's
 name and no backend in it — because two of the three resource tables hold engine
 data and only the third was ever hiding anything.

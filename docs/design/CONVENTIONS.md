@@ -65,8 +65,10 @@ Almost everything below falls out of one rule:
   bare — they are the API.
 - Booleans read as assertions: `paused_`, `is_visible`, `has_manifold`.
 - Names are spelled out. The allowlist of short forms is small and
-  closed: `dt`, `id`, `src`, `dst`, `min`, `max`. Everything else earns
-  its letters — `weapon_type`, not `wep_type`.
+  closed: `dt`, `id`, `src`, `dst`, `min`, `max`, plus the settled
+  graphics and lifecycle terms `rect`, `init`, `texcoord`, `vec`,
+  `ivec` and `subrect`. Everything else earns its letters —
+  `weapon_type`, not `wep_type`.
 - Types are spelled out too: `auto` does not stand in for a type that
   can be written. `Window* self`, not `auto* self`; `const
   std::vector<Segment> edges = triangle.edges();`, not `const auto edges

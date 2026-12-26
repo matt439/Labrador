@@ -7,7 +7,7 @@ import { REFERENCE_HEADERS, REFERENCE_MODULES, validateReferenceAudiences } from
 
 test('every reference header has an explicit audience and renderer helpers show it', () => {
 	assert.doesNotThrow(() => validateReferenceAudiences());
-	for (const file of ['resource_factory.h', 'throw_if_failed.h', 'sprite_vertex.h', 'block_decode.h']) {
+	for (const file of ['resource_factory.h', 'sprite_vertex.h', 'block_decode.h']) {
 		const header = REFERENCE_HEADERS.find((entry) => entry.source === `engine/render/${file}`);
 		assert.equal(header.audience, 'renderer writer', file);
 		assert.match(referencePage(header).markdown, /<strong>Audience: renderer writer\.<\/strong>/);
@@ -20,7 +20,7 @@ test('every reference header has an explicit audience and renderer helpers show 
 		assert.ok(factory.audienceNote.includes(fn), `expected resource_factory audienceNote to mention ${fn}`);
 	}
 	assert.ok(referencePage(factory).markdown.includes(`<strong>Audience: renderer writer.</strong> ${note}`));
-	const plain = REFERENCE_HEADERS.find((entry) => entry.source === 'engine/render/throw_if_failed.h');
+	const plain = REFERENCE_HEADERS.find((entry) => entry.source === 'engine/render/sprite_vertex.h');
 	assert.equal(plain.audienceNote, undefined);
 	assert.ok(!referencePage(plain).markdown.includes(note));
 	const module = REFERENCE_MODULES.find((entry) => entry.name === 'render');

@@ -188,7 +188,6 @@ export const REFERENCE_MODULES: ReferenceModule[] = [
 				'resource_factory.h', 'Resource factory', 'renderer writer',
 				'Game code can use <code>white_texture_name</code>, <code>add_render_target</code>, <code>restore_render_targets</code>, <code>load_truetype_font_asset</code> and <code>add_font_asset</code>; the factories are renderer implementation helpers.',
 			],
-			['throw_if_failed.h', 'throw_if_failed', 'renderer writer'],
 		],
 	},
 	{
@@ -270,10 +269,6 @@ export const UNPUBLISHED_HEADERS: [source: string, reason: string][] = [
 	[
 		'engine/app/key_label_filter.h',
 		'The control-character predicate shared by the platform key-label builders; game code reads Keyboard::label from keyboard.h.',
-	],
-	[
-		'engine/render/direct3d_startup.h',
-		"Startup-only HRESULT classification private to the Direct3D 11 backend; callers catch RenderDeviceUnavailable from device_unavailable.h.",
 	],
 	[
 		'engine/render/material_table.h',

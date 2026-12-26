@@ -133,6 +133,28 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-26 — Harden render backends, isolate D3D11 helpers, and tighten render API contracts
+
+**Source/behaviour changes (migration required for source breaks below).**
+- **Moved headers (`engine/render/d3d11/`):** `engine/render/throw_if_failed.h` moved to `engine/render/d3d11/throw_if_failed.h` and `engine/render/direct3d_startup.h` moved to `engine/render/d3d11/direct3d_startup.h` (with tests moved to `tests/render/d3d11/`). Neither header is public API outside the Direct3D 11 backend; `throw_if_failed.h` is removed from the published reference list.
+- **Renamed handle aliases (`SpriteSheet`):** `SpriteSheet::frame_handle` -> `SpriteSheet::FrameHandle` and `SpriteSheet::strip_handle` -> `SpriteSheet::StripHandle` (`engine/render/sprite_sheet.h`, `texture_object.h`, `render_resources.h`). Migration: replace `SpriteSheet::frame_handle` with `SpriteSheet::FrameHandle` and `SpriteSheet::strip_handle` with `SpriteSheet::StripHandle`.
+- **Renamed `Viewport` depth fields:** `Viewport::minDepth` -> `Viewport::min_depth` and `Viewport::maxDepth` -> `Viewport::max_depth` (`engine/render/viewport.{h,cpp}`). Migration: replace `.minDepth`/`.maxDepth` with `.min_depth`/`.max_depth`.
+- **Explicit constructors:** `Camera(const Viewport&, float = 1.0f)`, `Viewport(const RectangleF&, float = 0.0f, float = 1.0f)`, and `Viewport(const RectangleI&, float = 0.0f, float = 1.0f)` are now `explicit`. Migration: construct `Camera(viewport)` or `Viewport(rect)` explicitly.
+- **Mutable `Renderer&` on resource factories and `ResourceLoader`:** all eight functions in `engine/render/resource_factory.h` (`load_texture_asset`, `load_font_asset`, `add_font_asset`, `load_truetype_font_asset`, `add_white_texture`, `add_texture_asset`, `add_render_target`, `restore_render_targets`) now take `Renderer&` instead of `const Renderer&`, and `ResourceLoader::ResourceLoader` now takes `Renderer*` instead of `const Renderer*`. Migration: pass a non-const `Renderer&` / `Renderer*`.
+- **Private `RenderResources` hooks:** `set_white_texture`, `record_render_target`, `forget_render_target`, and `forget_render_target_named` are now `private` (friended to `add_white_texture`, `add_texture_asset`, and `add_render_target`); added `#include <cstddef>` to `engine/render/render_resources.h`.
+- **Backend & loader hardening:**
+  - `engine/render/renderer_checks.{h,cpp}`: `check_begin_overlay` now requires `bool frame_submitted` and rejects `begin_overlay()` after `submit()` with `std::logic_error`.
+  - `engine/render/truetype_font_file.cpp`: memoized compound glyph expansion with DAG component/vertex caps (4096 / 65536), depth check on cached subtrees, single-point off-curve contour check on all contours, `uint16_t` `advance_width` cast, selectable `cmap` format 2 rejection, `result.stand_in` set only when emitted, and `bytes.size() <= INT_MAX` guard.
+  - `engine/render/gl/`: rethrow and clean up on second context loss in `restore_device`; per-element `post_frame[i]` uniform locations for built-in post programs; CPU decode fallback for non-multiple-of-4 S3TC textures; unconditional `<cstddef>` in `gl_functions.h`; `set_viewport` unchanged early return; `draw_list.cpp` dedup via `require_resources`.
+  - `engine/render/vulkan/`: `VK_ERROR_SURFACE_LOST_KHR` recovery across swapchain creation/format/present mode queries; 3-state `SurfaceAreaState` in `present_without_swapchain`; `previous_colour` rollback in `window_size_changed`; moved `on_device_lost()`/`destroy_device_objects()` inside `try`; 16-byte-aligned staging buffer packing; `format_name(format)` in throw; `set_viewport` unchanged early return; `int64_t` `pixels.y + pixels.height`.
+  - `engine/render/d3d11/draw_list.cpp`: moved invariant sprite pipeline state binding into `View::bind()` and added unchanged early return in `set_viewport()`.
+  - `engine/render/null/renderer.cpp`: reset `frame_stats` in `create_device()`.
+  - `engine/render/viewport_manager.{h,cpp}`: throw `std::invalid_argument` on `nullptr` `ResolutionManager*` or invalid `ScreenLayout` in `set_layout()`.
+  - `engine/render/material_table.cpp`: guard `remove_last()` on empty tables and clear `selected_` when invalidated.
+  - `engine/render/camera.cpp`: validate finite viewport extents and clamp negative extents to `0.0f` in `visible_rectangle()`.
+  - `engine/render/block_decode.cpp`: added `<algorithm>` and rejected trailing `1x1` mip levels past chain length.
+  - `engine/render/SEAM.md` & `docs/design/CONVENTIONS.md`: updated `render_resources.cpp` method list, SDL3 GL presentation mode docs, and added settled abbreviations (`rect`, `init`, `texcoord`, `vec`, `ivec`, `subrect`) to the allowlist.
+
 ### 2026-12-26 — Harden math, core, and collision invariants and broad-phase queries
 
 **Source/behaviour changes.**

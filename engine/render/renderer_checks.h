@@ -91,10 +91,10 @@ namespace labrador
 	void check_post_values(const std::vector<PostEffect>& chain,
 		PostEffect effect, const PostValues& values);
 
-	// begin_overlay's refusals: outside a frame, a second call, and no view
-	// left in the capacity for the overlay.
-	void check_begin_overlay(bool frame_begun, int overlay_start,
-		int view_count, int capacity);
+	// begin_overlay's refusals: outside a frame, after submit(), a second call,
+	// and no view left in the capacity for the overlay.
+	void check_begin_overlay(bool frame_begun, bool frame_submitted,
+		int overlay_start, int view_count, int capacity);
 
 
 	// Renderer::set_view_count's two checks. `views` holds the capacity

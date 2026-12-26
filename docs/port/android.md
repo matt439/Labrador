@@ -459,13 +459,9 @@ risk is.
 > refused to drag a platform header into this folder and said so in as many
 > words, and these were the two files in the same folder not held to it.
 >
-> `throw_if_failed.h` is [`render/throw_if_failed.h`](../../engine/render/throw_if_failed.h)
-> now — one file the two Direct3D backends share and neither owns, beside
-> `sprite.hlsl`, which is the same arrangement for the same reason, because the
-> rule that a backend's headers are its own leaves a copy in each folder as the
-> only alternative. Its contract test moved with it into `RenderTests`, which
-> is likewise built in every configuration, so the `static_assert` that was the
-> point of it still fires where no Direct3D file is compiled at all.
+> `throw_if_failed.h` is now [`render/d3d11/throw_if_failed.h`](../../engine/render/d3d11/throw_if_failed.h)
+> — confined to the Direct3D 11 backend folder, with its contract test in
+> `tests/render/d3d11/` built on every Windows configuration.
 > `thread_pool.h` keeps the Win32 thread pool and stops naming it: the platform
 > types are behind a `ThreadPool::Impl` defined in the `.cpp`, the API is
 > unchanged, and seven behavioural cases in `tests/core/thread_pool_tests.cpp`

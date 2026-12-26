@@ -181,3 +181,18 @@ TEST_CASE("MATERIAL: failed backend creation can roll back the last registration
 	CHECK(table.source(0).name == "kept");
 	CHECK(table.selected() == kept);
 }
+
+TEST_CASE("MATERIAL: remove_last on empty table is safe and clears stale selection")
+{
+	MaterialTable table;
+	CHECK_NOTHROW(table.remove_last());
+	CHECK(table.size() == 0);
+
+	const MaterialHandle only = table.add(null_material("only"),
+		MaterialKind::null, true, false);
+	table.select(only, false);
+	REQUIRE(table.has_selection());
+	table.remove_last();
+	CHECK(table.size() == 0);
+	CHECK_FALSE(table.has_selection());
+}

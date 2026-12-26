@@ -879,4 +879,22 @@ TEST_CASE("null DrawList rejects missing resources and self-sampling sprites")
 	renderer.end_frame();
 }
 
+TEST_CASE("begin_overlay after submit throws std::logic_error and create_device resets frame_stats")
+{
+	Harness harness;
+	Renderer& renderer = harness.renderer();
+
+	DrawList draw = harness.begin(1);
+	draw.draw_sprite(harness.quad, Harness::whole(),
+		RectangleF(0.0f, 0.0f, 8.0f, 8.0f), Colour::white);
+	renderer.submit();
+	CHECK(renderer.frame_stats().sprite_quads == 1u);
+	CHECK_THROWS_AS(renderer.begin_overlay(), std::logic_error);
+	renderer.end_frame();
+
+	renderer.create_device(nullptr, 64, 64, 1);
+	CHECK(renderer.frame_stats().sprite_quads == 0u);
+	CHECK(renderer.frame_stats().draw_calls == 0u);
+}
+
 

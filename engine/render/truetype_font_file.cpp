@@ -65,6 +65,11 @@ namespace labrador
 		void validate_sfnt_tables(std::span<const unsigned char> bytes,
 			const std::string& label)
 		{
+			if (bytes.size() > static_cast<size_t>((std::numeric_limits<int>::max)()))
+			{
+				throw std::runtime_error(
+					"TrueType font '" + label + "' exceeds maximum supported size.");
+			}
 			if (bytes.size() < 12u)
 			{
 				throw std::runtime_error(
@@ -241,9 +246,23 @@ namespace labrador
 				visiting,
 				done,
 			};
+			struct GlyphMetrics
+			{
+				int subtree_depth = 0;
+				uint64_t expanded_components = 0;
+				uint64_t expanded_vertices = 0;
+			};
 			std::vector<VisitState> glyph_state(num_glyphs, VisitState::unvisited);
+			std::vector<GlyphMetrics> glyph_metrics(num_glyphs);
 			constexpr int max_compound_depth = 32;
-			const auto validate_glyph = [&](const auto& self, size_t glyph_index, int depth) -> void
+			constexpr uint64_t max_expanded_components = 4096u;
+			constexpr uint64_t max_expanded_vertices = 65536u;
+			const auto sat_add = [](uint64_t a, uint64_t b) -> uint64_t
+			{
+				const uint64_t max_val = (std::numeric_limits<uint64_t>::max)();
+				return b > max_val - a ? max_val : a + b;
+			};
+			const auto validate_glyph = [&](const auto& self, size_t glyph_index, int depth) -> GlyphMetrics
 			{
 				if (glyph_index >= num_glyphs)
 				{
@@ -257,7 +276,13 @@ namespace labrador
 				}
 				if (glyph_state[glyph_index] == VisitState::done)
 				{
-					return;
+					const GlyphMetrics& cached = glyph_metrics[glyph_index];
+					if (depth + cached.subtree_depth > max_compound_depth)
+					{
+						throw std::runtime_error(
+							"TrueType font '" + label + "' compound glyph nesting exceeds limit.");
+					}
+					return cached;
 				}
 				if (glyph_state[glyph_index] == VisitState::visiting)
 				{
@@ -266,6 +291,7 @@ namespace labrador
 				}
 				glyph_state[glyph_index] = VisitState::visiting;
 
+				GlyphMetrics metrics;
 				const uint32_t g_start = glyph_offsets[glyph_index];
 				const uint32_t g_end = glyph_offsets[glyph_index + 1u];
 				if (g_end > g_start)
@@ -283,7 +309,7 @@ namespace labrador
 								"TrueType font '" + label + "' simple glyph header is truncated.");
 						}
 						uint16_t prev_end = 0u;
-						size_t prev_contour_len = 0u;
+						std::vector<uint16_t> contour_ends(static_cast<size_t>(num_contours), 0u);
 						for (int c = 0; c < num_contours; ++c)
 						{
 							const uint16_t end_pt = read_u16_be(bytes, base + cursor + static_cast<size_t>(c) * 2u);
@@ -292,7 +318,7 @@ namespace labrador
 								throw std::runtime_error(
 									"TrueType font '" + label + "' simple glyph endPtsOfContours is not strictly increasing.");
 							}
-							prev_contour_len = c == 0 ? static_cast<size_t>(end_pt) + 1u : static_cast<size_t>(end_pt - prev_end);
+							contour_ends[static_cast<size_t>(c)] = end_pt;
 							prev_end = end_pt;
 						}
 						const size_t num_points = static_cast<size_t>(prev_end) + 1u;
@@ -338,12 +364,19 @@ namespace labrador
 							}
 						}
 
-						// Guard stb_truetype's off-by-one read of vertices[off + i + 1]
-						// when the final contour is a single off-curve point.
-						if (prev_contour_len == 1u && (flags_list[num_points - 1u] & 0x01u) == 0u)
+						// Guard stb_truetype against single-point off-curve contours
+						// anywhere in a simple glyph (both final OOB read and
+						// non-final contour-boundary desynchronization).
+						size_t contour_start = 0u;
+						for (const uint16_t end_pt : contour_ends)
 						{
-							throw std::runtime_error(
-								"TrueType font '" + label + "' simple glyph ends with an invalid single off-curve contour.");
+							const size_t contour_len = static_cast<size_t>(end_pt) + 1u - contour_start;
+							if (contour_len == 1u && (flags_list[contour_start] & 0x01u) == 0u)
+							{
+								throw std::runtime_error(
+									"TrueType font '" + label + "' simple glyph contains an invalid single off-curve contour.");
+							}
+							contour_start = static_cast<size_t>(end_pt) + 1u;
 						}
 
 						size_t coord_bytes = 0u;
@@ -361,6 +394,16 @@ namespace labrador
 						{
 							throw std::runtime_error(
 								"TrueType font '" + label + "' simple glyph coordinates are truncated.");
+						}
+
+						// Upper bound on stbtt_vertex records emitted for a simple glyph.
+						metrics.expanded_vertices = sat_add(
+							static_cast<uint64_t>(num_points) * 2u,
+							static_cast<uint64_t>(num_contours) * 2u);
+						if (metrics.expanded_vertices > max_expanded_vertices)
+						{
+							throw std::runtime_error(
+								"TrueType font '" + label + "' glyph exceeds expanded vertex limit.");
 						}
 					}
 					else if (num_contours < 0)
@@ -399,16 +442,39 @@ namespace labrador
 									"TrueType font '" + label + "' compound glyph component data is truncated.");
 							}
 							cursor += arg_bytes + transform_bytes;
-							self(self, comp_index, depth + 1);
+							const GlyphMetrics child = self(self, comp_index, depth + 1);
+							if (child.subtree_depth + 1 > metrics.subtree_depth)
+							{
+								metrics.subtree_depth = child.subtree_depth + 1;
+							}
+							if (depth + metrics.subtree_depth > max_compound_depth)
+							{
+								throw std::runtime_error(
+									"TrueType font '" + label + "' compound glyph nesting exceeds limit.");
+							}
+							metrics.expanded_components = sat_add(
+								metrics.expanded_components,
+								sat_add(1u, child.expanded_components));
+							metrics.expanded_vertices = sat_add(
+								metrics.expanded_vertices,
+								child.expanded_vertices);
+							if (metrics.expanded_components > max_expanded_components ||
+								metrics.expanded_vertices > max_expanded_vertices)
+							{
+								throw std::runtime_error(
+									"TrueType font '" + label + "' compound glyph expansion exceeds safety limit.");
+							}
 							more = (flags & (1u << 5u)) != 0u;
 						}
 					}
 				}
+				glyph_metrics[glyph_index] = metrics;
 				glyph_state[glyph_index] = VisitState::done;
+				return metrics;
 			};
 			for (size_t g = 0; g < num_glyphs; ++g)
 			{
-				validate_glyph(validate_glyph, g, 0);
+				static_cast<void>(validate_glyph(validate_glyph, g, 0));
 			}
 
 			const uint16_t cmap_records = read_u16_be(bytes, cmap.offset + 2u);
@@ -441,7 +507,7 @@ namespace labrador
 							"TrueType font '" + label + "' cmap format 0 subtable is truncated.");
 					}
 				}
-				else if (format == 2u)
+				else if (format == 2u && selectable)
 				{
 					throw std::runtime_error(
 						"TrueType font '" + label + "' uses unsupported cmap format 2.");
@@ -736,7 +802,8 @@ namespace labrador
 			entry.iy0 = iy0;
 			entry.width = std::max(0, ix1 - ix0);
 			entry.height = std::max(0, iy1 - iy0);
-			entry.advance_pixels = static_cast<float>(advance_width) * scale;
+			entry.advance_pixels =
+				static_cast<float>(static_cast<uint16_t>(advance_width)) * scale;
 
 			const size_t raster_index = raster_glyphs.size();
 			raster_glyphs.push_back(entry);
@@ -844,7 +911,15 @@ namespace labrador
 
 		SpriteFontFile result;
 		result.line_spacing = line_spacing;
-		result.stand_in = options.stand_in;
+		result.stand_in = 0;
+		for (const RasterGlyph& entry : raster_glyphs)
+		{
+			if (entry.character == options.stand_in)
+			{
+				result.stand_in = options.stand_in;
+				break;
+			}
+		}
 		result.atlas.format = TextureFormat::r8g8b8a8_unorm;
 		result.atlas.width = atlas_width;
 		result.atlas.height = atlas_height;

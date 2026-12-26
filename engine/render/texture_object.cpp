@@ -56,7 +56,7 @@ namespace labrador
 		std::ignore = this->sprite_sheet()->sprite_frame(this->frame_);
 	}
 
-	SpriteSheet::frame_handle TextureObject::frame() const
+	SpriteSheet::FrameHandle TextureObject::frame() const
 	{
 		return this->frame_;
 	}
@@ -123,7 +123,7 @@ namespace labrador
 
 	void TextureObject::draw_with(DrawList& draw_list,
 		const RectangleF& destination_rectangle,
-		SpriteSheet::frame_handle frame,
+		SpriteSheet::FrameHandle frame,
 		const Colour& colour,
 		const Vector2F& origin,
 		SpriteFlip flip,

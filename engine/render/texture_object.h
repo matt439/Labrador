@@ -54,7 +54,7 @@ namespace labrador
 			float layer_depth = 0.0f);
 
 	protected:
-		SpriteSheet::frame_handle frame() const;
+		SpriteSheet::FrameHandle frame() const;
 
 		// Every setter moves sheet and frame together, because a frame handle
 		// taken from one sheet indexes nothing meaningful in another. There is
@@ -89,13 +89,13 @@ namespace labrador
 		// tests/scene/fanout_tests.cpp.
 		void draw_with(DrawList& draw_list,
 			const RectangleF& destination_rectangle,
-			SpriteSheet::frame_handle frame,
+			SpriteSheet::FrameHandle frame,
 			const Colour& colour,
 			const Vector2F& origin,
 			SpriteFlip flip,
 			float rotation) const;
 
 	private:
-		SpriteSheet::frame_handle frame_;
+		SpriteSheet::FrameHandle frame_;
 	};
 }

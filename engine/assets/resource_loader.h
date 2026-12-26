@@ -79,7 +79,7 @@ namespace labrador
 		// engine/audio/audio_device.h is chosen in CMake and named nowhere
 		// above it.
 		ResourceLoader(RenderResources* render_resources,
-			const Renderer* renderer, AudioResources* audio_resources,
+			Renderer* renderer, AudioResources* audio_resources,
 			AudioDevice* audio_device);
 
 		// The built-in kinds hold `this`, so a copy would quietly load into the
@@ -132,7 +132,7 @@ namespace labrador
 
 	private:
 		RenderResources* render_resources_ = nullptr;
-		const Renderer* renderer_ = nullptr;
+		Renderer* renderer_ = nullptr;
 		AudioResources* audio_resources_ = nullptr;
 		AudioDevice* audio_device_ = nullptr;
 

@@ -184,7 +184,7 @@ namespace
 	class RecordingShell final : public DeviceNotify
 	{
 	public:
-		RecordingShell(const Renderer& renderer, RenderResources& resources)
+		RecordingShell(Renderer& renderer, RenderResources& resources)
 			: renderer_(renderer), resources_(resources) {}
 
 		void on_device_lost() override
@@ -209,7 +209,7 @@ namespace
 		std::vector<std::string> heard;
 
 	private:
-		const Renderer& renderer_;
+		Renderer& renderer_;
 		RenderResources& resources_;
 	};
 

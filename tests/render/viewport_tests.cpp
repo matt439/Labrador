@@ -137,13 +137,13 @@ TEST_CASE("pixel_rect rejects non-finite or out-of-range coordinates and clamps 
 
 TEST_CASE("the depth range is not a pixel and does not come along")
 {
-	// pixel_rect answers one question. minDepth and maxDepth are the other
+	// pixel_rect answers one question. min_depth and max_depth are the other
 	// half of a Viewport and every backend still reads them straight off,
 	// so a conversion that quietly dropped or clamped them would be a
 	// different bug in the same call.
 	const Viewport viewport(0.0f, 0.0f, 32.0f, 32.0f, 0.25f, 0.75f);
 
-	CHECK(viewport.minDepth == doctest::Approx(0.25f));
-	CHECK(viewport.maxDepth == doctest::Approx(0.75f));
+	CHECK(viewport.min_depth == doctest::Approx(0.25f));
+	CHECK(viewport.max_depth == doctest::Approx(0.75f));
 	CHECK(viewport.pixel_rect().width == 32);
 }

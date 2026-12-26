@@ -412,3 +412,97 @@ TEST_CASE("bake_truetype_font_bytes rejects malformed SFNT, CFF, cmap, glyf, and
 		build_sfnt(0x00010000u, minimal_valid_tables(ok_cmap, glyph1_16_loca, cyclic_compound)),
 		options, "cyclic_compound.ttf"), std::runtime_error);
 }
+
+TEST_CASE("truetype validation rejects cmap format 2 and compound DAG amplification")
+{
+	TrueTypeFontOptions options;
+	options.pixel_height = 16.0f;
+	options.ranges = { { U'A', U'A' } };
+
+	std::vector<unsigned char> ok_cmap_sub = {
+		0, 4, 0, 24, 0, 0,
+		0, 2, 0, 2, 0, 0, 0, 0,
+		0, 65, 0, 0,
+		0, 65,
+		0, static_cast<unsigned char>((1 - 65) >> 8),
+		static_cast<unsigned char>((1 - 65) & 0xFF),
+		0, 0,
+	};
+	ok_cmap_sub[3] = static_cast<unsigned char>(ok_cmap_sub.size());
+	const std::vector<unsigned char> ok_cmap = make_cmap_with_subtable(ok_cmap_sub);
+	const std::vector<unsigned char> ok_loca = { 0, 0, 0, 0, 0, 0 };
+	const std::vector<unsigned char> ok_glyf;
+
+	// Selectable cmap format 2 must be rejected.
+	std::vector<unsigned char> fmt2_sub(16, 0);
+	fmt2_sub[1] = 2;
+	CHECK_THROWS_AS(bake_truetype_font_bytes(
+		build_sfnt(0x00010000u, minimal_valid_tables(make_cmap_with_subtable(fmt2_sub), ok_loca, ok_glyf)),
+		options, "cmap_fmt2.ttf"), std::runtime_error);
+
+	// Binary DAG of compound glyphs: 14 levels each referencing the previous
+	// glyph twice expands to 2^13 = 8192 leaf components (> 4096 cap).
+	const std::vector<unsigned char> dag_head = {
+		0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0x5F, 0x0F, 0x3C, 0xF5,
+		0, 0, 3, 0xE8,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0,
+	};
+	const std::vector<unsigned char> dag_hhea(36, 0);
+	std::vector<unsigned char> dag_hhea_mut = dag_hhea;
+	dag_hhea_mut[5] = 100;
+	dag_hhea_mut[35] = 1;
+	const std::vector<unsigned char> dag_hmtx = { 0, 100, 0, 0 };
+	const unsigned int num_glyphs = 15;
+	std::vector<unsigned char> dag_maxp(6, 0);
+	dag_maxp[1] = 1;
+	dag_maxp[5] = static_cast<unsigned char>(num_glyphs);
+
+	std::vector<unsigned char> dag_glyf;
+	std::vector<unsigned char> dag_loca;
+	auto push_loca = [&dag_loca](std::size_t off)
+	{
+		const std::uint16_t half = static_cast<std::uint16_t>(off / 2);
+		dag_loca.push_back(static_cast<unsigned char>(half >> 8));
+		dag_loca.push_back(static_cast<unsigned char>(half & 0xFF));
+	};
+	push_loca(0);
+	// Glyph 0: empty.
+	push_loca(dag_glyf.size());
+	// Glyphs 1..14: each references (g-1) twice with MORE_COMPONENTS (0x20) | ARGS_ARE_XY_VALUES (0x02).
+	for (unsigned int g = 1; g < num_glyphs; ++g)
+	{
+		const unsigned char prev = static_cast<unsigned char>(g - 1);
+		const std::vector<unsigned char> comp = {
+			0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0,
+			0x00, 0x22, 0x00, prev, 0, 0,
+			0x00, 0x02, 0x00, prev, 0, 0,
+		};
+		dag_glyf.insert(dag_glyf.end(), comp.begin(), comp.end());
+		push_loca(dag_glyf.size());
+	}
+
+	std::vector<unsigned char> dag_cmap_sub = {
+		0, 4, 0, 26, 0, 0,
+		0, 2, 0, 2, 0, 0, 0, 0,
+		0, 65, 0, 0,
+		0, 65,
+		0, static_cast<unsigned char>((14 - 65) >> 8),
+		static_cast<unsigned char>((14 - 65) & 0xFF),
+		0, 0,
+	};
+	dag_cmap_sub[3] = static_cast<unsigned char>(dag_cmap_sub.size());
+	const std::vector<CraftTable> dag_tables = {
+		{ make_tag('c', 'm', 'a', 'p'), make_cmap_with_subtable(dag_cmap_sub) },
+		{ make_tag('g', 'l', 'y', 'f'), dag_glyf },
+		{ make_tag('h', 'e', 'a', 'd'), dag_head },
+		{ make_tag('h', 'h', 'e', 'a'), dag_hhea_mut },
+		{ make_tag('h', 'm', 't', 'x'), dag_hmtx },
+		{ make_tag('l', 'o', 'c', 'a'), dag_loca },
+		{ make_tag('m', 'a', 'x', 'p'), dag_maxp },
+	};
+	CHECK_THROWS_AS(bake_truetype_font_bytes(
+		build_sfnt(0x00010000u, dag_tables), options, "dag_bomb.ttf"),
+		std::runtime_error);
+}
