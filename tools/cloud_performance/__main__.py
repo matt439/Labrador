@@ -406,7 +406,8 @@ def _collect(stack_name: str, region: str, output: str | Path) -> dict[str, Any]
     pages = s3.get_paginator("list_objects_v2").paginate(
         Bucket=values["ArtifactBucket"], Prefix=prefix)
     objects = [item for page in pages for item in page.get("Contents", [])
-               if any(part in item["Key"] for part in ("/control/", "/output/", "/ssm/"))]
+               if not item["Key"].endswith("/")
+               and any(part in item["Key"] for part in ("/control/", "/output/", "/ssm/"))]
     destination.mkdir(parents=True)
     for item in objects:
         relative = item["Key"].removeprefix(prefix)

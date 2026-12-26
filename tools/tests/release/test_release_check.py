@@ -145,6 +145,7 @@ class GitFixtureTests(unittest.TestCase):
             "CMakeLists.txt": b'include(cmake/version.cmake)\nlabrador_set_version("${CMAKE_CURRENT_SOURCE_DIR}")\n'
                              b'project(Labrador VERSION "${LABRADOR_VERSION}" LANGUAGES CXX)\n',
             **{path: (REPOSITORY / path).read_bytes() for path in release_check.VERSION_INPUTS},
+            ".gitattributes": b"cmake/release_identity.txt export-subst\n",
             "CHANGES.md": changes("## v0.1.0 (2026-10-13)\n\n### 2026-10-12 - Start\n\nText.\n"),
             "samples/minimal/README.md": minimal("- **2026-10-12, `0000000`.** Start."),
             "docs/design/PHILOSOPHY.md": PHILOSOPHY.encode("utf-8"),
@@ -319,6 +320,19 @@ class GitFixtureTests(unittest.TestCase):
         code, _, errors = self.run_check("--release", "v0.2.0", "--base", "v0.0.9")
         self.assertEqual(code, 2)
         self.assertIn("no tag v0.0.9", errors)
+
+    def test_missing_export_subst_in_gitattributes_fails_release_preflight(self):
+        self.commit("Drop export-subst", {".gitattributes": b"* text=auto\n"})
+        self.prepare()
+        code, _, errors = self.run_check("--release", "v0.2.0", "--base", "v0.1.0")
+        self.assertEqual(code, 1)
+        self.assertIn("cmake/release_identity.txt export-subst", errors)
+
+    def test_invalid_calendar_date_in_changes_fails_without_traceback(self):
+        self.prepare(date="2026-02-30")
+        code, _, errors = self.run_check("--release", "v0.2.0", "--base", "v0.1.0", "--notes")
+        self.assertEqual(code, 1)
+        self.assertIn("not a valid calendar date", errors)
 
 
 if __name__ == "__main__":

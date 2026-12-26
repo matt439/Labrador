@@ -24,11 +24,23 @@ class InventoryError(ValueError):
 
 def expected_tests(inventory: dict, configuration: str) -> set[str]:
     try:
+        if not isinstance(inventory, dict):
+            raise InventoryError(f"{INVENTORY.name} must be a JSON object")
         configurations = inventory["configurations"]
+        every = inventory["every_configuration"]
+        some = inventory["some_configurations"]
+        if not isinstance(configurations, list) or not all(isinstance(item, str) for item in configurations):
+            raise InventoryError(f"{INVENTORY.name}: configurations must be a list of strings")
         if configuration not in configurations:
             raise InventoryError(f"{configuration} is not in {INVENTORY.name}'s configurations")
-        expected = set(inventory["every_configuration"])
-        for name, listed in inventory["some_configurations"].items():
+        if not isinstance(every, list) or not all(isinstance(item, str) for item in every):
+            raise InventoryError(f"{INVENTORY.name}: every_configuration must be a list of strings")
+        if not isinstance(some, dict):
+            raise InventoryError(f"{INVENTORY.name}: some_configurations must be an object")
+        expected = set(every)
+        for name, listed in some.items():
+            if not isinstance(name, str) or not isinstance(listed, list) or not all(isinstance(item, str) for item in listed):
+                raise InventoryError(f"{INVENTORY.name}: invalid entry in some_configurations: {name!r}")
             unknown = set(listed) - set(configurations)
             if unknown:
                 raise InventoryError(f"{name} names unknown configurations: {sorted(unknown)}")
@@ -41,8 +53,19 @@ def expected_tests(inventory: dict, configuration: str) -> set[str]:
 
 def registered_tests(text: str) -> set[str]:
     try:
-        return {test["name"] for test in json.loads(text)["tests"]}
-    except (ValueError, KeyError, TypeError) as error:
+        data = json.loads(text)
+        if not isinstance(data, dict) or not isinstance(data.get("tests"), list):
+            raise InventoryError("ctest's JSON must contain a tests list")
+        names: set[str] = set()
+        for test in data["tests"]:
+            if not isinstance(test, dict) or not isinstance(test.get("name"), str):
+                raise InventoryError("ctest's JSON contains a test without a string name")
+            name = test["name"]
+            if name in names:
+                raise InventoryError(f"ctest's JSON contains duplicate test name: {name!r}")
+            names.add(name)
+        return names
+    except (ValueError, KeyError, TypeError, RecursionError) as error:
         raise InventoryError(f"ctest's JSON cannot be read: {error}") from error
 
 

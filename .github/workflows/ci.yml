@@ -604,7 +604,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/AppData/Local/vcpkg/archives
-          key: vcpkg-wasm-${{ hashFiles('vcpkg.json') }}-${{ env.IMAGE_VERSION }}
+          key: vcpkg-wasm-${{ env.EMSDK_VERSION }}-${{ hashFiles('vcpkg.json') }}-${{ env.IMAGE_VERSION }}
           restore-keys: vcpkg-wasm-
 
       # Saves the installed SDK for the two jobs beside this one.
@@ -907,7 +907,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/AppData/Local/vcpkg/archives
-          key: vcpkg-wasm-${{ hashFiles('vcpkg.json') }}-${{ env.IMAGE_VERSION }}
+          key: vcpkg-wasm-${{ env.EMSDK_VERSION }}-${{ hashFiles('vcpkg.json') }}-${{ env.IMAGE_VERSION }}
           restore-keys: vcpkg-wasm-
 
       - name: Install Emscripten and ccache
@@ -982,7 +982,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/AppData/Local/vcpkg/archives
-          key: vcpkg-wasm-${{ hashFiles('vcpkg.json') }}-${{ env.IMAGE_VERSION }}
+          key: vcpkg-wasm-${{ env.EMSDK_VERSION }}-${{ hashFiles('vcpkg.json') }}-${{ env.IMAGE_VERSION }}
           restore-keys: vcpkg-wasm-
 
       - name: Install Emscripten and ccache

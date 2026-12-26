@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -149,12 +150,15 @@ def download(url: str, destination: Path, limit: int) -> None:
                                    "Accept": "application/vnd.github+json" if url.startswith(API) else "application/octet-stream"})
     total = 0
     deadline = time.monotonic() + 120
-    with urlopen(request, timeout=30) as response, destination.open("xb") as output:
-        while data := response.read1(64 * 1024):
-            total += len(data)
-            if total > limit or time.monotonic() > deadline:
-                raise Refusal("Download exceeded its recorded size/time bound; partial evidence retained.")
-            output.write(data)
+    try:
+        with urlopen(request, timeout=30) as response, destination.open("xb") as output:
+            while data := response.read1(64 * 1024):
+                total += len(data)
+                if total > limit or time.monotonic() > deadline:
+                    raise Refusal("Download exceeded its recorded size/time bound; partial evidence retained.")
+                output.write(data)
+    except http.client.HTTPException as error:
+        raise Refusal(f"Download failed with HTTP protocol error: {error}") from error
 
 
 def command(argv: list[str], cwd: Path, output: Path, label: str, records: list,

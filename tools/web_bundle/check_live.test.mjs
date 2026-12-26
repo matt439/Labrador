@@ -29,9 +29,10 @@ function site(change = {}) {
 	if (change.served) { Object.assign(files, change.served); }
 	const page = Buffer.from(`<span id="built">Built from Labrador ${COMMIT.slice(0, 7)}, November 2026</span>
 <script type="module">const MODULE = './m/${folder}/linesweeper.js';</script>`);
+	const build_raw = change.build_raw !== undefined ? change.build_raw : JSON.stringify(build);
 	const routes = {
 		'/demo/linesweeper/': [page, 'text/html', 'no-cache'],
-		'/demo/linesweeper/BUILD.json': [Buffer.from(JSON.stringify(build)), 'application/json', 'public, max-age=0, must-revalidate'],
+		'/demo/linesweeper/BUILD.json': [Buffer.from(build_raw), 'application/json', 'public, max-age=0, must-revalidate'],
 		'/demo/linesweeper/SITE.json': [Buffer.from(JSON.stringify({ commit: change.site_commit ?? COMMIT })), 'application/json', 'public, max-age=0, must-revalidate'],
 		[`/demo/linesweeper/m/${folder}/linesweeper.js`]: [files['linesweeper.js'], 'text/javascript', 'public, max-age=31536000, immutable'],
 		[`/demo/linesweeper/m/${folder}/linesweeper.wasm`]: [files['linesweeper.wasm'], 'application/wasm', change.wasm_cache ?? 'public, max-age=31536000, immutable'],
@@ -123,4 +124,20 @@ test('Content-Security-Policy directives are read as a browser reads them', () =
 	assert.equal(csp_allows_wasm("default-src 'self'"), false);
 	assert.equal(csp_allows_wasm("default-src 'self'; script-src 'self' 'unsafe-eval'"), true);
 	assert.equal(csp_allows_wasm("default-src 'self' 'wasm-unsafe-eval'; script-src 'self'"), false);
+});
+
+test('falsy or non-object BUILD.json fails object and per-file checks', async (t) => {
+	for (const raw of ['null', 'false', '0', '""', '[]']) {
+		const { failed } = await run(t, { build_raw: raw });
+		assert.ok(failed.includes('BUILD.json: is an object'), `${raw}: ${failed}`);
+		assert.ok(failed.includes('linesweeper.js: recorded in BUILD.json'), `${raw}: ${failed}`);
+		assert.ok(failed.includes('NOTICE.txt: recorded in BUILD.json'), `${raw}: ${failed}`);
+	}
+});
+
+test('non-string BUILD.json commit fails cleanly instead of throwing', async (t) => {
+	const { failed } = await run(t, { build: { commit: 1234567 } }, { expect_commit: '1234567' });
+	assert.ok(failed.includes('BUILD.json: a full commit, clean, Release'), `${failed}`);
+	assert.ok(failed.includes('BUILD.json: names 1234567'), `${failed}`);
+	assert.ok(failed.includes('SITE.json: the same commit'), `${failed}`);
 });

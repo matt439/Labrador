@@ -118,6 +118,14 @@ check_fixture(relative_generated_header engine/render/d3d11/bad.cpp
     "#include \"../vulkan/sprite_vertex_shader.h\"" fail backend render/vulkan)
 check_fixture(relative_new_module engine/core/bad.h
     "#include \"../future/platform/generated.h\"" fail backend future/platform)
+check_fixture(bare_quoted_backend engine/render/bad.cpp
+    "#include \"d3d11/backend.h\"" fail backend render/d3d11)
+check_fixture(backslash_backend engine/app/bad.cpp
+    "#include \"engine\\\\render\\\\d3d11\\\\backend.h\"" fail backend)
+check_fixture(backslash_relative_backend engine/render/d3d11/bad.cpp
+    "#include \"..\\\\vulkan\\\\backend.h\"" fail backend render/vulkan)
+check_fixture(bare_quoted_vendor engine/assets/allowed.cpp
+    "#include \"rapidjson/error/en.h\"" pass none)
 
 check_fixture(same_backend_root engine/render/d3d11/allowed.cpp
     "#include \"engine/render/d3d11/backend.h\"" pass none)

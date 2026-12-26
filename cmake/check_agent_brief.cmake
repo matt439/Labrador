@@ -302,7 +302,7 @@ foreach(configuration IN LISTS configurations)
 endforeach()
 
 # The prose beside the table: "eight `Firefox*` entries", as a word or digits.
-if("${brief}" MATCHES "([A-Za-z0-9]+)[ \n]+`Firefox\\*`[ \n]+entries")
+if("${brief}" MATCHES "([A-Za-z0-9-]+)[ \n]+`Firefox\\*`[ \n]+entries")
     set(word "${CMAKE_MATCH_1}")
     string(TOLOWER "${word}" lower_word)
     set(number_words zero one two three four five six seven eight nine ten

@@ -12,6 +12,7 @@ from pathlib import Path
 import platform
 import posixpath
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -270,7 +271,10 @@ def record(arguments) -> int:
     for name, executable in (("cmake", cmake), ("ninja", ninja)):
         probe = subprocess.run([executable, "--version"], capture_output=True, check=True,
                                text=True, encoding="utf-8", errors="replace")
-        tools[name] = {"path": executable, "version": probe.stdout.strip(), "sha256": digest(Path(executable).read_bytes())}
+        resolved = shutil.which(executable)
+        executable_path = Path(resolved) if resolved else Path(executable)
+        tools[name] = {"path": executable, "version": probe.stdout.strip(),
+                       "sha256": digest(executable_path.read_bytes()) if executable_path.is_file() else None}
     for name, variable in TOOL_CACHE_KEYS.items():
         if values.get(variable):
             executable = Path(values[variable])
@@ -315,6 +319,10 @@ def record(arguments) -> int:
     receipt = {"schema_version": SCHEMA, "context": context,
                "sha256": {name: digest((output / name).read_bytes()) for name in INPUTS}}
     (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    if not (output / "ninja.after.log").read_bytes():
+        print(f"build_cost: no Ninja log recorded (exit {completed.returncode})")
+        print(f"Capture: {output}")
+        return completed.returncode
     report = load_report(output)
     print_summary(report)
     print(f"Capture: {output}")

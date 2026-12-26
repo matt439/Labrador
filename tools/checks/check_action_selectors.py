@@ -54,13 +54,42 @@ def action_uses(text: str, path: str) -> list[ActionUse]:
         duplicates = []
         in_with = False
         with_count = 0
-        for following in lines[index + 1:]:
+        start_index = index
+        if not match["dash"]:
+            while start_index > 0:
+                previous = lines[start_index - 1]
+                content = previous.lstrip(" ")
+                depth = len(previous) - len(content)
+                if not content or content.startswith("#"):
+                    start_index -= 1
+                    continue
+                if depth < step_indent:
+                    break
+                if depth == step_indent:
+                    if content.startswith("- "):
+                        start_index -= 1
+                    break
+                start_index -= 1
+        end_index = index + 1
+        while end_index < len(lines):
+            following = lines[end_index]
             content = following.lstrip(" ")
             depth = len(following) - len(content)
+            if content and not content.startswith("#") and depth <= step_indent:
+                break
+            end_index += 1
+        for step_index in range(start_index, end_index):
+            if step_index == index:
+                in_with = False
+                continue
+            step_line = lines[step_index]
+            content = step_line.lstrip(" ")
+            depth = len(step_line) - len(content)
             if not content or content.startswith("#"):
                 continue
-            if depth <= step_indent:
-                break
+            if depth == step_indent and content.startswith("- "):
+                content = content[2:]
+                depth = property_indent
             if depth == property_indent:
                 in_with = scalar(content) == "with:"
                 if in_with:

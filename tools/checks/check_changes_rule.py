@@ -134,8 +134,11 @@ def main(arguments: list[str] | None = None, *, repository: Path | None = None) 
         print(f"CHANGES.md rule check could not complete: {error}", file=sys.stderr)
         return 2
     if failures:
+        encoding = sys.stderr.encoding or "utf-8"
         for commit, subject, paths in failures:
-            print(f"{commit} ({subject}) touches {', '.join(paths)} without touching {CHANGES} "
+            safe_subject = subject.encode(encoding, errors="backslashreplace").decode(encoding)
+            safe_paths = ", ".join(repr(path) for path in paths).encode(encoding, errors="backslashreplace").decode(encoding)
+            print(f"{commit} ({safe_subject}) touches {safe_paths} without touching {CHANGES} "
                   "or saying `not consumer-visible` in its message", file=sys.stderr)
         print(f"Add an entry under ## Unreleased in {CHANGES}, or reword the commit's message "
               "(CONTRIBUTING.md, step 3).", file=sys.stderr)

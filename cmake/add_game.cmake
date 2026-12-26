@@ -272,7 +272,7 @@ function(labrador_add_game target_name)
             DESTINATION notices RENAME Labrador-NOTICE.txt)
         install(FILES "${labrador_engine_dir}/../external/rapidjson/license.txt"
             DESTINATION notices RENAME rapidjson.txt)
-        if(WIN32 OR NOT "${VCPKG_INSTALLED_DIR}" STREQUAL "")
+        if(NOT "${VCPKG_INSTALLED_DIR}" STREQUAL "")
             get_target_property(labrador_engine_libs LabradorEngine LINK_LIBRARIES)
             set(sdl3_copyright "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/sdl3/copyright")
             if(labrador_engine_libs MATCHES "SDL3::SDL3")
@@ -305,7 +305,7 @@ function(labrador_bundle_web target_name)
     cmake_parse_arguments(
         ARG
         "HAS_PRELOAD_DATA"
-        "OUTPUT_DIR;BUNDLE_TARGET;REPOSITORY_DIR"
+        "OUTPUT_DIR;BUNDLE_TARGET;REPOSITORY_DIR;LODEPNG_LICENCE;STB_LICENCE"
         "EXTRA_FILES;EXTRA_LICENCES"
         ${ARGN}
     )
@@ -340,22 +340,28 @@ function(labrador_bundle_web target_name)
             BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
     endif()
 
-    set(node_exe "$ENV{EMSDK_NODE}")
-    if("${node_exe}" STREQUAL "")
+    set(node_command "")
+    if(CMAKE_CROSSCOMPILING_EMULATOR)
+        set(node_command ${CMAKE_CROSSCOMPILING_EMULATOR})
+    elseif(NOT "$ENV{EMSDK_NODE}" STREQUAL "")
+        set(node_command "$ENV{EMSDK_NODE}")
+    else()
         find_program(LABRADOR_WEB_BUNDLE_NODE NAMES node)
         if(NOT LABRADOR_WEB_BUNDLE_NODE)
             message(FATAL_ERROR
-                "labrador_bundle_web(${target_name}): neither EMSDK_NODE nor node on PATH was found.")
+                "labrador_bundle_web(${target_name}): neither CMAKE_CROSSCOMPILING_EMULATOR, EMSDK_NODE nor node on PATH was found.")
         endif()
-        set(node_exe "${LABRADOR_WEB_BUNDLE_NODE}")
+        set(node_command "${LABRADOR_WEB_BUNDLE_NODE}")
     endif()
 
-    set(emsdk_root "$ENV{EMSDK}")
-    if("${emsdk_root}" STREQUAL "")
+    if(DEFINED EMSCRIPTEN_ROOT_PATH AND NOT "${EMSCRIPTEN_ROOT_PATH}" STREQUAL "")
+        set(emscripten_dir "${EMSCRIPTEN_ROOT_PATH}")
+    elseif(NOT "$ENV{EMSDK}" STREQUAL "")
+        set(emscripten_dir "$ENV{EMSDK}/upstream/emscripten")
+    else()
         message(FATAL_ERROR
-            "labrador_bundle_web(${target_name}): EMSDK environment variable is required.")
+            "labrador_bundle_web(${target_name}): neither EMSCRIPTEN_ROOT_PATH nor EMSDK is set.")
     endif()
-    set(emscripten_dir "${emsdk_root}/upstream/emscripten")
 
     get_target_property(labrador_engine_dir LabradorEngine SOURCE_DIR)
     get_filename_component(labrador_root "${labrador_engine_dir}" DIRECTORY)
@@ -365,15 +371,15 @@ function(labrador_bundle_web target_name)
         --repository "${repo_dir_abs}"
         --emscripten "${emscripten_dir}"
         --build-type "$<IF:$<BOOL:${CMAKE_BUILD_TYPE}>,${CMAKE_BUILD_TYPE},Release>"
-        --file "index.html=$<TARGET_FILE_DIR:${target_name}>/${target_name}.html"
-        --file "${target_name}.js=$<TARGET_FILE_DIR:${target_name}>/${target_name}.js"
-        --file "${target_name}.wasm=$<TARGET_FILE_DIR:${target_name}>/${target_name}.wasm"
+        --file "index.html=$<TARGET_FILE:${target_name}>"
+        --file "$<TARGET_FILE_BASE_NAME:${target_name}>.js=$<TARGET_FILE_DIR:${target_name}>/$<TARGET_FILE_BASE_NAME:${target_name}>.js"
+        --file "$<TARGET_FILE_BASE_NAME:${target_name}>.wasm=$<TARGET_FILE_DIR:${target_name}>/$<TARGET_FILE_BASE_NAME:${target_name}>.wasm"
     )
 
     get_target_property(target_has_preload ${target_name} _LABRADOR_HAS_WEB_PRELOAD)
     if(ARG_HAS_PRELOAD_DATA OR target_has_preload)
         list(APPEND bundle_args
-            --file "${target_name}.data=$<TARGET_FILE_DIR:${target_name}>/${target_name}.data")
+            --file "$<TARGET_FILE_BASE_NAME:${target_name}>.data=$<TARGET_FILE_DIR:${target_name}>/$<TARGET_FILE_BASE_NAME:${target_name}>.data")
     endif()
 
     foreach(extra_file IN LISTS ARG_EXTRA_FILES)
@@ -387,15 +393,31 @@ function(labrador_bundle_web target_name)
         --licence "RapidJSON=${labrador_root}/external/rapidjson/license.txt"
     )
 
-    if(NOT "${VCPKG_INSTALLED_DIR}" STREQUAL "")
-        set(vcpkg_share "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share")
-        if(EXISTS "${vcpkg_share}/lodepng/copyright")
-            list(APPEND bundle_args --licence "LodePNG=${vcpkg_share}/lodepng/copyright")
-        endif()
-        if(EXISTS "${vcpkg_share}/stb/copyright")
-            list(APPEND bundle_args --licence "stb=${vcpkg_share}/stb/copyright")
-        endif()
+    set(lodepng_licence "${ARG_LODEPNG_LICENCE}")
+    if(NOT "${lodepng_licence}" STREQUAL "")
+        get_filename_component(lodepng_licence "${lodepng_licence}" ABSOLUTE
+            BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+    elseif(NOT "${VCPKG_INSTALLED_DIR}" STREQUAL "")
+        set(lodepng_licence "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/lodepng/copyright")
     endif()
+    if("${lodepng_licence}" STREQUAL "" OR NOT EXISTS "${lodepng_licence}")
+        message(FATAL_ERROR
+            "labrador_bundle_web(${target_name}): lodepng is linked but its copyright file was not found (${lodepng_licence}). Set LODEPNG_LICENCE or VCPKG_INSTALLED_DIR.")
+    endif()
+    list(APPEND bundle_args --licence "LodePNG=${lodepng_licence}")
+
+    set(stb_licence "${ARG_STB_LICENCE}")
+    if(NOT "${stb_licence}" STREQUAL "")
+        get_filename_component(stb_licence "${stb_licence}" ABSOLUTE
+            BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+    elseif(NOT "${VCPKG_INSTALLED_DIR}" STREQUAL "")
+        set(stb_licence "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/stb/copyright")
+    endif()
+    if("${stb_licence}" STREQUAL "" OR NOT EXISTS "${stb_licence}")
+        message(FATAL_ERROR
+            "labrador_bundle_web(${target_name}): stb is linked but its copyright file was not found (${stb_licence}). Set STB_LICENCE or VCPKG_INSTALLED_DIR.")
+    endif()
+    list(APPEND bundle_args --licence "stb=${stb_licence}")
 
     list(APPEND bundle_args
         --licence "Emscripten=${emscripten_dir}/LICENSE"
@@ -411,7 +433,7 @@ function(labrador_bundle_web target_name)
     endforeach()
 
     add_custom_target(${bundle_target}
-        COMMAND "${node_exe}" "${labrador_root}/tools/web_bundle/bundle.mjs" ${bundle_args}
+        COMMAND ${node_command} "${labrador_root}/tools/web_bundle/bundle.mjs" ${bundle_args}
         DEPENDS ${target_name}
         COMMENT "Bundling ${target_name} web release into ${output_dir_abs}"
         VERBATIM

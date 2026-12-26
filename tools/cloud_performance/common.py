@@ -21,7 +21,7 @@ AWS_ID = {
     "subnet_id": re.compile(r"subnet-[0-9a-f]{8,17}"),
 }
 REGION = re.compile(r"[a-z]{2}(?:-[a-z0-9]+)+-[0-9]")
-BUCKET = re.compile(r"(?=.{3,63}\Z)(?!xn--)(?!.*\.\.)(?!.*\.-)(?!.*-\.)[a-z0-9][a-z0-9.-]*[a-z0-9]")
+BUCKET = re.compile(r"(?=.{3,63}\Z)(?!xn--)[a-z0-9][a-z0-9-]*[a-z0-9]")
 HEX_SHA256 = re.compile(r"[0-9a-f]{64}")
 BACKEND_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 

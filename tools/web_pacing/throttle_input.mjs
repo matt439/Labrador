@@ -39,6 +39,12 @@ export default async function (page) {
 	const label = process.env.LABRADOR_THROTTLE_LABEL ?? 'unlabelled';
 	const triggers = Number(process.env.LABRADOR_THROTTLE_TRIGGERS ?? 3);
 	const duration = Number(process.env.LABRADOR_THROTTLE_DURATION_MS ?? 3000);
+	if (!Number.isInteger(triggers) || triggers < 1) {
+		throw new Error(`LABRADOR_THROTTLE_TRIGGERS must be a positive integer, got ${process.env.LABRADOR_THROTTLE_TRIGGERS}`);
+	}
+	if (!Number.isFinite(duration) || duration < 100 || duration > 600000) {
+		throw new Error(`LABRADOR_THROTTLE_DURATION_MS must be in [100, 600000], got ${process.env.LABRADOR_THROTTLE_DURATION_MS}`);
+	}
 	mkdirSync(out, { recursive: true });
 	const base = new URL(await page.evaluate('location.href'));
 	const summaries = [];

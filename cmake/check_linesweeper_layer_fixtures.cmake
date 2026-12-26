@@ -53,6 +53,16 @@ check_fixture(presentation_relative samples/linesweeper/presentation/nested/bad.
     "#include \"../../rules/tick.h\"" fail)
 check_fixture(presentation_dot samples/linesweeper/presentation/bad.cpp
     "#include <../rules/./tick.h>" fail)
+check_fixture(rules_backslash samples/linesweeper/rules/bad.cpp
+    "#include \"engine\\\\math\\\\vector2.h\"" fail)
+check_fixture(presentation_backslash samples/linesweeper/presentation/bad.cpp
+    "#include \"..\\\\rules\\\\tick.h\"" fail)
+if(CMAKE_HOST_WIN32)
+    check_fixture(rules_case samples/linesweeper/rules/bad.cpp
+        "#include \"Engine/math/vector2.h\"" fail)
+    check_fixture(presentation_case samples/linesweeper/presentation/bad.cpp
+        "#include \"../rules/Tick.h\"" fail)
+endif()
 check_fixture(rules_values samples/linesweeper/rules/allowed.h
     "#include \"samples/linesweeper/rules/world.h\"\n#include <cstdint>\n#include \"../rules/tables.h\"" pass)
 check_fixture(rules_similar_names samples/linesweeper/rules/allowed.cpp

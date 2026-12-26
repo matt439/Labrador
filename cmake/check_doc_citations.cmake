@@ -58,14 +58,14 @@ foreach(source IN LISTS sources)
     string(REGEX REPLACE "-[ \t]*\r?\n[ \t]*//[ \t]*" "-" text "${text}")
 
     # ---------------------------------------------------------- documents
-    # A trailing #N names a section of it.
-    string(REGEX MATCHALL "[A-Za-z0-9_./-]*[A-Za-z0-9_-]\\.md(#[0-9]+)?"
+    # A trailing #N or #N.M names a section or subsection of it.
+    string(REGEX MATCHALL "[A-Za-z0-9_./-]*[A-Za-z0-9_-]\\.md(#[0-9]+(\\.[0-9]+)*)?"
         citations "${text}")
     list(REMOVE_DUPLICATES citations)
 
     foreach(citation IN LISTS citations)
         set(section "")
-        if(citation MATCHES "^(.+\\.md)#([0-9]+)$")
+        if(citation MATCHES "^(.+\\.md)#([0-9]+(\\.[0-9]+)*)$")
             set(document "${CMAKE_MATCH_1}")
             set(section "${CMAKE_MATCH_2}")
         else()
@@ -109,10 +109,15 @@ foreach(source IN LISTS sources)
         # The recognized section form is SEAM.md#6, checked against a level-two
         # heading beginning "## 6. ". Textual anchors are not validated here.
         if(section)
-            file(STRINGS "${resolved}" headings REGEX "^## ${section}\\. ")
+            if(section MATCHES "\\.")
+                string(REPLACE "." "\\." section_regex "${section}")
+                file(STRINGS "${resolved}" headings REGEX "^##?#?#? ${section_regex}\\.? ")
+            else()
+                file(STRINGS "${resolved}" headings REGEX "^## ${section}\\. ")
+            endif()
             if(NOT headings)
                 list(APPEND missing_sections
-                    "${source}\n      ${citation} - no \"## ${section}.\" heading in ${document}")
+                    "${source}\n      ${citation} - no \"${section}\" heading in ${document}")
             endif()
         endif()
     endforeach()

@@ -134,6 +134,12 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-26 — Harden CMake packaging, material diagnostics, and tooling checks
+
+- **`labrador_add_game(... INSTALL_RELEASE)` (`cmake/add_game.cmake`):** guards the vcpkg share copyright-file lookup on `NOT "${VCPKG_INSTALLED_DIR}" STREQUAL ""` so non-vcpkg Windows builds no longer probe empty `//share/.../copyright` paths, matching Linux and macOS.
+- **`labrador_bundle_web()` (`cmake/add_game.cmake`):** requires `lodepng` and `stb` copyright notice files (via optional `LODEPNG_LICENCE` / `STB_LICENCE` arguments or `VCPKG_INSTALLED_DIR`), failing at configure time with `FATAL_ERROR` if missing instead of silently omitting them from `NOTICE.txt`; prefers `EMSCRIPTEN_ROOT_PATH` over `$ENV{EMSDK}/upstream/emscripten`, checks `CMAKE_CROSSCOMPILING_EMULATOR` before `$ENV{EMSDK_NODE}` and `node` on `PATH`, and uses `$<TARGET_FILE:...>` / `$<TARGET_FILE_BASE_NAME:...>` so custom `OUTPUT_NAME` targets bundle properly.
+- **`labrador_add_material()` (`cmake/add_material.cmake`):** clarifies that `-DVCPKG_MANIFEST_FEATURES=materials` applies only to Labrador's own top-level build; consumer manifests should declare `directx-dxc` / `spirv-cross` with `"host": true` directly.
+
 ### 2026-12-26 — Harden app, window backends, IDBFS save mounting, and portability
 
 **Source/behaviour changes (migration required for source breaks below).**

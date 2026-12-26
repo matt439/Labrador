@@ -79,7 +79,7 @@ def commands(step: Step, base: str | None, head: str, repo: Path = REPOSITORY,
              python: str = sys.executable) -> list[list[str]]:
     """The argument lists one step runs, with placeholders filled in."""
     if step.scoped:
-        scope = ["--base", base, "--head", head] if base else ["--commit", head]
+        scope = ["--base", base, "--head", head] if base is not None else ["--commit", head]
         return [[python, step.scoped, *scope]]
     root = repo.as_posix()
     filled = []
@@ -110,6 +110,9 @@ def main(argv: list[str] | None = None, run=subprocess.run) -> int:
                 code = run(command, cwd=REPOSITORY).returncode
             except FileNotFoundError:
                 print(f"lint_local: {command[0]} is not on PATH", file=sys.stderr)
+                return 2
+            except OSError as error:
+                print(f"lint_local: could not run {command[0]}: {error}", file=sys.stderr)
                 return 2
             if code != 0:
                 print(f"lint_local: step {number} failed with exit code {code}: {step.name}",
