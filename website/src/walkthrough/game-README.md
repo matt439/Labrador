@@ -10,7 +10,7 @@ and Escape or B cancels. A touch shows a marker at its position.
 
 | File, from the project root | What you change there |
 | --- | --- |
-| `game/main.cpp` | Windows startup, window options, content and the first screen. |
+| `game/main.cpp` | Native desktop startup, window options, content and the first screen. |
 | `game/main_web.cpp` | Browser startup using the same screens and content. |
 | `game/states/hello_state.h` and `.cpp` | The moving greeting, input and drawing. |
 | `game/states/confirm_state.h` and `.cpp` | The question drawn over the first screen. |
@@ -40,7 +40,7 @@ out\build\x64-debug\game\MyGame.exe
 
 The program is the `MyGame` target. `MyGameRules` holds its rules and links
 `LabradorMath`; `MyGameTests` runs those rules with no window or device.
-On Windows, `MyGameSmokeTests` also starts the game hidden, draws its first
+On native desktop builds, `MyGameSmokeTests` also starts the game hidden, draws its first
 frames and quits. A browser build runs `MyGameTests` under Node and produces
 `out/build/wasm-debug/game/MyGame.html` or the corresponding `wasm-release`
 page. The browser guide explains the tools and how to serve that page.

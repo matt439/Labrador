@@ -833,10 +833,13 @@ it`, through a proxy that was not there. Check the connection and run `emsdk ins
 
 ### Building and serving
 
-<Aside type="caution" title="include could not find requested file: /upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake">
+<Aside type="caution" title="wasm-debug is disabled, or include could not find requested file: /upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake">
 From `cmake --preset wasm-debug`: this prompt has not run `emsdk_env.bat`, so `EMSDK`, which
-should come before `/upstream`, is empty. Run `C:\dev\emsdk\emsdk_env.bat` in it and configure
-again; the half-made build folder does not need deleting.
+should come before `/upstream`, is empty. Current starter presets disable `wasm-debug` and
+`wasm-release` when `EMSDK` is unset; older starters and Labrador's own root presets fail later
+with `include could not find requested file: /upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake`.
+Run `C:\dev\emsdk\emsdk_env.bat` in this prompt and configure again; any half-made build folder
+does not need deleting.
 </Aside>
 
 <Aside type="caution" title={`'"%EMSDK_PYTHON%"' is not recognized as an internal or external command, operable program or batch file.`}>

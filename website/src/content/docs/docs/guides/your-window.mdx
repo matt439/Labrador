@@ -233,10 +233,10 @@ The size is one of four, the four the engine names:
 
 Change `s_1280_720` to `s_1920_1080`, save and close Notepad, and build, test and run with the
 line from step 3. This time `main.cpp` is compiled again. The window is 1920 pixels wide and
-1080 high inside its frame, and the hint has moved with it to the new bottom, because `init()`
-places it from `resolution`. So does the greeting, unless you gave it a place of its own in the
-section before: `Vector2F(200.0f, 150.0f)` stays where it is. The text stays the same size in
-pixels, so it looks smaller.
+1080 high inside its frame. Current starters frame a logical 1280×720 world through
+`HelloState::refresh_view()` (`Camera::frame`), so the greeting and hint scale cleanly to fill the
+larger window while keeping their layout positions. (On older starters without `refresh_view()`,
+the text stays the same size in pixels and the hint moves to the new bottom.)
 
 <GuideVersionNote feature="ApplicationOptions::client_size" firstRelease="v0.4.0" releaseGuide="docs/guides/your-window/" />
 
@@ -301,8 +301,10 @@ To leave it:
   it; click it on the taskbar to go back.
 
 Delete the line again to go back to a window. The line is in `main.cpp`, so it changes the
-Windows game only; `main_web.cpp` has no such line, and a page can go full screen only after the
-player presses a key or clicks.
+desktop game only; `main_web.cpp` has no such line, and a page can go full screen only after the
+player presses a key or clicks. On current starters, `HelloState::refresh_view()` scales the
+logical 1280×720 layout to fit the full-screen window with black bars when the aspect ratio
+differs.
 
 In browser full screen, **the interaction between Escape and the game's quit question
 still needs a real-browser observation**. The
@@ -359,34 +361,26 @@ delete the `options.fullscreen = true;` line from the section above if you added
    shows and how big. `Camera::frame` makes the camera that shows the 1280 by 720 the game is laid
    out in as large as the window allows: twice as big on a 2560 by 1440 screen.
 
-2. **Lay the game out at that size, and fit the view.** In `init()`, search for
-   `const Vector2F resolution =`. Change the two lines
-
-   ```cpp
-   	const Vector2F resolution =
-   		this->app_->resolution_manager()->resolution_vec();
-   ```
-
-   to one line:
-
-   ```cpp
-   	const Vector2F resolution = layout_size;
-   ```
-
-   Everything in `init()` is placed from `resolution`, so the game is now always laid out at
-   1280 by 720. Then search for `this->scene_->add_view(`, the last line of `init()`:
+2. **Lay the game out at that size, and fit the view.** Current starters already call
+   `this->refresh_view();` at the end of `init()`, inside `update()`, in `on_window_size_changed()`,
+   and in `on_resume()`. In `HelloState::refresh_view()`, `this->scene_->add_view(` spans two lines:
 
    <SourceFile
    	path="samples/minimal/states/hello_state.cpp"
-   	from="this->scene_->add_view("
-   	to="this->scene_->add_view("
+   	from="void HelloState::refresh_view()"
+   	to="}"
    />
 
-   Replace that line with:
+   Replace both the `this->scene_->clear_views();` and two-line `this->scene_->add_view(...);`
+   statements inside `refresh_view()` with:
 
    ```cpp
    	fit_view(*this->scene_, *this->app_->viewport_manager());
    ```
+
+   If an older starter copy still lays `init()` out from `this->app_->resolution_manager()->resolution_vec()`
+   instead of a fixed `1280.0f` by `720.0f` `const Vector2F resolution`, change that initializer to
+   `layout_size`.
 
 3. **Switch on F11, and fit the view on every frame.** In `update()`, search for
    `const Keyboard& keyboard =`, with the `=`: without it, the search first finds the
@@ -441,20 +435,15 @@ delete the `options.fullscreen = true;` line from the section above if you added
    A finger is reported in the window's pixels; `world_position` turns that into the game's
    1280 by 720 through the view's camera. Save and close Notepad.
 
-5. **Lay the quit question out at the same size.** The question draws through the same camera,
-   so it must be laid out at 1280 by 720 too, or full screen draws it off the screen:
-
-   ```bat
-   notepad game\states\confirm_state.cpp
-   ```
-
-   Search for `const Vector2F resolution =` and change its two lines, as in step 2, to:
+5. **Confirm the quit question uses the same logical size.** The question draws through the same
+   camera, so it must be laid out at 1280 by 720 too, or full screen draws it off the screen. Current
+   starters already do this in `game\states\confirm_state.cpp` (`const Vector2F resolution(1280.0f, 720.0f);`).
+   On an older starter copy that still reads `resolution_manager()->resolution_vec()`, change those
+   two lines to:
 
    ```cpp
    	const Vector2F resolution = Vector2F(1280.0f, 720.0f);
    ```
-
-   Save and close Notepad.
 
 6. **Build, test and run** with the line from step 3 of the first section. It compiles
    `hello_state.cpp` and `confirm_state.cpp`, about 6 seconds in all. In a window the game looks
@@ -487,10 +476,11 @@ from step 2. The error names the line after, where the compiler noticed.
 
 ## A colour behind everything
 
-The engine clears the window to black before each frame, and has no setting for another colour.
-A background is something drawn first, because whatever is drawn later is drawn over it. This
-section makes a small class that draws one rectangle of colour, and adds it to the scene before
-anything else. It works with or without the sections above.
+By default, the engine clears the window to black before each frame. To change that colour
+directly, call `Renderer::set_clear_colour(colour)` (as the tip at the top of this page notes).
+If you are on an older pin without `set_clear_colour` or want a scene-ordered background you can
+layer or animate, draw a rectangle first: this section makes a small `Backdrop` class and adds it
+to the scene before anything else. It works with or without the sections above.
 
 <Steps>
 

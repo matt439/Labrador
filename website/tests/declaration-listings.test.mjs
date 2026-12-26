@@ -39,12 +39,12 @@ function normalise(text) {
 // namespace or the file, otherwise the type's own name.
 function declarations(items, owner = '', found = new Map(), types = new Map()) {
 	for (const item of items) {
-		if (item.kind === 'group') {
+		if (item.kind === 'group' && item.access === 'public') {
 			for (const declaration of item.declarations) {
 				const key = `${owner}\u0000${normalise(declaration.text)}`;
 				found.set(key, declaration);
 			}
-		} else if (item.kind === 'type') {
+		} else if (item.kind === 'type' && item.access === 'public') {
 			types.set(item.name, item.keyword);
 			declarations(item.items, item.name, found, types);
 		}
@@ -178,5 +178,53 @@ test('a drifted listing fails naming the page and line', () => {
 		'docs/example.mdx:8: `void take(const Part& part) const;` is not a declaration of engine/core/holder.h',
 		'docs/example.mdx:13: `int size;` is not a declaration of Part in engine/core/holder.h',
 		'docs/example.mdx:17: the listing names engine/core/missing.h, which does not exist',
+	]);
+});
+
+test('private and protected declarations cannot pass as public API listings', () => {
+	const header = [
+		'#pragma once',
+		'',
+		'namespace labrador',
+		'{',
+		'\tclass Holder',
+		'\t{',
+		'\tpublic:',
+		'\t\tvoid open() const;',
+		'\tprotected:',
+		'\t\tvoid hook() const;',
+		'\tprivate:',
+		'\t\tstruct Secret',
+		'\t\t{',
+		'\t\t\tint value;',
+		'\t\t};',
+		'\t\tint count_;',
+		'\t};',
+		'}',
+		'',
+	].join('\n');
+	const headers = (path) => (path === 'engine/core/holder.h' ? header : undefined);
+	const page = [
+		'---',
+		'title: Access check',
+		'---',
+		'',
+		'```cpp title="engine/core/holder.h"',
+		'void open() const;',
+		'void hook() const;',
+		'int count_;',
+		'struct Secret',
+		'{',
+		'    int value;',
+		'};',
+		'```',
+		'',
+	].join('\n');
+	const { failures } = checkPage('docs/access.mdx', page, headers);
+	assert.deepEqual(failures, [
+		'docs/access.mdx:7: `void hook() const;` is not a declaration of engine/core/holder.h',
+		'docs/access.mdx:8: `int count_;` is not a declaration of engine/core/holder.h',
+		'docs/access.mdx:9: engine/core/holder.h declares no struct Secret',
+		'docs/access.mdx:11: `int value;` is not a declaration of Secret in engine/core/holder.h',
 	]);
 });

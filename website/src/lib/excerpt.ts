@@ -9,9 +9,22 @@
 import { readRepositoryFile } from './repository.ts';
 
 export function sourceLanguage(file: string): string {
-	if (file.endsWith('.json')) return 'json';
-	if (file.endsWith('CMakeLists.txt') || file.endsWith('.cmake')) return 'cmake';
-	return 'cpp';
+	const lower = file.toLowerCase();
+	if (lower.endsWith('.json')) return 'json';
+	if (file.endsWith('CMakeLists.txt') || lower.endsWith('.cmake')) return 'cmake';
+	if (lower.endsWith('.ps1')) return 'powershell';
+	if (lower.endsWith('.py')) return 'python';
+	if (lower.endsWith('.js') || lower.endsWith('.mjs') || lower.endsWith('.cjs')) return 'js';
+	if (lower.endsWith('.ts') || lower.endsWith('.mts') || lower.endsWith('.cts')) return 'ts';
+	if (lower.endsWith('.yml') || lower.endsWith('.yaml')) return 'yaml';
+	if (lower.endsWith('.sh')) return 'bash';
+	if (lower.endsWith('.bat') || lower.endsWith('.cmd')) return 'bat';
+	if (lower.endsWith('.md') || lower.endsWith('.mdx')) return 'markdown';
+	if (lower.endsWith('.html')) return 'html';
+	if (lower.endsWith('.css')) return 'css';
+	if (lower.endsWith('.txt')) return 'text';
+	if (/\.(?:h|hpp|hh|hxx|c|cc|cpp|cxx|inl)$/.test(lower)) return 'cpp';
+	return 'text';
 }
 
 export interface Excerpt {

@@ -66,8 +66,8 @@ if(EMSCRIPTEN)
         "${CMAKE_CURRENT_SOURCE_DIR}/content/fonts/jetbrains_mono_bold_16.spritefont"
     )
     target_link_options(MinimalSample PRIVATE
-        "SHELL:--embed-file ${CMAKE_CURRENT_SOURCE_DIR}/content@/"
-        "SHELL:--shell-file ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html"
+        "SHELL:--embed-file \"${CMAKE_CURRENT_SOURCE_DIR}/content@/\""
+        "SHELL:--shell-file \"${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html\""
         -sENVIRONMENT=web)
     return()
 endif()

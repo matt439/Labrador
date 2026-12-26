@@ -39,16 +39,6 @@ function unlistedHeaders(): string[] {
 	return engineHeaders().filter((header) => /^engine\/[^/]+\/[^/]+\.h$/.test(header) && !listed.has(header));
 }
 
-const TYPE_DEFINITION =
-	/^(\s*)(?:template\s*<.*>\s*)?(class|struct|union|enum\s+class|enum)\s+([A-Za-z_]\w*)(?:\s+final)?\s*(?::.*)?$/;
-
-// The anchor the reference page gives a type: a type at namespace scope has a
-// `## class Scene` heading, a nested one a `### View` heading (referencePage).
-function typeAnchor(indent: string, keyword: string, name: string): string {
-	const nested = indent.replace(/ {4}/g, '\t').length > 1;
-	return new GithubSlugger().slug(nested ? name : `${keyword.replace(/\s+/g, ' ')} ${name}`);
-}
-
 const EXAMPLE_FOLDERS = ['samples', 'tests'];
 
 export const EXPLANATION_FOLDERS = [
@@ -93,81 +83,107 @@ export function createReferenceIndexes(layout: (header: ReferenceHeader) => Layo
 			if (referenceSources.has(header)) {
 				// Walk the parsed declarations so private nested types and
 				// detail namespaces never collide with public types or emit
-				// broken anchors.
+				// broken anchors. Mirror reference-pages.ts heading/slug order
+				// without calling layout() (which would recurse via typesUsed()).
 				const page = pages.get(header)!;
 				const slugger = new GithubSlugger();
-				const walk = (items: Item[], owners: string[] = []) => {
-					for (const item of items) {
-						if (item.kind === 'group' && owners.length === 0 && item.access !== 'private') {
-							// Match reference-pages.ts filtering and heading slug order
-							// without calling layout() (which would recurse via typesUsed()).
-							const declarations = item.declarations.filter((declaration) => {
-								const flat = declaration.text.replace(/\s+/g, ' ').replace(/^template\s*<[^]*?>\s*/, '');
-								const call = flat.indexOf('(');
-								const outOfLine = call >= 0 && /[A-Za-z_]\w*::~?[A-Za-z_]\w*\s*$/.test(flat.slice(0, call));
-								return !outOfLine && !declaration.text.startsWith('static_assert');
-							});
-							if (declarations.length === 0) {
+				const walkMembers = (type: Extract<Item, { kind: 'type' }>) => {
+					if (type.keyword.startsWith('enum')) {
+						return;
+					}
+					for (const child of type.items) {
+						if (child.kind === 'type' && child.access !== 'private') {
+							const target: SymbolTarget = {
+								header,
+								url: `${page}#${slugger.slug(child.name)}`,
+							};
+							bareFound.set(child.name, [...(bareFound.get(child.name) ?? []), target]);
+							const qualified = [child.namespace, type.name, child.name].filter(Boolean).join('::');
+							qualifiedFound.set(qualified, [...(qualifiedFound.get(qualified) ?? []), target]);
+						} else if (child.kind === 'group' && child.access !== 'private') {
+							const names = [...new Set(child.declarations.map((declaration) => declaration.name))];
+							const label = child.access === 'protected' ? ' (protected)' : '';
+							const constants = names.length > 1 && child.declarations.every((declaration) =>
+								/^static\s+(?:const|constexpr)\s/.test(declaration.text));
+							if (constants) {
+								slugger.slug(`Constants${label}`);
 								continue;
 							}
-							const names = [...new Set(declarations.map((declaration) => declaration.name))];
-							const anchor = slugger.slug(names.join(' · '));
-							for (const declaration of declarations) {
-								const flat = declaration.text.replace(/\s+/g, ' ').replace(/^template\s*<[^]*?>\s*/, '').trim();
-								if (!/^using\s+[A-Za-z_]\w*\s*=/.test(flat)) {
-									continue;
-								}
-								const target: SymbolTarget = { header, url: `${page}#${anchor}` };
-								bareFound.set(declaration.name, [...(bareFound.get(declaration.name) ?? []), target]);
-								const qualified = [declaration.namespace, declaration.name].filter(Boolean).join('::');
-								qualifiedFound.set(qualified, [...(qualifiedFound.get(qualified) ?? []), target]);
+							const fields = child.declarations.every((declaration) =>
+								!declaration.name.startsWith('operator') &&
+								(!declaration.text.includes('(') || /^[^()]*[={]/.test(declaration.text)));
+							const groups = fields ? child.declarations.map((declaration) => [declaration]) : [child.declarations];
+							for (const declarations of groups) {
+								const groupNames = [...new Set(declarations.map((declaration) => declaration.name))];
+								slugger.slug(`${groupNames.join(' · ')}${label}`);
 							}
-							continue;
 						}
-						if (item.kind !== 'type' || item.access === 'private') {
-							continue;
-						}
-						const heading = owners.length > 0
-							? item.name
-							: `${item.keyword.replace(/\s+/g, ' ')} ${item.name}`;
-						const target: SymbolTarget = {
-							header,
-							url: `${page}#${slugger.slug(heading)}`,
-						};
-						bareFound.set(item.name, [...(bareFound.get(item.name) ?? []), target]);
-						const qualified = [item.namespace, ...owners, item.name].filter(Boolean).join('::');
-						qualifiedFound.set(qualified, [...(qualifiedFound.get(qualified) ?? []), target]);
-						walk(item.items, [...owners, item.name]);
 					}
 				};
-				walk(parseHeader(header, source).items);
+				for (const item of parseHeader(header, source).items) {
+					if (item.kind === 'group' && item.access !== 'private') {
+						const declarations = item.declarations.filter((declaration) => {
+							const flat = declaration.text.replace(/\s+/g, ' ').replace(/^template\s*<[^]*?>\s*/, '');
+							const call = flat.indexOf('(');
+							const outOfLine = call >= 0 && /[A-Za-z_]\w*::~?[A-Za-z_]\w*\s*$/.test(flat.slice(0, call));
+							return !outOfLine && !declaration.text.startsWith('static_assert');
+						});
+						if (declarations.length === 0) {
+							continue;
+						}
+						const names = [...new Set(declarations.map((declaration) => declaration.name))];
+						const anchor = slugger.slug(names.join(' · '));
+						for (const declaration of declarations) {
+							const flat = declaration.text.replace(/\s+/g, ' ').replace(/^template\s*<[^]*?>\s*/, '').trim();
+							if (!/^using\s+[A-Za-z_]\w*\s*=/.test(flat)) {
+								continue;
+							}
+							const target: SymbolTarget = { header, url: `${page}#${anchor}` };
+							bareFound.set(declaration.name, [...(bareFound.get(declaration.name) ?? []), target]);
+							const qualified = [declaration.namespace, declaration.name].filter(Boolean).join('::');
+							qualifiedFound.set(qualified, [...(qualifiedFound.get(qualified) ?? []), target]);
+						}
+						continue;
+					}
+					if (item.kind !== 'type' || item.access === 'private') {
+						continue;
+					}
+					const heading = `${item.keyword.replace(/\s+/g, ' ')} ${item.name}`;
+					const target: SymbolTarget = {
+						header,
+						url: `${page}#${slugger.slug(heading)}`,
+					};
+					bareFound.set(item.name, [...(bareFound.get(item.name) ?? []), target]);
+					const qualified = [item.namespace, item.name].filter(Boolean).join('::');
+					qualifiedFound.set(qualified, [...(qualifiedFound.get(qualified) ?? []), target]);
+					walkMembers(item);
+				}
 				continue;
 			}
-			const lines = source.split('\n');
-			lines.forEach((line, index) => {
-				const match = line.match(TYPE_DEFINITION);
-				if (!match) {
-					return;
+			// Parse unpublished headers so detail namespaces and private nested
+			// types never leak into the public symbol index.
+			const walkUnpublished = (items: Item[], owners: string[] = []) => {
+				for (const item of items) {
+					if (item.kind !== 'type' || item.access === 'private') {
+						continue;
+					}
+					const target: SymbolTarget = {
+						header,
+						url: sourceUrl(header, { start: item.line + 1, end: item.line + 1 }),
+					};
+					bareFound.set(item.name, [...(bareFound.get(item.name) ?? []), target]);
+					const qualified = [item.namespace, ...owners, item.name].filter(Boolean).join('::');
+					qualifiedFound.set(qualified, [...(qualifiedFound.get(qualified) ?? []), target]);
+					walkUnpublished(item.items, [...owners, item.name]);
 				}
-				// A list of bases can continue across lines, each ending in a comma,
-				// before the brace that makes this a definition.
-				let next = index + 1;
-				while (lines[next - 1].trimEnd().endsWith(',') && next < lines.length - 1) {
-					next++;
-				}
-				if (lines[next]?.trim() !== '{') {
-					return;
-				}
-				const [, indent, keyword, name] = match;
-				const page = pages.get(header);
-				const target = {
-					header,
-					url: page
-						? `${page}#${typeAnchor(indent, keyword, name)}`
-						: sourceUrl(header, { start: index + 1, end: index + 1 }),
-				};
-				bareFound.set(name, [...(bareFound.get(name) ?? []), target]);
-			});
+			};
+			try {
+				walkUnpublished(parseHeader(header, source).items);
+			} catch {
+				// Unpublished internal headers are not guaranteed to follow the
+				// public-header subset; skip unparseable ones instead of leaking
+				// private/detail regex hits.
+			}
 		}
 		symbolIndex = new Map();
 		for (const [name, targets] of bareFound) {

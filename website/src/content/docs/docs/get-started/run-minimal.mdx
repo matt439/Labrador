@@ -44,12 +44,18 @@ content is, and which state runs first. Everything else is the engine's.
 
 **A state is a screen or mode of the game.** The engine calls a state's `init()` once, then its
 `update()` every step, sixty times a second, and its `draw()` every frame. `HelloState` puts its two lines of text in a scene and
-gives the scene one view covering the whole window:
+gives the scene one view framing a logical 1280×720 world into the window:
 
 <SourceFile
 	path="samples/minimal/states/hello_state.cpp"
 	from="this->scene_ = std::make_unique<Scene>(nullptr, nullptr);"
-	to="this->scene_->add_view("
+	to="this->refresh_view();"
+/>
+
+<SourceFile
+	path="samples/minimal/states/hello_state.cpp"
+	from="void HelloState::refresh_view()"
+	to="}"
 />
 
 **The question is a second state, pushed on top of the first.** `ConfirmState` knows nothing

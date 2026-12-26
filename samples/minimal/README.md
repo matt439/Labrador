@@ -233,10 +233,12 @@ carry it.
 - **2026-10-29, `67ae697`.** The Get Started project's native `base` preset now has the
   condition `${hostSystemName}` equals `Windows`, inherited by `x64-debug`
   and `x64-release`. A copied project's presets can take that same condition
-  from the walkthrough's `CMakePresets.json`; keep `wasm-base` separate and
-  unrestricted. Non-Windows wasm builds remain unverified. The engine's
-  unsupported-target diagnostic names its supported platforms and links their
-  scope statement.
+  from the walkthrough's `CMakePresets.json`. As of Phase 1 A2 (`7d27912f`),
+  the walkthrough's `wasm-base` preset also requires `$env{EMSDK}` to be
+  non-empty (disabling `wasm-*` presets when unset); Labrador's own root
+  `wasm-base` remains unrestricted. Non-Windows wasm builds remain unverified.
+  The engine's unsupported-target diagnostic names its supported platforms and
+  links their scope statement.
 - **2026-10-29, `e166dcc`.** Manifest and sprite-sheet objects reject unknown keys,
   including optional-field typos. Correct or remove unsupported fields when
   moving the engine pin; this template's manifest needs no change. Custom

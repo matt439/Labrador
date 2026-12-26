@@ -176,12 +176,20 @@ export function buildFixture({
 	const manifest = {
 		schemaVersion: 1,
 		releases: entries,
-		errata: [{
-			tag: 'v0.3.0',
-			date: new Date().toISOString().slice(0, 10),
-			title: 'Fixture erratum: v0.3.0 lacks the fixture-only guide',
-			href: FIXTURE_ONLY_PATH,
-		}],
+		errata: [
+			{
+				tag: 'v0.3.0',
+				date: new Date().toISOString().slice(0, 10),
+				title: 'Fixture erratum: v0.3.0 lacks the fixture-only guide',
+				href: FIXTURE_ONLY_PATH,
+			},
+			{
+				tag: 'v0.4.0',
+				date: new Date().toISOString().slice(0, 10),
+				title: 'Fixture erratum: shared page note',
+				href: '/docs/guides/your-version/',
+			},
+		],
 	};
 	writeFileSync(path.join(website, 'published-versions.json'), canonicalize(manifest));
 	npm('build', 'run build', childEnvironment({ LABRADOR_SNAPSHOT_CACHE: assets }));

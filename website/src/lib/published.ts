@@ -89,7 +89,7 @@ export interface ReferenceModule {
 export const REFERENCE_MODULES: ReferenceModule[] = [
 	{
 		name: 'math',
-		summary: 'Vectors, rectangles, shapes, intersection tests and 2D affine transforms. Depends on nothing.',
+		summary: 'Vectors, rectangles, shapes, intersection tests, 2D affine transforms and seeded random streams (Random). Depends on nothing.',
 		headers: [
 			['vector2f.h', 'Vector2F', 'game code'],
 			['vector2i.h', 'Vector2I', 'game code'],

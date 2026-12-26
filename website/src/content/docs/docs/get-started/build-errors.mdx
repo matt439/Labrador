@@ -153,9 +153,9 @@ Two kinds of line in these notes can be skipped: blocks that start `with` and li
 square brackets, which spell out what a short name such as `_Elem` stands for, and long names
 starting `std::basic_string`, which is the full name of `std::wstring`.
 
-(Since `v0.5.0`, `Label`, `Text` and `DrawList::draw_text` accept UTF-8 `std::string_view` as
-well as `std::wstring`, so omitting `L` on a string literal compiles cleanly. `UiText` still
-takes `std::wstring`.)
+(Since `v0.5.0`, `Label`, `Text`, `UiText` and `DrawList::draw_text` accept UTF-8
+`std::string_view` as well as `std::wstring`, so omitting `L` on a string literal compiles
+cleanly.)
 
 ## Warnings stop the build
 
@@ -267,7 +267,7 @@ Troubleshooting has each of these with a real example, what usually causes it an
 | [`C2065`, `C3861`](/docs/troubleshooting/#c2065-undeclared-identifier-or-c3861-identifier-not-found) | `undeclared identifier`, `identifier not found` | A name is misspelt, or its header is not included. |
 | [`C3646`, `C4430`](/docs/troubleshooting/#c3646-unknown-override-specifier-and-c4430-missing-type-specifier) | `unknown override specifier`, `missing type specifier` | A type in a header is misspelt or lacks its `labrador::`. |
 | [`C2039`](/docs/troubleshooting/#c2039-is-not-a-member-of) | `is not a member of` | The name after `.`, `->` or `::` is misspelt. |
-| [`C2664`, `C2665`](/docs/troubleshooting/#c2664-cannot-convert-argument-or-c2665-no-overloaded-function-could-convert) | `cannot convert argument` | A value of the wrong type (such as passing a narrow string to `UiText`, which takes `std::wstring`). |
+| [`C2664`, `C2665`](/docs/troubleshooting/#c2664-cannot-convert-argument-or-c2665-no-overloaded-function-could-convert) | `cannot convert argument` | A value of the wrong type (such as passing an `int` where `labrador::Colour` is expected). |
 | [`C2660`](/docs/troubleshooting/#c2660-function-does-not-take-n-arguments) | `function does not take` | A call has too many or too few values between its brackets. |
 | [`C1083`](/docs/troubleshooting/#c1083-cannot-open-include-file) | `Cannot open include file` | An `#include` names a file that is not there. |
 | [`C1075`](/docs/troubleshooting/#c1075--no-matching-token-found) | `'{': no matching token found` | A `}` is missing. |

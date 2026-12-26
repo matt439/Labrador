@@ -11,19 +11,24 @@ to your graphics API, and separate complexity-class and hardware-cadence benchma
 
 ## Per-frame timings (`FrameTimings`)
 
-`Application::frame_timings()` returns a snapshot of the last completed frame:
+`Application::frame_timings()` returns a snapshot of the last completed frame (all durations are
+`std::chrono::nanoseconds`):
 
 - `frame` — monotonically increasing completed frame index.
-- `update_seconds` — total time spent inside fixed `update(dt)` steps for that frame.
-- `draw_seconds` — time spent recording draw lists in `State::draw()`.
-- `submit_seconds` — time spent submitting recorded draw lists to the graphics API.
-- `present_seconds` — time spent waiting in present / swap.
-- `frame_seconds` — total wall duration of the completed frame.
+- `updates` — number of fixed `update(dt)` steps executed for that frame.
+- `interval` — wall interval between the previous completed frame and this one.
+- `update_time` — total time spent inside fixed `update(dt)` steps for that frame.
+- `begin_frame_time` — time spent in `Renderer::begin_frame()`.
+- `draw_time` — time spent recording draw lists in `State::draw()`.
+- `submit_time` — time spent submitting recorded draw lists to the graphics API.
+- `end_frame_time` — time spent presenting / ending the frame.
+- `first_completed_frame_utc` — UTC timestamp captured when the first frame completes.
 
 ```cpp
 const labrador::FrameTimings timings = this->app_->frame_timings();
 const double cpu_ms =
-	(timings.update_seconds + timings.draw_seconds + timings.submit_seconds) * 1000.0;
+	std::chrono::duration<double, std::milli>(
+		timings.update_time + timings.draw_time + timings.submit_time).count();
 ```
 
 Read `frame_timings()` once per update when showing a debug HUD, and only rebuild the displayed
@@ -36,27 +41,28 @@ re-measure glyphs every frame.
 `submit()`:
 
 - `draw_calls` — backend draw calls issued.
-- `flushes` — batch flushes caused by texture, filter, clip-rect, or render-target switches.
-- `sprites` — sprite quads emitted.
-- `triangles` — triangles submitted (sprites plus filled triangle/polygon primitives).
-- `render_target_switches` — offscreen/back-buffer target binds.
+- `sprite_quads` — sprite quads emitted.
+- `primitive_triangles` — triangles submitted (filled triangle/polygon primitives).
+- `target_switches` — offscreen/back-buffer target binds.
 - `clip_changes` — scissor clip-rect updates.
+- `filter_changes` — texture filter state switches.
+- `views_submitted` — views submitted for the frame.
 
-A spike in `flushes` usually means draws alternate textures, `set_filter()` values, or
-`set_clip_rect()` rectangles. Grouping draws by texture, filter, and clip region keeps batches
-merged without changing any engine code.
+A spike in `draw_calls` or `filter_changes` usually means draws alternate textures, `set_filter()`
+values, or `set_clip_rect()` rectangles. Grouping draws by texture, filter, and clip region keeps
+batches merged without changing any engine code.
 
 ## GPU debug markers
 
-`DrawList` exposes three annotation helpers so captures in RenderDoc, PIX, or Nsight Graphics show
-named passes:
+`Renderer` exposes three annotation helpers taking wide-string labels so captures in RenderDoc,
+PIX, or Nsight Graphics show named passes:
 
 ```cpp
-draw_list.begin_marker("World");
+renderer.begin_marker(L"World");
 // ... draw world sprites ...
-draw_list.set_marker("Particles");
+renderer.set_marker(L"Particles");
 // ... draw particles ...
-draw_list.end_marker();
+renderer.end_marker();
 ```
 
 Backend support:

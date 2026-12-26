@@ -21,8 +21,9 @@ def _replace(source: str, before: str, after: str, path: Path) -> str:
             continue
         prefix = line[:len(line) - len(line.lstrip())]
         old = textwrap.indent(before, prefix)
-        if source.count(old) == 1:
-            matches.append((old, textwrap.indent(after, prefix)))
+        candidate = (old, textwrap.indent(after, prefix))
+        if source.count(old) == 1 and candidate not in matches:
+            matches.append(candidate)
     if len(matches) != 1:
         raise ValueError(f"{path}: expected one collision-guide anchor: {first}")
     old, new = matches[0]

@@ -265,8 +265,9 @@ The touch section then reads the active fingers. `std::span<const TouchPoint>` i
 those points, not a second owned collection. The loop visits the fixed set of markers;
 `i < points.size()` checks that a finger exists before reading `points[i]`. `[]` selects one
 entry by its number, beginning at zero. A marker with no finger gets blank text; a live one
-gets its id and position. `static_cast<float>(...)` converts its whole-number pixel position
-to the fractional-number type used by the label. Since `v0.4.0`, the
+gets its id and position. `active_view.camera.world_position(points[i].position, active_view.viewport)`
+converts the finger's client-pixel position into the framed world coordinates used by the label.
+Since `v0.4.0`, the
 `touch_marker_ids_` array avoids changing unchanged text, and the `? ... : ...` expressions
 choose one of two values according to the condition before `?`. The `v0.3.0` starter instead
 uses an `if` and `else` to set or clear each marker's text on every update; it has no cached-id

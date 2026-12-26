@@ -915,9 +915,10 @@ Update the graphics driver, or use a debug build on a machine without a usable g
 
 ## Browser builds
 
-### `include could not find requested file: /upstream/emscripten/...`
+### `wasm-debug` is disabled, or `include could not find requested file: /upstream/emscripten/...`
 
-With `EMSDK` unset, configuring a `wasm-*` preset prints:
+With `EMSDK` unset, current starter `wasm-*` presets are disabled by their `$env{EMSDK}`
+condition. Older starters and Labrador's own root presets proceed and print:
 
 ```text
 include could not find requested file:

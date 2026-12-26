@@ -415,9 +415,10 @@ export class Context {
 	// the second text is given waitUntil's default time to arrive.
 	async typeAndConfirm(element, text, where) {
 		await this.type(element, text);
-		const typed = () => this.script('return arguments[0].value;', [element]);
-		if (await waitUntil(typed, { timeoutMs: TYPED_TEXT_WAIT_MS, message: 'the typed text' }).catch(() => '')) return;
-		this.note(`the first text sent to ${where} did not arrive; it was sent again`);
+		const typed = async () => (await this.script('return arguments[0].value;', [element])) === text;
+		if (await waitUntil(typed, { timeoutMs: TYPED_TEXT_WAIT_MS, message: 'the typed text' }).catch(() => false)) return;
+		this.note(`the first text sent to ${where} did not arrive intact; clearing and sending it again`);
+		await this.script("arguments[0].value = ''; arguments[0].dispatchEvent(new Event('input', { bubbles: true }));", [element]);
 		await this.type(element, text);
 		await waitUntil(typed, { message: `the text typed again into ${where}` });
 	}
@@ -612,6 +613,7 @@ export async function restoreWindow(context) {
 
 // Puts the theme back to following the system, on the origin checked.
 export async function restoreTheme(context) {
+	await context.takePageErrors().catch(() => {});
 	await topFrame(context).catch(() => {});
 	await context.go('/404.html');
 	await context.script(SET_THEME, ['']);

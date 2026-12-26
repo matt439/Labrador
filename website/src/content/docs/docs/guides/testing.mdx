@@ -130,16 +130,16 @@ the regular one you play.
 
 <Steps>
 
-1. **Add the null presets.** Open the presets file, in your project's folder:
+1. **Check the null presets.** Current starters already include `x64-debug-null`,
+   `linux-debug-null`, and `macos-debug-null` (alongside the Linux and macOS presets) in
+   `CMakePresets.json`. If you are on an older starter without them, open the presets file:
 
    ```bat
    notepad CMakePresets.json
    ```
 
    If you have not changed it, press **Ctrl+A** and paste this whole file in its place, then save
-   and close Notepad. It is the starter's file with three entries added, each called
-   `x64-debug-null`: a configure preset that inherits everything from `x64-debug` and asks for
-   the null renderer and null audio, and a build and a test preset that use it.
+   and close Notepad. It matches the current starter's `CMakePresets.json`:
 
    ```json title="CMakePresets.json"
    {
@@ -165,21 +165,89 @@ the regular one you play.
          "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
        },
        {
-         "name": "x64-debug-null",
-         "inherits": "x64-debug",
-         "cacheVariables": {
-           "LABRADOR_RENDER_BACKEND": "null",
-           "LABRADOR_AUDIO_BACKEND": "null"
-         }
-       },
-       {
          "name": "x64-release",
          "inherits": "base",
          "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
        },
        {
+         "name": "x64-debug-null",
+         "inherits": "base",
+         "cacheVariables": {
+           "CMAKE_BUILD_TYPE": "Debug",
+           "LABRADOR_RENDER_BACKEND": "null",
+           "LABRADOR_AUDIO_BACKEND": "null"
+         }
+       },
+       {
+         "name": "linux-base",
+         "hidden": true,
+         "condition": {
+           "type": "equals",
+           "lhs": "${hostSystemName}",
+           "rhs": "Linux"
+         },
+         "generator": "Ninja",
+         "binaryDir": "${sourceDir}/out/build/${presetName}",
+         "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+       },
+       {
+         "name": "linux-debug",
+         "inherits": "linux-base",
+         "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+       },
+       {
+         "name": "linux-release",
+         "inherits": "linux-base",
+         "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+       },
+       {
+         "name": "linux-debug-null",
+         "inherits": "linux-base",
+         "cacheVariables": {
+           "CMAKE_BUILD_TYPE": "Debug",
+           "LABRADOR_RENDER_BACKEND": "null",
+           "LABRADOR_AUDIO_BACKEND": "null"
+         }
+       },
+       {
+         "name": "macos-base",
+         "hidden": true,
+         "condition": {
+           "type": "equals",
+           "lhs": "${hostSystemName}",
+           "rhs": "Darwin"
+         },
+         "generator": "Ninja",
+         "binaryDir": "${sourceDir}/out/build/${presetName}",
+         "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+       },
+       {
+         "name": "macos-debug",
+         "inherits": "macos-base",
+         "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+       },
+       {
+         "name": "macos-release",
+         "inherits": "macos-base",
+         "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+       },
+       {
+         "name": "macos-debug-null",
+         "inherits": "macos-base",
+         "cacheVariables": {
+           "CMAKE_BUILD_TYPE": "Debug",
+           "LABRADOR_RENDER_BACKEND": "null",
+           "LABRADOR_AUDIO_BACKEND": "null"
+         }
+       },
+       {
          "name": "wasm-base",
          "hidden": true,
+         "condition": {
+           "type": "notEquals",
+           "lhs": "$env{EMSDK}",
+           "rhs": ""
+         },
          "generator": "Ninja",
          "binaryDir": "${sourceDir}/out/build/${presetName}",
          "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
@@ -201,8 +269,14 @@ the regular one you play.
      ],
      "buildPresets": [
        { "name": "x64-debug", "configurePreset": "x64-debug" },
-       { "name": "x64-debug-null", "configurePreset": "x64-debug-null" },
        { "name": "x64-release", "configurePreset": "x64-release" },
+       { "name": "x64-debug-null", "configurePreset": "x64-debug-null" },
+       { "name": "linux-debug", "configurePreset": "linux-debug" },
+       { "name": "linux-release", "configurePreset": "linux-release" },
+       { "name": "linux-debug-null", "configurePreset": "linux-debug-null" },
+       { "name": "macos-debug", "configurePreset": "macos-debug" },
+       { "name": "macos-release", "configurePreset": "macos-release" },
+       { "name": "macos-debug-null", "configurePreset": "macos-debug-null" },
        { "name": "wasm-debug", "configurePreset": "wasm-debug" },
        { "name": "wasm-release", "configurePreset": "wasm-release" }
      ],
@@ -213,13 +287,43 @@ the regular one you play.
          "output": { "outputOnFailure": true }
        },
        {
+         "name": "x64-release",
+         "configurePreset": "x64-release",
+         "output": { "outputOnFailure": true }
+       },
+       {
          "name": "x64-debug-null",
          "configurePreset": "x64-debug-null",
          "output": { "outputOnFailure": true }
        },
        {
-         "name": "x64-release",
-         "configurePreset": "x64-release",
+         "name": "linux-debug",
+         "configurePreset": "linux-debug",
+         "output": { "outputOnFailure": true }
+       },
+       {
+         "name": "linux-release",
+         "configurePreset": "linux-release",
+         "output": { "outputOnFailure": true }
+       },
+       {
+         "name": "linux-debug-null",
+         "configurePreset": "linux-debug-null",
+         "output": { "outputOnFailure": true }
+       },
+       {
+         "name": "macos-debug",
+         "configurePreset": "macos-debug",
+         "output": { "outputOnFailure": true }
+       },
+       {
+         "name": "macos-release",
+         "configurePreset": "macos-release",
+         "output": { "outputOnFailure": true }
+       },
+       {
+         "name": "macos-debug-null",
+         "configurePreset": "macos-debug-null",
          "output": { "outputOnFailure": true }
        },
        {
