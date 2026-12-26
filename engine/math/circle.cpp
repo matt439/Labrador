@@ -3,6 +3,7 @@
 #include "engine/math/rectanglef.h"
 
 #include <cmath>
+#include <limits>
 
 namespace labrador
 {
@@ -18,10 +19,14 @@ namespace labrador
 	}
 	RectangleF Circle::bounding_box() const
 	{
+		if (!this->is_valid())
+		{
+			const float nan = std::numeric_limits<float>::quiet_NaN();
+			return RectangleF(nan, nan, nan, nan);
+		}
 		return RectangleF(this->center_.x - this->radius_,
 					this->center_.y - this->radius_,
 					this->radius_ * 2.0f, this->radius_ * 2.0f);
-
 	}
 	ShapeType Circle::shape_type() const
 	{

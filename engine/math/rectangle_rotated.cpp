@@ -100,38 +100,31 @@ namespace labrador
 			{
 				return false;
 			}
-
-			Vector2F directions[4];
-			float lengths[4];
 			for (size_t i = 0; i < 4; i++)
 			{
-				const Vector2F edge = points[(i + 1) % 4] - points[i];
-				lengths[i] = edge.length();
-				if (!std::isfinite(lengths[i]) || !(lengths[i] > 0.0f))
-				{
-					return false;
-				}
-				directions[i] = Vector2F(edge.x / lengths[i], edge.y / lengths[i]);
-			}
-
-			for (size_t i = 0; i < 4; i++)
-			{
-				if (!are_equal(Vector2F::dot(directions[i], directions[(i + 1) % 4]),
-					0.0f, default_epsilon))
+				const float length = (points[(i + 1) % 4] - points[i]).length();
+				if (!std::isfinite(length) || !(length > 0.0f))
 				{
 					return false;
 				}
 			}
-
-			if (std::fabs(lengths[0] - lengths[2]) >
-					default_epsilon * std::max(1.0f, lengths[0]) ||
-				std::fabs(lengths[1] - lengths[3]) >
-					default_epsilon * std::max(1.0f, lengths[1]))
+			const auto cross_double = [](const Point2F& from, const Point2F& to,
+				const Point2F& target) -> double
 			{
-				return false;
-			}
-
-			return true;
+				return (static_cast<double>(to.x) - from.x) *
+					(static_cast<double>(target.y) - from.y) -
+					(static_cast<double>(to.y) - from.y) *
+					(static_cast<double>(target.x) - from.x);
+			};
+			const auto opposite = [](double lhs, double rhs) -> bool
+			{
+				return std::isfinite(lhs) && std::isfinite(rhs) &&
+					((lhs > 0.0 && rhs < 0.0) || (lhs < 0.0 && rhs > 0.0));
+			};
+			return opposite(cross_double(points[1], points[3], points[0]),
+					cross_double(points[1], points[3], points[2])) &&
+				opposite(cross_double(points[0], points[2], points[1]),
+					cross_double(points[0], points[2], points[3]));
 		}
 	}
 

@@ -30,7 +30,11 @@ namespace labrador
 	}
 	Point2F Segment::center() const
 	{
-		return (this->point_0 + this->point_1) / 2.0f;
+		return Point2F(
+			static_cast<float>(
+				(static_cast<double>(this->point_0.x) + this->point_1.x) * 0.5),
+			static_cast<float>(
+				(static_cast<double>(this->point_0.y) + this->point_1.y) * 0.5));
 	}
 
 }

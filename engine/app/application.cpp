@@ -578,7 +578,7 @@ namespace labrador
 
 	int Application::run_owed_updates()
 	{
-		const std::uint32_t steps_before = this->timer_.GetFrameCount();
+		const std::uint64_t steps_before = this->timer_.GetFrameCount();
 		this->timer_.Tick([&]() { this->update(); });
 		this->step_position_ = labrador::step_position(
 			this->timer_.GetFrameCount(), this->timer_.GetLeftOverTicks(),

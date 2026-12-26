@@ -275,7 +275,19 @@ namespace labrador
 
 	Point2F Quad::center() const
 	{
-		return (this->points_[0] + this->points_[1] + this->points_[2] + this->points_[3]) / 4.0f;
+		const double sum_x =
+			static_cast<double>(this->points_[0].x) +
+			static_cast<double>(this->points_[1].x) +
+			static_cast<double>(this->points_[2].x) +
+			static_cast<double>(this->points_[3].x);
+		const double sum_y =
+			static_cast<double>(this->points_[0].y) +
+			static_cast<double>(this->points_[1].y) +
+			static_cast<double>(this->points_[2].y) +
+			static_cast<double>(this->points_[3].y);
+		return Point2F(
+			static_cast<float>(sum_x * 0.25),
+			static_cast<float>(sum_y * 0.25));
 	}
 
 }

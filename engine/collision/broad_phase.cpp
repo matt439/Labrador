@@ -82,6 +82,17 @@ namespace labrador
 			return std::isnan(box.x) || std::isnan(box.y)
 				|| std::isnan(box.width) || std::isnan(box.height);
 		}
+
+		template <typename T>
+		void reserve_geometric(std::vector<T>& vector, size_t needed)
+		{
+			if (needed <= vector.capacity())
+			{
+				return;
+			}
+			const size_t grown = vector.capacity() + vector.capacity() / 2;
+			vector.reserve(std::max(needed, grown));
+		}
 	}
 
 	BroadPhase::BroadPhase() = default;
@@ -103,6 +114,62 @@ namespace labrador
 		if (has_nan(region) || region.width < 0.0f || region.height < 0.0f)
 		{
 			return;
+		}
+		if (this->candidates_.empty())
+		{
+			return;
+		}
+		if (this->cell_size_ > 0.0f && is_finite(region) && !this->entries_.empty())
+		{
+			const int32_t min_x = cell_of(region.left(), this->cell_size_);
+			const int32_t max_x = cell_of(region.right(), this->cell_size_);
+			const int32_t min_y = cell_of(region.top(), this->cell_size_);
+			const int32_t max_y = cell_of(region.bottom(), this->cell_size_);
+			const int64_t span_x =
+				static_cast<int64_t>(max_x) - static_cast<int64_t>(min_x) + 1;
+			const int64_t span_y =
+				static_cast<int64_t>(max_y) - static_cast<int64_t>(min_y) + 1;
+			if (span_x >= 1 && span_y >= 1 &&
+				span_x <= max_cells_per_object &&
+				span_y <= max_cells_per_object &&
+				span_x * span_y <= max_cells_per_object)
+			{
+				for (int64_t y = min_y; y <= max_y; ++y)
+				{
+					for (int64_t x = min_x; x <= max_x; ++x)
+					{
+						const CellKey key = pack(
+							static_cast<int32_t>(x), static_cast<int32_t>(y));
+						const std::vector<Entry>::const_iterator first = std::lower_bound(
+							this->entries_.begin(), this->entries_.end(), key,
+							[](const Entry& entry, CellKey target)
+							{
+								return entry.key < target;
+							});
+						for (std::vector<Entry>::const_iterator it = first;
+							it != this->entries_.end() && it->key == key; ++it)
+						{
+							const size_t c = static_cast<size_t>(it->index);
+							if (this->boxes_[c].intersects(region))
+							{
+								indices.push_back(this->candidates_[c]);
+							}
+						}
+					}
+				}
+				for (int large : this->large_)
+				{
+					const size_t c = static_cast<size_t>(large);
+					if (this->boxes_[c].intersects(region))
+					{
+						indices.push_back(this->candidates_[c]);
+					}
+				}
+				std::sort(indices.begin(), indices.end());
+				indices.erase(
+					std::unique(indices.begin(), indices.end()), indices.end());
+				return;
+			}
 		}
 		for (size_t i = 0; i < this->candidates_.size(); ++i)
 		{
@@ -178,12 +245,12 @@ namespace labrador
 	void BroadPhase::collect_candidates(
 		std::span<CollisionObject* const> objects, bool collect_layers)
 	{
-		this->candidates_.reserve(objects.size());
-		this->boxes_.reserve(objects.size());
+		reserve_geometric(this->candidates_, objects.size());
+		reserve_geometric(this->boxes_, objects.size());
 		if (collect_layers)
 		{
-			this->layers_.reserve(objects.size());
-			this->masks_.reserve(objects.size());
+			reserve_geometric(this->layers_, objects.size());
+			reserve_geometric(this->masks_, objects.size());
 		}
 
 		for (size_t i = 0; i < objects.size(); i++)
@@ -221,27 +288,40 @@ namespace labrador
 	// otherwise overflow.
 	void BroadPhase::choose_cell_size()
 	{
-		double extent_total = 0.0;
-		size_t finite_count = 0;
+		// Use the median extent rather than the arithmetic mean so a small
+		// number of huge finite boxes (e.g. arena walls) cannot inflate
+		// cell_size_ and collapse the uniform grid toward O(N^2).
+		this->extents_.clear();
+		reserve_geometric(this->extents_, this->boxes_.size() * 2);
 		for (const RectangleF& box : this->boxes_)
 		{
 			if (!is_finite(box) || box.width < 0.0f || box.height < 0.0f)
 			{
 				continue;
 			}
-			extent_total += static_cast<double>(box.width) +
-				static_cast<double>(box.height);
-			finite_count++;
+			this->extents_.push_back(box.width);
+			this->extents_.push_back(box.height);
 		}
-		if (finite_count == 0)
+		if (this->extents_.empty())
 		{
 			this->cell_size_ = min_cell_size;
 			return;
 		}
-		const double mean_extent =
-			extent_total / (2.0 * static_cast<double>(finite_count));
+		const size_t mid = this->extents_.size() / 2;
+		std::nth_element(
+			this->extents_.begin(),
+			this->extents_.begin() + static_cast<std::ptrdiff_t>(mid),
+			this->extents_.end());
+		double median_extent = static_cast<double>(this->extents_[mid]);
+		if (this->extents_.size() % 2 == 0)
+		{
+			const float lower = *std::max_element(
+				this->extents_.begin(),
+				this->extents_.begin() + static_cast<std::ptrdiff_t>(mid));
+			median_extent = (static_cast<double>(lower) + median_extent) * 0.5;
+		}
 		const double cell_size = std::min(
-			mean_extent * static_cast<double>(cell_size_factor),
+			median_extent * static_cast<double>(cell_size_factor),
 			static_cast<double>(std::numeric_limits<float>::max()));
 		this->cell_size_ =
 			std::max(min_cell_size, static_cast<float>(cell_size));
@@ -253,7 +333,7 @@ namespace labrador
 	void BroadPhase::index_cells()
 	{
 		const size_t count = this->candidates_.size();
-		this->entries_.reserve(count * 4);
+		reserve_geometric(this->entries_, count * 4);
 		for (size_t c = 0; c < count; c++)
 		{
 			const RectangleF& box = this->boxes_[c];

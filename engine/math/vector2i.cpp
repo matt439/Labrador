@@ -3,6 +3,7 @@
 #include "engine/math/vector2f.h"
 
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <stdexcept>
 
@@ -28,6 +29,16 @@ namespace labrador
 			if (numerator == std::numeric_limits<int>::min() && denominator == -1)
 				throw std::overflow_error("Vector2I division result is outside the int range");
 		}
+
+		int checked_int(int64_t value, const char* operation)
+		{
+			if (value < static_cast<int64_t>(std::numeric_limits<int>::min()) ||
+				value > static_cast<int64_t>(std::numeric_limits<int>::max()))
+			{
+				throw std::overflow_error(operation);
+			}
+			return static_cast<int>(value);
+		}
 	}
 
 	Vector2I::Vector2I(const Vector2F& vector)
@@ -45,20 +56,38 @@ namespace labrador
 	}
 	Vector2I& Vector2I::operator+=(const Vector2I& other)
 	{
-		this->x += other.x;
-		this->y += other.y;
+		const int new_x = checked_int(
+			static_cast<int64_t>(this->x) + other.x,
+			"Vector2I addition result is outside the int range");
+		const int new_y = checked_int(
+			static_cast<int64_t>(this->y) + other.y,
+			"Vector2I addition result is outside the int range");
+		this->x = new_x;
+		this->y = new_y;
 		return *this;
 	}
 	Vector2I& Vector2I::operator-=(const Vector2I& other)
 	{
-		this->x -= other.x;
-		this->y -= other.y;
+		const int new_x = checked_int(
+			static_cast<int64_t>(this->x) - other.x,
+			"Vector2I subtraction result is outside the int range");
+		const int new_y = checked_int(
+			static_cast<int64_t>(this->y) - other.y,
+			"Vector2I subtraction result is outside the int range");
+		this->x = new_x;
+		this->y = new_y;
 		return *this;
 	}
 	Vector2I& Vector2I::operator*=(const Vector2I& other)
 	{
-		this->x *= other.x;
-		this->y *= other.y;
+		const int new_x = checked_int(
+			static_cast<int64_t>(this->x) * other.x,
+			"Vector2I multiplication result is outside the int range");
+		const int new_y = checked_int(
+			static_cast<int64_t>(this->y) * other.y,
+			"Vector2I multiplication result is outside the int range");
+		this->x = new_x;
+		this->y = new_y;
 		return *this;
 	}
 	Vector2I& Vector2I::operator/=(const Vector2I& other)
@@ -71,8 +100,14 @@ namespace labrador
 	}
 	Vector2I& Vector2I::operator*=(int other)
 	{
-		this->x *= other;
-		this->y *= other;
+		const int new_x = checked_int(
+			static_cast<int64_t>(this->x) * other,
+			"Vector2I multiplication result is outside the int range");
+		const int new_y = checked_int(
+			static_cast<int64_t>(this->y) * other,
+			"Vector2I multiplication result is outside the int range");
+		this->x = new_x;
+		this->y = new_y;
 		return *this;
 	}
 	Vector2I& Vector2I::operator/=(int other)
@@ -85,13 +120,11 @@ namespace labrador
 	}
 	void Vector2I::offset(int horizontal_amount, int vertical_amount)
 	{
-		this->x += horizontal_amount;
-		this->y += vertical_amount;
+		*this += Vector2I(horizontal_amount, vertical_amount);
 	}
 	void Vector2I::scale(int horizontal_amount, int vertical_amount)
 	{
-		this->x *= horizontal_amount;
-		this->y *= vertical_amount;
+		*this *= Vector2I(horizontal_amount, vertical_amount);
 	}
 	void Vector2I::set(int new_x, int new_y)
 	{
@@ -101,19 +134,27 @@ namespace labrador
 	constinit const Vector2I Vector2I::zero = { 0, 0 };
 	Vector2I operator+ (const Vector2I& a, const Vector2I& b)
 	{
-		return Vector2I(a.x + b.x, a.y + b.y);
+		Vector2I result = a;
+		result += b;
+		return result;
 	}
 	Vector2I operator- (const Vector2I& a, const Vector2I& b)
 	{
-		return Vector2I(a.x - b.x, a.y - b.y);
+		Vector2I result = a;
+		result -= b;
+		return result;
 	}
 	Vector2I operator* (const Vector2I& a, const Vector2I& b)
 	{
-		return Vector2I(a.x * b.x, a.y * b.y);
+		Vector2I result = a;
+		result *= b;
+		return result;
 	}
 	Vector2I operator* (const Vector2I& a, int scale)
 	{
-		return Vector2I(a.x * scale, a.y * scale);
+		Vector2I result = a;
+		result *= scale;
+		return result;
 	}
 	Vector2I operator/ (const Vector2I& a, const Vector2I& b)
 	{
@@ -129,7 +170,9 @@ namespace labrador
 	}
 	Vector2I operator* (int scale, const Vector2I& a)
 	{
-		return Vector2I(a.x * scale, a.y * scale);
+		Vector2I result = a;
+		result *= scale;
+		return result;
 	}
 
 }

@@ -130,6 +130,10 @@ namespace labrador
 		std::vector<uint32_t> layers_;
 		std::vector<uint32_t> masks_;
 
+		// Scratch storage for median cell-size selection, avoiding per-frame
+		// allocation once warmed.
+		std::vector<float> extents_;
+
 		// Kept here so find_contacts allocates nothing per frame.
 		std::vector<std::pair<int, int>> pairs_;
 

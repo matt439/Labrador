@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace labrador
@@ -22,7 +23,8 @@ namespace labrador
 	// A root State can own a separate StateContext to run code around every
 	// game update and draw. It forwards update, draw and activation to the owned
 	// context, including its parent's active() value during init(). It forwards
-	// on_close_requested() to notify_close_requested() too. Inner states
+	// on_close_requested() to notify_close_requested() and
+	// on_window_size_changed() to notify_window_size_changed() too. Inner states
 	// use their own context(); Application::depth() then counts only the root.
 	// Frame capture belongs in the root's update after the owned update returns,
 	// never in draw() (engine/render/renderer.h, Renderer::read_back_buffer).
@@ -125,10 +127,12 @@ namespace labrador
 		// delivering result callbacks. It leaves active() unchanged. Also called
 		// by the destructor; repeated calls on an empty stack are harmless.
 		//
-		// Immediate, never deferred: do not call it from a state's update(),
-		// init(), activation or close-request callback. The state whose code is
-		// running could be destroyed, along with frames an activation walk has
-		// yet to visit.
+		// Immediate, never deferred: do not call it from any StateContext
+		// callback (update(), init(), on_suspend(), on_resume(),
+		// on_activation_changed(), on_window_size_changed(),
+		// on_close_requested(), or a push result callback). The state whose
+		// code is running could be destroyed, along with frames an active walk
+		// has yet to visit.
 		// Owners must clear states before destroying any services they borrow;
 		// Application clears its stack before its service members are destroyed.
 		// A throwing state destructor terminates here: teardown is noexcept (T6).

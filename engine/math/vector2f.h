@@ -127,7 +127,7 @@ namespace labrador
 	// A point and a vector are the same two floats, and the library says so.
 	// The name is here rather than beside a forward declaration because this
 	// is the type it names.
-	typedef Vector2F Point2F;
+	using Point2F = Vector2F;
 
 	// Reversing a direction. The collision module does this constantly - a
 	// contact normal points from the first shape to the second, so the second

@@ -5,6 +5,8 @@
 #include "engine/math/triangle.h"
 #include "engine/math/vector2f.h"
 
+#include <limits>
+
 using namespace labrador;
 
 TEST_SUITE("RectangleF")
@@ -60,5 +62,18 @@ TEST_SUITE("RectangleF")
 			Vector2F(10.0f, 20.0f), 3.0f, 5.0f);
 		CHECK(rect == RectangleF(7.0f, 15.0f, 6.0f, 10.0f));
 		CHECK(rect.center() == Vector2F(10.0f, 20.0f));
+	}
+
+	TEST_CASE("contains and inflate reject negative, non-finite, and overflowing inputs")
+	{
+		CHECK_FALSE(RectangleF(0.0f, 0.0f, 10.0f, 10.0f).contains(RectangleF(5.0f, 5.0f, -1.0f, 1.0f)));
+		CHECK_FALSE(RectangleF(0.0f, 0.0f, 1.0e8f, 10.0f).contains(RectangleF(1.0e8f, 0.0f, 1.0f, 10.0f)));
+		CHECK_FALSE(RectangleF(0.0f, 0.0f, 3.0e38f, 10.0f).contains(RectangleF(3.0e38f, 0.0f, 1.0e38f, 10.0f)));
+
+		RectangleF box(2.0f, 3.0f, 10.0f, 20.0f);
+		box.inflate(-2.0f);
+		CHECK(box == RectangleF(2.0f, 3.0f, 10.0f, 20.0f));
+		box.inflate(std::numeric_limits<float>::quiet_NaN());
+		CHECK(box == RectangleF(2.0f, 3.0f, 10.0f, 20.0f));
 	}
 }

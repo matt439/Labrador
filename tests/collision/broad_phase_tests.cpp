@@ -508,4 +508,26 @@ TEST_SUITE("BroadPhaseTests")
 		broad_phase.query_aabb(RectangleF(0.0f, 0.0f, -1.0f, 10.0f), hits);
 		CHECK(hits.empty());
 	}
+
+	TEST_CASE("choose_cell_size ignores huge outlier box via median extent")
+	{
+		std::vector<std::unique_ptr<Box>> boxes;
+		for (int i = 0; i < 20; ++i)
+		{
+			boxes.push_back(std::make_unique<Box>(
+				RectangleF(static_cast<float>(i) * 20.0f, 0.0f, 10.0f, 10.0f),
+				world_layer, mover_layer));
+		}
+		boxes.push_back(std::make_unique<Box>(
+			RectangleF(0.0f, 0.0f, 100000.0f, 100000.0f), world_layer, mover_layer));
+		BroadPhase broad_phase;
+		std::vector<std::pair<int, int>> pairs;
+		broad_phase.find_pairs(pointers(boxes), pairs);
+		CHECK(broad_phase.cell_size() == doctest::Approx(20.0f));
+		CHECK(broad_phase.large_object_count() == 1);
+
+		std::vector<int> hits;
+		broad_phase.query_aabb(RectangleF(38.0f, 2.0f, 5.0f, 5.0f), hits);
+		CHECK(hits == std::vector<int>{ 2, 20 });
+	}
 }

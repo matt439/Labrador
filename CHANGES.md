@@ -133,6 +133,19 @@ and build against the release.
 
 ## Unreleased
 
+### 2026-12-26 — Harden math, core, and collision invariants and broad-phase queries
+
+**Source/behaviour changes.**
+- `engine/collision/narrow_phase.cpp`: SAT candidate axes remain in `double` until selecting the winning normal (eliminating phantom overlaps on touching slanted edges), and symmetric/tied overlaps now break ties independently of argument order.
+- `engine/collision/queries.cpp`: `segment_cast` pre-filters directly against raw `double` min/max coordinates instead of a rounded float-extent `RectangleF`.
+- `engine/collision/broad_phase.{h,cpp}`: `query_aabb()` now queries the spatial grid (with linear fallback only for oversized/non-finite regions), `choose_cell_size()` uses the median extent rather than the mean, and internal buffers grow geometrically.
+- `engine/collision/resolve.{h,cpp}`: `separation_along()` computes in `double` and throws `std::invalid_argument` on overflow; `slide()` now validates finite velocity and unit normal and throws `std::invalid_argument` otherwise.
+- `engine/collision/tunnelling.h`: `can_tunnel()` returns `true` and `max_safe_displacement()` / `max_safe_speed()` return `0.0f` for out-of-domain non-positive/negative inputs.
+- `engine/math/`: unified `RectangleRotated` constructor/mutator validation in `double` and changed default `y_axis_` to `Vector2F::direction_down`; rejected negative-extent/invalid rectangles in `test_AABB_AABB`, `intersects.cpp`, `RectangleF::contains`, and `RectangleI::contains`; made `RectangleI::right/bottom/bottom_right` and `Vector2I` `+`/`-`/`*`/`offset`/`scale` checked against `int` overflow (throwing `std::overflow_error`); guarded `inflate_convex_polygon` and `RectangleF::inflate` against negative/non-finite amounts; delegated `lerp` and `Vector2F::lerp` to `std::lerp`; promoted `ericson_math`, `Matrix3x2F`, `Segment::center`, `Quad::center`, and `Triangle::center` intermediates to `double`; guarded zero-radius circles and degenerate triangles consistently; replaced `typedef` aliases `Point2F`/`AABB`/`OBB` with `using` aliases (`docs/design/CONVENTIONS.md` documents the `ericson_math.h` transcription exception).
+- `engine/core/step_timer.h`: widened `m_frameCount` / `GetFrameCount()` from `uint32_t` to `uint64_t` and capped the fixed-step snap window relative to `m_targetElapsedTicks` (requiring `timeDelta > 0`).
+- `engine/core/diagnostic.cpp`: locks `stderr` across `fwrite` + `fputc` so concurrent diagnostics do not interleave.
+- `engine/core/state_context.h` & `engine/core/random.h`: added `<utility>` include, expanded `StateContext` forwarding/reentrancy comments, and replaced archaeology prose in `random.h`.
+
 ### 2026-12-25 — Consumer CMake, run_app helpers, walkthrough templates, and starter scripts
 
 **Source/behaviour changes and additive API.**

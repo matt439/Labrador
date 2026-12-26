@@ -25,6 +25,8 @@ namespace labrador
 		bool operator==(const Vector2I& other) const;
 		bool operator!=(const Vector2I& other) const;
 
+		// Checked arithmetic throws std::overflow_error if either component
+		// leaves the int range, leaving both components unchanged on failure.
 		Vector2I& operator+=(const Vector2I& other);
 		Vector2I& operator-=(const Vector2I& other);
 		Vector2I& operator*=(const Vector2I& other);

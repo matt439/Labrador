@@ -33,6 +33,14 @@ namespace labrador
 			return true;
 		}
 
+		bool is_valid_rectangle(const RectangleF& rectangle)
+		{
+			return std::isfinite(rectangle.x) && std::isfinite(rectangle.y) &&
+				std::isfinite(rectangle.width) && std::isfinite(rectangle.height) &&
+				std::isfinite(rectangle.right()) && std::isfinite(rectangle.bottom()) &&
+				rectangle.width >= 0.0f && rectangle.height >= 0.0f;
+		}
+
 		bool has_nonzero_area(std::span<const Point2F> points)
 		{
 			if (points.size() < 3 || !all_finite(points))
@@ -65,7 +73,7 @@ namespace labrador
 
 	bool rectangle_triangle_intersect(const RectangleF& rectangle, const Triangle& triangle)
 	{
-		if (!all_finite(triangle.points))
+		if (!is_valid_rectangle(rectangle) || !has_nonzero_area(triangle.points))
 		{
 			return false;
 		}
@@ -108,7 +116,7 @@ namespace labrador
 
 	bool rectangle_quad_intersect(const RectangleF& rectangle, const Quad& quad)
 	{
-		if (!has_nonzero_area(quad.points()))
+		if (!is_valid_rectangle(rectangle) || !has_nonzero_area(quad.points()))
 		{
 			return false;
 		}
@@ -134,16 +142,25 @@ namespace labrador
 
 	bool rectangle_point_intersect(const RectangleF& rectangle, const Point2F& point)
 	{
-		return point.x >= rectangle.x &&
-			point.x <= rectangle.x + rectangle.width &&
-			point.y >= rectangle.y &&
-			point.y <= rectangle.y + rectangle.height;
+		if (!is_valid_rectangle(rectangle) || !is_finite_point(point))
+		{
+			return false;
+		}
+		const double px = static_cast<double>(point.x);
+		const double py = static_cast<double>(point.y);
+		const double min_x = static_cast<double>(rectangle.x);
+		const double min_y = static_cast<double>(rectangle.y);
+		return px >= min_x &&
+			px <= min_x + static_cast<double>(rectangle.width) &&
+			py >= min_y &&
+			py <= min_y + static_cast<double>(rectangle.height);
 	}
 
 	bool rectangle_rotated_rectangle_intersect(const RectangleF& rectangle,
 		const RectangleRotated& rectangle_rotated)
 	{
-		if (!has_nonzero_area(rectangle_rotated.points()))
+		if (!is_valid_rectangle(rectangle) ||
+			!has_nonzero_area(rectangle_rotated.points()))
 		{
 			return false;
 		}
@@ -262,6 +279,17 @@ namespace labrador
 			}
 			else
 			{
+				const double radius = static_cast<double>(circle.radius());
+				if (radius == 0.0)
+				{
+					const double cross =
+						(center_x - ax) * ab_y - (center_y - ay) * ab_x;
+					if (cross == 0.0)
+					{
+						point = circle.center();
+						return true;
+					}
+				}
 				const double t = projection / length_squared;
 				closest_x = ax + t * ab_x;
 				closest_y = ay + t * ab_y;
@@ -303,7 +331,8 @@ namespace labrador
 		}
 
 		// check if the circle intersects the rectangle's bounding box
-		if (!rectangle_circle_intersect(rectangle_rotated.bounding_box(), circle))
+		const RectangleF box = rectangle_rotated.bounding_box();
+		if (is_valid_rectangle(box) && !rectangle_circle_intersect(box, circle))
 		{
 			return false;
 		}
@@ -329,7 +358,7 @@ namespace labrador
 
 	bool triangles_intersect(const Triangle& a, const Triangle& b)
 	{
-		if (!all_finite(a.points) || !all_finite(b.points))
+		if (!has_nonzero_area(a.points) || !has_nonzero_area(b.points))
 		{
 			return false;
 		}
@@ -389,7 +418,7 @@ namespace labrador
 
 	bool triangle_quad_intersect(const Triangle& triangle, const Quad& quad)
 	{
-		if (!all_finite(triangle.points) || !has_nonzero_area(quad.points()))
+		if (!has_nonzero_area(triangle.points) || !has_nonzero_area(quad.points()))
 		{
 			return false;
 		}
@@ -429,7 +458,7 @@ namespace labrador
 	bool triangle_rectangle_rotated_intersect(const Triangle& triangle,
 		const RectangleRotated& rectangle_rotated)
 	{
-		if (!all_finite(triangle.points) ||
+		if (!has_nonzero_area(triangle.points) ||
 			!has_nonzero_area(rectangle_rotated.points()))
 		{
 			return false;
@@ -572,14 +601,8 @@ namespace labrador
 	bool segment_rectangle_rotated_intersect(const Segment& segment,
 		const RectangleRotated& rectangle_rotated)
 	{
-		// check if the segment intersects the rectangle's bounding box
-		if (!rectangle_segment_intersect(rectangle_rotated.bounding_box(), segment))
-		{
-			return false;
-		}
-
-		// Then the closed clip against the four corners, for the reason
-		// triangle_segment_intersect gives.
+		// Closed clip against the four corners directly; test_segment_convex_polygon
+		// already culls on raw vertex min/max without float32 width overflow.
 		return test_segment_convex_polygon(rectangle_rotated.points(),
 			segment.point_0, segment.point_1);
 	}

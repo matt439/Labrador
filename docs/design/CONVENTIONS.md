@@ -37,6 +37,10 @@ Almost everything below falls out of one rule:
   enforces (T5).
 - Acronyms are cased as words: `JsonLoader`, `UiButton`. Proper nouns and
   trademarks keep their own spelling: `D3D11Renderer`, `VulkanDevice`.
+  Transcribed routines in `engine/math/ericson_math.h` preserve Christer
+  Ericson's *Real-Time Collision Detection* identifiers (`test_AABB_AABB`,
+  `closest_pt_point_OBB`, `signed_2D_tri_area`) so readers can match them
+  directly against the book.
 - Template parameters are types, so they follow types: `T`, `VertexType`.
 - One exception: a member alias a template exposes for generic code keeps
   the standard library's lowercase member-type spelling (`value_type`), as

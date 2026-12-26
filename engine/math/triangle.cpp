@@ -113,7 +113,17 @@ namespace labrador
 
 	Point2F Triangle::center() const
 	{
-		return (this->points[0] + this->points[1] + this->points[2]) / 3.0f;
+		const double sum_x =
+			static_cast<double>(this->points[0].x) +
+			static_cast<double>(this->points[1].x) +
+			static_cast<double>(this->points[2].x);
+		const double sum_y =
+			static_cast<double>(this->points[0].y) +
+			static_cast<double>(this->points[1].y) +
+			static_cast<double>(this->points[2].y);
+		return Point2F(
+			static_cast<float>(sum_x / 3.0),
+			static_cast<float>(sum_y / 3.0));
 	}
 
 	float Triangle::calculate_gradient(int edge) const

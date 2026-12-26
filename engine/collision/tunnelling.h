@@ -1,5 +1,7 @@
 #pragma once
 
+#include <limits>
+
 namespace labrador
 {
 	// A one-dimensional displacement budget for discrete collision detection.
@@ -23,21 +25,40 @@ namespace labrador
 	// or separately test the trajectories that matter.
 	constexpr float max_safe_displacement(float extent_a, float extent_b)
 	{
+		if (!(extent_a > 0.0f) || !(extent_b > 0.0f))
+		{
+			return 0.0f;
+		}
 		return extent_a + extent_b;
 	}
 
 	// Whether the one-dimensional budget above is reached or exceeded.
-	// NaN displacement answers true. This does not test an actual trajectory.
+	// Out-of-domain or NaN inputs answer true conservatively. This does not
+	// test an actual trajectory.
 	constexpr bool can_tunnel(float displacement, float extent_a, float extent_b)
 	{
+		if (!(displacement >= 0.0f) || !(extent_a > 0.0f) || !(extent_b > 0.0f))
+		{
+			return true;
+		}
 		return !(displacement < max_safe_displacement(extent_a, extent_b));
 	}
 
 	// The boundary speed under the same assumptions, in world units/second.
-	// A safe working speed is strictly less than this boundary.
+	// A safe working speed is strictly less than this boundary. Returns 0 for
+	// non-positive extents or step duration.
 	constexpr float max_safe_speed(float extent_a, float extent_b,
 		float seconds_per_step)
 	{
-		return max_safe_displacement(extent_a, extent_b) / seconds_per_step;
+		if (!(extent_a > 0.0f) || !(extent_b > 0.0f) || !(seconds_per_step > 0.0f))
+		{
+			return 0.0f;
+		}
+		const float displacement = max_safe_displacement(extent_a, extent_b);
+		if (!(displacement < std::numeric_limits<float>::infinity()))
+		{
+			return 0.0f;
+		}
+		return displacement / seconds_per_step;
 	}
 }

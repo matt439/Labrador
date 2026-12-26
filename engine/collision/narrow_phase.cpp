@@ -22,6 +22,32 @@ namespace labrador
 		// copies each shape's corners into this one fixed-size form and treats
 		// every shape type the same way, with no allocation on the one path
 		// PHILOSOPHY's performance section names outright.
+		struct Axis2D
+		{
+			double x = 0.0;
+			double y = 0.0;
+		};
+
+		Axis2D canonical_axis(const Axis2D& axis)
+		{
+			if (axis.x < 0.0 || (axis.x == 0.0 && axis.y < 0.0))
+			{
+				return Axis2D{ -axis.x, -axis.y };
+			}
+			return axis;
+		}
+
+		bool axis_less(const Axis2D& lhs, const Axis2D& rhs)
+		{
+			const Axis2D a = canonical_axis(lhs);
+			const Axis2D b = canonical_axis(rhs);
+			if (a.x != b.x)
+			{
+				return a.x < b.x;
+			}
+			return a.y < b.y;
+		}
+
 		struct Polygon
 		{
 			static constexpr int max_points = 4;
@@ -29,18 +55,9 @@ namespace labrador
 			Vector2F points[max_points];
 			int count = 0;
 
-			// The candidate axes this shape contributes: its edge normals,
-			// unit length, with duplicates already removed.
-			//
-			// Opposite edges of a rectangle are antiparallel, so their normals
-			// differ only in sign - and testing an axis against its own
-			// negative is provably inert. Projecting on -n negates and swaps
-			// the interval, which swaps `forwards` and `backwards`, so the
-			// smaller of the two is the same number and the normal comes back
-			// correctly signed either way. The duplicate can therefore never
-			// win the strict comparison in narrow_phase, and dropping it costs
-			// nothing and saves half the work on rectangle pairs.
-			Vector2F axes[max_points];
+			// Candidate unit edge normals retained in double so slanted edges
+			// do not pick up float32 rounding overlaps during projection.
+			Axis2D axes[max_points];
 			int axis_count = 0;
 		};
 
@@ -64,7 +81,7 @@ namespace labrador
 				}
 
 				polygon.axes[polygon.axis_count] =
-					Vector2F(static_cast<float>(-y / length), static_cast<float>(x / length));
+					Axis2D{ -y / length, x / length };
 				polygon.axis_count++;
 			}
 		}
@@ -101,8 +118,8 @@ namespace labrador
 				// rectangle's edge normals are the cardinal directions
 				// whatever its size or position, so this pair costs no
 				// subtractions and, more to the point, no square roots.
-				polygon.axes[0] = Vector2F(1.0f, 0.0f);
-				polygon.axes[1] = Vector2F(0.0f, 1.0f);
+				polygon.axes[0] = Axis2D{ 1.0, 0.0 };
+				polygon.axes[1] = Axis2D{ 0.0, 1.0 };
 				polygon.axis_count = 2;
 				return polygon;
 			}
@@ -149,8 +166,12 @@ namespace labrador
 
 				// The shape already validates these orthonormal axes. Reading
 				// them avoids reconstructing a thin edge from rounded corners.
-				polygon.axes[0] = rotated.x_axis();
-				polygon.axes[1] = rotated.y_axis();
+				polygon.axes[0] = Axis2D{
+					static_cast<double>(rotated.x_axis().x),
+					static_cast<double>(rotated.x_axis().y) };
+				polygon.axes[1] = Axis2D{
+					static_cast<double>(rotated.y_axis().x),
+					static_cast<double>(rotated.y_axis().y) };
 				polygon.axis_count = 2;
 				return polygon;
 			}
@@ -166,7 +187,7 @@ namespace labrador
 			}
 		}
 
-		void project(const Polygon& polygon, const Vector2F& axis,
+		void project(const Polygon& polygon, const Axis2D& axis,
 			double& min, double& max)
 		{
 			min = static_cast<double>(polygon.points[0].x) * axis.x +
@@ -229,7 +250,7 @@ namespace labrador
 			bool separated = true;
 			// Signed so the caller does not have to guess which way to point
 			// the normal: the axis, flipped if `a` is the one further along it.
-			Vector2F normal = Vector2F::zero;
+			Axis2D normal;
 			double penetration = 0.0;
 		};
 
@@ -238,7 +259,7 @@ namespace labrador
 		// on different axes are in different units and the smallest of them
 		// means nothing.
 		AxisTest test_intervals(double a_min, double a_max, double b_min,
-			double b_max, const Vector2F& axis)
+			double b_max, const Axis2D& axis)
 		{
 			// The two ways off this axis, measured as the distance `a` would
 			// travel: forwards until its trailing edge clears b, or backwards
@@ -258,22 +279,36 @@ namespace labrador
 
 			AxisTest result;
 			result.separated = false;
-			if (backwards < forwards)
+			bool use_positive = backwards < forwards;
+			if (backwards == forwards)
 			{
-				// b lies further along the axis, so the normal - which points
-				// from a towards b - is the axis as given.
+				// Order-inverting tie-break so swapping a and b flips the
+				// normal for distinct concentric or symmetric intervals.
+				const double a_center = a_min + a_max;
+				const double b_center = b_min + b_max;
+				if (a_center != b_center)
+				{
+					use_positive = a_center < b_center;
+				}
+				else
+				{
+					use_positive = (a_max - a_min) < (b_max - b_min);
+				}
+			}
+			if (use_positive)
+			{
 				result.normal = axis;
 				result.penetration = backwards;
 			}
 			else
 			{
-				result.normal = -axis;
+				result.normal = Axis2D{ -axis.x, -axis.y };
 				result.penetration = forwards;
 			}
 			return result;
 		}
 
-		AxisTest test_axis(const Polygon& a, const Polygon& b, const Vector2F& axis)
+		AxisTest test_axis(const Polygon& a, const Polygon& b, const Axis2D& axis)
 		{
 			double a_min = 0.0;
 			double a_max = 0.0;
@@ -359,7 +394,7 @@ namespace labrador
 			const Vector2F center = circle.center();
 			const float radius = circle.radius();
 
-			Vector2F axes[Polygon::max_points + 1];
+			Axis2D axes[Polygon::max_points + 1];
 			int axis_count = 0;
 			for (int i = 0; i < polygon.axis_count; i++)
 			{
@@ -390,13 +425,14 @@ namespace labrador
 					static_cast<double>(polygon.points[closest].x) - center.x;
 				const double y =
 					static_cast<double>(polygon.points[closest].y) - center.y;
-				axes[axis_count] = Vector2F(
-					static_cast<float>(x / closest_distance),
-					static_cast<float>(y / closest_distance));
+				axes[axis_count] = Axis2D{
+					x / closest_distance,
+					y / closest_distance };
 				axis_count++;
 			}
 
-			Vector2F least_normal = Vector2F::zero;
+			Axis2D least_axis;
+			bool have_axis = false;
 			double least_penetration = std::numeric_limits<double>::infinity();
 			for (int i = 0; i < axis_count; i++)
 			{
@@ -413,15 +449,21 @@ namespace labrador
 					return std::nullopt;
 				}
 
-				if (test.penetration < least_penetration)
+				if (test.penetration < least_penetration ||
+					(test.penetration == least_penetration &&
+						(!have_axis || axis_less(test.normal, least_axis))))
 				{
-					least_normal = test.normal;
+					least_axis = test.normal;
 					least_penetration = test.penetration;
+					have_axis = true;
 				}
 			}
 
+			const Vector2F least_normal(
+				static_cast<float>(least_axis.x),
+				static_cast<float>(least_axis.y));
 			const float penetration = static_cast<float>(least_penetration);
-			if (least_normal == Vector2F::zero ||
+			if (!have_axis || least_normal == Vector2F::zero ||
 				!(penetration > 0.0f) || !std::isfinite(penetration))
 			{
 				return std::nullopt;
@@ -440,7 +482,8 @@ namespace labrador
 				return std::nullopt;
 			}
 
-			Vector2F least_normal = Vector2F::zero;
+			Axis2D least_axis;
+			bool have_axis = false;
 			double least_penetration = std::numeric_limits<double>::infinity();
 
 			const Polygon* const polygons[2] = { &polygon_a, &polygon_b };
@@ -455,16 +498,22 @@ namespace labrador
 						return std::nullopt;
 					}
 
-					if (test.penetration < least_penetration)
+					if (test.penetration < least_penetration ||
+						(test.penetration == least_penetration &&
+							(!have_axis || axis_less(test.normal, least_axis))))
 					{
-						least_normal = test.normal;
+						least_axis = test.normal;
 						least_penetration = test.penetration;
+						have_axis = true;
 					}
 				}
 			}
 
+			const Vector2F least_normal(
+				static_cast<float>(least_axis.x),
+				static_cast<float>(least_axis.y));
 			const float penetration = static_cast<float>(least_penetration);
-			if (least_normal == Vector2F::zero ||
+			if (!have_axis || least_normal == Vector2F::zero ||
 				!(penetration > 0.0f) || !std::isfinite(penetration))
 			{
 				return std::nullopt;

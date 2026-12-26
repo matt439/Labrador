@@ -56,7 +56,7 @@ namespace labrador
         double GetTotalSeconds() const noexcept { return TicksToSeconds(m_totalTicks); }
 
         // Get total number of updates since start of the program.
-        uint32_t GetFrameCount() const noexcept { return m_frameCount; }
+        uint64_t GetFrameCount() const noexcept { return m_frameCount; }
 
         // Get the ticks held toward the next fixed step, and the step itself.
         uint64_t GetLeftOverTicks() const noexcept { return m_leftOverTicks; }
@@ -145,7 +145,7 @@ namespace labrador
             timeDelta *= TicksPerSecond;
             timeDelta /= ClockFrequency;
 
-            const uint32_t lastFrameCount = m_frameCount;
+            const uint64_t lastFrameCount = m_frameCount;
 
             if (m_isFixedTimeStep)
             {
@@ -157,11 +157,15 @@ namespace labrador
                 // fixed update, running with vsync enabled on a 59.94 NTSC display, would eventually
                 // accumulate enough tiny errors that it would drop a frame. It is better to just round
                 // small deviations down to zero to leave things running smoothly.
-
+                const uint64_t baseSnapWindow = TicksPerSecond / 4000;
+                const uint64_t quarterTarget = m_targetElapsedTicks / 4;
+                const uint64_t snapWindow = baseSnapWindow < quarterTarget
+                    ? baseSnapWindow
+                    : quarterTarget;
                 const uint64_t deviation = timeDelta > m_targetElapsedTicks
                     ? timeDelta - m_targetElapsedTicks
                     : m_targetElapsedTicks - timeDelta;
-                if (deviation < TicksPerSecond / 4000)
+                if (timeDelta > 0 && deviation < snapWindow)
                 {
                     timeDelta = m_targetElapsedTicks;
                 }
@@ -215,7 +219,7 @@ namespace labrador
         uint64_t m_leftOverTicks;
 
         // Members for tracking the framerate.
-        uint32_t m_frameCount;
+        uint64_t m_frameCount;
         uint32_t m_framesPerSecond;
         uint32_t m_framesThisSecond;
         uint64_t m_secondCounter;

@@ -27,6 +27,11 @@ namespace labrador
 			return;
 		}
 
+#ifdef _WIN32
+		_lock_file(stderr);
+#else
+		flockfile(stderr);
+#endif
 		if (!message.empty())
 		{
 			std::fwrite(message.data(), 1, message.size(), stderr);
@@ -35,5 +40,10 @@ namespace labrador
 		{
 			std::fputc('\n', stderr);
 		}
+#ifdef _WIN32
+		_unlock_file(stderr);
+#else
+		funlockfile(stderr);
+#endif
 	}
 }

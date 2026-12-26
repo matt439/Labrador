@@ -233,3 +233,13 @@ TEST_CASE("Tick advances by the real clock")
 	CHECK(callbacks >= 1);
 	CHECK(timer.GetTotalTicks() >= target_ticks);
 }
+
+TEST_CASE("snap window scales for tiny fixed periods and ignores zero delta")
+{
+	StepTimer timer;
+	timer.SetFixedTimeStep(true);
+	timer.SetTargetElapsedTicks(1000);
+	CHECK(advance(timer, ns(0)) == 0);
+	CHECK(timer.GetLeftOverTicks() == 0);
+	CHECK(timer.GetFrameCount() == 0);
+}
