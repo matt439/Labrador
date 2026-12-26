@@ -785,6 +785,7 @@ TEST_SUITE("ParseJsonTests")
 				"flag": true,
 				"none": null,
 				"arr": [1],
+				"types": [null, true, "hi", 18000000000000000000],
 				"obj": {"x": 2}
 			})",
 			"ergonomics.json");
@@ -799,7 +800,10 @@ TEST_SUITE("ParseJsonTests")
 		CHECK(root.array("arr").is_array());
 		CHECK(root.has("none"));
 		CHECK_FALSE(root.is_null());
-		CHECK(root.is_object());
+		CHECK(root.array("types").at(0).is_null());
+		CHECK(root.array("types").at(1).is_boolean());
+		CHECK(root.array("types").at(2).is_string());
+		CHECK(root.array("types").at(3).is_uinteger64());
 		CHECK(root.array("arr").at(0).is_integer());
 		CHECK(root.array("arr").at(0).is_number());
 
@@ -816,6 +820,14 @@ TEST_SUITE("ParseJsonTests")
 		// Present with wrong type still throws.
 		CHECK_THROWS_AS(root.integer_or("str", 5), std::runtime_error);
 		CHECK_THROWS_AS(root.boolean_or("str", false), std::runtime_error);
+		CHECK_THROWS_AS(root.integer64_or("str", 0LL), std::runtime_error);
+		CHECK_THROWS_AS(root.number_double_or("str", 0.0), std::runtime_error);
+		CHECK_THROWS_AS(root.number_or("str", 0.0f), std::runtime_error);
+		CHECK_THROWS_AS(root.string_or("flag", ""), std::runtime_error);
+		CHECK_THROWS_AS(root.integer("i64"), std::runtime_error);
+		CHECK_THROWS_AS(root.integer64("u64"), std::runtime_error);
+		CHECK_THROWS_AS(root.uinteger64("i64"), std::runtime_error);
+		CHECK_THROWS_AS(root.number_double("str"), std::runtime_error);
 
 		const std::string_view allowed[] = { "x" };
 		CHECK_NOTHROW(root.object("obj").reject_unknown_keys(allowed));

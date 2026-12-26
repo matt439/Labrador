@@ -69,6 +69,12 @@ endif()
 # audio are both null, so they need no device and no audio endpoint. The loop
 # case cannot run in a browser, where run() does not return; the resize case
 # drives a native HWND and its real size notification.
+if(NOT EMSCRIPTEN
+    AND LABRADOR_RENDER_BACKEND STREQUAL "null"
+    AND LABRADOR_AUDIO_BACKEND STREQUAL "null")
+    target_compile_definitions(AppTests PRIVATE LABRADOR_TEST_APP_NATIVE_NULL=1)
+endif()
+
 if(LABRADOR_WINDOW_BACKEND STREQUAL "win32"
     AND LABRADOR_RENDER_BACKEND STREQUAL "null"
     AND LABRADOR_AUDIO_BACKEND STREQUAL "null")

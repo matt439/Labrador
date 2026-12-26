@@ -203,3 +203,23 @@ TEST_CASE("sound bank unknown keys name the file the object and the key")
 		}
 	}
 }
+
+TEST_CASE("sound bank definition rejects wrong types, missing members, embedded NUL, and repeated keys")
+{
+	const char* bad_inputs[] = {
+		R"([])",
+		R"({"waves":"not_array","create_effect_instance_for_each_wave":false,"sound_effect_instances":[]})",
+		R"({"waves":[],"create_effect_instance_for_each_wave":"no","sound_effect_instances":[]})",
+		R"({"waves":["a\u0000b"],"create_effect_instance_for_each_wave":false,"sound_effect_instances":[]})",
+		R"({"waves":["a"],"create_effect_instance_for_each_wave":false,"sound_effect_instances":[{"name":"x\u0000y","wave":"a"}]})",
+		R"({"waves":[],"waves":[],"create_effect_instance_for_each_wave":false,"sound_effect_instances":[]})",
+		R"({"waves":["a"],"create_effect_instance_for_each_wave":false,"sound_effect_instances":[{"name":"x","name":"y","wave":"a"}]})",
+	};
+	for (const char* json : bad_inputs)
+	{
+		CAPTURE(json);
+		const ScratchFile file("bad_bank.json", json);
+		CHECK_THROWS_AS(std::ignore = read_sound_bank_definition(file.path().c_str()),
+			std::runtime_error);
+	}
+}

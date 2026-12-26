@@ -113,4 +113,23 @@ TEST_CASE("Web Audio active stream survives suspend/resume and closes cleanly")
 	CHECK(device.stream_state(music) == SoundState::playing);
 	device.close_music_stream(music);
 	CHECK_THROWS_AS(device.stream_state(music), std::out_of_range);
+	CHECK_NOTHROW(device.close_music_stream(music));
+}
+
+TEST_CASE("Web Audio stream-only unlocked() and MusicStream RAII close active stream")
+{
+	const FakeWebAudio fake;
+	AudioDevice device;
+	CHECK_FALSE(device.unlocked());
+	const AudioDevice::StreamHandle handle =
+		device.open_music_stream("./content/tone.ogg");
+	{
+		MusicStream stream(&device, handle);
+		stream.play(true, 0.5f);
+		test_send_key(0);
+		CHECK(device.unlocked());
+		device.update();
+		CHECK(test_source_count() >= 1);
+	}
+	CHECK_THROWS_AS(std::ignore = device.stream_state(handle), std::out_of_range);
 }

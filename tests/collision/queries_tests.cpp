@@ -163,6 +163,48 @@ TEST_SUITE("CollisionQueriesTests")
 		const NoneShape none_shape;
 		CHECK_FALSE(segment_cast_shape(
 			Point2F(0.0f, 5.0f), Point2F(20.0f, 5.0f), none_shape).has_value());
+
+		// Start-inside, zero-length, tangent, away, short, CW/CCW, and non-finite checks.
+		const Circle c2(10.0f, 10.0f, 5.0f);
+		const std::optional<ShapeHit> circle_in = segment_cast_shape(
+			Point2F(10.0f, 10.0f), Point2F(20.0f, 10.0f), c2);
+		REQUIRE(circle_in.has_value());
+		CHECK(circle_in->fraction == 0.0f);
+		CHECK(circle_in->point == Point2F(10.0f, 10.0f));
+		CHECK(circle_in->normal == Vector2F::zero);
+		CHECK(segment_cast_shape(Point2F(0.0f, 5.0f), Point2F(20.0f, 5.0f), c2).has_value());
+		CHECK_FALSE(segment_cast_shape(Point2F(18.0f, 10.0f), Point2F(30.0f, 10.0f), c2).has_value());
+		CHECK_FALSE(segment_cast_shape(Point2F(0.0f, 10.0f), Point2F(3.0f, 10.0f), c2).has_value());
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		const float inf = std::numeric_limits<float>::infinity();
+		CHECK_THROWS_AS(segment_cast_shape(Point2F(nan, 0.0f), Point2F(1.0f, 0.0f), c2),
+			std::invalid_argument);
+		CHECK_THROWS_AS(segment_cast_shape(Point2F(0.0f, 0.0f), Point2F(inf, 0.0f), c2),
+			std::invalid_argument);
+
+		const Quad cw_quad(Point2F(0.0f, 0.0f), Point2F(0.0f, 10.0f),
+			Point2F(10.0f, 10.0f), Point2F(10.0f, 0.0f));
+		CHECK(segment_cast_shape(Point2F(-5.0f, 5.0f), Point2F(15.0f, 5.0f), cw_quad).has_value());
+		CHECK_FALSE(segment_cast_shape(Point2F(-5.0f, 20.0f), Point2F(15.0f, 20.0f), cw_quad).has_value());
+		const std::optional<ShapeHit> quad_in = segment_cast_shape(
+			Point2F(5.0f, 5.0f), Point2F(5.0f, 5.0f), cw_quad);
+		REQUIRE(quad_in.has_value());
+		CHECK(quad_in->fraction == 0.0f);
+		CHECK(quad_in->point == Point2F(5.0f, 5.0f));
+		CHECK(quad_in->normal == Vector2F::zero);
+
+		const RectangleRotated obb2(Point2F(10.0f, 10.0f), Vector2F(1.0f, 0.0f),
+			Vector2F(0.0f, 1.0f), Vector2F(4.0f, 4.0f));
+		CHECK_FALSE(segment_cast_shape(Point2F(0.0f, 30.0f), Point2F(20.0f, 30.0f), obb2).has_value());
+		const std::optional<ShapeHit> obb_in = segment_cast_shape(
+			Point2F(10.0f, 10.0f), Point2F(10.0f, 10.0f), obb2);
+		REQUIRE(obb_in.has_value());
+		CHECK(obb_in->fraction == 0.0f);
+		CHECK(obb_in->point == Point2F(10.0f, 10.0f));
+		CHECK(obb_in->normal == Vector2F::zero);
+
+		CHECK_FALSE(segment_cast_shape(Point2F(0.0f, 5.0f), Point2F(20.0f, 5.0f),
+			Triangle(Point2F(0.0f, 0.0f), Point2F(5.0f, 0.0f), Point2F(10.0f, 0.0f))).has_value());
 	}
 
 	TEST_CASE("shape_intersects_rectangle covers every shape type and rejects non-finite region")
@@ -244,6 +286,29 @@ TEST_SUITE("CollisionQueriesTests")
 		std::vector<CollisionObject*> results;
 		CHECK_THROWS_AS(query_region(empty, RectangleF(0.0f, 0.0f, nan, 1.0f), results),
 			std::invalid_argument);
+		CHECK_THROWS_AS(raycast(empty, Point2F(nan, 0.0f), Vector2F(1.0f, 0.0f), 10.0f),
+			std::invalid_argument);
+		CHECK_THROWS_AS(raycast(empty, Point2F(std::numeric_limits<float>::max(), 0.0f),
+			Vector2F(1.0f, 0.0f), std::numeric_limits<float>::max()), std::invalid_argument);
+		CHECK_THROWS_AS(segment_cast(empty, Point2F(0.0f, 0.0f), Point2F(inf, 0.0f)),
+			std::invalid_argument);
+		CHECK_THROWS_AS(query_region(empty, RectangleF(std::numeric_limits<float>::max(), 0.0f,
+			std::numeric_limits<float>::max(), 1.0f), results), std::invalid_argument);
+
+		// Tie-breaking by object order, nullptr skipping, and max_distance == 0.0f.
+		StubCollider first_box(RectangleF(10.0f, 0.0f, 10.0f, 10.0f), 1u, all_collision_layers, 1);
+		StubCollider second_box(RectangleF(10.0f, 0.0f, 10.0f, 10.0f), 1u, all_collision_layers, 2);
+		const std::vector<CollisionObject*> with_null = { nullptr, &first_box, &second_box };
+		const std::optional<RayHit> tie = segment_cast(with_null, Point2F(0.0f, 5.0f), Point2F(30.0f, 5.0f));
+		REQUIRE(tie.has_value());
+		CHECK(tie->object == &first_box);
+		const std::optional<RayHit> zero_ray = raycast(with_null, Point2F(15.0f, 5.0f), Vector2F(1.0f, 0.0f), 0.0f);
+		REQUIRE(zero_ray.has_value());
+		CHECK(zero_ray->fraction == 0.0f);
+		CHECK(zero_ray->point == Point2F(15.0f, 5.0f));
+		CHECK(zero_ray->normal == Vector2F::zero);
+		query_region(with_null, RectangleF(0.0f, 0.0f, 30.0f, 30.0f), results);
+		CHECK(results.size() == 2);
 	}
 
 	TEST_CASE("segment_cast pre-filter preserves wide spans without float width rounding")

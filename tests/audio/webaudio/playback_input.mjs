@@ -141,6 +141,10 @@ export default async function drive(page) {
 	if (!loaded.has_quit || loaded.quit || loaded.source_count !== 0) throw new Error('the sample was not idle and quit-capable');
 	await page.evaluate('Module.canvas.focus()');
 	if (!(await page.evaluate('document.hasFocus() && document.activeElement === Module.canvas'))) throw new Error('audio canvas did not take the keyboard');
+	// Unlock AudioContext with a non-playing key first so asynchronous resume()
+	// completes before KeyA triggers play_wave (which drops while suspended).
+	await press_sample_key(page, { code: 'KeyU', key: 'u', windowsVirtualKeyCode: 85, nativeVirtualKeyCode: 85 });
+	await until((value) => value.context_state === 'running', 'AudioContext did not reach running before KeyA');
 	await press_sample_key(page, { code: 'KeyA', key: 'a', windowsVirtualKeyCode: 65, nativeVirtualKeyCode: 65 });
 	const played = await until((value) => value.ended && value.context_state === 'running', 'the WAV source did not naturally finish');
 	assert_playback(played, reference);

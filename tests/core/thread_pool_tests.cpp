@@ -188,6 +188,37 @@ TEST_SUITE("ThreadPoolTests")
 		CHECK(seen.load() == 84);
 	}
 
+	TEST_CASE("concurrent throwing tasks clean up callables and leave the pool usable")
+	{
+		ThreadPool pool(2, 4);
+		const std::shared_ptr<int> held = std::make_shared<int>(1);
+		for (int i = 0; i < 4; ++i)
+		{
+			pool.add_task([held]() { throw std::runtime_error("worker boom"); });
+		}
+		CHECK_THROWS_AS(pool.wait_for_tasks_to_complete(), std::runtime_error);
+		CHECK(held.use_count() == 1);
+
+		std::atomic<int> after{ 0 };
+		for (int i = 0; i < 4; ++i)
+		{
+			pool.add_task([&after]() { after.fetch_add(1); });
+		}
+		pool.wait_for_tasks_to_complete();
+		CHECK(after.load() == 4);
+	}
+
+	TEST_CASE("ThreadPool destructor drains unwaited and throwing tasks cleanly")
+	{
+		std::atomic<int> ran{ 0 };
+		{
+			ThreadPool pool(1, 2);
+			pool.add_task([&ran]() { ran.fetch_add(1); });
+			pool.add_task([]() { throw std::runtime_error("unwaited boom"); });
+		}
+		CHECK(ran.load() == 1);
+	}
+
 #if defined(_MSC_VER) && defined(_DEBUG) && defined(_DLL)
 	// What Scene::draw's fan-out relies on for PHILOSOPHY's Performance rule
 	// that per-frame code performs no heap allocation. The probe counts the

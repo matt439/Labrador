@@ -369,6 +369,39 @@ TEST_CASE("CONTRACT: a throw inside a worker reaches the thread that drew")
 	CHECK_THROWS_AS(scene->draw(harness.renderer()), std::runtime_error);
 }
 
+TEST_CASE("fanned-out Scene::draw handles multi-view worker slices, ViewOverlay, and non-zero offset")
+{
+	Harness harness(8);
+	ThreadPool pool(2, 2);
+	const Partitioner partitioner;
+
+	const std::unique_ptr<Scene> first =
+		build_scene(2, 2, harness.quad, &pool, &partitioner);
+	const std::unique_ptr<Scene> second =
+		build_scene(4, 6, harness.quad, &pool, &partitioner);
+
+	std::atomic<int> overlay_mask{ 0 };
+	const Scene::ViewOverlay overlay = [&overlay_mask](int view_index, DrawList&)
+	{
+		overlay_mask.fetch_or(1 << view_index);
+	};
+
+	harness.renderer().begin_frame();
+	first->draw(harness.renderer());
+	second->draw(harness.renderer(), overlay);
+	CHECK(overlay_mask.load() == 0b111111);
+
+	const Scene::ViewOverlay throwing_overlay = [](int view_index, DrawList&)
+	{
+		if (view_index == 5)
+		{
+			throw std::runtime_error("overlay boom");
+		}
+	};
+	harness.renderer().begin_frame();
+	CHECK_THROWS_AS(second->draw(harness.renderer(), throwing_overlay), std::runtime_error);
+}
+
 #if defined(_MSC_VER) && defined(_DEBUG) && defined(_DLL)
 // PHILOSOPHY's Performance rule that per-frame code performs no heap
 // allocation, held over a warmed four-view frame. The probe counts the thread

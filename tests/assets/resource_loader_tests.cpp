@@ -278,6 +278,39 @@ TEST_SUITE("ResourceLoaderTests")
 		CHECK(calls[1].restore);
 	}
 
+	TEST_CASE("manifest-2 failure preserves manifest-1 reload and null deps throw logic_error")
+	{
+		std::vector<Call> calls;
+		ResourceLoader loader(nullptr, nullptr, nullptr, nullptr);
+		loader.register_kind("thing", device_kind(&calls, "thing"));
+		loader.load_manifest(manifest_of({ entry("thing", "keep") }));
+		CHECK_THROWS_AS(loader.load_manifest(manifest_of({ entry("missing_kind", "bad") })),
+			std::out_of_range);
+		calls.clear();
+		loader.reload_device_resources();
+		REQUIRE(calls.size() == 1);
+		CHECK(calls[0].name == "keep");
+
+		CHECK_THROWS_AS(loader.load_manifest(manifest_of({ entry("texture", "t") })),
+			std::logic_error);
+		CHECK_THROWS_AS(loader.load_manifest(manifest_of({ entry("sound_bank", "b") })),
+			std::logic_error);
+	}
+
+	TEST_CASE("same name across distinct registered kinds loads independently")
+	{
+		std::vector<Call> calls;
+		ResourceLoader loader(nullptr, nullptr, nullptr, nullptr);
+		loader.register_kind("kind_a", device_kind(&calls, "kind_a"));
+		loader.register_kind("kind_b", device_kind(&calls, "kind_b"));
+		loader.load_manifest(manifest_of({
+			entry("kind_a", "shared"),
+			entry("kind_b", "shared") }));
+		REQUIRE(calls.size() == 2);
+		CHECK(calls[0].kind == "kind_a");
+		CHECK(calls[1].kind == "kind_b");
+	}
+
 	TEST_CASE("cross-kind texture/sprite_sheet collisions are rejected and overridden entries stay synced on later failure")
 	{
 		std::vector<Call> calls;

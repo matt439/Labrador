@@ -191,8 +191,11 @@ TEST_SUITE("SdlWindowTests")
 			explicit EventNotify(Window** ptr) : window_(ptr) {}
 			bool veto = true;
 			int close_requests = 0;
-			int keys_down = 0;
-			int text_chars = 0;
+			mutable int keys_down = 0;
+			mutable int text_chars = 0;
+			mutable int wheel_events = 0;
+			mutable int capture_lost = 0;
+			mutable int key_labels_invalidated = 0;
 			int ticks = 0;
 
 			void tick() override
@@ -214,13 +217,15 @@ TEST_SUITE("SdlWindowTests")
 			}
 			void on_window_moved() const override {}
 			void on_window_size_changed(int, int) override {}
-			void on_key_down(Key) const override { ++const_cast<EventNotify*>(this)->keys_down; }
+			void on_key_down(Key) const override { ++this->keys_down; }
 			void on_key_up(Key) const override {}
-			void on_text(char32_t) const override { ++const_cast<EventNotify*>(this)->text_chars; }
+			void on_key_labels_invalidated() const override { ++this->key_labels_invalidated; }
+			void on_text(char32_t) const override { ++this->text_chars; }
 			void on_mouse_move(int, int) const override {}
 			void on_mouse_button_down(MouseButton) const override {}
 			void on_mouse_button_up(MouseButton) const override {}
-			void on_mouse_wheel(float) const override {}
+			void on_mouse_capture_lost() const override { ++this->capture_lost; }
+			void on_mouse_wheel(float) const override { ++this->wheel_events; }
 			void on_mouse_wheel_horizontal(float) const override {}
 			void on_touch_down(uint32_t, int, int) const override {}
 			void on_touch_move(uint32_t, int, int) const override {}
@@ -232,39 +237,118 @@ TEST_SUITE("SdlWindowTests")
 
 		Window* window_ptr = nullptr;
 		EventNotify notify(&window_ptr);
-		WindowOptions options;
-		options.window_title = L"SDL3 Event Dispatch Test";
-		options.client_size = Vector2I(320, 200);
-		options.visible = false;
-		Window window(options, &notify);
-		window_ptr = &window;
-		SDL_Window* const raw = static_cast<SDL_Window*>(window.handle());
-		const SDL_WindowID id = SDL_GetWindowID(raw);
+		SDL_Window* raw = nullptr;
+		SDL_WindowID id = 0u;
+		{
+			WindowOptions options;
+			options.window_title = L"SDL3 Event Dispatch Test";
+			options.client_size = Vector2I(320, 200);
+			options.visible = false;
+			Window window(options, &notify);
+			window_ptr = &window;
+			raw = static_cast<SDL_Window*>(window.handle());
+			id = SDL_GetWindowID(raw);
 
-		SDL_Event key = {};
-		key.type = SDL_EVENT_KEY_DOWN;
-		key.key.windowID = id;
-		key.key.scancode = SDL_SCANCODE_A;
-		key.key.down = true;
-		key.key.repeat = false;
-		SDL_PushEvent(&key);
+			SDL_Event key = {};
+			key.type = SDL_EVENT_KEY_DOWN;
+			key.key.windowID = id;
+			key.key.scancode = SDL_SCANCODE_A;
+			key.key.down = true;
+			key.key.repeat = false;
+			SDL_PushEvent(&key);
 
-		SDL_Event text = {};
-		text.type = SDL_EVENT_TEXT_INPUT;
-		text.text.windowID = id;
-		text.text.text = "Z";
-		SDL_PushEvent(&text);
+			SDL_Event text = {};
+			text.type = SDL_EVENT_TEXT_INPUT;
+			text.text.windowID = id;
+			text.text.text = "Z\xC3\xA9";
+			SDL_PushEvent(&text);
 
-		SDL_Event close_req = {};
-		close_req.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
-		close_req.window.windowID = id;
-		SDL_PushEvent(&close_req);
+			SDL_Event wheel = {};
+			wheel.type = SDL_EVENT_MOUSE_WHEEL;
+			wheel.wheel.windowID = id;
+			wheel.wheel.y = 1.0f;
+			SDL_PushEvent(&wheel);
 
-		window.pump_until_quit();
-		CHECK(notify.keys_down >= 1);
-		CHECK(notify.text_chars >= 1);
-		CHECK(notify.close_requests == 1);
-		CHECK(window.handle() == nullptr);
-		CHECK(raw != nullptr);
+			SDL_Event close_req = {};
+			close_req.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+			close_req.window.windowID = id;
+			SDL_PushEvent(&close_req);
+
+			window.pump_until_quit();
+			CHECK(notify.keys_down >= 1);
+			CHECK(notify.text_chars >= 2);
+			CHECK(notify.wheel_events >= 1);
+			CHECK(notify.close_requests == 1);
+			CHECK(window.handle() == nullptr);
+			// SDL_Window stays alive until ~Window() so Renderer can tear down safely.
+			CHECK(SDL_GetWindowFromID(id) == raw);
+			// Post-close no-ops leave state untouched.
+			CHECK_NOTHROW(window.resize_client(Vector2I(100, 100)));
+			CHECK_NOTHROW(window.close());
+			CHECK_FALSE(window.display_info().nominal_refresh_hz.has_value());
+		}
+		CHECK(SDL_GetWindowFromID(id) == nullptr);
+
+		SUBCASE("veto = false closes on SDL_EVENT_WINDOW_CLOSE_REQUESTED")
+		{
+			Window* ptr = nullptr;
+			EventNotify accept_notify(&ptr);
+			accept_notify.veto = false;
+			WindowOptions options;
+			options.window_title = L"SDL3 Accept Close Test";
+			options.client_size = Vector2I(320, 200);
+			options.visible = false;
+			Window window(options, &accept_notify);
+			ptr = &window;
+			const SDL_WindowID wid = SDL_GetWindowID(static_cast<SDL_Window*>(window.handle()));
+			SDL_Event close_req = {};
+			close_req.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+			close_req.window.windowID = wid;
+			SDL_PushEvent(&close_req);
+			window.pump_until_quit();
+			CHECK(accept_notify.close_requests == 1);
+			CHECK(window.handle() == nullptr);
+		}
+
+		SUBCASE("SDL_EVENT_QUIT asks on_close_requested and unclosed ~Window destroys cleanly")
+		{
+			Window* ptr = nullptr;
+			EventNotify quit_notify(&ptr);
+			quit_notify.veto = false;
+			SDL_WindowID wid = 0u;
+			{
+				WindowOptions options;
+				options.window_title = L"SDL3 Quit Test";
+				options.client_size = Vector2I(320, 200);
+				options.visible = false;
+				Window window(options, &quit_notify);
+				ptr = &window;
+				wid = SDL_GetWindowID(static_cast<SDL_Window*>(window.handle()));
+				SDL_Event quit_ev = {};
+				quit_ev.type = SDL_EVENT_QUIT;
+				SDL_PushEvent(&quit_ev);
+				window.pump_until_quit();
+				CHECK(quit_notify.close_requests == 1);
+			}
+			CHECK(SDL_GetWindowFromID(wid) == nullptr);
+		}
+
+		SUBCASE("SDL3 key labels refresh on keymap change and unclosed Window destructs cleanly")
+		{
+			Window* ptr = nullptr;
+			EventNotify label_notify(&ptr);
+			WindowOptions options;
+			options.window_title = L"SDL3 Key Label Test";
+			options.client_size = Vector2I(320, 200);
+			options.visible = false;
+			Window window(options, &label_notify);
+			ptr = &window;
+			window.refresh_key_labels();
+			CHECK(label_notify.key_labels_invalidated == 1);
+			SDL_Event keymap = {};
+			keymap.type = SDL_EVENT_KEYMAP_CHANGED;
+			SDL_PushEvent(&keymap);
+			window.pump_until_quit();
+		}
 	}
 }

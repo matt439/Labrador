@@ -195,3 +195,32 @@ TEST_CASE("a palette changes every piece the board draws and nothing else")
 		}
 	}
 }
+
+TEST_CASE("BoardView suppresses stack and falling piece on top-out and stays inside its bounds")
+{
+	Harness harness;
+	World world;
+	set_cell(world, 0, well_rows - 1, Kind::i);
+	set_cell(world, 1, well_rows - 1, Kind::j);
+	world.current = Piece{ Kind::t, 0, 4,
+		static_cast<std::int8_t>(well_buffer_rows + 2) };
+	Palette palette = Palette::standard;
+	const BoardView view(&world, &harness.resources(), &palette);
+
+	const std::vector<RecordedSprite> live = harness.draw(view);
+	const RectangleF bounds = view.bounds();
+	for (const RecordedSprite& sprite : live)
+	{
+		for (const SpriteVertex& corner : sprite.corners)
+		{
+			CHECK(corner.position.x >= bounds.left() - 1.0f);
+			CHECK(corner.position.x <= bounds.right() + 1.0f);
+			CHECK(corner.position.y >= bounds.top() - 1.0f);
+			CHECK(corner.position.y <= bounds.bottom() + 1.0f);
+		}
+	}
+
+	world.topped_out = 1;
+	const std::vector<RecordedSprite> topped = harness.draw(view);
+	CHECK(topped.size() < live.size());
+}

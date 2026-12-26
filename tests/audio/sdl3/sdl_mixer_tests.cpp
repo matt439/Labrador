@@ -6,6 +6,7 @@
 #include "engine/audio/sdl3/stream_decoder.h"
 #include "engine/audio/wave_data.h"
 
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -629,4 +630,32 @@ TEST_CASE("SoftwareMixer sanitizes non-finite stream samples/volume and clears l
 	}
 	CHECK(mixer.stream_state(stream) == SoundState::stopped);
 	CHECK_FALSE(mixer.is_stream_looping(stream));
+}
+
+TEST_CASE("SDL3 AudioDevice supports wave_count, close_wave_bank, destroy_voice, unlocked, and idempotent close")
+{
+	AudioDevice device;
+	CHECK(device.unlocked());
+	WaveData wave;
+	wave.name = "ping";
+	wave.sample_rate = 48000;
+	wave.channels = 1;
+	wave.samples.resize(16, 0);
+	WaveBankData data;
+	data.name = "teardown_bank";
+	data.waves.push_back(std::move(wave));
+	const AudioDevice::WaveBankHandle bank = device.open_memory_bank(std::move(data));
+	CHECK(device.wave_count(bank) == 1u);
+	const AudioDevice::VoiceHandle voice = device.create_voice(bank, 0);
+	device.play_voice(voice, true, 0.5f, 0.0f, 0.0f);
+	device.stop_voice(voice, false);
+	device.destroy_voice(voice);
+	device.destroy_voice(voice);
+	CHECK_THROWS_AS(device.voice_state(voice), std::out_of_range);
+	device.close_wave_bank(bank);
+	device.close_wave_bank(bank);
+	CHECK_THROWS_AS(device.wave_count(bank), std::out_of_range);
+
+	const AudioDevice::StreamHandle stream = AudioDevice::StreamHandle();
+	CHECK_THROWS_AS(device.close_music_stream(stream), std::out_of_range);
 }

@@ -68,4 +68,13 @@ TEST_CASE("wave tables keep each voice's state where its index says")
 		SoundState::stopped);
 	CHECK(tables.voice(AudioDevice::VoiceHandle(second)).wave == 1);
 	CHECK(tables.voice(AudioDevice::VoiceHandle(second)).looping);
+	CHECK(tables.wave_count(bank) == 2u);
+
+	tables.close_voice(AudioDevice::VoiceHandle(first));
+	tables.close_voice(AudioDevice::VoiceHandle(first));
+	CHECK_THROWS_AS(tables.voice(AudioDevice::VoiceHandle(first)), std::out_of_range);
+
+	tables.close_bank(bank);
+	CHECK_THROWS_AS(tables.bank(bank), std::out_of_range);
+	CHECK_THROWS_AS(tables.voice(AudioDevice::VoiceHandle(second)), std::out_of_range);
 }

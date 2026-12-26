@@ -118,9 +118,21 @@ namespace
 		{
 			this->on_resumption_ = std::move(action);
 		}
+		void on_window_size_changed(int width, int height) override
+		{
+			this->log_->push_back(this->name_ + ":size");
+			if (this->on_window_size_)
+			{
+				this->on_window_size_(width, height);
+			}
+		}
 		void on_close(std::function<bool()> action)
 		{
 			this->on_close_ = std::move(action);
+		}
+		void on_window_size(std::function<void(int, int)> action)
+		{
+			this->on_window_size_ = std::move(action);
 		}
 
 	private:
@@ -132,6 +144,7 @@ namespace
 		std::function<void()> on_suspension_;
 		std::function<void()> on_resumption_;
 		std::function<bool()> on_close_;
+		std::function<void(int, int)> on_window_size_;
 		bool covers_screen_ = true;
 		bool touched_ = false;
 	};
@@ -915,9 +928,31 @@ TEST_CASE("throwing callbacks restore deferral without draining during unwinding
 	context.transition_to(std::move(state));
 	CHECK_THROWS_AS(context.update(0.0f), std::runtime_error);
 	CHECK(std::find(log.begin(), log.end(), "a:dtor") == log.end());
-	context.transition_to(std::make_unique<RecordingState>("replacement", &log));
-	CHECK(ran_before(log, "a:dtor", "replacement:init"));
 	CHECK(std::find(log.begin(), log.end(), "queued:init") == log.end());
+	context.clear();
+	CHECK(std::find(log.begin(), log.end(), "a:dtor") != log.end());
+}
+
+TEST_CASE("StateContext::notify_window_size_changed handles re-entrancy, deferral, and throws")
+{
+	std::vector<std::string> log;
+	StateContext context;
+	std::unique_ptr<RecordingState> base = std::make_unique<RecordingState>("base", &log);
+	base->on_window_size([&](int, int)
+		{
+			context.push(std::make_unique<RecordingState>("pushed", &log));
+		});
+	context.transition_to(std::move(base));
+	context.notify_window_size_changed(800, 600);
+	CHECK(context.depth() == 2);
+	CHECK(std::find(log.begin(), log.end(), "pushed:init") != log.end());
+
+	std::unique_ptr<RecordingState> thrower = std::make_unique<RecordingState>("thrower", &log);
+	thrower->on_window_size([](int, int) { throw std::runtime_error("resize boom"); });
+	context.push(std::move(thrower));
+	CHECK_THROWS_AS(context.notify_window_size_changed(640, 480), std::runtime_error);
+	context.clear();
+	CHECK(context.depth() == 0);
 }
 
 TEST_CASE("a state that owns a StateContext is updated every frame whatever its own stack holds")

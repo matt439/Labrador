@@ -107,6 +107,19 @@ TEST_SUITE("JsonTests")
 		JsonWriter empty;
 		CHECK_THROWS_AS(empty.key("x"), std::logic_error);
 		CHECK_THROWS_AS(empty.finish(), std::logic_error);
+		CHECK_THROWS_AS(empty.end_object(), std::logic_error);
+		CHECK_THROWS_AS(empty.end_array(), std::logic_error);
+
+		JsonWriter arr;
+		arr.begin_array();
+		CHECK_THROWS_AS(arr.key("k"), std::logic_error);
+		CHECK_THROWS_AS(arr.finish(), std::logic_error);
+
+		JsonWriter obj;
+		obj.begin_object();
+		obj.key("a");
+		CHECK_THROWS_AS(obj.key("b"), std::logic_error);
+		CHECK_THROWS_AS(obj.finish(), std::logic_error);
 	}
 
 	TEST_CASE("write_json_file creates parent directories and round-trips UTF-8 JSON")
@@ -136,8 +149,15 @@ TEST_SUITE("JsonTests")
 		CHECK_THROWS_AS(write_json_file("", "{}"), std::invalid_argument);
 		const std::string dir_path = labrador::path_to_utf8(scratch.path()) + "/";
 		CHECK_THROWS_AS(write_json_file(dir_path.c_str(), "{}"), std::invalid_argument);
-		const std::string existing_dir = labrador::path_to_utf8(scratch.path());
+		const std::filesystem::path existing_subdir = scratch.path() / "existing_dir";
+		std::filesystem::create_directory(existing_subdir);
+		const std::string existing_dir = labrador::path_to_utf8(existing_subdir);
 		CHECK_THROWS_AS(write_json_file(existing_dir.c_str(), "{}"), std::runtime_error);
+		for (const std::filesystem::directory_entry& entry :
+			std::filesystem::directory_iterator(scratch.path()))
+		{
+			CHECK(entry.path().filename().string().find(".tmp.") == std::string::npos);
+		}
 
 		// Overwriting replaces cleanly without leaving a sibling temp file.
 		write_json_file(utf8_path.c_str(), R"({"player":"Grace","best":100})");

@@ -861,6 +861,10 @@ TEST_CASE("Scene::draw warns once in Debug when pending objects exist with none 
 		}
 	};
 
+	struct CallbackGuard
+	{
+		~CallbackGuard() { labrador::set_diagnostic_callback(nullptr, nullptr); }
+	} callback_guard;
 	Capture capture;
 	labrador::set_diagnostic_callback(&Capture::on_message, &capture);
 
@@ -871,15 +875,12 @@ TEST_CASE("Scene::draw warns once in Debug when pending objects exist with none 
 	scene.draw(renderer);
 	scene.draw(renderer);
 
-	labrador::set_diagnostic_callback(nullptr, nullptr);
 	CHECK(capture.messages.size() == 1u);
 	CHECK(capture.messages[0].find("end_tick()") != std::string::npos);
 
 	scene.end_tick();
 	capture.messages.clear();
-	labrador::set_diagnostic_callback(&Capture::on_message, &capture);
 	scene.draw(renderer);
-	labrador::set_diagnostic_callback(nullptr, nullptr);
 	CHECK(capture.messages.empty());
 }
 #endif

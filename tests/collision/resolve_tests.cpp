@@ -188,4 +188,11 @@ TEST_CASE("separation_along handles overflow and slide validates inputs")
 		std::invalid_argument);
 	CHECK_THROWS_AS(slide(Vector2F(1.0f, 2.0f), Vector2F::zero),
 		std::invalid_argument);
+	// Opposite-facing unit axis separates along -axis; perpendicular and negative penetration throw.
+	CHECK(separation_along(Vector2F(0.0f, 1.0f), 1.0f,
+		Vector2F(0.0f, -1.0f)) == Vector2F(0.0f, -1.0f));
+	CHECK_THROWS_AS(separation_along(Vector2F(1.0f, 0.0f), 1.0f,
+		Vector2F(0.0f, 1.0f)), std::invalid_argument);
+	CHECK_THROWS_AS(separation_along(Vector2F(0.0f, 1.0f), -2.0f,
+		Vector2F(0.0f, 1.0f)), std::invalid_argument);
 }

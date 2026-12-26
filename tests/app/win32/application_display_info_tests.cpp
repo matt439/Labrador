@@ -21,9 +21,12 @@ TEST_CASE("a native null application forwards its real window display metadata")
 	const labrador::WindowDisplayInfo actual = app.display_info();
 	CHECK(actual.monitor_id == expected.monitor_id);
 	CHECK(actual.nominal_refresh_hz == expected.nominal_refresh_hz);
+	CHECK(actual.content_scale == expected.content_scale);
+	CHECK(actual.content_scale.has_value());
 	app.quit();
 	CHECK(app.display_info().monitor_id.empty());
 	CHECK_FALSE(app.display_info().nominal_refresh_hz.has_value());
+	CHECK_FALSE(app.display_info().content_scale.has_value());
 	MSG quit = {};
 	PeekMessageW(&quit, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE);
 }

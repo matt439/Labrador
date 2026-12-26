@@ -104,6 +104,17 @@ TEST_CASE("read_truetype_font_definition parses defaults, custom options, and re
 		{ "bad_standin_str.json", R"({"pixel_height":16,"stand_in":"ab"})" },
 		{ "bad_key.json", R"({"pixel_height":16,"typo_field":1})" },
 		{ "bad_height.json", R"({"pixel_height":-4})" },
+		{ "height_zero.json", R"({"pixel_height":0})" },
+		{ "height_high.json", R"({"pixel_height":513})" },
+		{ "padding_zero.json", R"({"pixel_height":16,"padding":0})" },
+		{ "padding_high.json", R"({"pixel_height":16,"padding":65})" },
+		{ "range_arity.json", R"({"pixel_height":16,"ranges":[[65]]})" },
+		{ "standin_neg.json", R"({"pixel_height":16,"stand_in":-1})" },
+		{ "standin_empty.json", R"({"pixel_height":16,"stand_in":""})" },
+		{ "standin_surrogate.json", R"({"pixel_height":16,"stand_in":55296})" },
+		{ "non_bmp_char.json", "{\"pixel_height\":16,\"characters\":\"\xF0\x9F\x98\x80\"}" },
+		{ "non_bmp_standin.json", "{\"pixel_height\":16,\"stand_in\":\"\xF0\x9F\x98\x80\"}" },
+		{ "dup_key.json", R"({"pixel_height":16,"pixel_height":20})" },
 	};
 	for (const ValidationCase& test_case : invalid_cases)
 	{

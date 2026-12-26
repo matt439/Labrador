@@ -5,6 +5,7 @@
 #include "engine/math/triangle.h"
 #include "engine/math/vector2f.h"
 
+#include <cmath>
 #include <limits>
 
 using namespace labrador;
@@ -75,5 +76,46 @@ TEST_SUITE("RectangleF")
 		CHECK(box == RectangleF(2.0f, 3.0f, 10.0f, 20.0f));
 		box.inflate(std::numeric_limits<float>::quiet_NaN());
 		CHECK(box == RectangleF(2.0f, 3.0f, 10.0f, 20.0f));
+	}
+
+	TEST_CASE("RectangleF utility accessors and transforms")
+	{
+		RectangleF rect(2.0f, 4.0f, 10.0f, 6.0f);
+		CHECK(rect.top_right() == Point2F(12.0f, 4.0f));
+		CHECK(rect.bottom_left() == Point2F(2.0f, 10.0f));
+		CHECK(rect.contains(RectangleF(3.0f, 5.0f, 4.0f, 2.0f)));
+		CHECK_FALSE(rect.contains(RectangleF(15.0f, 6.0f, 2.0f, 2.0f)));
+
+		const RectangleF joined = RectangleF::union_of(
+			RectangleF(0.0f, 0.0f, 5.0f, 4.0f),
+			RectangleF(3.0f, 2.0f, 7.0f, 8.0f));
+		CHECK(joined == RectangleF(0.0f, 0.0f, 10.0f, 10.0f));
+
+		rect.offset(Vector2F(3.0f, -1.0f));
+		CHECK(rect == RectangleF(5.0f, 3.0f, 10.0f, 6.0f));
+		rect.scale(2.0f, 2.0f);
+		CHECK(rect.width == 20.0f);
+		CHECK(rect.height == 12.0f);
+		rect.scale(Vector2F(0.5f, 1.0f));
+		CHECK(rect.width == 10.0f);
+		CHECK(rect.height == 12.0f);
+		rect.scale(2.0f, 1.0f);
+		CHECK(rect.width == 20.0f);
+		CHECK(rect.height == 12.0f);
+		rect.inflate(1.0f);
+		CHECK(rect.width == 22.0f);
+		CHECK(rect.height == 14.0f);
+		rect.set_position(Vector2F(1.0f, 2.0f));
+		CHECK(rect.top_left() == Point2F(1.0f, 2.0f));
+		rect.set_size(Vector2F(8.0f, 4.0f));
+		CHECK(rect.size() == Vector2F(8.0f, 4.0f));
+		rect.set_position_at_center(Vector2F(20.0f, 30.0f));
+		CHECK(rect.center() == Vector2F(20.0f, 30.0f));
+
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		const Point2F bad_later[2] = { Point2F(0.0f, 0.0f), Point2F(nan, 5.0f) };
+		CHECK(RectangleF::bounding_box_of(bad_later) == RectangleF(0.0f, 0.0f, 0.0f, 5.0f));
+		const Point2F bad_first[2] = { Point2F(nan, 0.0f), Point2F(5.0f, 5.0f) };
+		CHECK(std::isnan(RectangleF::bounding_box_of(bad_first).x));
 	}
 }

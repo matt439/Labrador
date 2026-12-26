@@ -51,11 +51,45 @@ EM_JS(void, test_install_fake_pad, (int dual_rumble), {
 		vibrationActuator: actuator,
 	};
 	Object.defineProperty(globalThis, "navigator", {
-		value: { getGamepads: () => [pad] },
+		value: { getGamepads: () => fake.pads },
 		configurable: true,
 		writable: true,
 	});
+	fake.pads = [pad];
 	globalThis.labradorFakePad = fake;
+});
+
+EM_JS(void, test_disconnect_fake_pad, (), {
+	globalThis.labradorFakePad.pads = [null];
+});
+
+EM_JS(void, test_replace_fake_pad, (), {
+	const fake = globalThis.labradorFakePad;
+	const newActuator = {
+		effects: ["dual-rumble"],
+		playEffect(type, params) {
+			fake.log.push({ kind: "play_new", type: type, params: params });
+			return Promise.resolve("complete");
+		},
+		reset() {
+			fake.log.push({ kind: "reset_new" });
+			return Promise.resolve("complete");
+		},
+	};
+	const buttons = [];
+	for (let i = 0; i < 17; ++i) {
+		buttons.push({ pressed: false, touched: false, value: 0 });
+	}
+	fake.pads = [null, {
+		id: "Replacement pad (STANDARD GAMEPAD)",
+		index: 1,
+		connected: true,
+		mapping: "standard",
+		timestamp: 1,
+		axes: [0, 0, 0, 0],
+		buttons: buttons,
+		vibrationActuator: newActuator,
+	}];
 });
 
 EM_JS(void, test_remove_fake_pad, (), {
@@ -201,4 +235,37 @@ TEST_CASE("an actuator without dual-rumble is unavailable output")
 
 	CHECK_FALSE(reader.vibrate(0, Vibration{ 1.0f, 1.0f, 1.0f }));
 	CHECK(test_call_count() == 0);
+}
+
+TEST_CASE("disconnecting or replacing a vibrating pad resets the departed actuator only")
+{
+	SUBCASE("disconnect")
+	{
+		const FakePad fake(true);
+		GamepadReader reader;
+		sample_once(reader);
+		CHECK(reader.vibrate(0, Vibration{ 1.0f, 0.5f, 2.0f }));
+		test_disconnect_fake_pad();
+		reader.sample();
+		CHECK_FALSE(reader.read(0).connected);
+		// Disconnected pad is already absent from navigator.getGamepads(), so no reset call can reach it.
+		CHECK(test_call_count() == 1);
+		CHECK_FALSE(reader.vibrate(0, Vibration{ 1.0f, 0.5f, 2.0f }));
+	}
+	SUBCASE("slot replacement")
+	{
+		const FakePad fake(true);
+		GamepadReader reader;
+		sample_once(reader);
+		CHECK(reader.vibrate(0, Vibration{ 1.0f, 0.5f, 2.0f }));
+		test_replace_fake_pad();
+		sample_once(reader);
+		// The replacement actuator must not receive the departed pad's reset.
+		REQUIRE(test_call_count() == 1);
+		CHECK(test_call_kind(0) == play);
+		// Stopping the slot now resets the replacement actuator (log entry kind "reset_new" -> 0).
+		reader.stop_vibration(0);
+		REQUIRE(test_call_count() == 2);
+		CHECK(test_call_kind(1) == 0);
+	}
 }

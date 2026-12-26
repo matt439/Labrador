@@ -266,4 +266,35 @@ TEST_CASE("OggVorbisStream rejects crafted comment header overflows before stb_v
 		CHECK(stream.read_looping_stereo_float(buf, 0, true) == 0);
 		CHECK(stream.read_looping_stereo_float(nullptr, 10, true) == 0);
 	}
+
+	SUBCASE("rejects embedded NUL path, >2 channels, and out-of-range sample rates")
+	{
+		CHECK_THROWS_AS(OggVorbisStream::open_file(std::string("a\0b.ogg", 7)), std::invalid_argument);
+
+		std::vector<unsigned char> comment = { 0x03, 'v', 'o', 'r', 'b', 'i', 's' };
+		append_u32(comment, 0);
+		append_u32(comment, 0);
+		comment.push_back(1);
+		const std::vector<unsigned char> p1 = build_ogg_page(comment, 0x00, 1, 1);
+
+		const auto check_bad_id = [&](unsigned char channels, std::uint32_t rate, const char* filename)
+		{
+			std::vector<unsigned char> id = valid_vorbis_id_packet();
+			id[11] = channels;
+			id[12] = static_cast<unsigned char>(rate & 0xFFu);
+			id[13] = static_cast<unsigned char>((rate >> 8) & 0xFFu);
+			id[14] = static_cast<unsigned char>((rate >> 16) & 0xFFu);
+			id[15] = static_cast<unsigned char>((rate >> 24) & 0xFFu);
+			std::vector<unsigned char> bytes = build_ogg_page(id, 0x02, 1, 0);
+			bytes.insert(bytes.end(), p1.begin(), p1.end());
+			bytes.insert(bytes.end(), p2.begin(), p2.end());
+			const std::string path = write_temp_ogg(filename, bytes);
+			CHECK_THROWS_AS(OggVorbisStream::open_file(path), std::runtime_error);
+			std::error_code ignored;
+			std::filesystem::remove(path, ignored);
+		};
+		check_bad_id(3, 44100, "labrador_bad_channels.ogg");
+		check_bad_id(1, 4000, "labrador_bad_rate_low.ogg");
+		check_bad_id(1, 192000, "labrador_bad_rate_high.ogg");
+	}
 }

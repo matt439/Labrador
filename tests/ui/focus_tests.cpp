@@ -620,3 +620,67 @@ TEST_CASE("default-constructed widgets carry empty name and Button(widget, nullp
 	const labrador::Button button(&w, nullptr);
 	CHECK_FALSE(button.activate());
 }
+
+TEST_CASE("FocusGroup handles SlotAction reentrancy, self-remove, teardown, index shift, and error bounds")
+{
+	SUBCASE("SlotAction clears group safely during activate")
+	{
+		StubWidget a(0.0f, 0.0f, 50.0f, 20.0f);
+		StubWidget b(0.0f, 30.0f, 50.0f, 20.0f);
+		FocusGroup group(1, test_style());
+		bool ran = false;
+		group.add_slot_action(&a, [&group, &ran](int)
+			{
+				ran = true;
+				group.clear();
+			});
+		group.add(&b);
+		CHECK(group.activate(0) == Activation::ran);
+		CHECK(ran);
+		CHECK(group.size() == 0);
+	}
+
+	SUBCASE("action removes itself and destroys owning FocusGroup safely")
+	{
+		StubWidget a(0.0f, 0.0f, 50.0f, 20.0f);
+		StubWidget b(0.0f, 30.0f, 50.0f, 20.0f);
+		std::unique_ptr<FocusGroup> owned = std::make_unique<FocusGroup>(1, test_style());
+		FocusGroup* raw = owned.get();
+		raw->add_slot_action(&a, [raw, &a](int) { raw->remove(&a); });
+		raw->add_slot_action(&b, [&owned](int) { owned.reset(); });
+		CHECK(raw->activate(0) == Activation::ran);
+		REQUIRE(raw->focused(0) == &b);
+		CHECK(raw->activate(0) == Activation::ran);
+		CHECK(owned == nullptr);
+	}
+
+	SUBCASE("remove shifts higher slot indices and step/slot methods check bounds")
+	{
+		StubWidget a(0.0f, 0.0f, 50.0f, 20.0f);
+		StubWidget b(0.0f, 30.0f, 50.0f, 20.0f);
+		StubWidget c(0.0f, 60.0f, 50.0f, 20.0f);
+		StubWidget orphan(0.0f, 90.0f, 50.0f, 20.0f);
+		FocusGroup group(2, test_style());
+		CHECK_FALSE(group.remove(nullptr));
+		CHECK_FALSE(group.remove(&orphan));
+		CHECK_FALSE(group.step(0, 1, true));
+
+		group.add(&a);
+		group.add(&b);
+		group.add(&c);
+		CHECK(group.set_focused(0, &a));
+		CHECK(group.set_focused(1, &c));
+		// Removing index 0 shifts slot 1 (focusing c, index 2 -> 1).
+		CHECK(group.remove(&a));
+		CHECK(group.focused(1) == &c);
+		CHECK_FALSE(group.step(0, 0, true));
+		CHECK_THROWS_AS(group.step(-1, 1, true), std::out_of_range);
+		CHECK_THROWS_AS(group.set_slot_focused_colour(2, labrador::Colour::red), std::out_of_range);
+		CHECK_THROWS_AS(group.clear_slot_focused_colour(-1), std::out_of_range);
+		CHECK(group.set_focused(0, &b));
+		CHECK_FALSE(group.step(0, -1, false));
+		CHECK(group.remove(&b));
+		CHECK(group.remove(&c));
+		CHECK(group.size() == 0);
+	}
+}

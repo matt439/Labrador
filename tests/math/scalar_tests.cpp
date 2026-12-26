@@ -3,6 +3,8 @@
 #include "engine/math/scalar.h"
 #include "engine/math/vector2f.h"
 
+#include <limits>
+
 using namespace labrador;
 
 // The edge behaviour scalar.h and vector2f.h document for clamp and lerp,
@@ -55,5 +57,22 @@ TEST_SUITE("Scalar")
 		// And, like the scalar form, it extrapolates.
 		CHECK(Vector2F::lerp(a, b, 2.0f) == Vector2F(20.0f, 50.0f));
 		CHECK(Vector2F::lerp(a, b, -1.0f) == Vector2F(-10.0f, -10.0f));
+	}
+
+	TEST_CASE("are_equal checks float and Vector2F tolerances and rejects NaN")
+	{
+		CHECK(are_equal(1.0f, 1.0005f, 0.001f));
+		CHECK_FALSE(are_equal(1.0f, 1.001f, 0.001f));
+		CHECK_FALSE(are_equal(2.0f, 2.0f, 0.0f));
+		CHECK_FALSE(are_equal(2.0f, 2.0001f, 0.0f));
+		CHECK_FALSE(are_equal(2.0f, 2.0f, -0.1f));
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		const float inf = std::numeric_limits<float>::infinity();
+		CHECK_FALSE(are_equal(nan, nan, 1.0f));
+		CHECK_FALSE(are_equal(inf, inf, 1.0f));
+
+		CHECK(are_equal(Vector2F(1.0f, 2.0f), Vector2F(1.0005f, 1.9995f), 0.001f));
+		CHECK_FALSE(are_equal(Vector2F(1.0f, 2.0f), Vector2F(1.0005f, 2.5f), 0.001f));
+		CHECK_FALSE(are_equal(Vector2F(1.0f, nan), Vector2F(1.0f, nan), 1.0f));
 	}
 }
