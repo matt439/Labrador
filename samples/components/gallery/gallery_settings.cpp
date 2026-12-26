@@ -43,26 +43,33 @@ namespace components
 		return writer.finish();
 	}
 
+	namespace
+	{
+		GallerySettings parse_gallery_settings_root(const JsonValue& root)
+		{
+			root.reject_unknown_keys(allowed_keys);
+
+			GallerySettings settings;
+			const std::int64_t difficulty = std::clamp<std::int64_t>(
+				root.integer64_or("difficulty", static_cast<std::int64_t>(settings.difficulty_index)),
+				0, max_difficulty_index);
+			settings.difficulty_index = static_cast<std::size_t>(difficulty);
+			settings.music_volume = static_cast<int>(std::clamp<std::int64_t>(
+				root.integer64_or("music_volume", settings.music_volume),
+				min_volume, max_volume));
+			settings.effects_volume = static_cast<int>(std::clamp<std::int64_t>(
+				root.integer64_or("effects_volume", settings.effects_volume),
+				min_volume, max_volume));
+			settings.player_name = root.string_or("player_name", settings.player_name);
+			return settings;
+		}
+	}
+
 	GallerySettings parse_gallery_settings(std::string_view json,
 		std::string_view source_name)
 	{
 		const JsonDocument document = parse_json(json, std::string(source_name));
-		const JsonValue root = document.root();
-		root.reject_unknown_keys(allowed_keys);
-
-		GallerySettings settings;
-		const std::int64_t difficulty = std::clamp<std::int64_t>(
-			root.integer64_or("difficulty", static_cast<std::int64_t>(settings.difficulty_index)),
-			0, max_difficulty_index);
-		settings.difficulty_index = static_cast<std::size_t>(difficulty);
-		settings.music_volume = static_cast<int>(std::clamp<std::int64_t>(
-			root.integer64_or("music_volume", settings.music_volume),
-			min_volume, max_volume));
-		settings.effects_volume = static_cast<int>(std::clamp<std::int64_t>(
-			root.integer64_or("effects_volume", settings.effects_volume),
-			min_volume, max_volume));
-		settings.player_name = root.string_or("player_name", settings.player_name);
-		return settings;
+		return parse_gallery_settings_root(document.root());
 	}
 
 	std::string gallery_settings_path()
@@ -86,21 +93,6 @@ namespace components
 			return std::nullopt;
 		}
 		const JsonDocument document = read_json_file(path);
-		const JsonValue root = document.root();
-		root.reject_unknown_keys(allowed_keys);
-
-		GallerySettings settings;
-		const std::int64_t difficulty = std::clamp<std::int64_t>(
-			root.integer64_or("difficulty", static_cast<std::int64_t>(settings.difficulty_index)),
-			0, max_difficulty_index);
-		settings.difficulty_index = static_cast<std::size_t>(difficulty);
-		settings.music_volume = static_cast<int>(std::clamp<std::int64_t>(
-			root.integer64_or("music_volume", settings.music_volume),
-			min_volume, max_volume));
-		settings.effects_volume = static_cast<int>(std::clamp<std::int64_t>(
-			root.integer64_or("effects_volume", settings.effects_volume),
-			min_volume, max_volume));
-		settings.player_name = root.string_or("player_name", settings.player_name);
-		return settings;
+		return parse_gallery_settings_root(document.root());
 	}
 }

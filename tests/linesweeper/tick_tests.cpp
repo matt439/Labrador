@@ -296,10 +296,10 @@ namespace
 			linesweeper::run(ledge, 10);
 			REQUIRE(ledge.lock_timer == 10);
 
-			// Left, off the end of the stack, and it is falling again - for
-			// long enough that the level-one curve gets to move it, which
-			// takes sixty ticks all on its own.
-			linesweeper::run(ledge, 61, linesweeper::button_left);
+			// Left, off the end of the stack, and it is falling again - long
+			// enough to clear columns 3..0 (with DAS) and then fall one row on
+			// the level-one curve with no stale resting gravity.
+			linesweeper::run(ledge, 75, linesweeper::button_left);
 
 			CHECK(ledge.current.kind == Kind::t);
 			CHECK(ledge.current.y > 19);
@@ -435,5 +435,16 @@ namespace
 		floor.cells[(linesweeper::well_rows - 1) * linesweeper::well_columns + 4] = 1;
 		linesweeper::tick(floor, linesweeper::button_rotate_anticlockwise);
 		CHECK(floor.current.rotation == 3);
+	}
+
+	TEST_CASE("resting on a stack clears gravity_sub_row even when rows == 0")
+	{
+		World world;
+		world.current = Piece{ Kind::o, 0, 4, linesweeper::well_rows - 3 };
+		world.gravity_sub_row = linesweeper::gravity_one_row - 1;
+		// Place a cell directly beneath the O-piece so it is resting.
+		world.cells[(linesweeper::well_rows - 1) * linesweeper::well_columns + 4] = 1;
+		linesweeper::tick(world, linesweeper::button_none);
+		CHECK(world.gravity_sub_row == 0);
 	}
 }

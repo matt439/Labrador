@@ -463,6 +463,13 @@ TEST_CASE("touch-demo Escape and the existing pad-B binding return without closi
 
 TEST_CASE("touch-demo drawing reads the bound controls without changing or reporting input")
 {
+	std::vector<RecordedSprite> neutral_sprites;
+	{
+		Demo neutral;
+		neutral_sprites = neutral.draw();
+	}
+	REQUIRE_FALSE(neutral_sprites.empty());
+
 	Demo demo;
 	demo.down(10, 290, 390);
 	demo.down(20, 800, 360);
@@ -476,14 +483,55 @@ TEST_CASE("touch-demo drawing reads the bound controls without changing or repor
 	const std::vector<RecordedSprite> second = demo.draw();
 	REQUIRE_FALSE(first.empty());
 	REQUIRE(first.size() == second.size());
+	bool saw_colour_change = false;
+	bool saw_position_change = false;
+	const std::size_t shared = std::min(first.size(), neutral_sprites.size());
 	for (std::size_t index = 0; index < first.size(); ++index)
 	{
 		for (std::size_t corner = 0; corner < 4; ++corner)
 		{
 			CHECK(first[index].corners[corner].position == second[index].corners[corner].position);
 			CHECK(first[index].corners[corner].colour == second[index].corners[corner].colour);
+			if (index < shared)
+			{
+				if (first[index].corners[corner].colour != neutral_sprites[index].corners[corner].colour)
+				{
+					saw_colour_change = true;
+				}
+				if (first[index].corners[corner].position != neutral_sprites[index].corners[corner].position)
+				{
+					saw_position_change = true;
+				}
+			}
 		}
 	}
+	CHECK((saw_colour_change || first.size() != neutral_sprites.size()));
+	CHECK((saw_position_change || first.size() != neutral_sprites.size()));
 	CHECK(demo.reading() == before);
 	CHECK(demo.heard().size() == reports);
+}
+
+TEST_CASE("touch-demo mouse stick drag and Back drag-out update state and cursor")
+{
+	Demo demo;
+	demo.app().mouse()->on_move(demo.client(290.0f, 390.0f));
+	demo.step();
+	demo.app().mouse()->on_button_down(MouseButton::left);
+	demo.step();
+	CHECK(demo.app().cursor_shape() == CursorShape::move);
+	demo.app().mouse()->on_move(demo.client(390.0f, 390.0f));
+	demo.step();
+	CHECK(demo.reading().stick.x > 0.0f);
+	demo.app().mouse()->on_button_up(MouseButton::left);
+	demo.step();
+	CHECK(demo.reading().stick == Vector2F::zero);
+
+	// Back button drag-out cancels instead of popping.
+	demo.app().mouse()->on_move(demo.client(160.0f, 110.0f));
+	demo.app().mouse()->on_button_down(MouseButton::left);
+	demo.step();
+	demo.app().mouse()->on_move(demo.client(20.0f, 20.0f));
+	demo.app().mouse()->on_button_up(MouseButton::left);
+	demo.step();
+	CHECK(demo.depth() == 2);
 }

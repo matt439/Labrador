@@ -90,6 +90,13 @@ TEST_CASE("a destination smaller than its corners is all corner")
 	check_rectangle(pieces[1].destination, 3.0f, 0.0f, 0.0f, 6.0f);
 	check_rectangle(pieces[2].destination, 3.0f, 0.0f, 2.0f, 6.0f);
 
+	// Vertical squeeze: 50 units wide, 5 units tall against 12 units of border.
+	const std::array<SlicePiece, 9> vertical = nine_slice(frame, border,
+		RectangleF(0.0f, 0.0f, 50.0f, 5.0f));
+	check_rectangle(vertical[0].destination, 0.0f, 0.0f, 6.0f, 3.0f);
+	check_rectangle(vertical[3].destination, 0.0f, 3.0f, 6.0f, 0.0f);
+	check_rectangle(vertical[6].destination, 0.0f, 3.0f, 6.0f, 2.0f);
+
 	// Nothing is ever turned inside out, at any size down to nothing.
 	const std::array<SlicePiece, 9> empty = nine_slice(frame, border,
 		RectangleF(7.0f, 7.0f, 0.0f, 0.0f));
@@ -125,7 +132,23 @@ TEST_CASE("borders that do not fit, and impossible sizes, are refused")
 		std::invalid_argument);
 	CHECK_THROWS_AS(nine_slice(frame, border,
 		RectangleF(0.0f, 0.0f, -1.0f, 10.0f)), std::invalid_argument);
+	CHECK_THROWS_AS(nine_slice(frame, border,
+		RectangleF(0.0f, 0.0f, 10.0f, -1.0f)), std::invalid_argument);
+	CHECK_THROWS_AS(nine_slice(RectangleI(0, 0, -1, 10), border, somewhere),
+		std::invalid_argument);
+	CHECK_THROWS_AS(nine_slice(RectangleI(0, 0, 10, -1), border, somewhere),
+		std::invalid_argument);
 	CHECK_THROWS_AS(nine_slice(frame, border, somewhere, 0.0f),
+		std::invalid_argument);
+	CHECK_THROWS_AS(nine_slice(frame, border, somewhere, -2.0f),
+		std::invalid_argument);
+	CHECK_THROWS_AS(nine_slice(frame, border,
+		RectangleF(std::numeric_limits<float>::max(), 0.0f,
+			std::numeric_limits<float>::max(), 10.0f)),
+		std::invalid_argument);
+	CHECK_THROWS_AS(nine_slice(frame, border,
+		RectangleF(0.0f, std::numeric_limits<float>::max(), 10.0f,
+			std::numeric_limits<float>::max())),
 		std::invalid_argument);
 	const float nan = std::numeric_limits<float>::quiet_NaN();
 	const float inf = std::numeric_limits<float>::infinity();
@@ -183,6 +206,11 @@ TEST_CASE("a NineSlice keeps its pieces in step with its rectangle")
 
 	panel.set_colour(Colour::white);
 	CHECK(panel.colour() == Colour::white);
+
+	NineSlice scaled("scaled", TextureHandle(), frame, border,
+		RectangleF(0.0f, 0.0f, 100.0f, 100.0f), Colour::white, 2.0f);
+	check_rectangle(scaled.pieces()[0].destination, 0.0f, 0.0f, 12.0f, 12.0f);
+	check_rectangle(scaled.pieces()[4].destination, 12.0f, 12.0f, 80.0f, 80.0f);
 }
 
 TEST_CASE("nine_slice rejects source rectangles that overflow int range")

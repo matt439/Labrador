@@ -133,6 +133,7 @@
       canvas.focus();
     },
     onQuit: function () {
+      statusLine.className = "";
       statusLine.textContent = "Quit. Reload the page to play again.";
     },
     onError: function (message) {

@@ -20,11 +20,11 @@ namespace audio
 		SoundBoard(const SoundBoard&) = delete;
 		SoundBoard& operator=(const SoundBoard&) = delete;
 
-		void play_ping() const;
-		void play_chime() const;
-		void start_loop() const;
-		void toggle_pause() const;
-		void stop_loop() const;
+		void play_ping();
+		void play_chime();
+		void start_loop();
+		void toggle_pause();
+		void stop_loop();
 		void set_volume(float volume);
 		void set_pan(float pan);
 		void set_pitch(float pitch);

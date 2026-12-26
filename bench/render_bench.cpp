@@ -127,6 +127,21 @@ namespace
 	// Release IPO/LTO inlines across translation units.
 	volatile float sink = 0.0f;
 
+	float quad_checksum(const SpriteVertex* quad)
+	{
+		float sum = 0.0f;
+		for (int corner = 0; corner < 4; ++corner)
+		{
+			sum += quad[corner].position.x + quad[corner].position.y +
+				quad[corner].texcoord.x + quad[corner].texcoord.y +
+				static_cast<float>(quad[corner].colour.r) +
+				static_cast<float>(quad[corner].colour.g) +
+				static_cast<float>(quad[corner].colour.b) +
+				static_cast<float>(quad[corner].colour.a);
+		}
+		return sum;
+	}
+
 	void build_sprite_quads(const std::vector<SpriteCall>& calls,
 		std::vector<SpriteVertex>& vertices)
 	{
@@ -136,13 +151,7 @@ namespace
 			labrador::build_sprite_quad(calls[i].destination, frame,
 				texture_size, calls[i].tint, calls[i].rotation, origin,
 				SpriteFlip::none, &vertices[i * 4]);
-			checksum += vertices[i * 4].position.x + vertices[i * 4].position.y +
-				vertices[i * 4 + 1].position.x + vertices[i * 4 + 1].position.y +
-				vertices[i * 4 + 2].position.x + vertices[i * 4 + 2].position.y +
-				vertices[i * 4 + 3].position.x + vertices[i * 4 + 3].position.y +
-				vertices[i * 4].texcoord.x + vertices[i * 4].texcoord.y +
-				static_cast<float>(vertices[i * 4].colour.r +
-					vertices[i * 4 + 3].colour.a);
+			checksum += quad_checksum(&vertices[i * 4]);
 		}
 		sink = checksum;
 	}
@@ -156,13 +165,7 @@ namespace
 			labrador::build_scaled_quad(calls[i].destination.top_left(), scale,
 				frame, texture_size, calls[i].tint, calls[i].rotation, origin,
 				&vertices[i * 4]);
-			checksum += vertices[i * 4].position.x + vertices[i * 4].position.y +
-				vertices[i * 4 + 1].position.x + vertices[i * 4 + 1].position.y +
-				vertices[i * 4 + 2].position.x + vertices[i * 4 + 2].position.y +
-				vertices[i * 4 + 3].position.x + vertices[i * 4 + 3].position.y +
-				vertices[i * 4].texcoord.x + vertices[i * 4].texcoord.y +
-				static_cast<float>(vertices[i * 4].colour.r +
-					vertices[i * 4 + 3].colour.a);
+			checksum += quad_checksum(&vertices[i * 4]);
 		}
 		sink = checksum;
 	}

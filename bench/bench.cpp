@@ -40,26 +40,39 @@ namespace bench
 			body();
 		}
 
-		// When there is no per-call setup, adaptively batch body() so each
-		// timed sample spans well above timer quantization (>= 50 us).
+		// Adaptively batch so each timed sample spans well above timer
+		// quantization (>= 50 us), with or without per-call setup.
+		constexpr double min_sample_ns = 50000.0;
+		constexpr int max_batch = 1 << 16;
 		int batch = 1;
-		if (!setup)
+		while (batch < max_batch)
 		{
-			constexpr double min_sample_ns = 50000.0;
-			constexpr int max_batch = 1 << 16;
-			while (batch < max_batch)
+			double elapsed = 0.0;
+			if (!setup)
 			{
 				const std::chrono::steady_clock::time_point probe_start =
 					std::chrono::steady_clock::now();
 				for (int j = 0; j < batch; ++j) { body(); }
-				const double elapsed = std::chrono::duration<double, std::nano>(
+				elapsed = std::chrono::duration<double, std::nano>(
 					std::chrono::steady_clock::now() - probe_start).count();
-				if (elapsed >= min_sample_ns)
-				{
-					break;
-				}
-				batch *= 2;
 			}
+			else
+			{
+				for (int j = 0; j < batch; ++j)
+				{
+					setup();
+					const std::chrono::steady_clock::time_point call_start =
+						std::chrono::steady_clock::now();
+					body();
+					elapsed += std::chrono::duration<double, std::nano>(
+						std::chrono::steady_clock::now() - call_start).count();
+				}
+			}
+			if (elapsed >= min_sample_ns)
+			{
+				break;
+			}
+			batch *= 2;
 		}
 
 		std::vector<double> samples;
@@ -67,14 +80,28 @@ namespace bench
 
 		for (int i = 0; i < repetitions; i++)
 		{
-			if (setup) { setup(); }
+			if (!setup)
+			{
+				const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+				for (int j = 0; j < batch; ++j) { body(); }
+				const std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
 
-			const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-			for (int j = 0; j < batch; ++j) { body(); }
-			const std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
-
-			samples.push_back(std::chrono::duration<double, std::nano>(
-				end - start).count() / static_cast<double>(batch));
+				samples.push_back(std::chrono::duration<double, std::nano>(
+					end - start).count() / static_cast<double>(batch));
+			}
+			else
+			{
+				double elapsed = 0.0;
+				for (int j = 0; j < batch; ++j)
+				{
+					setup();
+					const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+					body();
+					const std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
+					elapsed += std::chrono::duration<double, std::nano>(end - start).count();
+				}
+				samples.push_back(elapsed / static_cast<double>(batch));
+			}
 		}
 
 		Result result;

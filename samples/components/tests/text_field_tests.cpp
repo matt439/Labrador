@@ -209,4 +209,31 @@ TEST_CASE("TextField set_value validates immediately and on_confirm fires when c
 	REQUIRE(field.backspace());
 	CHECK(field.confirm());
 	CHECK(confirmed == "Grac");
+
+	// set_value while editing keeps the active edit's rejection/update contract.
+	REQUIRE(field.begin_edit());
+	CHECK(field.set_value("Ada") == TextEdit::accepted);
+	CHECK(field.value() == "Ada");
+	field.cancel();
+
+	// C1 controls and Unicode line separators are rejected.
+	CHECK(field.set_value("a\x7f") == TextEdit::unsupported_character);
+	CHECK(field.set_value("a\xC2\x85") == TextEdit::unsupported_character);
+	CHECK(field.set_value("a\xE2\x80\xA8") == TextEdit::unsupported_character);
+	CHECK(field.set_value("a\xE2\x80\xA9") == TextEdit::unsupported_character);
+
+	// set_colour updates label/field colour cleanly.
+	field.set_colour(Colour::yellow);
+	CHECK(field.label().colour() == Colour::yellow);
+
+	// Additional constructor validation checks.
+	CHECK_THROWS_AS(TextField("name", L"Name", "", {}, Vector2F::zero, 100.0f,
+		"font", nullptr), std::invalid_argument);
+	CHECK_THROWS_AS(TextField("name", L"Name", "", { 12,
+		std::numeric_limits<float>::infinity() }, Vector2F::zero, 100.0f,
+		"font", &content.resources), std::invalid_argument);
+	CHECK_THROWS_AS(TextField("name", L"Name", "", { 12, -5.0f },
+		Vector2F::zero, 100.0f, "font", &content.resources), std::invalid_argument);
+	CHECK_THROWS_AS(TextField("name", L"Name", "ABCDEFGHIJKLM", { 12, 160.0f },
+		Vector2F::zero, 100.0f, "font", &content.resources), std::invalid_argument);
 }

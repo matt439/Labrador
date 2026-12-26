@@ -177,6 +177,16 @@ TEST_CASE("gallery keyboard capture waits for its pad opener and keeps pad cance
 	CHECK(fixture.heard.back() == L"Binding capture cancelled.");
 	fixture.press(Key::u);
 	CHECK(fixture.heard.back() == L"Both animation previews restarted.");
+
+	// Switch binding row action with Right to reset_difficulty, rebind to K,
+	// and verify pressing K triggers the rebound action.
+	fixture.press(Key::right);
+	fixture.press(Key::enter);
+	REQUIRE(fixture.status_begins(L"Binding capture:"));
+	fixture.press(Key::k);
+	REQUIRE(fixture.heard.back() == L"Binding saved: reset_difficulty=k");
+	fixture.press(Key::k);
+	CHECK(fixture.heard.back() == L"Difficulty reset to Normal.");
 }
 
 // Native null render and audio only: real state, hidden window, synthetic

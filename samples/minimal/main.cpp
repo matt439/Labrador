@@ -95,6 +95,11 @@ namespace
 		void on_resume() override { this->game_->on_resume(); }
 		void on_activated() override { this->game_->on_activated(); }
 		void on_deactivated() override { this->game_->on_deactivated(); }
+		void on_window_size_changed(int width, int height) override
+		{
+			this->game_->on_window_size_changed(width, height);
+		}
+		bool on_close_requested() override { return this->game_->on_close_requested(); }
 
 	private:
 		Application* app_ = nullptr;

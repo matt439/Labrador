@@ -62,11 +62,12 @@ effects are checked through playing, paused, resumed and stopped states. It
 also opens an owned PCM bank with a 128-frame region beginning at frame 32,
 destroys the caller's containers, then plays, pauses, resumes and stops that
 loop through the same backend. It exits in about a second. A
-missing bank or inactive audio endpoint fails the SDL3 audio check rather than
-accepting silence. With null audio it checks the same lifecycle and explicitly
-reports no playback; it does not validate the XWB container. The `-null`
-presets register that run as `AudioSmokeTests`; the SDL3 run needs an
-active endpoint and stays a check made by hand.
+missing bank fails the check. On SDL3, when no output endpoint is available,
+the backend runs its silent software mixer, so `--smoke-test` validates the
+software mixer and decoder lifecycle without verifying hardware output. With
+null audio it checks the same lifecycle and explicitly reports no playback; it
+does not validate the XWB container. The `-null` presets register that run as
+`AudioSmokeTests`; listening to real output stays a check made by hand.
 
 ## In a browser
 

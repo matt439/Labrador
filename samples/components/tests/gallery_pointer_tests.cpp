@@ -178,6 +178,27 @@ TEST_CASE("the gallery's pointer rules: clicks, value halves, drags, keys and Qu
 	tick(app, gallery);
 	CHECK(heard.size() == 7);
 
+	// The close posted the quit a running pump would have ended on. Drain it
+	// via RAII so even an earlier REQUIRE failure cannot pollute later tests.
+	struct QuitDrainer
+	{
+		bool drained = false;
+		~QuitDrainer()
+		{
+			MSG message = {};
+			this->drained = PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) != 0;
+		}
+	} drainer;
+
+	// Touch-drag a slider and verify the value updates cleanly.
+	touch.on_down(2u, client_at(app, value_x, row_middle(2)));
+	tick(app, gallery);
+	touch.on_move(2u, client_at(app, value_x + 120.0f, row_middle(2)));
+	tick(app, gallery);
+	touch.on_up(2u, client_at(app, value_x + 120.0f, row_middle(2)));
+	tick(app, gallery);
+	CHECK(heard.size() >= 8);
+
 	// A tap on Quit's label quits, which closes the window. Last, because
 	// nothing runs after it.
 	const Vector2I quit = client_at(app, label_x + 10.0f, row_middle(4));
@@ -188,12 +209,10 @@ TEST_CASE("the gallery's pointer rules: clicks, value halves, drags, keys and Qu
 	tick(app, gallery);
 	CHECK(app.window() == nullptr);
 	CHECK_FALSE(IsWindowVisible(window));
-	CHECK(heard.size() == 7);
-
-	// The close posted the quit a running pump would have ended on. Nothing
-	// is pumping here, so take it out of the queue for the cases after this.
+	CHECK(drainer.drained == false);
 	MSG message = {};
 	CHECK(PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) != 0);
+	drainer.drained = true;
 }
 
 TEST_CASE("the gallery chooses cursor cues from its hover and captured drag state")

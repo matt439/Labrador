@@ -72,10 +72,9 @@ HelloState::HelloState(Application* app) : app_(app)
 
 void HelloState::init()
 {
-	const Vector2F resolution =
-		this->app_->resolution_manager()->resolution_vec();
-	this->motion_.centre = Vector2F(resolution.x * 0.5f - 120.0f,
-		resolution.y * 0.5f);
+	constexpr Vector2F logical_size(1280.0f, 720.0f);
+	this->motion_.centre = Vector2F(logical_size.x * 0.5f - 120.0f,
+		logical_size.y * 0.5f);
 
 	RenderResources* resources = this->app_->render_resources();
 
@@ -89,7 +88,7 @@ void HelloState::init()
 
 	this->hint_ = this->scene_->add(std::make_unique<Label>(
 		L"Left stick, arrows or WASD move it. B or Escape asks to quit. Touch shows a marker.", font_name,
-		Vector2F(24.0f, resolution.y - 40.0f), resources,
+		Vector2F(24.0f, logical_size.y - 40.0f), resources,
 		labrador::Colour::dark_gray));
 
 	for (Label*& marker : this->touch_markers_)
@@ -212,6 +211,11 @@ bool HelloState::on_close_requested()
 {
 	this->ask_to_quit();
 	return false;
+}
+
+void HelloState::on_window_size_changed(int, int)
+{
+	this->refresh_view();
 }
 
 void HelloState::on_suspend()

@@ -282,6 +282,18 @@ namespace linesweeper
 		this->covered_ = true;
 	}
 
+	void PlayState::on_window_size_changed(int, int)
+	{
+		if (this->scene_ != nullptr)
+		{
+			this->arrange_screen();
+			this->show_hints();
+			this->controls_->set(this->arrangement_,
+				controls_held(this->arrangement_, this->app_->touch()->points()),
+				this->touch_seen_);
+		}
+	}
+
 	void PlayState::on_deactivated()
 	{
 		// A hidden browser tab need not get another update before it returns.
@@ -381,6 +393,7 @@ namespace linesweeper
 				tapped_off_controls))
 		{
 			this->world_ = World{};
+			this->gate_.close_over(this->read_input());
 		}
 
 		// One rules tick per fixed update; Application may run several updates

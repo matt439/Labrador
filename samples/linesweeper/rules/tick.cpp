@@ -603,6 +603,16 @@ namespace linesweeper
 
 		void apply_gravity(World& world)
 		{
+			Piece resting_below = world.current;
+			resting_below.y = static_cast<std::int8_t>(resting_below.y + 1);
+			if (blocked(world, resting_below))
+			{
+				// Already resting on the stack or floor; clear sub-row progress
+				// even when rows == 0 so sliding off a ledge never drops early.
+				world.gravity_sub_row = 0;
+				return;
+			}
+
 			const bool soft = held(world, button_soft_drop);
 
 			std::uint32_t rate = gravity_rate(world.level);

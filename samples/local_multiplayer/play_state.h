@@ -41,6 +41,7 @@ namespace multiplayer
 		void init() override;
 		void update(float dt) override;
 		void draw(labrador::Renderer& renderer) const override;
+		void on_window_size_changed(int width, int height) override;
 		void verify_smoke_test() const;
 
 	private:

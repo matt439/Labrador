@@ -52,6 +52,7 @@ namespace linesweeper
 		// match is already paused, so activation changes must not stack menus.
 		void on_suspend() override;
 		void on_deactivated() override;
+		void on_window_size_changed(int width, int height) override;
 
 	private:
 		// OR the held keyboard, all connected gamepad slots and touch controls

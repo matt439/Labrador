@@ -157,6 +157,33 @@ TEST_CASE("the gallery owns text editing, opener suppression, command precedence
 	app.keyboard()->on_key_up(Key::enter);
 	tick(app, gallery);
 	CHECK(heard.back() == L"Name saved: Player!X");
+	// Clicking another row while editing cancels without saving draft changes.
+	key(app, gallery, Key::enter);
+	app.keyboard()->on_text(U'Z');
+	tick(app, gallery);
+	app.mouse()->on_move(client_at(app, Vector2F(200.0f, 180.0f)));
+	app.mouse()->on_button_down(MouseButton::left);
+	app.mouse()->on_button_up(MouseButton::left);
+	tick(app, gallery);
+	CHECK(heard.back() == L"Name kept: Player!X");
+	// Space opens editing without appending a leading space.
+	app.mouse()->on_move(client_at(app, Vector2F(980.0f, 510.0f)));
+	app.mouse()->on_button_down(MouseButton::left);
+	app.mouse()->on_button_up(MouseButton::left);
+	tick(app, gallery);
+	key(app, gallery, Key::space);
+	CHECK(heard.back() == L"Name editing: Player!X");
+	// Length limit and unsupported character (non-BMP) report explicit statuses.
+	for (const char32_t ch : { U'1', U'2', U'3', U'4', U'5' })
+	{
+		app.keyboard()->on_text(ch);
+	}
+	tick(app, gallery);
+	CHECK(heard.back().find(L"12") != std::wstring::npos);
+	app.keyboard()->on_text(static_cast<char32_t>(0x1F600));
+	tick(app, gallery);
+	CHECK(heard.back() == L"Name: single-line BMP only");
+	key(app, gallery, Key::escape);
 	CHECK_FALSE(IsWindowVisible(static_cast<HWND>(app.window())));
 }
 

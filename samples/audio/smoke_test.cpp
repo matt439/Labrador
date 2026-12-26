@@ -58,7 +58,7 @@ namespace audio
 			const AudioDevice::VoiceHandle voice = device.create_voice(bank, 0);
 			device.play_voice(voice, true, 0.02f, 0.0f, 0.0f);
 			require(device.voice_state(voice) == SoundState::playing,
-				"The owned PCM region did not start: an active audio output is required");
+				"The owned PCM region did not enter playing state");
 			update_for(device, 50);
 			device.pause_voice(voice);
 			require(device.voice_state(voice) == SoundState::paused, "The owned PCM region did not pause");
@@ -98,7 +98,7 @@ namespace audio
 		report_step("starting WAV effect");
 		wav->play_effect(wav_effect, true, board.volume());
 		require(wav->effect_state(wav_effect) == SoundState::playing,
-			"The WAV effect did not start: an active audio output device is required");
+			"The WAV effect did not enter playing state");
 		update_for(device, 50);
 		wav->pause_effect(wav_effect);
 		require(wav->effect_state(wav_effect) == SoundState::paused, "The WAV effect did not pause");
@@ -115,7 +115,7 @@ namespace audio
 		report_step("starting loop");
 		board.start_loop();
 		require(board.loop_state() == SoundState::playing && board.is_looping(),
-			"The drone did not start: an active audio output device is required");
+			"The drone did not enter playing state");
 		update_for(device, 200);
 		board.set_volume(0.25f);
 		board.set_pan(-0.5f);
@@ -138,7 +138,7 @@ namespace audio
 		music->set_group(music_group);
 		music->play(true, 0.3f);
 		require(music->state() == SoundState::playing && music->is_looping(),
-			"The Ogg music did not start: an active audio output device is required");
+			"The Ogg music did not enter playing state");
 		update_for(device, 50);
 		resources.set_group_volume(music_group, 0.5f);
 		music->pause();

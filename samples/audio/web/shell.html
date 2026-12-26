@@ -56,8 +56,7 @@
   function gestureSeen(event) {
     if (!waitingForGesture) { return; }
     if (event && event.type === "keydown" && nonActivatingKeys[event.key]) { return; }
-    if (navigator.userActivation && !navigator.userActivation.hasBeenActive &&
-        event && event.type === "keydown") {
+    if (navigator.userActivation && !navigator.userActivation.isActive) {
       return;
     }
     waitingForGesture = false;
@@ -65,7 +64,7 @@
       statusLine.textContent = ready;
     }
   }
-  ["keydown", "pointerdown", "touchstart"].forEach(function (name) {
+  ["keydown", "mousedown", "pointerdown", "pointerup", "touchend"].forEach(function (name) {
     window.addEventListener(name, gestureSeen, true);
   });
 

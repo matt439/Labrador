@@ -129,14 +129,14 @@ cd /d C:\dev\mygame
    <SourceFile
    	path="samples/minimal/states/hello_state.cpp"
    	from="this->motion_.centre = Vector2F("
-   	to="resolution.y * 0.5f);"
+   	to="logical_size.y * 0.5f);"
    />
 
    Click at the end of the second, after `;`, press **Enter**, and paste:
 
    ```cpp
-   	this->second_motion_.centre = Vector2F(resolution.x * 0.5f - 120.0f,
-   		resolution.y * 0.5f + 100.0f);
+   	this->second_motion_.centre = Vector2F(logical_size.x * 0.5f - 120.0f,
+   		logical_size.y * 0.5f + 100.0f);
    ```
 
    That starts player 2 100 pixels below player 1. Then search for `labrador::Colour::dark_gray));`,
@@ -314,7 +314,7 @@ lines that this section changes. Its steps work on top of this page's.
    ```
 
    The engine's two-player layout is the window cut across the middle, with a line two pixels
-   thick between the halves. Then search for `Vector2F(24.0f, resolution.y - 40.0f)`, where the
+   thick between the halves. Then search for `Vector2F(24.0f, logical_size.y - 40.0f)`, where the
    hint is placed, and change it to `Vector2F(24.0f, 12.0f)`: each half is only half as high, so
    the hint goes at the top of each half.
 

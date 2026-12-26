@@ -189,19 +189,19 @@ the greeting's code:
 notepad game\states\hello_state.cpp
 ```
 
-In `init()`, search for `this->motion_.centre =`. It is the line right below `resolution`:
+In `init()`, search for `this->motion_.centre =`. It is the line right below `logical_size`:
 
 <SourceFile
 	path="samples/minimal/states/hello_state.cpp"
 	from="void HelloState::init()"
-	to="resolution.y * 0.5f);"
+	to="logical_size.y * 0.5f);"
 />
 
-`resolution` is the window's size, so `resolution.x * 0.5f - 120.0f` is 120 pixels left of the
-middle, and `resolution.y * 0.5f` is half-way down. That is the point the greeting circles. To
+`logical_size` is the game's logical screen size, so `logical_size.x * 0.5f - 120.0f` is 120 pixels left of the
+middle, and `logical_size.y * 0.5f` is half-way down. That is the point the greeting circles. To
 start it near the top-left corner instead, change the last two lines, the
-`this->motion_.centre =` line and the one after it, to this one line, and leave the first two as
-they are:
+`this->motion_.centre =` line and the one after it, to this one line, and leave the first line as
+it is:
 
 ```cpp
 	this->motion_.centre = Vector2F(200.0f, 150.0f);

@@ -24,6 +24,7 @@
 #include <objbase.h>
 
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <ctime>
@@ -124,7 +125,8 @@ namespace
 			this->display_start_ = this->window_->display_info();
 			this->started_utc_ = utc_now();
 			this->running_ = true;
-			this->next_frame_ = Clock::now();
+			this->loop_start_ = Clock::now();
+			this->frame_index_ = 0;
 			this->window_->pump_until_quit();
 			this->running_ = false;
 
@@ -283,17 +285,18 @@ namespace
 				// and update_ns measure the work in either state; that document's
 				// section 5 says which clock a reference capture should keep.
 				const Clock::time_point pacing_start = Clock::now();
-				const Clock::time_point deadline = this->next_frame_;
+				const std::int64_t target_ns = static_cast<std::int64_t>(std::llround(
+					static_cast<double>(this->frame_index_) * 1000000000.0 /
+					static_cast<double>(this->options_.refresh)));
+				const Clock::time_point deadline =
+					this->loop_start_ + std::chrono::nanoseconds(target_ns);
 				// The diagnostic presentation mode removes only the software wait.
 				// Renderer synchronization and work per frame remain identical.
 				const Clock::time_point frame_start = this->pacer_
 					? this->pacer_->wait_until(deadline) : pacing_start;
-				const Clock::duration period = std::chrono::duration_cast<Clock::duration>(
-					std::chrono::duration<double>(1.0 /
-						static_cast<double>(this->options_.refresh)));
 				if (this->pacer_)
 				{
-					this->next_frame_ += period;
+					++this->frame_index_;
 				}
 
 				std::int64_t scheduled_interval = 0;
@@ -447,7 +450,8 @@ namespace
 
 		std::vector<FrameSample> samples_;
 		std::optional<bench::FramePacer> pacer_;
-		Clock::time_point next_frame_;
+		Clock::time_point loop_start_;
+		std::int64_t frame_index_ = 0;
 		Clock::time_point previous_frame_;
 		int completed_frames_ = 0;
 		int width_ = 0;
