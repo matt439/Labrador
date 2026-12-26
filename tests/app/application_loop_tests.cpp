@@ -628,7 +628,37 @@ TEST_CASE("Application::run rejects closed windows and re-entry")
 {
 	ApplicationOptions options = hidden_options(L"RejectClosedRunTestWindow");
 	Application app(std::move(options));
+	CHECK(app.renderer() == nullptr);
 	app.initialize();
 	app.quit();
 	CHECK_THROWS_AS(app.run(nullptr), std::logic_error);
+}
+
+TEST_CASE("Application setters leave options unchanged after window close")
+{
+	ApplicationOptions options = hidden_options(L"ClosedSettersTestWindow");
+	options.window_title = L"Original Title";
+	options.fullscreen = false;
+	options.cursor_visible = true;
+	options.cursor_confined = false;
+	options.cursor_shape = CursorShape::arrow;
+	Application app(std::move(options));
+	CHECK(app.renderer() == nullptr);
+	app.initialize();
+	const ScreenResolution resolution = app.resolution_manager()->resolution();
+	app.quit();
+
+	app.set_resolution(Vector2I(320, 200));
+	app.set_resolution(ScreenResolution::s_1920_1080);
+	app.set_fullscreen(true);
+	app.set_window_title(L"Changed After Close");
+	app.set_cursor_visible(false);
+	app.set_cursor_shape(CursorShape::hand);
+	app.set_cursor_confined(true);
+
+	CHECK(app.resolution_manager()->resolution() == resolution);
+	CHECK_FALSE(app.fullscreen());
+	CHECK(app.cursor_visible());
+	CHECK(app.cursor_shape() == CursorShape::arrow);
+	CHECK_FALSE(app.cursor_confined());
 }

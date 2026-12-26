@@ -111,6 +111,8 @@ namespace labrador
 		if (emscripten_get_element_css_size(canvas_target, &width, &height) !=
 			EMSCRIPTEN_RESULT_SUCCESS || width <= 0.0 || height <= 0.0)
 		{
+			this->css_width_ = 0.0;
+			this->css_height_ = 0.0;
 			return false;
 		}
 		this->css_width_ = width;
@@ -150,6 +152,10 @@ namespace labrador
 
 	bool WebCanvasMetrics::inside(const Vector2I& position) const
 	{
+		if (this->css_width_ <= 0.0 || this->css_height_ <= 0.0)
+		{
+			return false;
+		}
 		return position.x >= 0 && position.y >= 0 &&
 			position.x < this->buffer_width_ &&
 			position.y < this->buffer_height_;

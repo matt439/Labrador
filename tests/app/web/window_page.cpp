@@ -334,7 +334,7 @@ namespace
 		return selected.has_value() ? static_cast<int>(*selected) : -1;
 	}
 
-	int closed_cursor_status(const labrador::Window& observed)
+	int closed_cursor_status(labrador::Window& observed)
 	{
 		const std::optional<labrador::CursorShape> selected = observed.cursor_shape();
 		observed.set_cursor_visible(false);

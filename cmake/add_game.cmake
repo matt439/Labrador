@@ -121,11 +121,15 @@ function(labrador_add_game target_name)
 
         if(ARG_WEB_IDBFS_SAVES AND NOT LABRADOR_WEB_IDBFS_SAVES)
             get_target_property(labrador_engine_dir LabradorEngine SOURCE_DIR)
+            set(labrador_idbfs_dependencies
+                "${labrador_engine_dir}/app/web/idbfs_dependencies.js")
             set(labrador_idbfs_mount "${labrador_engine_dir}/app/web/idbfs_mount.js")
             target_link_options(${target_name} PRIVATE
                 "-lidbfs.js"
+                "--js-library=${labrador_idbfs_dependencies}"
                 "--pre-js=${labrador_idbfs_mount}")
             set_property(TARGET ${target_name} APPEND PROPERTY LINK_DEPENDS
+                "${labrador_idbfs_dependencies}"
                 "${labrador_idbfs_mount}")
         endif()
         return()

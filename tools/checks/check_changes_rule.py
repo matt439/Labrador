@@ -33,6 +33,7 @@ RULE_PATHS = (*ORIGINAL_RULE_PATHS, "CMakeLists.txt", "engine/math/CMakeLists.tx
               "cmake/dependencies.cmake", "cmake/d3d_software_test.cmake",
               "cmake/add_material.cmake", "cmake/embed_material.cmake", "cmake/add_game.cmake",
               "engine/app/web/window_dependencies.js",
+              "engine/app/web/idbfs_dependencies.js",
               "engine/app/web/idbfs_mount.js",
               "engine/audio/webaudio/audio_library.js",
               "engine/audio/webaudio/audio_stream_library.js",

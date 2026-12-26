@@ -464,6 +464,10 @@ namespace labrador
 		}
 		if (on)
 		{
+			if (active_listener_owner != nullptr && active_listener_owner != this)
+			{
+				static_cast<Impl*>(active_listener_owner)->listen(false);
+			}
 			active_listener_owner = this;
 		}
 		else
@@ -1061,12 +1065,18 @@ namespace labrador
 		// the loop at the display's rate. True is "simulate an infinite loop":
 		// this call throws to the page instead of returning, which is the
 		// unwinding window.h warns about.
+		if (active_loop_owner != nullptr && active_loop_owner != this->impl_.get())
+		{
+			emscripten_cancel_main_loop();
+			static_cast<Impl*>(active_loop_owner)->looping = false;
+			active_loop_owner = nullptr;
+		}
 		this->impl_->looping = true;
 		active_loop_owner = this->impl_.get();
 		emscripten_set_main_loop_arg(Impl::frame, this->impl_.get(), 0, true);
 	}
 
-	void Window::close() const
+	void Window::close()
 	{
 		if (this->impl_->closed)
 		{
@@ -1080,11 +1090,11 @@ namespace labrador
 	// Every call from here down does nothing once the window has closed
 	// (window.h), as close() does: a closed window listens to nothing and
 	// reports nothing.
-	void Window::set_title(const std::wstring&) const
+	void Window::set_title(const std::wstring&)
 	{
 	}
 
-	void Window::resize_client(const Vector2I&) const
+	void Window::resize_client(const Vector2I&)
 	{
 		if (this->impl_->closed)
 		{
@@ -1093,7 +1103,7 @@ namespace labrador
 		this->impl_->report_size();
 	}
 
-	void Window::enter_fullscreen() const
+	void Window::enter_fullscreen()
 	{
 		if (this->impl_->closed)
 		{
@@ -1102,7 +1112,7 @@ namespace labrador
 		this->impl_->request_fullscreen();
 	}
 
-	void Window::set_cursor_visible(bool visible) const
+	void Window::set_cursor_visible(bool visible)
 	{
 		if (this->impl_->closed)
 		{
@@ -1111,7 +1121,7 @@ namespace labrador
 		this->impl_->cursor.set_visible(this->impl_.get(), visible);
 	}
 
-	void Window::set_cursor_shape(std::optional<CursorShape> shape) const
+	void Window::set_cursor_shape(std::optional<CursorShape> shape)
 	{
 		if (this->impl_->closed)
 		{
@@ -1127,17 +1137,17 @@ namespace labrador
 	}
 
 	// window.h: a page can lock the pointer but not confine it.
-	void Window::set_cursor_confined(bool) const
+	void Window::set_cursor_confined(bool)
 	{
 	}
 
-	void Window::refresh_key_labels() const
+	void Window::refresh_key_labels()
 	{
 		// Browser label facts are delivered synchronously by the canvas's
 		// unmodified key events; no permission or complete layout map is asked.
 	}
 
-	void Window::leave_fullscreen(const Vector2I&) const
+	void Window::leave_fullscreen(const Vector2I&)
 	{
 		if (this->impl_->closed)
 		{

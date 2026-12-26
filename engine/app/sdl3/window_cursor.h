@@ -16,7 +16,7 @@ namespace labrador
 	{
 	public:
 		SdlWindowCursor() = default;
-		~SdlWindowCursor() = default;
+		~SdlWindowCursor();
 
 		SdlWindowCursor(const SdlWindowCursor&) = delete;
 		SdlWindowCursor& operator=(const SdlWindowCursor&) = delete;
@@ -34,6 +34,7 @@ namespace labrador
 		void set_confined(SDL_Window* window, bool confined, bool focused,
 			bool shown, bool minimized);
 
+		void apply_shape(SDL_Window* window) const;
 		void apply_visibility(SDL_Window* window) const;
 		void apply_confinement(SDL_Window* window, bool focused, bool shown,
 			bool minimized) const;

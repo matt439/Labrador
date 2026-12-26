@@ -4,7 +4,7 @@
 
 #if defined(_WIN32)
 #include <Windows.h>
-#include <Objbase.h>
+#include <objbase.h>
 #include <ShlObj.h>
 #elif defined(__EMSCRIPTEN__)
 #include <emscripten/em_js.h>
@@ -38,7 +38,11 @@ namespace labrador
 		// which Windows accepts both of.
 		bool ends_with_separator(const std::string& directory)
 		{
+#if defined(_WIN32)
 			return directory.back() == '\\' || directory.back() == '/';
+#else
+			return directory.back() == '/';
+#endif
 		}
 	}
 
@@ -280,7 +284,7 @@ namespace labrador
 				pending: false,
 				callbacks: [],
 			});
-			if (on_done) {
+			if (on_done && !state.callbacks.includes(on_done)) {
 				state.callbacks.push(on_done);
 			}
 			if (state.inFlight) {
@@ -472,11 +476,11 @@ namespace labrador
 		{
 			controller.callbacks.push_back(std::move(on_complete));
 		}
+		controller.status.state = SaveSyncState::syncing;
+		controller.status.error.clear();
 		const int result = labrador_sync_idbfs_save(&on_idbfs_sync_complete);
 		if (result == 1)
 		{
-			controller.status.state = SaveSyncState::syncing;
-			controller.status.error.clear();
 			return;
 		}
 		if (result == -1)

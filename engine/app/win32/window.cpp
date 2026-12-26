@@ -231,6 +231,7 @@ namespace labrador
 		bool closed = false;
 		bool quit_posted = false;
 		bool in_sizemove = false;
+		bool in_menuloop = false;
 		bool in_suspend = false;
 		bool minimized = false;
 		bool power_suspended = false;
@@ -242,6 +243,7 @@ namespace labrador
 		// The pointer. `active` is the last WM_ACTIVATEAPP; `cursor` owns
 		// visibility, shape and confinement clipping.
 		bool active = false;
+		bool has_activation_state = false;
 		Win32WindowCursor cursor;
 
 		ModifierSides held_modifiers;
@@ -516,12 +518,6 @@ namespace labrador
 		if (this->quit_posted)
 		{
 			MSG message = {};
-			if (this->handle != nullptr)
-			{
-				while (PeekMessageW(&message, this->handle, 0, 0, PM_REMOVE) != FALSE)
-				{
-				}
-			}
 			while (PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) != FALSE)
 			{
 			}
@@ -622,7 +618,7 @@ namespace labrador
 		return this->impl_->exit_code;
 	}
 
-	void Window::refresh_key_labels() const
+	void Window::refresh_key_labels()
 	{
 		if (this->impl_->live_handle() == nullptr)
 		{
@@ -692,6 +688,10 @@ namespace labrador
 					if (PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE) != FALSE)
 					{
 						this->impl_->quit_posted = false;
+					}
+					else
+					{
+						message = {};
 					}
 					break;
 				}
@@ -775,14 +775,14 @@ namespace labrador
 			QS_ALLINPUT, MWMO_INPUTAVAILABLE);
 	}
 
-	void Window::close() const
+	void Window::close()
 	{
 		this->impl_->close_window();
 	}
 
 	// EVERY CALL BELOW DOES NOTHING ONCE THE WINDOW HAS GONE (window.h), as
 	// close() does: there is no handle to size, style or clip.
-	void Window::set_title(const std::wstring& title) const
+	void Window::set_title(const std::wstring& title)
 	{
 		const HWND handle = this->impl_->live_handle();
 		if (handle == nullptr)
@@ -807,7 +807,7 @@ namespace labrador
 		}
 	}
 
-	void Window::resize_client(const Vector2I& client_size) const
+	void Window::resize_client(const Vector2I& client_size)
 	{
 		const HWND handle = this->impl_->live_handle();
 		if (handle == nullptr)
@@ -836,7 +836,7 @@ namespace labrador
 	// over. Replacing the style without it leaves a window on screen that
 	// Windows counts as hidden: nothing it presents is shown, and the next
 	// visibility read is wrong.
-	void Window::enter_fullscreen() const
+	void Window::enter_fullscreen()
 	{
 		const HWND handle = this->impl_->live_handle();
 		if (handle == nullptr)
@@ -846,11 +846,19 @@ namespace labrador
 		const bool shown = IsWindowVisible(handle) != FALSE;
 		if (shown)
 		{
+			if (IsIconic(handle) != FALSE)
+			{
+				ShowWindow(handle, SW_RESTORE);
+				if (this->impl_->live_handle() == nullptr)
+				{
+					return;
+				}
+			}
 			SetWindowLongPtrW(handle, GWL_STYLE, WS_POPUP | WS_VISIBLE);
 			SetWindowLongPtrW(handle, GWL_EXSTYLE, WS_EX_TOPMOST);
 			SetWindowPos(handle, HWND_TOPMOST, 0, 0, 0, 0,
 				SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED);
-			if (this->impl_->handle == nullptr)
+			if (this->impl_->live_handle() == nullptr)
 			{
 				return;
 			}
@@ -868,7 +876,7 @@ namespace labrador
 			SWP_NOACTIVATE | SWP_FRAMECHANGED);
 	}
 
-	void Window::leave_fullscreen(const Vector2I& client_size) const
+	void Window::leave_fullscreen(const Vector2I& client_size)
 	{
 		const HWND handle = this->impl_->live_handle();
 		if (handle == nullptr)
@@ -876,6 +884,17 @@ namespace labrador
 			return;
 		}
 		const bool shown = IsWindowVisible(handle) != FALSE;
+
+		if (shown)
+		{
+			// Restore out of minimized/maximized state before stripping WS_MINIMIZE
+			// or WS_MAXIMIZE from GWL_STYLE so Windows restores rcNormalPosition.
+			ShowWindow(handle, SW_SHOWNORMAL);
+			if (this->impl_->live_handle() == nullptr)
+			{
+				return;
+			}
+		}
 
 		// The style is restored BEFORE the frame arithmetic below, so that
 		// arithmetic reads the ordinary window's frame and not WS_POPUP's
@@ -888,11 +907,6 @@ namespace labrador
 
 		if (shown)
 		{
-			ShowWindow(handle, SW_SHOWNORMAL);
-			if (this->impl_->handle == nullptr)
-			{
-				return;
-			}
 			SetWindowPos(handle, HWND_NOTOPMOST, 0, 0, outer.x, outer.y,
 				SWP_NOMOVE | SWP_FRAMECHANGED);
 			return;
@@ -902,7 +916,7 @@ namespace labrador
 			SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 	}
 
-	void Window::set_cursor_visible(bool visible) const
+	void Window::set_cursor_visible(bool visible)
 	{
 		const HWND handle = this->impl_->live_handle();
 		if (handle == nullptr)
@@ -912,7 +926,7 @@ namespace labrador
 		this->impl_->cursor.set_visible(handle, visible);
 	}
 
-	void Window::set_cursor_shape(std::optional<CursorShape> shape) const
+	void Window::set_cursor_shape(std::optional<CursorShape> shape)
 	{
 		const HWND handle = this->impl_->live_handle();
 		if (handle == nullptr)
@@ -928,7 +942,7 @@ namespace labrador
 		return this->impl_->cursor.shape();
 	}
 
-	void Window::set_cursor_confined(bool confined) const
+	void Window::set_cursor_confined(bool confined)
 	{
 		const HWND handle = this->impl_->live_handle();
 		if (handle == nullptr)
@@ -936,14 +950,14 @@ namespace labrador
 			return;
 		}
 		this->impl_->cursor.set_confined(handle, confined,
-			this->impl_->active, this->impl_->minimized,
-			this->impl_->in_sizemove);
+			this->impl_->active && !this->impl_->in_menuloop,
+			this->impl_->minimized, this->impl_->in_sizemove);
 	}
 
 	void Window::Impl::update_cursor_clip(HWND window)
 	{
-		this->cursor.update_clip(window, this->active, this->minimized,
-			this->in_sizemove);
+		this->cursor.update_clip(window, this->active && !this->in_menuloop,
+			this->minimized, this->in_sizemove);
 	}
 
 	Vector2I Window::Impl::outer_size(
@@ -1046,7 +1060,7 @@ namespace labrador
 					{
 						this->notify->on_window_size_changed(w, h);
 					}
-					if (this->handle == nullptr)
+					if (this->live_handle() == nullptr)
 					{
 						break;
 					}
@@ -1062,7 +1076,7 @@ namespace labrador
 					this->notify->on_window_size_changed(w, h);
 				}
 			}
-			if (this->handle == nullptr)
+			if (this->live_handle() == nullptr)
 			{
 				break;
 			}
@@ -1122,19 +1136,44 @@ namespace labrador
 			break;
 
 		case WM_KILLFOCUS:
-		case WM_ENTERMENULOOP:
 			this->held_modifiers.clear();
 			this->notify->on_keyboard_lost();
 			break;
 
+		case WM_ENTERMENULOOP:
+			this->in_menuloop = true;
+			this->update_cursor_clip(window);
+			this->held_modifiers.clear();
+			this->notify->on_keyboard_lost();
+			break;
+
+		case WM_EXITMENULOOP:
+			this->in_menuloop = false;
+			this->update_cursor_clip(window);
+			if (GetFocus() == window)
+			{
+				this->notify->on_keyboard_gained();
+			}
+			break;
+
+		case WM_ACTIVATE:
 		case WM_ACTIVATEAPP:
-			this->active = w_param != 0;
-			if (w_param)
+		{
+			const bool next_active = message == WM_ACTIVATE
+				? LOWORD(w_param) != WA_INACTIVE
+				: w_param != 0;
+			if (this->has_activation_state && next_active == this->active)
+			{
+				break;
+			}
+			this->has_activation_state = true;
+			this->active = next_active;
+			if (next_active)
 			{
 				this->key_labels_dirty = true;
 			}
 			this->update_cursor_clip(window);
-			if (w_param)
+			if (next_active)
 			{
 				this->notify->on_activated();
 			}
@@ -1144,6 +1183,7 @@ namespace labrador
 				this->notify->on_deactivated();
 			}
 			break;
+		}
 
 		case WM_POWERBROADCAST:
 			switch (w_param)
@@ -1479,6 +1519,10 @@ namespace labrador
 		// the client; the message is left to DefWindowProc, which does not
 		// resize a top-level window, and the client keeps its pixels.
 		case WM_DPICHANGED:
+			if (self == nullptr || self->closed)
+			{
+				return DefWindowProcW(window, message, w_param, l_param);
+			}
 			return dpi_changed(window, message, w_param, l_param);
 
 		// F10, or Alt pressed and released alone. Passed on, DefWindowProc
@@ -1567,6 +1611,8 @@ namespace labrador
 		case WM_SETFOCUS:
 		case WM_KILLFOCUS:
 		case WM_ENTERMENULOOP:
+		case WM_EXITMENULOOP:
+		case WM_ACTIVATE:
 		case WM_ACTIVATEAPP:
 		case WM_POWERBROADCAST:
 			return this->on_activation_message(window, message, w_param,
