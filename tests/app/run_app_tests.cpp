@@ -36,7 +36,7 @@ TEST_CASE("run_app reports invalid ApplicationOptions through on_error and retur
 	CHECK_FALSE(reported.empty());
 }
 
-#if defined(LABRADOR_TEST_APP_NULL)
+#if defined(LABRADOR_TEST_APP_NATIVE_NULL) || defined(LABRADOR_TEST_APP_NULL)
 namespace
 {
 	class QuitOnFirstUpdateState final : public State

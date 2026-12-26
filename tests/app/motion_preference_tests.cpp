@@ -55,9 +55,40 @@ TEST_CASE("the public reduced-motion query reads the native setting without a wi
 	const BOOL succeeded = SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0);
 	CHECK(labrador::prefers_reduced_motion() == (succeeded != FALSE && enabled == FALSE));
 }
-#else
+#elif defined(__EMSCRIPTEN__)
 TEST_CASE("a host without matchMedia has no reduced-motion request")
 {
 	CHECK_FALSE(labrador::prefers_reduced_motion());
+}
+#else
+#include <cstdlib>
+#include <string>
+
+TEST_CASE("non-Windows SDL3 reduced-motion query parses GTK_ENABLE_ANIMATIONS")
+{
+	const char* previous = std::getenv("GTK_ENABLE_ANIMATIONS");
+	const bool had_previous = previous != nullptr;
+	const std::string saved = had_previous ? previous : "";
+	struct RestoreEnv
+	{
+		bool had;
+		std::string value;
+		~RestoreEnv()
+		{
+			if (this->had) { setenv("GTK_ENABLE_ANIMATIONS", this->value.c_str(), 1); }
+			else { unsetenv("GTK_ENABLE_ANIMATIONS"); }
+		}
+	} restore{ had_previous, saved };
+
+	unsetenv("GTK_ENABLE_ANIMATIONS");
+	CHECK_FALSE(labrador::prefers_reduced_motion());
+	setenv("GTK_ENABLE_ANIMATIONS", "1", 1);
+	CHECK_FALSE(labrador::prefers_reduced_motion());
+	setenv("GTK_ENABLE_ANIMATIONS", "0", 1);
+	CHECK(labrador::prefers_reduced_motion());
+	setenv("GTK_ENABLE_ANIMATIONS", "false", 1);
+	CHECK(labrador::prefers_reduced_motion());
+	setenv("GTK_ENABLE_ANIMATIONS", "FALSE", 1);
+	CHECK(labrador::prefers_reduced_motion());
 }
 #endif

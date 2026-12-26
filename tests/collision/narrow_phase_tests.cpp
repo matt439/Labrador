@@ -18,6 +18,7 @@
 #include <limits>
 #include <optional>
 #include <stdexcept>
+#include <tuple>
 
 using labrador::Manifold;
 using labrador::narrow_phase;
@@ -334,6 +335,29 @@ TEST_CASE("tiny nonzero polygon edges still contribute separating axes")
 	const labrador::Quad second(Point2F(0.0f, 2.0f), Point2F(0.0001f, 2.0f),
 		Point2F(0.0001f, 3.0f), Point2F(0.0f, 3.0f));
 	CHECK_FALSE(narrow_phase(first, second).has_value());
+
+	// All 4 previously untested cross-pairings plus symmetry and separation checks.
+	const RectangleF box(0.0f, 0.0f, 10.0f, 10.0f);
+	const Triangle tri(Point2F(5.0f, 5.0f), Point2F(15.0f, 5.0f), Point2F(5.0f, 15.0f));
+	const labrador::Quad quad(RectangleF(4.0f, 4.0f, 8.0f, 8.0f));
+	const RectangleRotated obb(Point2F(8.0f, 8.0f), Vector2F(1.0f, 0.0f),
+		Vector2F(0.0f, 1.0f), Vector2F(4.0f, 4.0f));
+	const std::optional<Manifold> rq = narrow_phase(box, quad);
+	const std::optional<Manifold> qr = narrow_phase(quad, box);
+	REQUIRE(rq.has_value());
+	REQUIRE(qr.has_value());
+	CHECK(rq->penetration == doctest::Approx(qr->penetration));
+	CHECK(Vector2F::dot(rq->normal, qr->normal) == doctest::Approx(-1.0f).epsilon(1.0e-3));
+
+	CHECK(narrow_phase(tri, quad).has_value());
+	CHECK(narrow_phase(quad, tri).has_value());
+	CHECK(narrow_phase(tri, obb).has_value());
+	CHECK(narrow_phase(obb, tri).has_value());
+	CHECK(narrow_phase(quad, obb).has_value());
+	CHECK(narrow_phase(obb, quad).has_value());
+	CHECK(narrow_phase(tri, tri).has_value());
+	CHECK(narrow_phase(obb, obb).has_value());
+	CHECK_FALSE(narrow_phase(box, labrador::Quad(RectangleF(50.0f, 50.0f, 5.0f, 5.0f))).has_value());
 }
 
 TEST_CASE("nonfinite geometry is rejected even inside an otherwise containing polygon")
@@ -342,6 +366,8 @@ TEST_CASE("nonfinite geometry is rejected even inside an otherwise containing po
 	for (const float poison : { std::numeric_limits<float>::quiet_NaN(),
 		std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity() })
 	{
+		CHECK_THROWS_AS(std::ignore = labrador::Quad(Point2F(poison, 5.0f), Point2F(15.0f, 5.0f),
+			Point2F(15.0f, 15.0f), Point2F(5.0f, 15.0f)), std::invalid_argument);
 		for (const RectangleF& invalid : { RectangleF(poison, 5.0f, 10.0f, 10.0f),
 			RectangleF(5.0f, poison, 10.0f, 10.0f),
 			RectangleF(5.0f, 5.0f, poison, 10.0f),

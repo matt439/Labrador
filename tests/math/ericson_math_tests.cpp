@@ -303,6 +303,14 @@ TEST_SUITE("EricsonMath")
 		// The segment that does cross it is unaffected.
 		CHECK(test_segment_AABB(Point2F(-20.0f, 5.0f),
 			Point2F(20.0f, 5.0f), box));
+
+		// Diagonal corner misses whose AABBs overlap both axes (cross-product separating axis).
+		CHECK_FALSE(test_segment_AABB(Point2F(-5.0f, 6.0f),
+			Point2F(4.0f, 15.0f), box));
+		CHECK_FALSE(test_segment_AABB(Point2F(6.0f, -5.0f),
+			Point2F(15.0f, 4.0f), box));
+		CHECK_FALSE(test_segment_AABB(Point2F(-2.0f, 10.1f),
+			Point2F(12.0f, 10.1f), box));
 	}
 	TEST_CASE("a point in a triangle does not depend on the winding")
 	{
@@ -375,6 +383,43 @@ TEST_SUITE("EricsonMath")
 		s2 = Segment(Point2F(15.0f, -5.0f), Point2F(15.0f, 5.0f));
 		CHECK_FALSE(test_2D_segment_segment(s1.point_0, s1.point_1,
 			s2.point_0, s2.point_1, t, p));
+
+		// T-junction, shared endpoint, collinear overlap/disjoint, zero-length, NaN/Inf, out-param preservation.
+		t = -1.0f;
+		p = Point2F(99.0f, 99.0f);
+		CHECK_FALSE(test_2D_segment_segment(Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f),
+			Point2F(20.0f, 0.0f), Point2F(30.0f, 0.0f), t, p));
+		CHECK(t == -1.0f);
+		CHECK(p == Point2F(99.0f, 99.0f));
+
+		CHECK_FALSE(test_2D_segment_segment(Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f),
+			Point2F(10.0f, 0.0f), Point2F(10.0f, 10.0f), t, p));
+
+		CHECK_FALSE(test_2D_segment_segment(Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f),
+			Point2F(5.0f, 0.0f), Point2F(5.0f, 8.0f), t, p));
+
+		const float nan = std::numeric_limits<float>::quiet_NaN();
+		const float inf = std::numeric_limits<float>::infinity();
+		CHECK_FALSE(test_2D_segment_segment(Point2F(nan, 0.0f), Point2F(10.0f, 0.0f),
+			Point2F(5.0f, -5.0f), Point2F(5.0f, 5.0f), t, p));
+		CHECK_FALSE(test_2D_segment_segment(Point2F(0.0f, 0.0f), Point2F(inf, 0.0f),
+			Point2F(5.0f, -5.0f), Point2F(5.0f, 5.0f), t, p));
+		CHECK_FALSE(test_2D_segment_segment(Point2F(5.0f, 5.0f), Point2F(5.0f, 5.0f),
+			Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f), t, p));
+
+		// strictly_opposite_sides and closest_pt_point_triangle vertex B/C, edge AC, NaN p.
+		CHECK(strictly_opposite_sides(-1.0f, 1.0f));
+		CHECK(strictly_opposite_sides(1.0f, -1.0f));
+		CHECK_FALSE(strictly_opposite_sides(0.0f, 1.0f));
+		CHECK_FALSE(strictly_opposite_sides(1.0f, 2.0f));
+		CHECK_FALSE(strictly_opposite_sides(nan, 1.0f));
+
+		const Point2F ta(0.0f, 0.0f), tb(10.0f, 0.0f), tc(0.0f, 10.0f);
+		CHECK(closest_pt_point_triangle(Point2F(15.0f, -2.0f), ta, tb, tc) == tb);
+		CHECK(closest_pt_point_triangle(Point2F(-2.0f, 15.0f), ta, tb, tc) == tc);
+		CHECK(closest_pt_point_triangle(Point2F(-5.0f, 5.0f), ta, tb, tc) == Point2F(0.0f, 5.0f));
+		const Point2F nan_pt = closest_pt_point_triangle(Point2F(nan, 1.0f), ta, tb, tc);
+		CHECK(std::isnan(nan_pt.x));
 	}
 	TEST_CASE("a segment clipped against a convex polygon is closed at the boundary")
 	{

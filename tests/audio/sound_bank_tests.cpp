@@ -12,11 +12,12 @@ using namespace labrador;
 
 // The bank a missing container produces, and what it still answers.
 //
-// WHAT THIS FILE CAN AND CANNOT REACH. Under the presets that build
-// audio/sdl3/, an audible SoundBank needs an AudioDevice, and an SDL3 audio
-// device needs an audio endpoint this target does not ask a machine to have.
-// So every case below runs against SoundBank::silent(), and what
-// they pin is the contract that survives missing content.
+// WHAT THIS FILE CAN AND CANNOT REACH. Under SDL3, an AudioDevice without an
+// output endpoint falls back to its silent software mixer rather than failing,
+// so audible bank checks live under tests/audio/null/ (where the recording
+// backend inspects every call) and backend-specific suites. This file
+// deliberately pins the contract of SoundBank::silent(), the substitute the
+// loader installs for a missing optional wave bank.
 //
 // tests/audio/null/null_tests.cpp covers content-backed bank calls through the
 // null backend's recording. The null-only allocation case in

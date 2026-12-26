@@ -52,13 +52,15 @@ namespace linesweeper_tests
 		// Harness::end).
 		std::vector<labrador::RecordedSprite> draw(
 			const labrador::GameObject& object,
-			const labrador::Camera& camera = labrador::Camera::default_camera)
+			const labrador::Camera& camera = labrador::Camera::default_camera,
+			const labrador::Viewport& viewport =
+				labrador::Viewport(0.0f, 0.0f, 1280.0f, 720.0f))
 		{
 			this->renderer_.begin_frame();
 			this->renderer_.set_view_count(1);
 			labrador::DrawList list = this->renderer_.view(0);
 			list.set_camera(camera);
-			list.set_viewport(labrador::Viewport(0.0f, 0.0f, 1280.0f, 720.0f));
+			list.set_viewport(viewport);
 			object.draw(list);
 			this->renderer_.submit();
 			return labrador::recorded_sprites(this->renderer_);

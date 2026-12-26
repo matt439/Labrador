@@ -559,3 +559,22 @@ TEST_CASE("Web Audio bridge counts are checked before signed narrowing without l
 	CHECK_THROWS_AS(detail::check_web_audio_wave_counts(limit, loop_limit + 1, 1, "bank", "wave"), std::runtime_error);
 	CHECK_THROWS_AS(detail::check_web_audio_wave_counts(limit, 0, loop_limit + 1, "bank", "wave"), std::runtime_error);
 }
+
+TEST_CASE("Web Audio supports unlocked, wave_count, idempotent destroy_voice and close_wave_bank")
+{
+	const FakeWebAudio fake;
+	AudioDevice device;
+	CHECK_FALSE(device.unlocked());
+	const AudioDevice::WaveBankHandle handle = device.open_memory_bank(memory_bank_data());
+	CHECK(device.wave_count(handle) == 2u);
+	const AudioDevice::VoiceHandle voice = device.create_voice(handle, 1);
+	device.play_voice(voice, true, 1.0f, 0.0f, 0.0f);
+	test_send_key(0);
+	CHECK(device.unlocked());
+	device.destroy_voice(voice);
+	device.destroy_voice(voice);
+	CHECK_THROWS_AS(device.voice_state(voice), std::out_of_range);
+	device.close_wave_bank(handle);
+	device.close_wave_bank(handle);
+	CHECK_THROWS_AS(device.wave_count(handle), std::out_of_range);
+}

@@ -529,5 +529,15 @@ TEST_SUITE("BroadPhaseTests")
 		std::vector<int> hits;
 		broad_phase.query_aabb(RectangleF(38.0f, 2.0f, 5.0f, 5.0f), hits);
 		CHECK(hits == std::vector<int>{ 2, 20 });
+
+		// Non-finite query box yields no hits; large-object pairing matches brute force.
+		broad_phase.query_aabb(RectangleF(std::numeric_limits<float>::quiet_NaN(), 0.0f, 10.0f, 10.0f), hits);
+		CHECK(hits.empty());
+		std::vector<Contact> swept;
+		std::vector<Contact> indexed;
+		const std::vector<CollisionObject*> objects = pointers(boxes);
+		find_contacts(objects, swept);
+		find_contacts(objects, indexed, &broad_phase);
+		CHECK(same(swept, indexed));
 	}
 }

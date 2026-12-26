@@ -362,6 +362,47 @@ TEST_SUITE("AudioResourcesFailureTests")
 		}
 	}
 
+	TEST_CASE("failed add_music rolls back music_order_ and leaves registry retryable")
+	{
+		REQUIRE(std::get_new_handler() == nullptr);
+		constexpr std::size_t failpoint_limit = 16;
+		std::size_t failures = 0;
+		bool reached_success = false;
+		const std::string track_name = "long_track_name_exceeding_sso_buffer";
+		for (std::size_t fail_on = 1; fail_on <= failpoint_limit; ++fail_on)
+		{
+			labrador::AudioResources resources;
+			std::unique_ptr<labrador::MusicStream> candidate =
+				labrador::MusicStream::silent();
+			const labrador::MusicStream* candidate_ptr = candidate.get();
+			AllocationFailureSample sample;
+			sample.fail_on = fail_on;
+			// Skip allocating Debug iterator proxies in noexcept string moves.
+			sample.minimum_bytes = sizeof(std::_Container_proxy) + 1;
+			{
+				const AllocationFailureScope probe(sample);
+				try
+				{
+					resources.add_music(track_name, std::move(candidate));
+				}
+				catch (const std::bad_alloc&)
+				{
+				}
+			}
+			if (!sample.injected)
+			{
+				CHECK(resources.music(track_name) == candidate_ptr);
+				reached_success = true;
+				break;
+			}
+			++failures;
+			CHECK_THROWS_AS(std::ignore = resources.resolve_music(track_name), std::out_of_range);
+			CHECK_NOTHROW(resources.add_music(track_name, labrador::MusicStream::silent()));
+		}
+		REQUIRE(reached_success);
+		CHECK(failures >= 1);
+	}
+
 #if defined(LABRADOR_TEST_NULL_AUDIO)
 	TEST_CASE("failed first effect-group assignments remain ungrouped and retryable")
 	{

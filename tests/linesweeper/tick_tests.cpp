@@ -425,16 +425,19 @@ namespace
 		linesweeper::tick(right_wall, linesweeper::button_rotate_clockwise);
 		CHECK(right_wall.current.rotation == 0);
 		CHECK(right_wall.current.x == 6);
+		CHECK(right_wall.last_kick_index == 2);
 
 		// Horizontal I in state 0 on the floor rotating counter-clockwise
 		// (0>>L) uses test 3 (-1, +2 published -> -1, -2 screen).
 		World floor;
 		floor.current = Piece{ Kind::i, 0, 3, linesweeper::well_rows - 2 };
 		floor.hold_available = 1;
-		// Block vertical I without kick by placing a cell directly below (x=4).
-		floor.cells[(linesweeper::well_rows - 1) * linesweeper::well_columns + 4] = 1;
+		REQUIRE_FALSE(linesweeper::blocked(floor, floor.current));
 		linesweeper::tick(floor, linesweeper::button_rotate_anticlockwise);
 		CHECK(floor.current.rotation == 3);
+		CHECK(floor.current.x == 2);
+		CHECK(floor.current.y == 18);
+		CHECK(floor.last_kick_index == 3);
 	}
 
 	TEST_CASE("resting on a stack clears gravity_sub_row even when rows == 0")

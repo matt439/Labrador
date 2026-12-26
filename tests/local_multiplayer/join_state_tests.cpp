@@ -25,7 +25,7 @@ namespace
 		result.window_class_name = L"LocalMultiplayerJoinStateTests";
 		result.visible = false;
 		result.view_capacity = 2;
-		result.max_threads = 1;
+		result.max_threads = 2;
 		return result;
 	}
 

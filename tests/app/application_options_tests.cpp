@@ -32,6 +32,7 @@ TEST_CASE("an application without a window has unknown display metadata on every
 	const WindowDisplayInfo display = application.display_info();
 	CHECK(display.monitor_id.empty());
 	CHECK_FALSE(display.nominal_refresh_hz.has_value());
+	CHECK_FALSE(display.content_scale.has_value());
 }
 
 TEST_CASE("the original positional window fields retain their aggregate positions")

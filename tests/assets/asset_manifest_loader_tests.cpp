@@ -271,7 +271,6 @@ TEST_SUITE("AssetManifestLoaderTests")
 		CHECK(manifest.entries[3].name == "anything");
 		CHECK_FALSE(manifest.entries[3].optional);
 	}
-}
 
 TEST_CASE("manifest repeated keys name the file, the object and the key")
 {
@@ -312,4 +311,5 @@ TEST_CASE("an unknown key is reported before a later repeat of it")
 {
 	CHECK_THROWS_WITH_AS(load(R"({"assets":[],"extra":1,"extra":2})"),
 		doctest::Contains("has unknown key 'extra'"), std::runtime_error);
+}
 }

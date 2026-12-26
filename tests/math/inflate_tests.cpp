@@ -7,6 +7,8 @@
 
 #include <cmath>
 #include <limits>
+#include <stdexcept>
+#include <tuple>
 
 using namespace labrador;
 
@@ -166,5 +168,31 @@ TEST_SUITE("Inflate")
 		CHECK(std::isnan(poisoned.point_0().x));
 		CHECK(poisoned.point_1() == Point2F(10.0f, 0.0f));
 		CHECK(poisoned.point_2() == Point2F(0.0f, 10.0f));
+
+		// Non-finite amount, overflow, coincident vertex, and CW/NaN Quad checks.
+		Triangle ok(Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f), Point2F(0.0f, 10.0f));
+		const Triangle ok_before = ok;
+		ok.inflate(nan);
+		CHECK(ok == ok_before);
+		ok.inflate(std::numeric_limits<float>::infinity());
+		CHECK(ok == ok_before);
+		ok.inflate(std::numeric_limits<float>::max());
+		CHECK(ok == ok_before);
+
+		Triangle dup(Point2F(0.0f, 0.0f), Point2F(0.0f, 0.0f), Point2F(10.0f, 0.0f));
+		const Triangle dup_before = dup;
+		dup.inflate(1.0f);
+		CHECK(dup == dup_before);
+
+		Quad cw(Point2F(0.0f, 0.0f), Point2F(0.0f, 10.0f),
+			Point2F(10.0f, 10.0f), Point2F(10.0f, 0.0f));
+		const Quad cw_orig = cw;
+		cw.inflate(2.0f);
+		for (int i = 0; i < 4; ++i)
+		{
+			CHECK(quad_point_intersect(cw, cw_orig.points()[i]));
+		}
+		CHECK_THROWS_AS(std::ignore = Quad(Point2F(nan, 0.0f), Point2F(10.0f, 0.0f),
+			Point2F(10.0f, 10.0f), Point2F(0.0f, 10.0f)), std::invalid_argument);
 	}
 }

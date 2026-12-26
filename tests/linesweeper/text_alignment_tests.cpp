@@ -41,7 +41,8 @@ TEST_CASE("shared alignment preserves the touch labels' fractional draw geometry
 		CAPTURE(buffer.y);
 		const Arrangement arrangement = arrange(buffer);
 		controls.set(arrangement, 0, true);
-		const std::vector<RecordedSprite> drawn = harness.draw(controls, arrangement.camera);
+		const std::vector<RecordedSprite> drawn = harness.draw(controls, arrangement.camera,
+			arrangement.viewport);
 		std::vector<RecordedSprite> actual;
 		for (const RecordedSprite& sprite : drawn)
 		{
@@ -56,7 +57,7 @@ TEST_CASE("shared alignment preserves the touch labels' fractional draw geometry
 		renderer.set_view_count(1);
 		DrawList list = renderer.view(0);
 		list.set_camera(arrangement.camera);
-		list.set_viewport(Viewport(0, 0, 1280, 720));
+		list.set_viewport(arrangement.viewport);
 		const std::array<RectangleF, control_count> rectangles = control_rectangles(arrangement);
 		for (std::size_t index = 0; index < labels.size(); ++index)
 		{

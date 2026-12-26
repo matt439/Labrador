@@ -5,7 +5,10 @@
 #include "engine/audio/audio_device.h"
 #include "engine/audio/audio_resources.h"
 #include "engine/audio/music_stream.h"
+#include "tests/diagnostic_capture.h"
+#include "tests/scratch_file.h"
 
+#include <filesystem>
 #include <stdexcept>
 #include <string>
 
@@ -47,4 +50,22 @@ TEST_CASE("ResourceLoader loads music manifest entries, handles optional fallbac
 		"music", LABRADOR_AUDIO_TEST_CONTENT_DIR, "does_not_exist", false
 	});
 	CHECK_THROWS_AS(loader.load_manifest(missing_required), std::out_of_range);
+
+	// Corrupt .ogg: required throws; optional substitutes silent() with diagnostic.
+	const labrador_tests::ScratchFile bad_ogg("corrupt_music.ogg", "not an ogg");
+	const std::filesystem::path bad_path(bad_ogg.path());
+	const std::string bad_dir = bad_path.parent_path().string();
+	const std::string bad_stem = bad_path.stem().string();
+	AssetManifest corrupt_required;
+	corrupt_required.source_path = "corrupt_req.json";
+	corrupt_required.entries.push_back(AssetEntry{ "music", bad_dir, bad_stem, false });
+	CHECK_THROWS_AS(loader.load_manifest(corrupt_required), std::runtime_error);
+
+	labrador_tests::DiagnosticCapture diagnostics;
+	AssetManifest corrupt_optional;
+	corrupt_optional.source_path = "corrupt_opt.json";
+	corrupt_optional.entries.push_back(AssetEntry{ "music", bad_dir, bad_stem, true });
+	loader.load_manifest(corrupt_optional);
+	CHECK_FALSE(audio.music(bad_stem)->audible());
+	CHECK_FALSE(diagnostics.messages().empty());
 }

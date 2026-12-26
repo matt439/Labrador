@@ -143,6 +143,8 @@ namespace
 		}
 
 		int size_reports() const { return this->size_reports_; }
+		int key_label_count() const { return this->key_label_count_; }
+		int key_label_invalidation_count() const { return this->key_label_invalidation_count_; }
 
 		void tick() override
 		{
@@ -161,6 +163,8 @@ namespace
 			this->ticked_ = true;
 		}
 
+		void on_key_label(labrador::Key, std::string_view) const override { ++this->key_label_count_; }
+		void on_key_labels_invalidated() const override { ++this->key_label_invalidation_count_; }
 		void on_activated() override { this->note("activated"); }
 		void on_deactivated() override { this->note("deactivated"); }
 		void on_suspending() override { this->note("suspending"); }
@@ -310,6 +314,8 @@ namespace
 		bool quiet_ = false;
 		bool throw_on_size_ = false;
 		int size_reports_ = 0;
+		mutable int key_label_count_ = 0;
+		mutable int key_label_invalidation_count_ = 0;
 	};
 
 	// Static, because in a browser pump_until_quit unwinds main's stack
@@ -522,6 +528,10 @@ int main()
 		if (!display.monitor_id.empty() || display.nominal_refresh_hz.has_value())
 		{
 			throw std::runtime_error("A browser window invented nominal monitor metadata");
+		}
+		if (display.content_scale.has_value() && !(*display.content_scale > 0.0f))
+		{
+			throw std::runtime_error("Browser display content_scale was not positive");
 		}
 	}
 	catch (const std::exception& error)

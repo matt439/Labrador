@@ -214,4 +214,27 @@ TEST_CASE("MusicStream constructor validates arguments and close_music_stream en
 	}
 	CHECK_THROWS_AS(std::ignore = device.stream_state(owned_handle), std::out_of_range);
 	CHECK_NOTHROW(device.close_music_stream(owned_handle));
+
+	// Closed stream handle refusals and AudioResources music slot errors/replacement.
+	CHECK_THROWS_AS(device.play_stream(owned_handle, false, 0.5f), std::out_of_range);
+	CHECK_THROWS_AS(device.pause_stream(owned_handle), std::out_of_range);
+	CHECK_THROWS_AS(device.resume_stream(owned_handle), std::out_of_range);
+	CHECK_THROWS_AS(device.stop_stream(owned_handle), std::out_of_range);
+	CHECK_THROWS_AS(device.set_stream_volume(owned_handle, 0.5f), std::out_of_range);
+	CHECK_THROWS_AS(std::ignore = device.is_stream_looping(owned_handle), std::out_of_range);
+
+	AudioResources res;
+	CHECK_THROWS_AS(res.resolve_music("missing"), std::out_of_range);
+	CHECK_THROWS_AS(res.music(AudioResources::MusicHandle()), std::out_of_range);
+	const AudioDevice::StreamHandle s1 = device.open_music_stream("./content/tone.ogg");
+	const AudioDevice::StreamHandle s2 = device.open_music_stream("./content/tone.ogg");
+	res.add_music("bgm", std::make_unique<MusicStream>(&device, s1));
+	res.add_music("bgm", std::make_unique<MusicStream>(&device, s2));
+	CHECK_THROWS_AS(std::ignore = device.stream_state(s1), std::out_of_range);
+	CHECK(res.music("bgm")->audible());
+	const AudioResources::MusicHandle bgm = res.resolve_music("bgm");
+	res.release_music(bgm);
+	CHECK_THROWS_AS(std::ignore = res.music("bgm"), std::out_of_range);
+	const SoundGroupHandle music_group = res.add_sound_group("music");
+	CHECK_NOTHROW(res.set_group_volume(music_group, 0.25f));
 }

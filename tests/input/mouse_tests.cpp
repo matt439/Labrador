@@ -303,6 +303,24 @@ TEST_SUITE("MouseTests")
 		mouse.poll();
 		CHECK(mouse.pressed(MouseButton::left));
 		CHECK(mouse.released(MouseButton::left));
+
+		// button_epoch suppresses phantom released() edges on an already-held button.
+		mouse.on_button_down(MouseButton::left);
+		mouse.poll();
+		REQUIRE(mouse.held(MouseButton::left));
+		mouse.set_focused(false);
+		mouse.set_focused(true);
+		mouse.poll();
+		CHECK_FALSE(mouse.held(MouseButton::left));
+		CHECK_FALSE(mouse.released(MouseButton::left));
+
+		mouse.on_button_down(MouseButton::right);
+		mouse.poll();
+		REQUIRE(mouse.held(MouseButton::right));
+		mouse.cancel_buttons();
+		mouse.poll();
+		CHECK_FALSE(mouse.held(MouseButton::right));
+		CHECK_FALSE(mouse.released(MouseButton::right));
 	}
 
 	TEST_CASE("the wheel counts one frame and then starts again")

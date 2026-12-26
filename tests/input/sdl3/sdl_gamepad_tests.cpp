@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <limits>
 #include <utility>
+#include <vector>
 
 using namespace labrador;
 
@@ -215,17 +216,20 @@ TEST_SUITE("SdlGamepadTests")
 			already_connected[index] = reader.read(index).connected;
 		}
 
-		int rumble_calls = 0;
+		struct RumbleLog
+		{
+			std::vector<std::pair<Uint16, Uint16>> calls;
+		} rumble_log;
 		SDL_VirtualJoystickDesc desc;
 		SDL_INIT_INTERFACE(&desc);
 		desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
 		desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
 		desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
 		desc.name = "Labrador Virtual Test Pad";
-		desc.userdata = &rumble_calls;
-		desc.Rumble = [](void* userdata, Uint16 /*low*/, Uint16 /*high*/) -> bool
+		desc.userdata = &rumble_log;
+		desc.Rumble = [](void* userdata, Uint16 low, Uint16 high) -> bool
 		{
-			++(*static_cast<int*>(userdata));
+			static_cast<RumbleLog*>(userdata)->calls.emplace_back(low, high);
 			return true;
 		};
 		cleanup.id = SDL_AttachVirtualJoystick(&desc);
@@ -243,16 +247,24 @@ TEST_SUITE("SdlGamepadTests")
 		}
 		REQUIRE(slot >= 0);
 		CHECK(reader.vibrate(slot, Vibration{ 0.5f, 0.25f, 0.1f }));
-		CHECK(rumble_calls >= 1);
+		REQUIRE_FALSE(rumble_log.calls.empty());
+		CHECK(rumble_log.calls.back().first > 0);
+		CHECK(rumble_log.calls.back().second > 0);
 		reader.suspend();
+		CHECK(rumble_log.calls.back() == std::pair<Uint16, Uint16>{ 0, 0 });
 		reader.sample();
 		CHECK_FALSE(reader.read(slot).connected);
 		reader.resume();
 		reader.sample();
 		CHECK(reader.read(slot).connected);
+		CHECK(reader.vibrate(slot, Vibration{ 0.4f, 0.4f, 0.2f }));
 		reader.stop_vibration(slot);
+		CHECK(rumble_log.calls.back() == std::pair<Uint16, Uint16>{ 0, 0 });
+		// Detach while vibrating: slot clears cleanly and further vibrate requests are refused.
+		CHECK(reader.vibrate(slot, Vibration{ 0.6f, 0.6f, 0.2f }));
 		cleanup.detach();
 		reader.sample();
 		CHECK_FALSE(reader.read(slot).connected);
+		CHECK_FALSE(reader.vibrate(slot, Vibration{ 0.6f, 0.6f, 0.2f }));
 	}
 }

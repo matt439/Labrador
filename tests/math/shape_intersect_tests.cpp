@@ -319,7 +319,7 @@ TEST_SUITE("ShapeIntersect")
 		t = Triangle(Point2F(10.0f - epsilon_f, 0.0f), Point2F(20.0f, 0.0f),
 			Point2F(10.0f - epsilon_f, 20.0f));
 		CHECK(circle_triangle_intersect(a, t, p));
-		CHECK(are_equal(p, Point2F(10.0f - epsilon_f, 0.0f), 0.1f));
+		CHECK(are_equal(p, Point2F(10.0f - epsilon_f, 0.0f), default_epsilon));
 
 		// a and t are just not touching
 		t = Triangle(Point2F(10.0f + epsilon_f, 0.0f), Point2F(20.0f, 0.0f),
@@ -404,7 +404,7 @@ TEST_SUITE("ShapeIntersect")
 		// c and s are just touching
 		s = Segment(Point2F(10.0f - epsilon_f, 0.0f), Point2F(20.0f, 0.0f));
 		CHECK(circle_segment_intersect(c, s, p));
-		CHECK(are_equal(p, Point2F(10.0f - epsilon_f, 0.0f), 0.1f));
+		CHECK(are_equal(p, Point2F(10.0f - epsilon_f, 0.0f), default_epsilon));
 
 		// c and s are just not touching
 		s = Segment(Point2F(10.0f + epsilon_f, 0.0f), Point2F(20.0f, 0.0f));
@@ -969,6 +969,51 @@ TEST_SUITE("ShapeIntersect")
 		CHECK_FALSE(triangle_rectangle_rotated_intersect(good_tri, invalid_rr));
 		CHECK_FALSE(quad_rectangle_rotated_intersect(Quad(box), invalid_rr));
 		CHECK_FALSE(rectangles_rotated_intersect(invalid_rr, rr));
+
+		// Non-finite and negative-extent RectangleF across RectangleF::intersects and non-circle predicates.
+		const RectangleF nan_box(nan, 0.0f, 10.0f, 10.0f);
+		const RectangleF inf_box(0.0f, 0.0f, inf, 10.0f);
+		const RectangleF neg_box(10.0f, 10.0f, -5.0f, -5.0f);
+		const Quad good_quad(box);
+		const Segment good_seg(Point2F(-5.0f, 5.0f), Point2F(15.0f, 5.0f));
+		const Point2F good_pt(5.0f, 5.0f);
+		for (const RectangleF& bad_box : { nan_box, inf_box, neg_box })
+		{
+			if (bad_box != inf_box)
+			{
+				CHECK_FALSE(bad_box.intersects(box));
+				CHECK_FALSE(box.intersects(bad_box));
+			}
+			CHECK_FALSE(rectangle_triangle_intersect(bad_box, good_tri));
+			CHECK_FALSE(rectangle_quad_intersect(bad_box, good_quad));
+			CHECK_FALSE(rectangle_segment_intersect(bad_box, good_seg));
+			CHECK_FALSE(rectangle_point_intersect(bad_box, good_pt));
+			CHECK_FALSE(rectangle_rotated_rectangle_intersect(bad_box, rr));
+		}
+
+		// Non-finite Segment across all non-circle segment predicates.
+		const Segment nan_seg(Point2F(0.0f, 0.0f), Point2F(nan, 5.0f));
+		const Segment inf_seg(Point2F(-inf, 5.0f), Point2F(5.0f, 5.0f));
+		for (const Segment& bad_seg : { nan_seg, inf_seg })
+		{
+			CHECK_FALSE(rectangle_segment_intersect(box, bad_seg));
+			CHECK_FALSE(triangle_segment_intersect(good_tri, bad_seg));
+			CHECK_FALSE(quad_segment_intersect(good_quad, bad_seg));
+			CHECK_FALSE(segments_intersect(bad_seg, good_seg));
+			CHECK_FALSE(segments_intersect(good_seg, bad_seg));
+			CHECK_FALSE(segment_rectangle_rotated_intersect(bad_seg, rr));
+		}
+
+		// Non-finite Point2F across all non-circle point predicates.
+		const Point2F nan_pt(nan, 5.0f);
+		const Point2F inf_pt(5.0f, inf);
+		for (const Point2F& bad_pt : { nan_pt, inf_pt })
+		{
+			CHECK_FALSE(rectangle_point_intersect(box, bad_pt));
+			CHECK_FALSE(triangle_point_intersect(good_tri, bad_pt));
+			CHECK_FALSE(quad_point_intersect(good_quad, bad_pt));
+			CHECK_FALSE(point_rectangle_rotated_intersect(bad_pt, rr));
+		}
 	}
 
 	TEST_CASE("Batch 1 math invariants: negative rects, zero-radius circles, degenerate triangles, default rotated frame")
