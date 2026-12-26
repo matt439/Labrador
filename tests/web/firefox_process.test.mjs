@@ -110,7 +110,7 @@ test('forced Windows cleanup scopes PID tree to verified executable, profile and
 		calls.push(args);
 		const proc = new EventEmitter();
 		proc.stdout = new EventEmitter(); proc.stderr = new EventEmitter();
-		queueMicrotask(() => proc.emit('exit', 0));
+		queueMicrotask(() => proc.emit('close', 0));
 		return proc;
 	};
 	await terminate_owned_firefox(Object.assign(new EventEmitter(), {pid: 123, exitCode: null, signalCode: null}), 'firefox.exe', 'owned-profile',
@@ -136,7 +136,7 @@ test('forced cleanup errors remain failures rather than reporting browser exit',
 	const spawn_process = () => {
 		const proc = new EventEmitter();
 		proc.stdout = new EventEmitter(); proc.stderr = new EventEmitter();
-		queueMicrotask(() => { proc.stderr.emit('data', 'ownership refused'); proc.emit('exit', 1); });
+		queueMicrotask(() => { proc.stderr.emit('data', 'ownership refused'); proc.emit('close', 1); });
 		return proc;
 	};
 	await assert.rejects(terminate_owned_firefox(Object.assign(new EventEmitter(), {pid: 123, exitCode: null, signalCode: null}),

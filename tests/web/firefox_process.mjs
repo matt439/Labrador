@@ -185,7 +185,7 @@ export async function terminate_owned_firefox(child, browser, profile,
 		}, 10000);
 		child.on('exit', natural_exit);
 		cleanup.once('error', finish);
-		cleanup.once('exit', (code) => {
+		cleanup.once('close', (code) => {
 			if (code === 0) finish(); else finish(new Error('Owned Firefox cleanup refused: ' + output));
 		});
 		// Close the check/listener race without polling or extending the limit.

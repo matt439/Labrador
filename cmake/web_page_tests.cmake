@@ -29,6 +29,7 @@ macro(labrador_configure_web_tests)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/web/page_harness.test.mjs"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/web/run_page.test.mjs"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/web/page_wait.test.mjs"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/web/idbfs_mount.test.mjs"
         )
         # CI's longest run took 16.21 s (wasm-null; tests/CMakeLists.txt names
         # the runs).
@@ -179,9 +180,16 @@ macro(labrador_register_web_page_tests)
             ARGS --input "${CMAKE_CURRENT_SOURCE_DIR}/tests/web/load_failure_input.mjs")
         labrador_sample_page_test(CollisionPageTests CollisionSample "KeyO,KeyO,Escape")
         # A grants activation and plays the direct WAV. S stops any loop;
-        # Escape grants no activation and is only the way out. The separate
-        # Web Audio driver observes the native graph and natural source end.
-        labrador_sample_page_test(AudioPageTests AudioSample "KeyA,KeyS,Escape")
+        # Escape grants no activation and is only the way out. When Web Audio
+        # is built, playback_input.mjs observes the native graph, decoded WAV
+        # buffer, and natural source end in Chromium.
+        if(NOT LABRADOR_AUDIO_BACKEND STREQUAL "null")
+            labrador_page_test(AudioPageTests
+                PAGE "$<TARGET_FILE:AudioSample>"
+                ARGS --input "${CMAKE_CURRENT_SOURCE_DIR}/tests/audio/webaudio/playback_input.mjs")
+        else()
+            labrador_sample_page_test(AudioPageTests AudioSample "KeyA,KeyS,Escape")
+        endif()
         # Navigate settings, request an animation restart, then quit. A browser can
         # consume Escape to leave full screen, so send a second press for the gallery.
         # This checks page loading/drawing/exit, without reading the rows or frames.

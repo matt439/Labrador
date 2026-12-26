@@ -20,9 +20,28 @@ export function is_pixel_test(name) {
 // scripts. Counters observe real submissions, not pixels or GPU completion.
 export const SAMPLE_HOOK = `() => {
 	const heard = { initialized: false, quit: false, errors: [], has_quit: false,
-		clears: 0, draw_calls: 0, elements: 0, raw_api: null, raw_renderer: null };
+		clears: 0, draw_calls: 0, elements: 0, raw_api: null, raw_renderer: null,
+		audio: [], keys: [], quit_key_count: null };
 	window.labradorFirefox = heard;
 	${module_hook('labradorFirefoxHooked')}
+	if (typeof AudioContext === 'function') {
+		const OriginalAudio = AudioContext;
+		window.AudioContext = function (...args) {
+			const ctx = new OriginalAudio(...args);
+			const idx = heard.audio.length;
+			heard.audio.push([ctx.state]);
+			ctx.addEventListener('statechange', () => {
+				if (heard.audio[idx].length < 16) heard.audio[idx].push(ctx.state);
+			});
+			return ctx;
+		};
+		window.AudioContext.prototype = OriginalAudio.prototype;
+	}
+	if (typeof addEventListener === 'function') {
+		addEventListener('keydown', (event) => {
+			if (heard.keys.length < 64) heard.keys.push(event.code);
+		}, true);
+	}
 	${webgl2_draw_hook()}
 }`;
 
@@ -116,10 +135,27 @@ export async function drive_sample(protocol, context, url, sample,
 			throw new Error('The sample did not continue clearing and submitting real WebGL draws.');
 		}
 		if (heard.quit) throw new Error('The sample quit before trusted key input.');
+		const canvas_focused = await evaluate(
+			'Boolean(document.querySelector("canvas")) && document.activeElement === document.querySelector("canvas")');
+		if (!canvas_focused) {
+			throw new Error('The sample canvas did not have keyboard focus before key input.');
+		}
 		await protocol.send('input.performActions', { context, actions: key_actions(sample.keys) });
 		await protocol.send('input.releaseActions', { context });
 		heard = await state();
 		while (!heard?.quit) { await pause(25); heard = await state(); }
+		if (Array.isArray(sample.keys) && sample.keys.includes('KeyO')) {
+			if (!heard.keys.includes('KeyO')) {
+				throw new Error(`Collision sample did not observe KeyO before onQuit: ${JSON.stringify(heard.keys)}`);
+			}
+		}
+		if (Array.isArray(sample.keys) && sample.keys.includes('KeyA') && sample.keys.includes('KeyS')) {
+			const audio_running = Array.isArray(heard.audio) &&
+				heard.audio.some((states) => Array.isArray(states) && states.includes('running'));
+			if (!audio_running) {
+				throw new Error(`Audio sample never transitioned an AudioContext to running: ${JSON.stringify(heard.audio)}`);
+			}
+		}
 		await evaluate(frames_expression(10));
 		heard = await state();
 		log(`Firefox sample: ${heard.clears} clears, ${heard.draw_calls} drawElements calls, ` +
@@ -296,14 +332,15 @@ export async function drive_bundle(protocol, context, url,
 		const state = bundle_state();
 		state.phase = 'play and replay';
 		const page = bundle_input(protocol, context, evaluate_primitive, pause);
-		const { until, navigate, desktop_instructions, play_restore_replay } = steps(page, state);
+		const { until, navigate, desktop_instructions, play_restore_replay, context_timeout } = steps(page, state);
 		await until(READY, 'the bundle page did not settle');
 		await navigate('desktop');
 		await desktop_instructions();
 		await play_restore_replay();
+		await context_timeout('graphics have not returned');
 		await protocol.send('input.releaseActions', { context });
 		assert_healthy();
-		log('Firefox bundle: desktop play, forced context loss and restore, quit and replay passed. ' +
+		log('Firefox bundle: desktop play, forced context loss and restore, quit, replay, and context timeout recovery passed. ' +
 			'Not run here: the touch and controller gates, unsupported-browser and failure pages, ' +
 			'a real GPU loss, a real tab switch and repeated-play memory, which Chromium runs.');
 	} finally {

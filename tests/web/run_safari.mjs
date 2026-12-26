@@ -160,10 +160,13 @@ export function parse_options(arguments_) {
 // a browser.
 
 export async function drive_sample(session, url, sample,
-	{ timeout_ms = 60000, frames = 60, pause = wait, log = console.log, label = 'Safari', progress = {} } = {}) {
+	{ timeout_ms = 60000, frames = 60, pause = wait, log = console.log, label = 'Safari', progress = {}, signal } = {}) {
+	const check_aborted = () => { if (signal?.aborted) { throw new Error(`${label} sample aborted`); } };
+	const sleep = async (ms) => { check_aborted(); await pause(ms); check_aborted(); };
 	const evaluate = evaluator(session, deadline_after(timeout_ms, `${label} sample`, 15000));
 	progress.phase = 'loading the page';
 	const state = async () => {
+		check_aborted();
 		await complaints_of(evaluate);
 		const heard = await evaluate('window.labradorSafari ?? null');
 		if (heard?.errors.length > 0) throw new Error(`Module.onError: ${heard.errors.join('; ')}`);
@@ -171,7 +174,7 @@ export async function drive_sample(session, url, sample,
 	};
 	const until = async (test) => {
 		let heard = await state();
-		while (!test(heard)) { await pause(25); heard = await state(); }
+		while (!test(heard)) { await sleep(25); heard = await state(); }
 		return heard;
 	};
 	await session.navigate(url);
@@ -217,7 +220,7 @@ export async function drive_sample(session, url, sample,
 	const focus_by = Date.now() + 10000;
 	while (!(await evaluate(canvas_has_keyboard))) {
 		if (Date.now() > focus_by) throw new Error(`The sample's canvas never took the keyboard; page ${await focus_state()}`);
-		await pause(50);
+		await sleep(50);
 	}
 	// The sample key paths follow what CI's hosted Mac requires
 	// (REV#159, docs/review/2026-11-12-work-audit/STATUS.md):
@@ -253,7 +256,7 @@ export async function drive_sample(session, url, sample,
 			await session.release();
 			const windowed = '!(document.fullscreenElement ?? document.webkitFullscreenElement)';
 			const windowed_by = Date.now() + 10000;
-			while (!(await evaluate(windowed)) && Date.now() < windowed_by) await pause(50);
+			while (!(await evaluate(windowed)) && Date.now() < windowed_by) await sleep(50);
 			if (!(await state()).quit) {
 				log(`${label}: the gallery is still running after its keys; pressing Escape once more, out of full screen.`);
 				await session.perform(key_actions(['Escape']));
@@ -278,6 +281,23 @@ export async function drive_sample(session, url, sample,
 		const edges = assert_collision_keys(heard, collision_before);
 		log(`${label}: collision keys before first onQuit: ${edges.join(',')}`);
 	}
+	if (sample === SAMPLES.audio) {
+		const became_running = Array.isArray(heard.audio) &&
+			heard.audio.some((states) => Array.isArray(states) && states.some((entry) => String(entry).startsWith('running@')));
+		if (!became_running) {
+			throw new Error(`${label} audio sample never transitioned an AudioContext to running: ${JSON.stringify(heard.audio)}`);
+		}
+		const audio_keys = Array.isArray(heard.keys) ? heard.keys.slice(0, heard.quit_key_count ?? heard.keys.length) : [];
+		if (!audio_keys.some((entry) => String(entry).includes('KeyA'))) {
+			throw new Error(`${label} audio sample did not observe non-quit KeyA delivery before onQuit: ${JSON.stringify(audio_keys)}`);
+		}
+	}
+	if (sample === SAMPLES.components) {
+		const comp_keys = Array.isArray(heard.keys) ? heard.keys.slice(0, heard.quit_key_count ?? heard.keys.length) : [];
+		if (!comp_keys.some((entry) => !String(entry).includes('Escape'))) {
+			throw new Error(`${label} components gallery did not observe non-quit key delivery before onQuit: ${JSON.stringify(comp_keys)}`);
+		}
+	}
 	progress.phase = 'drawing after the quit';
 	await evaluate(frames_expression(10));
 	heard = await state();
@@ -289,9 +309,12 @@ export async function drive_sample(session, url, sample,
 }
 
 export async function drive_bundle(session, url,
-	{ timeout_ms = 120000, pause = wait, log = console.log, option_tab = false, label = 'Safari' } = {}) {
+	{ timeout_ms = 120000, pause = wait, log = console.log, option_tab = false, label = 'Safari', signal } = {}) {
+	const check_aborted = () => { if (signal?.aborted) { throw new Error(`${label} bundle aborted`); } };
+	const sleep = async (ms) => { check_aborted(); await pause(ms); check_aborted(); };
 	const page_evaluate = evaluator(session, deadline_after(timeout_ms, `${label} bundle`, 15000));
 	const evaluate = async (expression) => {
+		check_aborted();
 		await complaints_of(page_evaluate);
 		const value = await page_evaluate(expression);
 		await complaints_of(page_evaluate);
@@ -300,15 +323,16 @@ export async function drive_bundle(session, url,
 	await session.navigate(url);
 	const state = bundle_state();
 	state.phase = 'play and replay';
-	const page = bundle_input(session, evaluate, { option_tab, pause });
-	const { until, navigate, desktop_instructions, play_restore_replay } = steps(page, state);
+	const page = bundle_input(session, evaluate, { option_tab, pause: sleep });
+	const { until, navigate, desktop_instructions, play_restore_replay, context_timeout } = steps(page, state);
 	await until(READY, 'the bundle page did not settle');
 	await navigate('desktop');
 	await desktop_instructions();
 	await play_restore_replay();
+	await context_timeout('graphics have not returned');
 	await session.release();
 	await complaints_of(page_evaluate);
-	log(`${label} bundle: desktop play, forced context loss and restore, quit and replay passed. ` +
+	log(`${label} bundle: desktop play, forced context loss and restore, quit, replay, and context timeout recovery passed. ` +
 		'Not run here: the touch and controller gates, unsupported-browser and failure pages, ' +
 		'a real GPU loss, a real tab switch and repeated-play memory, which Chromium runs.');
 }
@@ -438,6 +462,7 @@ export async function main(options) {
 				{ ...options, option_tab, pause: wait, signal: abort.signal }) :
 			options.bundle !== undefined ? drive_bundle(session, service.url, { ...options, option_tab, signal: abort.signal }) :
 				drive_sample(session, service.url, SAMPLES[options.sample], { ...options, progress, signal: abort.signal });
+		driven.catch(() => {});
 		let timer;
 		try {
 			await Promise.race([service.failed, driven, new Promise((_, refuse) => {
