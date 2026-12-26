@@ -139,6 +139,9 @@ def check_version_contract(files: dict[str, str], head: str) -> list[str]:
     cmake = shutil.which("cmake")
     if cmake is None:
         return ["CMake is required for the compiler-free release version/header check; use the x64 tools prompt"]
+    if not re.search(r"(?m)^cmake/release_identity\.txt[ \t]+export-subst[ \t]*$",
+                     files.get(".gitattributes", "")):
+        return [".gitattributes must keep `cmake/release_identity.txt export-subst` for source archives"]
     # Requested-release agreement is check_version_string's separate check.
     # Data that correctly follows an older manifest baseline is not header drift.
     try:
@@ -205,6 +208,15 @@ def check_changes(changes: str, release: str, base: str, head_date: str) -> tupl
         failures.append(f"CHANGES.md's newest release heading is {newest}, not `## {release} (date)`")
         return failures, None
     _, date, entries = sections[0]
+    try:
+        datetime.date.fromisoformat(date)
+    except ValueError:
+        failures.append(f"CHANGES.md's `## {release} ({date})` is not a valid calendar date")
+    for entry_date in entries:
+        try:
+            datetime.date.fromisoformat(entry_date)
+        except ValueError:
+            failures.append(f"CHANGES.md's entry date `{entry_date}` under {release} is not a valid calendar date")
     if date != head_date:
         failures.append(f"CHANGES.md's `## {release} ({date})` is not dated with the head commit's "
                         f"author date, {head_date} (CHANGES.md, *Entries*)")
@@ -292,8 +304,12 @@ def settle_status(sections: list[tuple[str, str, list[str]]], release: tuple[int
         since.append(tag)
     else:
         return "Unmet: CHANGES.md has no dated entry to count from."
-    release_date = datetime.date.fromisoformat(sections[0][1])
-    weeks = (release_date - datetime.date.fromisoformat(newest)).days // 7
+    try:
+        release_date = datetime.date.fromisoformat(sections[0][1])
+        newest_date = datetime.date.fromisoformat(newest)
+    except ValueError as error:
+        return f"Unmet: invalid calendar date in CHANGES.md ({error})."
+    weeks = (release_date - newest_date).days // 7
     if not since:
         return (f"Unmet: CHANGES.md's newest entry is dated {newest}, under this release, "
                 "so no tag without an entry has been cut since it.")
@@ -436,7 +452,7 @@ def main(arguments: list[str] | None = None, *, repository: Path | None = None) 
         head_date = golden.git(location, "log", "-1", "--format=%as", head).decode("ascii").strip()
         failures += check_version_string(show(location, head, "vcpkg.json"), release)
         version_files = {name: show(location, head, name)
-                         for name in (*VERSION_INPUTS, "vcpkg.json", "CMakeLists.txt")}
+                         for name in (*VERSION_INPUTS, "vcpkg.json", "CMakeLists.txt", ".gitattributes")}
         failures += check_version_contract(version_files, head)
         changes = show(location, head, changes_rule.CHANGES)
         heading_failures, entries = check_changes(changes, options.release, options.base, head_date)

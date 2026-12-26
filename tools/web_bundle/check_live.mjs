@@ -164,32 +164,38 @@ export async function check_live({ url, expect_commit }) {
 
 	const build_response = await attempt('BUILD.json', () => get(at('BUILD.json'), 'identity'));
 	let build;
+	let valid_build = false;
 	if (build_response) {
 		try {
 			build = JSON.parse(build_response.body.toString('utf8'));
+			valid_build = build !== null && typeof build === 'object' && !Array.isArray(build);
+			if (!valid_build) {
+				check('BUILD.json: is an object', false, `${build_response.status}: ${typeof build}`);
+			}
 		} catch (error) {
 			check('BUILD.json: parses', false, `${build_response.status}: ${error.message}`);
 		}
 		check('BUILD.json: revalidates', revalidates(build_response.headers['cache-control']),
 			build_response.headers['cache-control'] ?? 'none');
 	}
-	if (build) {
+	const build_commit = valid_build && typeof build.commit === 'string' ? build.commit : '';
+	if (valid_build) {
 		check('BUILD.json: a full commit, clean, Release',
-			/^[0-9a-f]{40}$/.test(build.commit ?? '') && build.dirty === false && build.build_type === 'Release',
+			/^[0-9a-f]{40}$/.test(build_commit) && build.dirty === false && build.build_type === 'Release',
 			`${build.commit}, dirty ${build.dirty}, ${build.build_type}, Emscripten ${build.emscripten}`);
 		if (expect_commit !== undefined) {
-			check(`BUILD.json: names ${expect_commit}`, (build.commit ?? '').startsWith(expect_commit), build.commit);
+			check(`BUILD.json: names ${expect_commit}`, build_commit.startsWith(expect_commit), String(build.commit));
 		}
 		const site = await attempt('SITE.json', () => get(at('SITE.json'), 'identity'));
 		if (site && site.status === 200) {
 			let named;
 			try { named = JSON.parse(site.body.toString('utf8')).commit; } catch { named = 'unreadable'; }
-			check('SITE.json: the same commit', named === build.commit, named);
+			check('SITE.json: the same commit', named === build_commit, named);
 		}
 		if (page) {
 			const built = /Built from Labrador ([0-9a-f]{7,40})/.exec(page.body?.toString('utf8') ?? '');
 			check('page: "Built from Labrador" names the same commit',
-				built !== null && (build.commit ?? '').startsWith(built[1]), built?.[1] ?? 'no such line');
+				built !== null && build_commit.startsWith(built[1]), built?.[1] ?? 'no such line');
 		}
 	}
 
@@ -224,13 +230,13 @@ export async function check_live({ url, expect_commit }) {
 		}
 		check(`${name}: the Brotli response decodes to the same bytes`, brotli.body?.equals(plain.body) === true,
 			`${brotli.body?.length ?? 'undecodable'} against ${plain.body.length} bytes`);
-		const record = build?.files?.[name];
+		const record = valid_build ? build.files?.[name] : undefined;
 		if (record) {
 			const digest = sha256(plain.body);
 			check(`${name}: size and SHA-256 are BUILD.json's`,
 				plain.body.length === record.bytes && digest === record.sha256,
 				`${plain.body.length} bytes, ${digest.slice(0, 12)}... (recorded ${record.bytes}, ${record.sha256.slice(0, 12)}...)`);
-		} else if (build) {
+		} else if (build_response) {
 			check(`${name}: recorded in BUILD.json`, false, 'no record');
 		}
 	}

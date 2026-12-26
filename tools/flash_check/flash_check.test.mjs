@@ -152,6 +152,20 @@ test('a red that is not saturated is not a red flash', () => {
 	assert.equal(result.red.singlePixel.transitions, 0);
 });
 
+test('red transitions measure delta unconditionally when at least one endpoint is saturated', () => {
+	// [39, 0, 0] (sat=1.0, val=6.49) vs [255, 139, 0] (sat=0.7948, val=237.38):
+	// delta is 230.89 > 20 with one saturated endpoint, so it must fail.
+	const falseNegFixed = analyse(frame([39, 0, 0]), frame([255, 139, 0]), 5);
+	assert.equal(falseNegFixed.red.transitions, 12);
+	assert.equal(falseNegFixed.red.passes, false);
+	// [188, 65, 65] (sat=0.8263, val=127.09) vs [188, 100, 0] (sat=0.7978, val=120.14):
+	// delta is 6.95 <= 20, so it must not be counted as a red transition.
+	const falsePosFixed = analyse(frame([188, 65, 65]), frame([188, 100, 0]), 5);
+	assert.equal(falsePosFixed.red.transitions, 0);
+	assert.equal(falsePosFixed.red.singlePixel.transitions, 0);
+	assert.equal(falsePosFixed.red.passes, true);
+});
+
 test('the default field is a third of the frame each way', () => {
 	assert.deepEqual(defaultField(1024, 768), { width: 341, height: 256 });
 	assert.deepEqual(defaultField(1280, 720), { width: 427, height: 240 });

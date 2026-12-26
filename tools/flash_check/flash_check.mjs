@@ -33,9 +33,8 @@
 //   a rise spread over several frames is one transition, not none.
 // - A red transition follows the Understanding document's working
 //   definition: the value (R - G - B) x 320, on linear channels with
-//   negatives set to zero, changes by more than 20, and the red end is a
-//   saturated red, R / (R + G + B) >= 0.8. A pixel that is not saturated red
-//   counts as zero, so both transitions of a red flash involve one. WCAG
+//   negatives set to zero, changes by more than 20, and at least one of the
+//   two endpoint states is a saturated red, R / (R + G + B) >= 0.8. WCAG
 //   2.2's own note on saturated red measures the change differently, as a
 //   difference of more than 0.2 in CIE 1976 UCS chromaticity, and this file
 //   does not apply that measure.
@@ -119,49 +118,68 @@ class TransitionTracker {
 		// extreme it is moving towards.
 		this.low = new Float64Array(pixels);
 		this.high = new Float64Array(pixels);
+		this.lowFlag = new Uint8Array(pixels);
+		this.highFlag = new Uint8Array(pixels);
 		this.direction = new Int8Array(pixels);
 		this.started = false;
 	}
 
 	// Returns the indices of the pixels that completed a rising and a falling
 	// transition on this frame.
-	update(levels) {
+	update(levels, flags = null) {
 		const rises = [];
 		const falls = [];
-		const { low, high, direction, step, strict, qualifies } = this;
+		const { low, high, lowFlag, highFlag, direction, step, strict, qualifies } = this;
 		if (!this.started) {
 			low.set(levels);
 			high.set(levels);
+			if (flags !== null) {
+				lowFlag.set(flags);
+				highFlag.set(flags);
+			}
 			this.started = true;
 			return { rises, falls };
 		}
 		const enough = strict ? (d) => d > step : (d) => d >= step;
 		for (let i = 0; i < levels.length; ++i) {
 			const level = levels[i];
+			const flag = flags !== null ? flags[i] : 0;
 			if (direction[i] === 0) {
-				if (level < low[i]) low[i] = level;
-				if (level > high[i]) high[i] = level;
-				if (enough(high[i] - low[i]) && qualifies(low[i], high[i])) {
+				if (level < low[i]) { low[i] = level; lowFlag[i] = flag; }
+				else if (level === low[i] && flag) { lowFlag[i] = 1; }
+				if (level > high[i]) { high[i] = level; highFlag[i] = flag; }
+				else if (level === high[i] && flag) { highFlag[i] = 1; }
+				if (enough(high[i] - low[i]) && qualifies(low[i], high[i], lowFlag[i], highFlag[i])) {
 					const rising = level === high[i];
 					direction[i] = rising ? 1 : -1;
 					low[i] = level;
 					high[i] = level;
+					lowFlag[i] = flag;
+					highFlag[i] = flag;
 					(rising ? rises : falls).push(i);
 				}
 			} else if (direction[i] > 0) {
 				// Rising: high is the peak since the last transition.
 				if (level > high[i]) {
 					high[i] = level;
-				} else if (enough(high[i] - level) && qualifies(level, high[i])) {
+					highFlag[i] = flag;
+				} else if (level === high[i] && flag) {
+					highFlag[i] = 1;
+				} else if (enough(high[i] - level) && qualifies(level, high[i], flag, highFlag[i])) {
 					direction[i] = -1;
 					low[i] = level;
+					lowFlag[i] = flag;
 					falls.push(i);
 				}
 			} else if (level < low[i]) {
 				low[i] = level;
-			} else if (enough(level - low[i]) && qualifies(low[i], level)) {
+				lowFlag[i] = flag;
+			} else if (level === low[i] && flag) {
+				lowFlag[i] = 1;
+			} else if (enough(level - low[i]) && qualifies(low[i], level, lowFlag[i], flag)) {
 				direction[i] = 1;
 				high[i] = level;
+				highFlag[i] = flag;
 				rises.push(i);
 			}
 		}
@@ -365,8 +383,8 @@ class Measure {
 
 	// A window is named by its last frame: the changes into frames
 	// frame-59 ... frame.
-	push(frame, levels) {
-		const changes = this.tracker.update(levels);
+	push(frame, levels, flags = null) {
+		const changes = this.tracker.update(levels, flags);
 		this.concurrent.push(frame, changes);
 		this.bound.push(changes);
 		const transitions = this.bound.count(this.boundWorst.transitions);
@@ -419,24 +437,26 @@ export class FlashAnalyser {
 		this.frames = 0;
 		this.luminance = new Float64Array(pixels);
 		this.redness = new Float64Array(pixels);
+		this.saturatedRed = new Uint8Array(pixels);
 		this.general = new Measure(width, height, field, edge, new TransitionTracker(
 			pixels, GENERAL_STEP, false, (darker) => darker < GENERAL_DARKER_BELOW), first);
 		this.red = new Measure(width, height, field, edge, new TransitionTracker(
-			pixels, RED_STEP, true, () => true), first);
+			pixels, RED_STEP, true, (_low, _high, lowSat, highSat) => (lowSat | highSat) !== 0), first);
 	}
 
 	addFrame(rgb) {
-		const { luminance, redness } = this;
+		const { luminance, redness, saturatedRed } = this;
 		for (let i = 0, j = 0; i < luminance.length; ++i, j += 3) {
 			const r = LINEAR[rgb[j]];
 			const g = LINEAR[rgb[j + 1]];
 			const b = LINEAR[rgb[j + 2]];
 			luminance[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
 			const sum = r + g + b;
-			redness[i] = sum > 0 && r / sum >= RED_SATURATION ? Math.max(0, r - g - b) * 320 : 0;
+			redness[i] = Math.max(0, r - g - b) * 320;
+			saturatedRed[i] = sum > 0 && r / sum >= RED_SATURATION ? 1 : 0;
 		}
 		this.general.push(this.first + this.frames, luminance);
-		this.red.push(this.first + this.frames, redness);
+		this.red.push(this.first + this.frames, redness, saturatedRed);
 		++this.frames;
 	}
 

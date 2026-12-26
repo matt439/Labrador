@@ -48,6 +48,9 @@ export default async function (page) {
 	if (!out) throw new Error('LABRADOR_THROTTLE_OUT names no folder for the summaries.');
 	const label = process.env.LABRADOR_THROTTLE_LABEL ?? 'unlabelled';
 	const triggers = Number(process.env.LABRADOR_THROTTLE_TRIGGERS ?? 3);
+	if (!Number.isInteger(triggers) || triggers < 1) {
+		throw new Error(`LABRADOR_THROTTLE_TRIGGERS must be a positive integer, got ${process.env.LABRADOR_THROTTLE_TRIGGERS}`);
+	}
 	mkdirSync(out, { recursive: true });
 	const base = new URL(await page.evaluate('location.href'));
 	const summaries = [];

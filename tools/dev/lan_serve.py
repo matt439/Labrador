@@ -41,6 +41,19 @@ TYPES = {
 class Handler(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, **TYPES}
 
+    def setup(self) -> None:
+        if isinstance(self.request, ssl.SSLSocket):
+            self.request.settimeout(10.0)
+            self.request.do_handshake()
+        super().setup()
+
+    def translate_path(self, path: str) -> str:
+        translated = Path(super().translate_path(path)).resolve()
+        root = Path(self.directory).resolve()
+        if not translated.is_relative_to(root):
+            return str(root / ".labrador-forbidden-symlink")
+        return str(translated)
+
     def end_headers(self) -> None:
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
@@ -74,7 +87,8 @@ def make_server(folder: Path, port: int, cert: Path | None, key: Path | None,
     server = http.server.ThreadingHTTPServer((host, port), handler)
     if context is not None:
         try:
-            server.socket = context.wrap_socket(server.socket, server_side=True)
+            server.socket = context.wrap_socket(
+                server.socket, server_side=True, do_handshake_on_connect=False)
         except BaseException:
             server.server_close()
             raise

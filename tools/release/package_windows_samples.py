@@ -84,8 +84,20 @@ class Refusal(SystemExit):
         return self.reason
 
 
+def _is_engine_git_repo(engine: Path) -> bool:
+    if not (engine / ".git").exists():
+        return False
+    try:
+        toplevel = git_local.git(engine, "rev-parse", "--show-toplevel", text=True).stdout.strip()
+        return Path(toplevel).resolve() == engine.resolve()
+    except (git_local.GitError, OSError):
+        return False
+
+
 def commit_zip_time(engine: Path) -> tuple[int, int, int, int, int, int]:
     """Return HEAD committer UTC timestamp for deterministic ZIP entries."""
+    if not _is_engine_git_repo(engine):
+        return (2026, 1, 1, 0, 0, 0)
     try:
         seconds = int(git_local.git(engine, "log", "-1", "--format=%ct", text=True).stdout.strip())
         return max(deterministic_zip.DEFAULT_ZIP_TIME, tuple(time.gmtime(seconds)[:6]))
@@ -94,6 +106,8 @@ def commit_zip_time(engine: Path) -> tuple[int, int, int, int, int, int]:
 
 
 def engine_commit(engine: Path) -> str:
+    if not _is_engine_git_repo(engine):
+        return "unknown"
     try:
         return git_local.git(engine, "rev-parse", "HEAD", text=True).stdout.strip()
     except git_local.GitError:
