@@ -41,6 +41,12 @@ next release on, the master commit that made it; the id is added when that
 release is prepared, and `git tag --contains <commit>` names the releases that
 carry it.
 
+- **2026-12-26.** `HelloState::init()` now uses the fixed `1280x720` logical
+  extent (matching `refresh_view()` and `ConfirmState`) instead of physical
+  client pixels for `motion_.centre` and `hint_`, `HelloState` overrides
+  `on_window_size_changed()` to refresh its view while `ConfirmState` is open,
+  and `SmokeTest` in `main.cpp` forwards `on_window_size_changed()` and
+  `on_close_requested()`.
 - **2026-12-25.** `HelloState` now refreshes a framed `1280x720` logical
   camera view in `init()`, `update()`, and `on_resume()` (mapping touch
   markers with `Camera::world_position`), and `ConfirmState` places its

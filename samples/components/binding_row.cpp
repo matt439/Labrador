@@ -77,7 +77,7 @@ namespace components
 		{
 			return {};
 		}
-		if (!now.focused)
+		if (!now.focused || now.focus_epoch != before.focus_epoch)
 		{
 			this->cancel_capture();
 			return { CaptureKind::focus_lost, Key::none };

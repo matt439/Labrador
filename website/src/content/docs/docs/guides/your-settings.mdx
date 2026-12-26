@@ -355,13 +355,13 @@ cd /d C:\dev\mygame
    #include <exception>
    ```
 
-   Now search for `resolution.y * 0.5f);`. These lines, at the start of `init()`, put the
-   greeting in the middle of the window:
+   Now search for `logical_size.y * 0.5f);`. These lines, at the start of `init()`, put the
+   greeting in the middle of the logical screen:
 
    <SourceFile
    	path="samples/minimal/states/hello_state.cpp"
    	from="this->motion_.centre = Vector2F("
-   	to="resolution.y * 0.5f);"
+   	to="logical_size.y * 0.5f);"
    />
 
    Click at the end of the second line, after the `;`, press **Enter**, and paste these lines:

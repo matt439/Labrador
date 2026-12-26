@@ -120,6 +120,14 @@ namespace multiplayer
 		}
 	}
 
+	void PlayState::on_window_size_changed(int, int)
+	{
+		if (this->scene_ != nullptr)
+		{
+			this->rebuild_views();
+		}
+	}
+
 	void PlayState::draw(Renderer& renderer) const
 	{
 		this->scene_->draw(renderer, [this](int view_index, DrawList& list)

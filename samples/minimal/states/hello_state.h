@@ -40,6 +40,7 @@ public:
 	// checkpoint. Dimming is what this one has.
 	void on_suspend() override;
 	void on_resume() override;
+	void on_window_size_changed(int width, int height) override;
 	bool on_close_requested() override;
 
 private:

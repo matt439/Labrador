@@ -14,7 +14,7 @@ over `DrawList::draw_rect()` backdrops and demonstrates `JsonWriter` +
 | Option row | `option_row.h`, `option_row.cpp` | A label and a value picked from a fixed list with left and right: a difficulty, a window mode. Wraps or stops at the ends. |
 | Slider | `slider.h`, `slider.cpp` | A label, a bar and a number for an integer in a range: a volume, a sensitivity. Clamps, never wraps. A pointer's x maps to a value for dragging. |
 | Text field | `text_field.h`, `text_field.cpp` | A single-line UTF-8 value with an end caret, append/code-point backspace, transactional input batches and explicit confirm/cancel. The page owns focus and keys. |
-| Pointer capture | `pointer_capture.h`, `pointer_capture.cpp` | One contact at a time, from the mouse or one finger, followed from press to release or cancellation, and a hit test over a page's targets. |
+| Pointer capture | `pointer_capture.h`, `pointer_capture.cpp` | One contact at a time, from the mouse or one finger, followed from press to release or cancellation (paired with `hit_pointer_target` from `engine/ui/pointer_target.h`). |
 | Binding capture row | `binding_row.h`, `binding_row.cpp` | A label/value row that emits one physical-key candidate from page-supplied snapshots, waits for held keys to release and cancels on lost keyboard focus. |
 | Binding label policy | `binding_label.h`, `binding_label.cpp` | Page-owned UTF-8 conversion, font/width checks and stable-token fallback for an optional platform label. |
 | Held touch button | `touch_button.h`, `touch_button.cpp` | One page-supplied contact holds a rectangle, keeps ownership outside it and returns to neutral on end/cancel. |

@@ -147,6 +147,10 @@ TEST_CASE("a range as wide as an int steps and fills without overflowing")
 
 	slider.set_value(0);
 	CHECK(slider.fill().bounds().width == doctest::Approx(100.0f));
+	CHECK(slider.value_at(300.0f) == INT_MIN);
+	CHECK(slider.value_at(500.0f) == INT_MAX);
+	CHECK(slider.drag_to(400.0f));
+	CHECK(slider.value() == 352);
 }
 
 TEST_CASE("up, down and none are not the slider's")
@@ -172,6 +176,7 @@ TEST_CASE("a range that is not one, or a value outside it, throws")
 	CHECK_THROWS_AS(make(10, 10, 1, 10), std::invalid_argument);
 	CHECK_THROWS_AS(make(10, 0, 1, 5), std::invalid_argument);
 	CHECK_THROWS_AS(make(0, 10, 0, 5), std::invalid_argument);
+	CHECK_THROWS_AS(make(0, 10, -1, 5), std::invalid_argument);
 	CHECK_THROWS_AS(make(0, 10, 1, 11), std::invalid_argument);
 	CHECK_THROWS_AS(make(0, 10, 1, -1), std::invalid_argument);
 
@@ -202,6 +207,14 @@ TEST_CASE("a track a pointer cannot be placed along throws")
 		std::invalid_argument);
 	CHECK_THROWS_AS(make(RectangleF(300.0f, 54.0f, 200.0f, nan)),
 		std::invalid_argument);
+	CHECK_THROWS_AS(make(RectangleF(nan, 54.0f, 200.0f, 12.0f)),
+		std::invalid_argument);
+	CHECK_THROWS_AS(make(RectangleF(300.0f, nan, 200.0f, 12.0f)),
+		std::invalid_argument);
+	CHECK_THROWS_AS(make(RectangleF(std::numeric_limits<float>::max(), 54.0f,
+		std::numeric_limits<float>::max(), 12.0f)), std::invalid_argument);
+	CHECK_THROWS_AS(make(RectangleF(300.0f, std::numeric_limits<float>::max(),
+		200.0f, std::numeric_limits<float>::max())), std::invalid_argument);
 
 	// A flat track is still one a pointer moves along.
 	const Slider flat = make(RectangleF(300.0f, 54.0f, 200.0f, 0.0f));
@@ -271,6 +284,7 @@ TEST_CASE("a pointer's x maps to the value that far along the track")
 	// Non-finite pointer positions leave the current value unchanged.
 	CHECK(slider.value_at(std::numeric_limits<float>::quiet_NaN()) == 50);
 	CHECK(slider.value_at(std::numeric_limits<float>::infinity()) == 50);
+	CHECK(slider.value_at(-std::numeric_limits<float>::infinity()) == 50);
 }
 
 TEST_CASE("a range that is not a whole number of steps still reaches its top")

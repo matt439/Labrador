@@ -75,7 +75,7 @@ EM_JS(void, linesweeper_test_store_pointer_point, (double x, double y), {
 
 extern "C" EMSCRIPTEN_KEEPALIVE void linesweeper_test_map_pointer(float x, float y)
 {
-	if (running != nullptr)
+	if (running != nullptr && running->resolution_manager() != nullptr)
 	{
 		const linesweeper::Arrangement view = linesweeper::arrange(
 			running->resolution_manager()->resolution_vec());

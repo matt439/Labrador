@@ -174,6 +174,11 @@ namespace components
 
 	}
 
+	GalleryState::~GalleryState()
+	{
+		*this->alive_ = false;
+	}
+
 	void GalleryState::init()
 	{
 		RenderResources* resources = this->app_->render_resources();
@@ -624,8 +629,33 @@ namespace components
 				settings.player_name = this->name_->value();
 				const std::string path = gallery_settings_path();
 				save_gallery_settings(path.c_str(), settings);
-				sync_user_save_directory();
-				this->set_status(L"Settings saved (JSON).");
+				const std::shared_ptr<bool> alive = this->alive_;
+				bool finished_sync = false;
+				sync_user_save_directory([this, alive, &finished_sync](bool succeeded, std::string_view)
+				{
+					finished_sync = true;
+					if (!*alive)
+					{
+						return;
+					}
+					const SaveSyncState state = save_sync_status().state;
+					if (state == SaveSyncState::unavailable)
+					{
+						this->set_status(L"Settings saved locally (browser storage unavailable).");
+					}
+					else if (succeeded)
+					{
+						this->set_status(L"Settings saved (JSON).");
+					}
+					else
+					{
+						this->set_status(L"Settings saved locally, but browser sync failed.");
+					}
+				});
+				if (!finished_sync && save_sync_status().state == SaveSyncState::syncing)
+				{
+					this->set_status(L"Settings saved; syncing to browser storage...");
+				}
 			}
 			catch (const std::exception&)
 			{
@@ -641,11 +671,19 @@ namespace components
 					load_gallery_settings(path.c_str());
 				if (loaded.has_value())
 				{
-					this->difficulty_->set_index(loaded->difficulty_index);
-					this->music_->set_value(loaded->music_volume);
-					this->effects_->set_value(loaded->effects_volume);
-					this->name_->set_value(loaded->player_name);
-					this->set_status(L"Settings loaded (JSON).");
+					const TextEdit name_result = this->name_->set_value(loaded->player_name);
+					if (name_result != TextEdit::accepted &&
+						name_result != TextEdit::unchanged)
+					{
+						this->set_status(L"Failed to load settings: invalid player_name.");
+					}
+					else
+					{
+						this->difficulty_->set_index(loaded->difficulty_index);
+						this->music_->set_value(loaded->music_volume);
+						this->effects_->set_value(loaded->effects_volume);
+						this->set_status(L"Settings loaded (JSON).");
+					}
 				}
 				else
 				{

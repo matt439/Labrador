@@ -85,4 +85,41 @@ TEST_CASE("binding capture cancels on focus loss and restores the page supplied 
 	row.begin_capture();
 	row.cancel_capture();
 	CHECK(row.value().text() == L"Restart: t");
+
+	// Idle set_value updates display directly; idle update_capture is a no-op.
+	row.set_value(L"Restart: g");
+	CHECK(row.value().text() == L"Restart: g");
+	CHECK(row.update_capture(now, now).kind == CaptureKind::none);
+
+	// Re-entrant begin_capture while capturing keeps capturing state.
+	now.focused = true;
+	row.begin_capture();
+	CHECK(row.capturing());
+	row.begin_capture();
+	CHECK(row.capturing());
+
+	// Same-frame focus loss and regain (focus_epoch mismatch) cancels capture.
+	KeyboardState before = now;
+	now.focus_epoch = before.focus_epoch + 1;
+	CHECK(row.update_capture(now, before).kind == CaptureKind::focus_lost);
+	CHECK_FALSE(row.capturing());
+
+	// Focus loss while waiting_for_release cancels capture too.
+	Keyboard waiting_kb;
+	waiting_kb.set_focused(true);
+	waiting_kb.on_key_down(Key::enter);
+	waiting_kb.poll();
+	row.begin_capture();
+	CHECK(row.update_capture(waiting_kb.state(), waiting_kb.previous_state()).kind == CaptureKind::none);
+	CHECK(row.waiting_for_release());
+	waiting_kb.set_focused(false);
+	waiting_kb.poll();
+	CHECK(row.update_capture(waiting_kb.state(), waiting_kb.previous_state()).kind == CaptureKind::focus_lost);
+	CHECK_FALSE(row.capturing());
+
+	// set_colour changes the label colour without altering value().colour().
+	const Colour value_before = row.value().colour();
+	row.set_colour(Colour::red);
+	CHECK(row.label().colour() == Colour::red);
+	CHECK(row.value().colour() == value_before);
 }

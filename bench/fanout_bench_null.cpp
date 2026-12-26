@@ -277,13 +277,12 @@ std::string run_fanout_benchmarks()
 	// (engine/app/application.h); here the layout is fixed at four panes, so
 	// four slices is the most the partitioner can be asked for and a fifth
 	// thread would never be given anything.
-	ThreadPool pool(1, view_count);
+	ThreadPool pool(view_count, view_count);
 	const Partitioner partitioner;
 
-	// The counts scene_bench.cpp uses, so the two rows below sit under its
-	// "render cull (one view)" row at the same problem sizes and can be read
-	// against it.
-	const int counts[] = { 64, 256, 1024, 4096 };
+	// Start above the parallel crossover so fixed thread-pool dispatch overhead
+	// does not mask super-linear growth in the scaling check.
+	const int counts[] = { 1024, 4096, 16384 };
 
 	for (int count : counts)
 	{

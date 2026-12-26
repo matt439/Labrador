@@ -19,6 +19,14 @@ namespace multiplayer
 	{
 	}
 
+	void JoinState::on_window_size_changed(int, int)
+	{
+		if (this->scene_ != nullptr)
+		{
+			this->rebuild_views();
+		}
+	}
+
 	const Lobby& JoinState::lobby() const
 	{
 		return this->lobby_;
@@ -114,6 +122,10 @@ namespace multiplayer
 			this->app_->quit();
 			return;
 		}
+		if (!this->context()->active())
+		{
+			return;
+		}
 
 		static_assert(input_source_count == static_cast<std::size_t>(Gamepads::max_count) + 2);
 		std::array<JoinInput, input_source_count> input = {};
@@ -125,13 +137,20 @@ namespace multiplayer
 		}
 		for (int slot = 0; slot < Gamepads::max_count; ++slot)
 		{
+			const InputSource pad_source = static_cast<InputSource>(
+				static_cast<int>(InputSource::pad_0) + slot);
 			JoinInput& source = input[source_index(InputSource::pad_0) +
 				static_cast<std::size_t>(slot)];
 			source.connected = pads.connected(slot);
 			source.just_connected = pads.just_connected(slot);
 			source.just_disconnected = pads.just_disconnected(slot);
 			source.join_pressed = pads.pressed(slot, GamepadButton::start);
-			if (source.just_connected)
+			bool occupied = false;
+			for (const JoinedPlayer& player : this->lobby_.players)
+			{
+				occupied = occupied || player.source == pad_source;
+			}
+			if (source.just_connected && !occupied)
 			{
 				this->connection_notice_ = L"Pad slot " + std::to_wstring(slot) +
 					L" connected. Release Start, then press it to join.";

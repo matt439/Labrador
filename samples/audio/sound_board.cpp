@@ -43,23 +43,23 @@ namespace audio
 		}
 	}
 
-	void SoundBoard::play_ping() const
+	void SoundBoard::play_ping()
 	{
 		this->bank_->play_wave(this->ping_, this->volume_, this->pitch_, this->pan_);
 	}
 
-	void SoundBoard::play_chime() const
+	void SoundBoard::play_chime()
 	{
 		this->bank_->play_wave(this->chime_, this->volume_, this->pitch_, this->pan_);
 	}
 
-	void SoundBoard::start_loop() const
+	void SoundBoard::start_loop()
 	{
 		this->bank_->play_effect(this->drone_, true,
 			this->volume_, this->pitch_, this->pan_);
 	}
 
-	void SoundBoard::toggle_pause() const
+	void SoundBoard::toggle_pause()
 	{
 		if (this->loop_state() == labrador::SoundState::playing)
 		{
@@ -71,27 +71,30 @@ namespace audio
 		}
 	}
 
-	void SoundBoard::stop_loop() const
+	void SoundBoard::stop_loop()
 	{
 		this->bank_->stop_effect(this->drone_, true);
 	}
 
 	void SoundBoard::set_volume(float volume)
 	{
-		this->volume_ = labrador::clamp(volume, 0.0f, 1.0f);
-		this->bank_->set_effect_volume(this->drone_, this->volume_);
+		const float clamped = labrador::clamp(volume, 0.0f, 1.0f);
+		this->bank_->set_effect_volume(this->drone_, clamped);
+		this->volume_ = clamped;
 	}
 
 	void SoundBoard::set_pan(float pan)
 	{
-		this->pan_ = labrador::clamp(pan, -1.0f, 1.0f);
-		this->bank_->set_effect_pan(this->drone_, this->pan_);
+		const float clamped = labrador::clamp(pan, -1.0f, 1.0f);
+		this->bank_->set_effect_pan(this->drone_, clamped);
+		this->pan_ = clamped;
 	}
 
 	void SoundBoard::set_pitch(float pitch)
 	{
-		this->pitch_ = labrador::clamp(pitch, -1.0f, 1.0f);
-		this->bank_->set_effect_pitch(this->drone_, this->pitch_);
+		const float clamped = labrador::clamp(pitch, -1.0f, 1.0f);
+		this->bank_->set_effect_pitch(this->drone_, clamped);
+		this->pitch_ = clamped;
 	}
 
 	float SoundBoard::volume() const { return this->volume_; }

@@ -44,6 +44,7 @@ namespace components
 
 		explicit GalleryState(labrador::Application* app,
 			StatusChanged on_status = nullptr, StatusChanged on_binding_label = nullptr);
+		~GalleryState() override;
 
 		void init() override;
 		void update(float dt) override;
@@ -138,5 +139,6 @@ namespace components
 		Slider* dragging_ = nullptr;
 
 		StatusChanged on_status_;
+		std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 	};
 }
