@@ -20,8 +20,8 @@ changes and new overlaps take effect at the next resolve. The contact list
 contains the pre-response overlaps, including pairs skipped during dispatch.
 
 This selection covers the mutable participant, dispatch and lifetime
-contracts. The contact-point proposal stays deferred. The tracker response
-and the client project's pin update remain open.
+contracts. The contact-point proposal stays deferred. The tracker issue (#124)
+was answered and closed on 2026-12-13 (see [README.md](README.md)).
 
 ## Integration qualification, 2026-11-20
 

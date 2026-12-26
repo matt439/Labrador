@@ -22,7 +22,7 @@ Almost everything below falls out of one rule:
 | Public struct fields | `snake_case` (bare) | `origin`, `layer_depth` |
 | Constants and enumerators | `snake_case` | `max_velocity`, `WeaponType::sprayer` |
 | Namespaces | one lowercase word | `labrador` |
-| Macros (rare) | `SCREAMING_SNAKE` | `AA_ASSERT` |
+| Macros (rare) | `SCREAMING_SNAKE` | `LABRADOR_RENDER_VULKAN` |
 | Files and directories | `snake_case` | `animated_sprite.h`, `engine/render/` |
 | JSON keys, asset and registry names | `snake_case` | `frame_time`, `player_walk` |
 

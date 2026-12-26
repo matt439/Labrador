@@ -66,7 +66,7 @@ artifacts, rather than a recurring fourth example in SM-84's selected pilot.
 
 ## Evidence and limits
 
-The [receipt](2026-11-17-random-guide.json) retains the guide's C++ snippet
+The receipt (`docs/review/2026-11-12-work-audit/2026-11-17-random-guide.json`, archived at tag `archive/reviews-2026`) retains the guide's C++ snippet
 hashes, source ZIP hashes and all configure/build/test/page/probe command
 arguments and exit codes. Raw logs and the one-off edit/probe sources remain
 under the isolated worktree's `out/random-guide/`. Builds reused the existing

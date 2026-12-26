@@ -23,7 +23,8 @@ owns the implementation stories and their prerequisites.
 The owner selected `IDEA#4`, `IDEA#5`, `IDEA#11`, `IDEA#13`, `IDEA#15` and
 `IDEA#16` as the stories linked in the table below. Their current implementation
 and qualification states are recorded in BACKLOG.md and the result notes.
-`IDEA#8` and `IDEA#18` are deferred with the named revisit conditions.
+`IDEA#8` was later implemented in Phase 2 (2026-12-13); `IDEA#18` remains deferred
+with its named revisit condition.
 Earlier selections `IDEA#6`, `IDEA#7` and `IDEA#10` remain landed.
 
 **Fourth decision batch, 2026-11-16:** the owner also selected `IDEA#1`,
@@ -64,7 +65,7 @@ concrete client need.
 | `IDEA#5` | A grid sprite-sheet authoring command | could | S | Implemented through `OCA-104` (*archived at tag `archive/evidence-2026`*), 2026-11-17: deterministic standard-library command, existing schema, native/wasm loader proof |
 | `IDEA#6` | Pointer interaction in the components gallery | could | S | Selected 2026-11-04 as OCA-83 and landed |
 | `IDEA#7` | Circle collision in the narrow phase | should | S | Selected 2026-11-04 as OCA-80 and landed |
-| `IDEA#8` | Scene queries: segment hit and region overlap | could | M | Deferred 2026-11-16 until a concrete hitscan or region-query caller supplies the need and semantics |
+| `IDEA#8` | Scene queries: segment hit and region overlap | could | M | Implemented in Phase 2 (2026-12-13) via `engine/collision/queries.h` and `Scene::segment_cast` / `raycast` / `query_region`. |
 | `IDEA#9` | Contact begin and end edges | could | S | Deferred 2026-11-16 until a second client needs contact edges beyond the collision sample's existing pattern |
 | `IDEA#10` | Arbitrary client sizes | should | S | Selected 2026-11-04 as OCA-81 and landed; enumeration later |
 | `IDEA#11` | Sounds from WAV files and from memory | could | M | Landed 2026-11-17 as `OCA-105` (*archived at tag `archive/evidence-2026`*), bounded PCM WAV and owned banks on all three backends; listening remains separate |
@@ -75,7 +76,7 @@ concrete client need.
 | `IDEA#16` | Window title at run time, and a diagnosed window icon | could | S | Closed 2026-11-17 through `OCA-107` (*archived at tag `archive/evidence-2026`*), native title/icon contracts and combined app qualification; physical artwork/scaling remains separate |
 | `IDEA#17` | Cursor shapes | could | S | Closed 2026-11-17 through `OCA-113` (*archived at tag `archive/evidence-2026`*), system/CSS choices and page-owned gallery cues; combined app checks passed |
 | `IDEA#18` | A side-by-side two-player layout | could | XS | Deferred 2026-11-16 until a selected game or guide needs left and right panes |
-| `IDEA#19` | Rectangle intersection and shortest-arc angle helpers | could | XS | Deferred 2026-11-16: rectangle intersection follows GAP#5 clipping; angle helpers need an aiming/turning caller |
+| `IDEA#19` | Rectangle intersection and shortest-arc angle helpers | could | XS | Deferred 2026-11-16: `GAP#5` clipping (`DrawList::set_clip_rect`) landed separately in Phase 4 (2026-12-13); rectangle intersection and angle helpers await a caller |
 
 The priority and size columns retain the proposals' estimates, not delivery
 dates; BACKLOG owns a selected story's current grade and size. The acceptance
@@ -598,9 +599,10 @@ then the difference; the local-multiplayer sample or guide shows the switch.
 
 ## IDEA#19. Rectangle intersection and shortest-arc angle helpers
 
-**Result, 2026-11-16:** deferred. Rectangle intersection follows the separately
-deferred `GAP#5` clip-rectangle scope; shortest-arc angle helpers wait for an
-actual aiming or turning caller. Neither depends on an easing feature. The
+**Result, 2026-11-16:** deferred (with `GAP#5` clipping subsequently landed
+separately in Phase 4, 2026-12-13). Rectangle intersection and shortest-arc angle
+helpers wait for an actual aiming or turning caller. Neither depends on an
+easing feature. The
 original proposal's easing-story suggestion below is superseded by these
 revisit conditions; no helper is selected or implemented here.
 

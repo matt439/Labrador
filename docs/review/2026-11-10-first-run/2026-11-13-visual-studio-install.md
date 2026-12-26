@@ -44,12 +44,12 @@ seconds. (`aka.ms/vs/18/release/vs_community.exe` redirects to Bing; the
    few things so that you can configure your installation.* with links to the
    privacy statement and the licence terms and one button, **Continue**.
 
-   ![The licence screen, with its Continue button](2026-11-13-visual-studio-install/installer-1-continue.png)
+   *(Screenshot `2026-11-13-visual-studio-install/installer-1-continue.png` archived at tag `archive/reviews-2026`.)*
 
 3. After **Continue**, *Getting the Visual Studio Installer ready.* with
    **Downloaded** and **Installed** bars, for about 22 seconds.
 
-   ![Getting the Visual Studio Installer ready](2026-11-13-visual-studio-install/installer-2-getting-ready.png)
+   *(Screenshot `2026-11-13-visual-studio-install/installer-2-getting-ready.png` archived at tag `archive/reviews-2026`.)*
 
 4. The installer itself, 37 seconds after the file was opened, on the
    **Workloads** tab of a dialog headed *Installing — Visual Studio Community
@@ -58,7 +58,7 @@ seconds. (`aka.ms/vs/18/release/vs_community.exe` redirects to Bing; the
    locations**. No question about how to configure appeared: that screen is
    for a machine with Visual Studio already on it.
 
-   ![The Workloads tab as it opens](2026-11-13-visual-studio-install/installer-3-workloads.png)
+   *(Screenshot `2026-11-13-visual-studio-install/installer-3-workloads.png` archived at tag `archive/reviews-2026`.)*
 
 The tab opens on *Web & Cloud* (ASP.NET, Azure, Python, Node.js), and
 **Desktop development with C++** is not in that first view: it is the third
@@ -77,7 +77,7 @@ Copilot modernization; C++ MFC is the first unticked one. The footer then says
 downloading** and the **Install** button. There was no *Start after
 installation* box on this screen.
 
-![The workload ticked, with its installation details and size](2026-11-13-visual-studio-install/installer-4-cpp-ticked.png)
+*(Screenshot `2026-11-13-visual-studio-install/installer-4-cpp-ticked.png` archived at tag `archive/reviews-2026`.)*
 
 The walk clicked **Continue** and ticked the workload through UI Automation
 inside the sandbox, then closed the installer without clicking **Install**.

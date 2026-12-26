@@ -344,7 +344,8 @@ library of its rules that its tests run without the engine links `LabradorMath`
 alone, as `MinimalRules` does.
 
 The disk layout mirrors the targets — `engine/math/`, `engine/core/`,
-`engine/render/`, `engine/collision/`, `engine/input/`, `engine/audio/` —
+`engine/render/`, `engine/collision/`, `engine/input/`, `engine/audio/`,
+`engine/scene/`, `engine/ui/`, `engine/assets/`, `engine/app/` —
 and every file picks its home the day it is created. An engine file
 including a client's header fails to compile, because no client's tree is
 a sibling of `engine/` any more; standalone top-level builds and CI's `lint`
@@ -365,7 +366,7 @@ what a piece of music was doing meant naming XAudio2 to ask — so a second
 platform was a rewrite of the module and not an addition beside it. It is
 `engine/audio/audio_device.h` now, with `audio/sdl3/`, the browser's
 `audio/webaudio/` and `audio/null/` behind it, and the check that fails the build for a file reaching into a
-backend folder covers both modules rather than only `render/`.
+backend folder covers all four modules with backend/platform subfolders (`render/`, `audio/`, `input/`, and `app/`).
 
 This paragraph used to end "today there is one backend (D3D11, XInput), kept
 behind seams that don't presume it is the only one", and the amendment is

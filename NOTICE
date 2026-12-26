@@ -7,7 +7,8 @@ The sections on content that is deliberately not distributed — the audio and
 the compiled fonts — went with `game/` to the paint-shooter's own repository,
 because that is where the content they describe lives. This repository ships
 no content beyond `samples/` and `tests/render/content/`, which holds a copy of
-the samples' font atlas for the render tests to draw.
+the samples' font atlas, a solid quad texture (`quad.dds`), and the TrueType
+test font (`test_font.ttf`, KaTeX_Typewriter-Regular) for the render tests.
 
 ## Code carried in this repository
 
@@ -198,3 +199,14 @@ two conditions that matter here: every copy carries the copyright notice and
 the licence, and the font is not sold by itself. It names no Reserved Font
 Name. The font file itself is not in this repository; `samples/minimal/README.md`
 says where it came from and how the atlas was built.
+
+`tests/render/content/test_font.ttf` is KaTeX_Typewriter-Regular, used only by
+the TrueType render tests. Its licence text sits beside it as
+`tests/render/content/OFL-katex.txt`.
+
+Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>) and
+Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>), with Reserved
+Font Name `KaTeX_Typewriter`. Licensed under the SIL Open Font License, Version
+1.1, whose full text is in `tests/render/content/OFL-katex.txt`. Every copy must
+carry the copyright notice and licence, derivative works may not use the
+Reserved Font Name, and the font may not be sold by itself.

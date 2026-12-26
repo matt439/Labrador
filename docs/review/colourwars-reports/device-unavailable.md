@@ -106,5 +106,5 @@ other candidates after a presentation-query failure and preserves the
 original API failure if no suitable candidate succeeds. The
 [combined qualification](../../verification/2026-11-20-todo-integration.md)
 records the real startup-path fixtures, all seven render/application tracks
-and Vulkan synchronization. SM-98's separate hosted software selection
-checks and the public tracker response remain pending.
+and Vulkan synchronization. SM-98's hosted software selection checks passed
+and issue #123 was answered and closed on 2026-12-13 (see [README.md](README.md)).

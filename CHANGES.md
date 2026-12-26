@@ -9,9 +9,11 @@ required package, or any change to the dependencies, features, overrides or
 the compile options or definitions `cmake/settings.cmake` gives
 `labrador_settings`, and so gives the game; or a silent behaviour change, where
 the game compiles as it did and does something different, such as
-[92966b0](#92966b0)'s move of the content root. Everything else, a new public
-name included, is not, and is not listed here; the commit history says what
-was added. A new free function taking an engine type can still be a source
+[92966b0](#92966b0)'s move of the content root. Purely additive public APIs and
+non-breaking fixes may also be recorded here when useful to upgraders, without
+restarting the 12-week 1.0 settle clock (see
+[PHILOSOPHY.md](docs/design/PHILOSOPHY.md), *The public face*). A new free
+function taking an engine type can still be a source
 break: argument-dependent lookup finds it beside a game's own function of the
 same name and signature, and the game's unqualified call becomes ambiguous.
 
@@ -118,10 +120,11 @@ several tags means reading every release after the one pinned, up to and
 including the one moved to.
 
 An entry is a heading under a release that names the one commit it describes,
-with that commit's subject and date in its first line, and the settle criterion
-in PHILOSOPHY counts those dates. Prose under a release heading that is not
-under an entry, such as the classification of a commit that needs none, is a
-note: it is not an entry and restarts nothing.
+with that commit's subject and date in its first line. Only breaking
+consumer-visible entries restart the 12-week 1.0 settle criterion in
+PHILOSOPHY; purely additive APIs and non-breaking fixes do not. Prose under a
+release heading that is not under an entry, such as the classification of a
+commit that needs none, is a note: it is not an entry and restarts nothing.
 
 From `v0.1.0` on, a change confined to a browser build is an entry like any
 other. The backfill leaves such changes out because a game on `4cefb68` has no
@@ -197,7 +200,7 @@ and build against the release.
 - `engine/core/diagnostic.cpp`: locks `stderr` across `fwrite` + `fputc` so concurrent diagnostics do not interleave.
 - `engine/core/state_context.h` & `engine/core/random.h`: added `<utility>` include, expanded `StateContext` forwarding/reentrancy comments, and replaced archaeology prose in `random.h`.
 
-### 2026-12-25 — Consumer CMake, run_app helpers, walkthrough templates, and starter scripts
+### 2026-12-25 — Improve consumer CMake helpers, run_app, walkthrough templates, and starter scripts
 
 **Source/behaviour changes and additive API.**
 - `cmake/settings.cmake`: `labrador_base_settings` now propagates `$<$<COMPILE_LANGUAGE:CXX>:-std=c++20>` under GCC, Clang, and Emscripten so consumer C++ targets linking `labrador_settings` compile in strict ISO C++20 mode without GNU extensions.
@@ -205,7 +208,7 @@ and build against the release.
 - `engine/app/run_app.{h,cpp}` & `engine/CMakeLists.txt`: added `report_startup_error()`, `has_smoke_test_flag()` (narrow `argc`/`argv` and wide `std::wstring_view` overloads), and `wrap_smoke_test_state()`; `run_app()` now catches non-`std::exception` failures (`catch (...)`) and defaults to `report_startup_error("Application failure", ..., options.visible)` when `on_error` is omitted.
 - `website/src/walkthrough/`: added `x64-debug-null`, Linux, and macOS presets to `CMakePresets.json`; guarded Windows-only install/icon steps and set portable RPATH in `game-CMakeLists.txt`; added dynamic preset discovery and skip-reconfigure when `CMakeCache.txt` and `build.ninja` exist (with `-Reconfigure` override) in `helpers/starter_commands.ps1`; expanded `ci.yml` with headless null and Release install verification; moved optional `browser-ci.yml` to `ubuntu-latest`; updated starter-ZIP-safe references in `game-comments.json`.
 
-### 2026-12-25 — UI, FocusGroup, navigation, and copyable components ergonomics
+### 2026-12-25 — Improve UI, FocusGroup, navigation, and copyable components ergonomics
 
 **Source/behaviour changes and additive API.**
 - `engine/ui/widget.{h,cpp}`: added UTF-8 `std::string_view` constructor overload to `UiText`; deleted copy/move on `UiContainer` (since containers borrow child pointers); `UiContainer::bounds()` and `cull_bounds()` now skip hidden children.
@@ -215,7 +218,7 @@ and build against the release.
 - `samples/local_multiplayer/join_state.{h,cpp}`: switched from mutable `activating_player_` to `FocusGroup::add_slot_action()`.
 - `samples/components/`: prioritized touch press over deferred mouse release in `PointerCapture`; added `TextField::set_value()` and `set_on_confirm()`; added `touch_entry_` to `GalleryState::focus_`, unified row descriptor table, live pointer target enablement, and empty-space `BindingRow` cancel; moved `gallery/gallery_bindings.cpp` out of `ComponentsExample` into `ComponentsGallery`/`ComponentsTests`.
 
-### 2026-12-25 — Audio lifecycle, Web Audio unlock, JSON, loader, IDBFS saves, and DPI
+### 2026-12-25 — Improve audio lifecycle, JSON ergonomics, multi-manifest loading, IDBFS saves, and display scale
 
 **Source/behaviour changes and additive API.**
 - `engine/audio/audio_device.h` (all three backends): added `close_wave_bank(WaveBankHandle)`, `destroy_voice(VoiceHandle)`, and `unlocked() const` (`REV#85`).
@@ -228,7 +231,7 @@ and build against the release.
 - `engine/app/window_display_info.h`, `win32/display_info.{h,cpp}`, `sdl3/window.cpp`, `web/window.cpp`: added `WindowDisplayInfo::content_scale` (`GetDpiForWindow/96.0f` on Win32, `SDL_GetWindowDisplayScale` on SDL3, `window.devicePixelRatio` on Web).
 - `engine/app/sdl3/motion_preference.cpp`: check `GTK_ENABLE_ANIMATIONS` on non-Windows targets.
 
-### 2026-12-25 — Render/text ergonomics and GPU observability
+### 2026-12-25 — Improve render/text ergonomics and GPU observability
 
 **Additive API and silent behaviour changes.**
 - `engine/render/colour.h`: added `Colour::premultiplied()` and `Colour::premultiplied(float alpha)` for premultiplied-alpha blending; documented `Colour::with_alpha()` as straight alpha and pointed `Colour(const std::string&)` to `colour_from_hex()`.
@@ -238,7 +241,7 @@ and build against the release.
 - `engine/render/null/recording.h`: added `recorded_clear_colour(const Renderer&)`.
 - `engine/render/draw_object.h`: corrected stale collision draw-order comment and pointed new standalone drawables to `Sprite`/`Label`.
 
-### 2026-12-25 — Core, math, collision, scene, and input ergonomics
+### 2026-12-25 — Improve core, math, collision, scene, and input ergonomics (REV#35)
 
 **Silent behaviour changes and additive API.**
 - `engine/math/random.h` & `engine/core/random.h`: moved `Random` into `LabradorMath` so math-only rules libraries can use it directly (`REV#35`). `engine/core/random.h` remains as a forwarding header so existing includes keep compiling unchanged.
@@ -251,7 +254,7 @@ and build against the release.
 - `engine/input/mouse.{h,cpp}` & `engine/input/gamepad.{h,cpp}`: added `mouse_button_name()`/`mouse_button_from_name()`, `gamepad_button_name()`/`gamepad_button_from_name()`, and `gamepad_trigger_name()`/`gamepad_trigger_from_name()` mirroring `keyboard.h`.
 - `engine/core/handle.h`, `engine/core/name_index.h`, `engine/core/registry.h`, `engine/core/name_table.h`: added `std::hash<labrador::Handle<Resource>>`, transparent `std::string_view` lookups (`resolve`, `get`, `contains`), and `size()`/`empty()`.
 
-### 2026-12-25 — Harden consumer packaging, dependency diagnostics, and release/CI tools (BCT-01..BCT-10)
+### 2026-12-25 — Fix build, CI, and tooling review findings (BCT-01..BCT-07, BCT-09..BCT-10)
 
 **Consumer build-input behaviour changes.**
 - `cmake/add_game.cmake`: `labrador_add_game(... INSTALL_RELEASE)` now installs `notices/lodepng.txt` unconditionally alongside `notices/stb.txt` and fails with `FATAL_ERROR` if either copyright file is missing (matching `SDL3.txt`).
@@ -746,7 +749,7 @@ its hardware-first selection and WARP fallback.
 Set `-DLABRADOR_D3D_SOFTWARE_TEST=ON` at configure time to force WARP for the
 selected native Direct3D build and its linked programs. It defaults to OFF,
 persists in the CMake cache and reports the selected device and software kind.
-See the [configuration and consumer contract](docs/render-software-tests.md).
+See the [configuration and consumer contract](docs/verification/render-software-tests.md).
 
 ### 2026-11-20 — Distinguish renderer startup requirement refusals
 

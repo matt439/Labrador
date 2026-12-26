@@ -22,7 +22,7 @@ prompting and requests no login or credential changes; it pins the REST API
 version and github.com host. Requests pin `2022-11-28`; future migrations follow
 [GitHub's API versioning contract](https://docs.github.com/en/rest/about-the-rest-api/api-versions).
 The public snapshot requires a confirmed public repository and published
-release. It records only the two exact starter/documentation asset names.
+release. It records only the three exact starter, documentation, and Windows x64 samples asset names (`labrador-starter-{tag}.zip`, `labrador-docs-{tag}.tar.gz`, and `labrador-samples-windows-x64-{tag}.zip`).
 
 ## Collect public asset counters
 
