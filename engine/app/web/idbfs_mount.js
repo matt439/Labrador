@@ -22,16 +22,18 @@
 		if (!existing || !existing.mount || existing.mount.type !== IDBFS) {
 			FS.mount(IDBFS, {}, '/save');
 		}
-		if (typeof addRunDependency === 'function' &&
-			typeof removeRunDependency === 'function') {
-			addRunDependency('labrador_idbfs');
-			FS.syncfs(true, function (err) {
-				if (err && typeof console !== 'undefined' && console.error) {
-					console.error('Labrador IDBFS initial sync failed:', err);
-				}
-				removeRunDependency('labrador_idbfs');
-			});
+		if (typeof addRunDependency !== 'function' ||
+			typeof removeRunDependency !== 'function') {
+			throw new Error(
+				'Labrador IDBFS mount requires addRunDependency and removeRunDependency.');
 		}
+		addRunDependency('labrador_idbfs');
+		FS.syncfs(true, function (err) {
+			if (err && typeof console !== 'undefined' && console.error) {
+				console.error('Labrador IDBFS initial sync failed:', err);
+			}
+			removeRunDependency('labrador_idbfs');
+		});
 	};
 	if (Array.isArray(previousPreRun)) {
 		previousPreRun.push(mountHook);

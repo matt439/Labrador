@@ -1,6 +1,7 @@
 #include "engine/app/application.h"
 #include "engine/app/content_root.h"
 #include "engine/assets/asset_manifest_loader.h"
+#include "engine/core/step_timer.h"
 #include "engine/render/resource_factory.h"
 #include "engine/math/vector2f.h"
 
@@ -96,14 +97,12 @@ namespace labrador
 	}
 
 	Application::Application(ApplicationOptions options) :
-		options_(std::move(options))
+		options_(std::move(options)),
+		timer_(std::make_unique<StepTimer>())
 	{
 		// Before anything is built out of them, and before the window exists,
 		// so a bad number is a message rather than a first-frame crash.
 		this->options_.validate();
-
-		this->renderer_ = std::make_unique<Renderer>();
-		this->renderer_->set_device_notify(this);
 	}
 
 	Application::~Application()
@@ -172,6 +171,9 @@ namespace labrador
 		this->resolution_manager_ = std::make_unique<ResolutionManager>();
 		this->point_at_requested_size();
 
+		this->renderer_ = std::make_unique<Renderer>();
+		this->renderer_->set_device_notify(this);
+
 		this->create_window();
 
 		// Which audio API this opens, and whether it opens one at all, is
@@ -221,8 +223,8 @@ namespace labrador
 			this->gamepad_reader_->suspend();
 		}
 
-		this->timer_.SetFixedTimeStep(true);
-		this->timer_.SetTargetElapsedSeconds(
+		this->timer_->SetFixedTimeStep(true);
+		this->timer_->SetTargetElapsedSeconds(
 			1.0 / static_cast<double>(this->options_.target_fps));
 		this->initialized_ = true;
 	}
@@ -315,7 +317,7 @@ namespace labrador
 		// billing initialize() and manifest-loading time as owed updates.
 		// Keep it before first_state->init() so a state's own init() cost
 		// is still seen by the first tick.
-		this->timer_.ResetElapsedTime();
+		this->timer_->ResetElapsedTime();
 		this->transition_to(std::move(first_state));
 
 		this->window_->pump_until_quit();
@@ -324,7 +326,7 @@ namespace labrador
 
 	// Before initialize() there is no window to close, and nothing is
 	// running for a quit to end.
-	void Application::quit() const
+	void Application::quit()
 	{
 		if (this->window_)
 		{
@@ -341,6 +343,10 @@ namespace labrador
 		requested.resolution = resolution;
 		requested.client_size.reset();
 		requested.validate();
+		if (this->window_ && this->window_->handle() == nullptr)
+		{
+			return;
+		}
 		if (!this->window_ || !this->resolution_manager_)
 		{
 			this->options_ = requested;
@@ -380,6 +386,10 @@ namespace labrador
 		requested.client_size = client_size;
 		requested.validate();
 
+		if (this->window_ && this->window_->handle() == nullptr)
+		{
+			return;
+		}
 		if (!this->window_ || !this->resolution_manager_)
 		{
 			this->options_.client_size = client_size;
@@ -407,6 +417,10 @@ namespace labrador
 
 	void Application::set_fullscreen(bool fullscreen)
 	{
+		if (this->window_ && this->window_->handle() == nullptr)
+		{
+			return;
+		}
 		if (!this->window_ || !this->resolution_manager_)
 		{
 			this->options_.fullscreen = fullscreen;
@@ -469,6 +483,10 @@ namespace labrador
 		std::wstring requested = title;
 		if (this->window_)
 		{
+			if (this->window_->handle() == nullptr)
+			{
+				return;
+			}
 			this->window_->set_title(requested);
 		}
 		this->options_.window_title = std::move(requested);
@@ -478,11 +496,15 @@ namespace labrador
 	// exists is the option it would have been.
 	void Application::set_cursor_visible(bool visible)
 	{
-		this->options_.cursor_visible = visible;
 		if (this->window_)
 		{
+			if (this->window_->handle() == nullptr)
+			{
+				return;
+			}
 			this->window_->set_cursor_visible(visible);
 		}
+		this->options_.cursor_visible = visible;
 	}
 
 	bool Application::cursor_visible() const
@@ -495,6 +517,10 @@ namespace labrador
 		Window::validate_cursor_shape(shape);
 		if (this->window_)
 		{
+			if (this->window_->handle() == nullptr)
+			{
+				return;
+			}
 			this->window_->set_cursor_shape(shape);
 		}
 		this->options_.cursor_shape = shape;
@@ -507,11 +533,15 @@ namespace labrador
 
 	void Application::set_cursor_confined(bool confined)
 	{
-		this->options_.cursor_confined = confined;
 		if (this->window_)
 		{
+			if (this->window_->handle() == nullptr)
+			{
+				return;
+			}
 			this->window_->set_cursor_confined(confined);
 		}
+		this->options_.cursor_confined = confined;
 	}
 
 	bool Application::cursor_confined() const
@@ -521,7 +551,7 @@ namespace labrador
 
 	void Application::reset_elapsed_time()
 	{
-		this->timer_.ResetElapsedTime();
+		this->timer_->ResetElapsedTime();
 		this->frame_timer_.discontinuity();
 	}
 
@@ -572,18 +602,18 @@ namespace labrador
 	std::chrono::nanoseconds Application::tick_minimized()
 	{
 		std::ignore = this->run_owed_updates();
-		return minimized_wait(this->timer_.GetLeftOverTicks(),
-			this->timer_.GetTargetElapsedTicks());
+		return minimized_wait(this->timer_->GetLeftOverTicks(),
+			this->timer_->GetTargetElapsedTicks());
 	}
 
 	int Application::run_owed_updates()
 	{
-		const std::uint64_t steps_before = this->timer_.GetFrameCount();
-		this->timer_.Tick([&]() { this->update(); });
+		const std::uint64_t steps_before = this->timer_->GetFrameCount();
+		this->timer_->Tick([&]() { this->update(); });
 		this->step_position_ = labrador::step_position(
-			this->timer_.GetFrameCount(), this->timer_.GetLeftOverTicks(),
-			this->timer_.GetTargetElapsedTicks());
-		return static_cast<int>(this->timer_.GetFrameCount() - steps_before);
+			this->timer_->GetFrameCount(), this->timer_->GetLeftOverTicks(),
+			this->timer_->GetTargetElapsedTicks());
+		return static_cast<int>(this->timer_->GetFrameCount() - steps_before);
 	}
 
 	void Application::update()
@@ -592,7 +622,7 @@ namespace labrador
 		// drawable recording it here can tell in draw() whether it was stepped
 		// on the latest one (step_position, application.h).
 		this->step_position_ = labrador::step_position(
-			this->timer_.GetFrameCount(), 0, this->timer_.GetTargetElapsedTicks());
+			this->timer_->GetFrameCount(), 0, this->timer_->GetTargetElapsedTicks());
 
 		// Before anything reads it, and on every update whatever is running.
 		// That is what makes "down now, up last update" true - gamepads.h says
@@ -610,14 +640,14 @@ namespace labrador
 		this->touch_->poll();
 
 		StateContext::update(
-			static_cast<float>(this->timer_.GetElapsedSeconds()));
+			static_cast<float>(this->timer_->GetElapsedSeconds()));
 		this->audio_device_->update();
 	}
 
 	void Application::render(FrameMarks& marks)
 	{
 		// Nothing to draw before the first update has run.
-		if (this->timer_.GetFrameCount() == 0)
+		if (this->timer_->GetFrameCount() == 0)
 		{
 			return;
 		}
@@ -788,6 +818,10 @@ namespace labrador
 
 	void Application::on_window_moved() const
 	{
+		if (!this->renderer_)
+		{
+			return;
+		}
 		const Vector2F size = this->renderer_->back_buffer_size();
 		std::ignore = this->renderer_->window_size_changed(
 			static_cast<int>(size.x), static_cast<int>(size.y));
@@ -815,7 +849,10 @@ namespace labrador
 		this->resolution_manager_->set_resolution_exactly(
 			Vector2I(width, height));
 
-		std::ignore = this->renderer_->window_size_changed(width, height);
+		if (this->renderer_)
+		{
+			std::ignore = this->renderer_->window_size_changed(width, height);
+		}
 		this->notify_window_size_changed(width, height);
 	}
 

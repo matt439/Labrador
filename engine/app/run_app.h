@@ -13,9 +13,10 @@
 
 namespace labrador
 {
-	// Writes a startup or application failure message to stderr, and on Windows
+	// Writes a startup or application failure message to stderr, on Windows
 	// optionally shows a modal error dialog when show_dialog is true and no
-	// console window is attached (also mirrors to the debugger if attached).
+	// console window is attached (also mirrors to the debugger if attached),
+	// and on Emscripten forwards the message to Module.onError if supplied.
 	// Never throws.
 	void report_startup_error(std::string_view title, std::string_view message,
 		bool show_dialog = true) noexcept;

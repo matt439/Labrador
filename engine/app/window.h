@@ -320,7 +320,9 @@ namespace labrador
 		// mode on each call, so moves and mode-only changes leave no cached rate.
 		// Desktop backends (win32 and sdl3) select the largest monitor
 		// intersection, or the nearest monitor when outside all displays.
-		// Closed/windowless/browser queries return unknown. A mode lookup
+		// Closed/windowless queries return unknown; browser builds populate
+		// content_scale from devicePixelRatio while leaving monitor_id and
+		// nominal_refresh_hz unknown. A mode lookup
 		// failure can retain the logical monitor id while leaving its nominal
 		// refresh unknown. A native null renderer still has its real desktop
 		// window's metadata.
@@ -392,7 +394,7 @@ namespace labrador
 		// The same holds for every call below: once the window has closed -
 		// by close(), by the player, or by an exception it caught - each of
 		// them does nothing and reports nothing to notify.
-		void close() const;
+		void close();
 
 		// Changes the native caption without showing, activating or resizing the
 		// window. Call on its creating thread. Empty text clears the caption;
@@ -401,7 +403,7 @@ namespace labrador
 		// exception is rethrown after the native call unwinds. After close this
 		// is a no-op.
 		// In a browser this does nothing: the host owns document.title.
-		void set_title(const std::wstring& title) const;
+		void set_title(const std::wstring& title);
 
 		// Resizes so `client_size` pixels are left to draw into, under
 		// whatever frame the window is currently wearing, and reports what it
@@ -412,7 +414,7 @@ namespace labrador
 		// follows that box, so there is nothing to ask for. The report is
 		// still made, of the size the canvas already has, because it is the
 		// report that corrects the caller (Application::set_resolution).
-		void resize_client(const Vector2I& client_size) const;
+		void resize_client(const Vector2I& client_size);
 
 		// Borderless and monitor-sized, and back again at `client_size`.
 		//
@@ -430,8 +432,8 @@ namespace labrador
 		// closure. The current window still observes platform fullscreen events,
 		// which carry no request identity.
 		// A page owns rejection handling for requests it makes itself.
-		void enter_fullscreen() const;
-		void leave_fullscreen(const Vector2I& client_size) const;
+		void enter_fullscreen();
+		void leave_fullscreen(const Vector2I& client_size);
 
 		// Whether the pointer is drawn while it is over the client area. A
 		// game played with a pad hides it. The mouse is read either way: a
@@ -441,7 +443,7 @@ namespace labrador
 		// the pointer is the platform's. On desktop a change shows at once if
 		// the pointer is over the client area; in a browser it is the
 		// canvas's CSS cursor.
-		void set_cursor_visible(bool visible) const;
+		void set_cursor_visible(bool visible);
 
 		// Selects a system cursor over the native client area or a temporary
 		// canvas-only CSS cursor. std::nullopt restores the native arrow or the page's
@@ -453,7 +455,7 @@ namespace labrador
 		// and show retain it. A closed window ignores setters, retaining its
 		// last choice. Invalid enumerators throw std::invalid_argument before
 		// changing a live window. Call on the window's owning thread.
-		void set_cursor_shape(std::optional<CursorShape> shape) const;
+		void set_cursor_shape(std::optional<CursorShape> shape);
 		std::optional<CursorShape> cursor_shape() const;
 
 		// Whether the pointer is kept inside the client area.
@@ -467,14 +469,14 @@ namespace labrador
 		// A BROWSER CANNOT CONFINE A POINTER, only lock it, which hides it and
 		// reports motion rather than a position. That is another mode with
 		// another contract, so this does nothing there.
-		void set_cursor_confined(bool confined) const;
+		void set_cursor_confined(bool confined);
 
 		// Application calls this before polling input. Direct Window owners
 		// do the same before their own poll. Native labels refresh at first
 		// use, layout change and activation; unchanged layouts are cached.
 		// Browser labels arrive only from observed unmodified canvas events,
 		// so this does nothing there. No layout or permission is changed.
-		void refresh_key_labels() const;
+		void refresh_key_labels();
 
 	private:
 		friend class Application;

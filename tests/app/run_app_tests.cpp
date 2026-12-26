@@ -12,6 +12,7 @@ using namespace labrador;
 
 TEST_CASE("run_app reports invalid ApplicationOptions through on_error and returns 1")
 {
+	report_startup_error({}, std::string_view{}, false);
 	ApplicationOptions options;
 	options.target_fps = 0;
 

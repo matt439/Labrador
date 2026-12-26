@@ -2,6 +2,7 @@
 
 #include "engine/app/frame_timer.h"
 #include "engine/app/application.h"
+#include "engine/core/step_timer.h"
 
 #include <chrono>
 #include <cstdint>

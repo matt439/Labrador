@@ -10,6 +10,11 @@
 
 namespace labrador
 {
+	SdlWindowCursor::~SdlWindowCursor()
+	{
+		this->destroy(nullptr);
+	}
+
 	void SdlWindowCursor::init(bool visible, bool confined)
 	{
 		this->visible_ = visible;
@@ -18,21 +23,31 @@ namespace labrador
 
 	void SdlWindowCursor::destroy(SDL_Window* window)
 	{
+		const bool owns_cursor = window != nullptr &&
+			(SDL_GetMouseFocus() == window ||
+				(this->active_cursor_ != nullptr &&
+					SDL_GetCursor() == this->active_cursor_));
 		// Restore SDL's default cursor before destroying our system cursor so
 		// SDL never retains a dangling cursor pointer.
 		if (this->active_cursor_ != nullptr)
 		{
-			SDL_Cursor* default_cursor = SDL_GetDefaultCursor();
-			if (default_cursor != nullptr)
+			if (SDL_GetCursor() == this->active_cursor_)
 			{
-				static_cast<void>(SDL_SetCursor(default_cursor));
+				SDL_Cursor* default_cursor = SDL_GetDefaultCursor();
+				if (default_cursor != nullptr)
+				{
+					static_cast<void>(SDL_SetCursor(default_cursor));
+				}
 			}
 			SDL_DestroyCursor(this->active_cursor_);
 			this->active_cursor_ = nullptr;
 		}
 		if (!this->visible_)
 		{
-			static_cast<void>(SDL_ShowCursor());
+			if (owns_cursor)
+			{
+				static_cast<void>(SDL_ShowCursor());
+			}
 			this->visible_ = true;
 		}
 		if (window != nullptr)
@@ -65,8 +80,14 @@ namespace labrador
 				SDL_GetError());
 		}
 		// Install the replacement before freeing the previous cursor so a
-		// failed create leaves the old cursor active.
-		static_cast<void>(SDL_SetCursor(next));
+		// failed create leaves the old cursor active, without overriding
+		// another focused window's cursor.
+		if (SDL_GetMouseFocus() == window ||
+			(this->active_cursor_ != nullptr &&
+				SDL_GetCursor() == this->active_cursor_))
+		{
+			static_cast<void>(SDL_SetCursor(next));
+		}
 		if (this->active_cursor_ != nullptr)
 		{
 			SDL_DestroyCursor(this->active_cursor_);
@@ -82,9 +103,19 @@ namespace labrador
 		this->apply_confinement(window, focused, shown, minimized);
 	}
 
+	void SdlWindowCursor::apply_shape(SDL_Window* window) const
+	{
+		if (window == nullptr || SDL_GetMouseFocus() != window ||
+			this->active_cursor_ == nullptr)
+		{
+			return;
+		}
+		static_cast<void>(SDL_SetCursor(this->active_cursor_));
+	}
+
 	void SdlWindowCursor::apply_visibility(SDL_Window* window) const
 	{
-		if (window == nullptr)
+		if (window == nullptr || SDL_GetMouseFocus() != window)
 		{
 			return;
 		}

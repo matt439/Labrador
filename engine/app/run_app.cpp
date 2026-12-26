@@ -2,6 +2,8 @@
 
 #if defined(_WIN32)
 #include <Windows.h>
+#elif defined(__EMSCRIPTEN__)
+#include <emscripten/em_js.h>
 #endif
 
 #include <cstddef>
@@ -32,6 +34,12 @@ namespace labrador
 				CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(), required);
 			return wide;
 		}
+#elif defined(__EMSCRIPTEN__)
+		EM_JS(void, labrador_report_page_error, (const char* message), {
+			if (typeof Module !== "undefined" && typeof Module.onError === "function") {
+				Module.onError(UTF8ToString(message));
+			}
+		});
 #endif
 
 		bool is_command_whitespace(wchar_t ch) noexcept
@@ -101,7 +109,8 @@ namespace labrador
 			title.empty() ? std::string_view("Application failure") : title;
 		std::fprintf(stderr, "%.*s: %.*s\n",
 			static_cast<int>(resolved_title.size()), resolved_title.data(),
-			static_cast<int>(message.size()), message.data());
+			static_cast<int>(message.size()),
+			message.empty() ? "" : message.data());
 		std::fflush(stderr);
 
 #if defined(_WIN32)
@@ -122,6 +131,16 @@ namespace labrador
 				MessageBoxW(nullptr, wide_message.c_str(), wide_title.c_str(),
 					MB_OK | MB_ICONERROR);
 			}
+		}
+		catch (...)
+		{
+		}
+#elif defined(__EMSCRIPTEN__)
+		(void)show_dialog;
+		try
+		{
+			const std::string line(message);
+			labrador_report_page_error(line.c_str());
 		}
 		catch (...)
 		{

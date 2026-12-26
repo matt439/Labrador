@@ -3,7 +3,8 @@
 namespace labrador
 {
 	// Whether the platform currently asks for reduced motion: disabled client-area
-	// animations on Windows, or prefers-reduced-motion: reduce in a browser.
+	// animations on Windows, GTK_ENABLE_ANIMATIONS ("0" or "false") on non-Windows
+	// SDL3 desktop builds, or prefers-reduced-motion: reduce in a browser.
 	// Returns false when the setting cannot be read or the browser has no query API.
 	//
 	// Read on each call, with no cached value or listeners. The result is a snapshot

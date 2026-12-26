@@ -8,7 +8,6 @@
 #include "engine/core/partitioner.h"
 #include "engine/core/state_context.h"
 #include "engine/core/step_position.h"
-#include "engine/core/step_timer.h"
 #include "engine/core/thread_pool.h"
 #include "engine/input/gamepads.h"
 #include "engine/input/keyboard.h"
@@ -25,9 +24,11 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace labrador
 {
+	class StepTimer;
 	// How many logical processors the machine reports, and never fewer than one.
 	//
 	// It sizes the thread pool and nothing else. The renderer's view capacity
@@ -262,7 +263,7 @@ namespace labrador
 		// If called during update, the tick completes its remaining fixed steps
 		// but does not draw or publish another completed frame. Before
 		// initialize() there is no window, and it does nothing.
-		void quit() const;
+		void quit();
 
 		// THE LAYOUT SIZE FOLLOWS THE WINDOW. However the window comes to change
 		// size - any call below, or a user dragging an edge, which no game
@@ -440,7 +441,9 @@ namespace labrador
 
 		// The current native window's nominal display metadata, queried on
 		// the application/window thread (Window::display_info). Before
-		// initialize(), after closure and in a browser it is unknown.
+		// initialize() and after closure it is unknown; browser builds
+		// populate content_scale from devicePixelRatio while leaving
+		// monitor_id and nominal_refresh_hz unknown.
 		WindowDisplayInfo display_info() const;
 
 	private:
@@ -478,7 +481,7 @@ namespace labrador
 		// (APPLICATION.md#4).
 		std::unique_ptr<RenderResources> render_resources_ = nullptr;
 		std::unique_ptr<Renderer> renderer_ = nullptr;
-		StepTimer timer_ = StepTimer();
+		std::unique_ptr<StepTimer> timer_ = nullptr;
 		FrameTimer frame_timer_ = FrameTimer();
 		FrameTimings frame_timings_ = FrameTimings();
 		StepPosition step_position_ = StepPosition();

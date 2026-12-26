@@ -13,6 +13,7 @@
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_keycode.h>
 #include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_pen.h>
 #include <SDL3/SDL_touch.h>
 #include <SDL3/SDL_video.h>
 #if defined(_WIN32)
@@ -50,6 +51,10 @@ namespace labrador
 				// so touch and pointer handlers never double-dispatch input.
 				static_cast<void>(SDL_SetHint(
 					SDL_HINT_TOUCH_MOUSE_EVENTS, "0"));
+				// Keep direct stylus/pen input mouse-only rather than also
+				// emitting synthesized touch events.
+				static_cast<void>(SDL_SetHint(
+					SDL_HINT_PEN_TOUCH_EVENTS, "0"));
 				this->initialized = SDL_InitSubSystem(SDL_INIT_VIDEO);
 				if (!this->initialized)
 				{
@@ -217,6 +222,7 @@ namespace labrador
 				SDL_DestroyWindow(this->window);
 				this->window = nullptr;
 			}
+			SDL_FlushEvent(SDL_EVENT_QUIT);
 		}
 
 		Vector2I logical_size_for_pixels(int pixel_width,
@@ -473,6 +479,15 @@ namespace labrador
 				this->notify->on_fullscreen_changed(false);
 				return;
 
+			case SDL_EVENT_WINDOW_MOUSE_ENTER:
+				if (event.window.windowID != this->window_id)
+				{
+					return;
+				}
+				this->cursor.apply_shape(this->window);
+				this->cursor.apply_visibility(this->window);
+				return;
+
 			case SDL_EVENT_WINDOW_FOCUS_GAINED:
 				if (event.window.windowID != this->window_id)
 				{
@@ -661,6 +676,7 @@ namespace labrador
 			if ((event.type == SDL_EVENT_FINGER_DOWN &&
 					event.tfinger.windowID != this->window_id) ||
 				event.tfinger.touchID == SDL_MOUSE_TOUCHID ||
+				event.tfinger.touchID == SDL_PEN_TOUCHID ||
 				SDL_GetTouchDeviceType(event.tfinger.touchID) !=
 					SDL_TOUCH_DEVICE_DIRECT)
 			{
@@ -732,6 +748,7 @@ namespace labrador
 			case SDL_EVENT_WINDOW_MAXIMIZED:
 			case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
 			case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+			case SDL_EVENT_WINDOW_MOUSE_ENTER:
 			case SDL_EVENT_WINDOW_FOCUS_GAINED:
 			case SDL_EVENT_WINDOW_FOCUS_LOST:
 			case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
@@ -876,6 +893,7 @@ namespace labrador
 
 		if (options.visible && options.fullscreen)
 		{
+			static_cast<void>(SDL_SetWindowBordered(this->impl_->window, false));
 			this->impl_->size_to_monitor_bounds();
 			static_cast<void>(SDL_SyncWindow(this->impl_->window));
 		}
@@ -887,6 +905,7 @@ namespace labrador
 				if (!SDL_SetWindowFullscreen(this->impl_->window, true))
 				{
 					this->impl_->fullscreen = false;
+					static_cast<void>(SDL_SetWindowBordered(this->impl_->window, true));
 					const Vector2I logical_size =
 						this->impl_->logical_size_for_pixels(width, height);
 					static_cast<void>(SDL_SetWindowSize(this->impl_->window,
@@ -1038,12 +1057,12 @@ namespace labrador
 		}
 	}
 
-	void Window::close() const
+	void Window::close()
 	{
 		this->impl_->close_window();
 	}
 
-	void Window::set_title(const std::wstring& title) const
+	void Window::set_title(const std::wstring& title)
 	{
 		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
@@ -1057,7 +1076,7 @@ namespace labrador
 		}
 	}
 
-	void Window::resize_client(const Vector2I& client_size) const
+	void Window::resize_client(const Vector2I& client_size)
 	{
 		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
@@ -1073,7 +1092,7 @@ namespace labrador
 		this->impl_->report_pixel_size_guarded(true);
 	}
 
-	void Window::enter_fullscreen() const
+	void Window::enter_fullscreen()
 	{
 		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
@@ -1082,6 +1101,7 @@ namespace labrador
 		if (!this->impl_->shown)
 		{
 			this->impl_->fullscreen = true;
+			static_cast<void>(SDL_SetWindowBordered(this->impl_->window, false));
 			this->impl_->size_to_monitor_bounds();
 			static_cast<void>(SDL_SyncWindow(this->impl_->window));
 			this->impl_->report_pixel_size_guarded(true);
@@ -1099,7 +1119,7 @@ namespace labrador
 		this->impl_->report_pixel_size_guarded(false);
 	}
 
-	void Window::leave_fullscreen(const Vector2I& client_size) const
+	void Window::leave_fullscreen(const Vector2I& client_size)
 	{
 		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
@@ -1111,13 +1131,14 @@ namespace labrador
 				std::string("SDL_SetWindowFullscreen failed: ") +
 				SDL_GetError());
 		}
+		static_cast<void>(SDL_SetWindowBordered(this->impl_->window, true));
 		static_cast<void>(SDL_SyncWindow(this->impl_->window));
 		this->impl_->fullscreen = false;
 		this->resize_client(client_size);
 		this->impl_->apply_cursor_confinement();
 	}
 
-	void Window::set_cursor_visible(bool visible) const
+	void Window::set_cursor_visible(bool visible)
 	{
 		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
@@ -1126,7 +1147,7 @@ namespace labrador
 		this->impl_->cursor.set_visible(this->impl_->window, visible);
 	}
 
-	void Window::set_cursor_shape(std::optional<CursorShape> shape) const
+	void Window::set_cursor_shape(std::optional<CursorShape> shape)
 	{
 		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
@@ -1141,7 +1162,7 @@ namespace labrador
 		return this->impl_->cursor.shape();
 	}
 
-	void Window::set_cursor_confined(bool confined) const
+	void Window::set_cursor_confined(bool confined)
 	{
 		if (this->impl_->closed || this->impl_->window == nullptr)
 		{
@@ -1151,7 +1172,7 @@ namespace labrador
 			this->impl_->focused, this->impl_->shown, this->impl_->minimized);
 	}
 
-	void Window::refresh_key_labels() const
+	void Window::refresh_key_labels()
 	{
 		if (this->impl_->closed || this->impl_->window == nullptr ||
 			this->impl_->notify == nullptr || !this->impl_->key_labels_dirty)
@@ -1213,6 +1234,7 @@ namespace labrador
 			if (!SDL_SetWindowFullscreen(this->impl_->window, true))
 			{
 				this->impl_->fullscreen = false;
+				static_cast<void>(SDL_SetWindowBordered(this->impl_->window, true));
 				const Vector2I logical_size =
 					this->impl_->logical_size_for_pixels(
 						this->impl_->requested_client_size.x,
@@ -1230,7 +1252,7 @@ namespace labrador
 					{
 						this->impl_->failure = std::current_exception();
 						this->impl_->destroy_window();
-						return;
+						throw;
 					}
 				}
 			}

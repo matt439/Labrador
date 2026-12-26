@@ -559,3 +559,30 @@ TEST_CASE("modern power notifications are idempotent and independent of minimize
 	}
 }
 
+TEST_CASE("WM_ACTIVATE and WM_ACTIVATEAPP deduplicate activation transitions")
+{
+	RecordingNotify notify;
+	Window window(hidden_options(), &notify);
+	notify.log.clear();
+
+	SendMessageW(hwnd(window), WM_ACTIVATE, WA_ACTIVE, 0);
+	SendMessageW(hwnd(window), WM_ACTIVATEAPP, TRUE, 0);
+	SendMessageW(hwnd(window), WM_ACTIVATE, WA_INACTIVE, 0);
+	SendMessageW(hwnd(window), WM_ACTIVATEAPP, FALSE, 0);
+
+	CHECK(notify.log == std::vector<std::string>{ "activated", "deactivated" });
+}
+
+TEST_CASE("closing during WM_SIZE restore suppresses on_resuming")
+{
+	RecordingNotify notify;
+	Window window(hidden_options(), &notify);
+	SendMessageW(hwnd(window), WM_SIZE, SIZE_MINIMIZED, 0);
+	notify.log.clear();
+
+	notify.on_size = [&]() { window.close(); };
+	SendMessageW(hwnd(window), WM_SIZE, SIZE_RESTORED, MAKELPARAM(64, 64));
+
+	CHECK(notify.log == std::vector<std::string>{ "size 64x64" });
+}
+
