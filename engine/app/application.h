@@ -481,7 +481,7 @@ namespace labrador
 		// (APPLICATION.md#4).
 		std::unique_ptr<RenderResources> render_resources_ = nullptr;
 		std::unique_ptr<Renderer> renderer_ = nullptr;
-		std::unique_ptr<StepTimer> timer_ = nullptr;
+		std::unique_ptr<StepTimer> timer_;
 		FrameTimer frame_timer_ = FrameTimer();
 		FrameTimings frame_timings_ = FrameTimings();
 		StepPosition step_position_ = StepPosition();
