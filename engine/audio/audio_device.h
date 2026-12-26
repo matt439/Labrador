@@ -165,7 +165,7 @@ namespace labrador
 		// std::out_of_range for an unresolved or out-of-range handle.
 		// Subsequent wave_index, wave_count, create_voice, and play_wave calls
 		// on a closed bank throw std::out_of_range.
-		void close_wave_bank(WaveBankHandle bank) const;
+		void close_wave_bank(WaveBankHandle bank);
 
 		// Load-time. A voice that plays wave `wave_index` from `bank`, for a
 		// caller that wants to stop, loop or adjust it later.
@@ -175,26 +175,26 @@ namespace labrador
 		// already-destroyed valid handle; throws std::out_of_range for an
 		// unresolved or out-of-range handle. Subsequent voice verbs on a
 		// destroyed handle throw std::out_of_range.
-		void destroy_voice(VoiceHandle voice) const;
+		void destroy_voice(VoiceHandle voice);
 
 		// Fire-and-forget: a new voice each time, with nothing to hold
 		// afterwards. Levels arrive clamped. Throws std::out_of_range if
 		// `wave_index` is not a wave of `bank`, on every backend. Between
 		// suspend() and resume() the one-shot is dropped and never replayed.
 		void play_wave(WaveBankHandle bank, int wave_index, float volume,
-			float pitch, float pan) const;
+			float pitch, float pan);
 
 		// The persistent voice's verbs, one apiece. Levels arrive clamped and
 		// handles arrive checked, so a backend implements each of these as the
 		// single call its API spells it with and nothing else.
 		void play_voice(VoiceHandle voice, bool loop, float volume, float pitch,
-			float pan) const;
-		void stop_voice(VoiceHandle voice, bool immediate) const;
-		void pause_voice(VoiceHandle voice) const;
-		void resume_voice(VoiceHandle voice) const;
-		void set_voice_volume(VoiceHandle voice, float volume) const;
-		void set_voice_pitch(VoiceHandle voice, float pitch) const;
-		void set_voice_pan(VoiceHandle voice, float pan) const;
+			float pan);
+		void stop_voice(VoiceHandle voice, bool immediate);
+		void pause_voice(VoiceHandle voice);
+		void resume_voice(VoiceHandle voice);
+		void set_voice_volume(VoiceHandle voice, float volume);
+		void set_voice_pitch(VoiceHandle voice, float pitch);
+		void set_voice_pan(VoiceHandle voice, float pan);
 		SoundState voice_state(VoiceHandle voice) const;
 		bool is_voice_looping(VoiceHandle voice) const;
 
@@ -211,7 +211,7 @@ namespace labrador
 		// handle; throws std::out_of_range for an out-of-range or default
 		// handle. Playback and query verbs on a closed handle throw
 		// std::out_of_range.
-		void close_music_stream(StreamHandle stream) const;
+		void close_music_stream(StreamHandle stream);
 
 		// Stream playback verbs. Levels arrive clamped in [0, 1]. Throws
 		// std::out_of_range for an invalid handle.
@@ -220,11 +220,11 @@ namespace labrador
 		// paused, and updates volume when already playing. stop_stream stops
 		// immediately and rewinds to the start. AudioDevice::update() refills
 		// active streams each frame on desktop and browser backends.
-		void play_stream(StreamHandle stream, bool loop, float volume) const;
-		void stop_stream(StreamHandle stream) const;
-		void pause_stream(StreamHandle stream) const;
-		void resume_stream(StreamHandle stream) const;
-		void set_stream_volume(StreamHandle stream, float volume) const;
+		void play_stream(StreamHandle stream, bool loop, float volume);
+		void stop_stream(StreamHandle stream);
+		void pause_stream(StreamHandle stream);
+		void resume_stream(StreamHandle stream);
+		void set_stream_volume(StreamHandle stream, float volume);
 		SoundState stream_state(StreamHandle stream) const;
 		bool is_stream_looping(StreamHandle stream) const;
 

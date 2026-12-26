@@ -41,18 +41,20 @@ namespace labrador
 	//     every row, so a centre test makes "right" from "Standard" find "Team
 	//     Deathmatch" one row down. By edges, nothing in that column clears
 	//     another row's right edge and left/right correctly find nothing.
-	//  2. Among those ahead, the winner minimises the gap, tie-broken by how
-	//     far off the line of travel it sits. Down a column that is the next
-	//     row; in a grid it is the cell below rather than the one below and
-	//     across. If both distances are equal, the first candidate wins.
+	//  2. Among those ahead, find the minimum gap (`min_ahead`). Candidates
+	//     within a fixed 2.0-pixel tie tolerance band of `min_ahead` are
+	//     ranked lexicographically by cross-axis distance, then exact gap,
+	//     then candidate order. Down a column that is the next row; in a grid
+	//     it is the cell below rather than the one below and across.
 	//  3. If nothing lies that way and `wrap` is true, the walk continues from
 	//     the far edge: among the candidates *behind* you - the same test with
-	//     the direction reversed - the furthest one wins, with the same
-	//     cross-axis and candidate-order tie-breaks. A column therefore cycles.
-	//     A menu that wraps is the common case, which is why it is the
-	//     default. Defining "behind" that way, rather than as "everything
-	//     not ahead", is what stops a wrap on one axis from answering a press
-	//     on the other.
+	//     the direction reversed - find the maximum behind-gap (`max_behind`),
+	//     and rank candidates within the same fixed 2.0-pixel tolerance band
+	//     lexicographically by cross-axis distance, then largest behind-gap,
+	//     then candidate order. A column therefore cycles. A menu that wraps
+	//     is the common case, which is why it is the default. Defining "behind"
+	//     that way, rather than as "everything not ahead", is what stops a wrap
+	//     on one axis from answering a press on the other.
 	//  4. `from` is never its own answer, and candidates with a degenerate
 	//     (zero-area) box are skipped - an empty container reports one, and
 	//     focus landing on nothing that can be seen is not navigation.

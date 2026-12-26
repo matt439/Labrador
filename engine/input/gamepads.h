@@ -3,6 +3,8 @@
 #include "engine/input/gamepad.h"
 #include "engine/input/gamepad_reader.h"
 
+#include <cstdint>
+
 namespace labrador
 {
 	// Every pad, this frame and last, and the edges between them.
@@ -91,6 +93,7 @@ namespace labrador
 			int slot) const;
 
 		GamepadReader* reader_ = nullptr;
+		std::uint64_t seen_discontinuity_epoch_ = 0;
 		GamepadState current_[max_count];
 		GamepadState previous_[max_count];
 	};

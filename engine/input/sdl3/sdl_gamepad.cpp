@@ -1,5 +1,5 @@
-#include "engine/input/gamepad_slots.h"
 #include "engine/input/sdl3/sdl_gamepad.h"
+#include "engine/input/gamepad_slots.h"
 #include "engine/math/vector2f.h"
 
 #include <algorithm>

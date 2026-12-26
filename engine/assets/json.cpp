@@ -30,6 +30,7 @@ namespace labrador
 		// Big enough that every asset in the project is read in one or two calls
 		// without reserving 64 KiB on the calling thread's stack.
 		constexpr size_t read_chunk_size = 64 * 1024;
+		constexpr size_t max_json_bytes = 64u * 1024u * 1024u;
 
 		// The one place rapidjson is recovered from the void* that keeps it out
 		// of json.h. The pointer always came from a rapidjson::Value in this
@@ -47,6 +48,16 @@ namespace labrador
 		void parse_into(rapidjson::Document& document, const char* text,
 			size_t length, const std::string& source, const char* caller)
 		{
+			const size_t size_limit = std::min<size_t>(
+				max_json_bytes,
+				static_cast<size_t>(std::numeric_limits<rapidjson::SizeType>::max()));
+			if (length > size_limit)
+			{
+				throw std::runtime_error(
+					std::string(caller) + " - '" + source +
+					"' exceeds maximum JSON size limit.");
+			}
+
 			// The parser treats a raw NUL as end-of-input even in a bounded
 			// buffer, so refuse it before it can hide a valid root's suffix.
 			const size_t nul_offset = std::string_view(text, length).find('\0');
@@ -60,9 +71,11 @@ namespace labrador
 
 			// Iterative, so the parser's stack is on the heap: the recursive
 			// default spends a native frame per nesting level, and a small file
-			// of brackets overflows the stack instead of throwing.
+			// of brackets overflows the stack instead of throwing. Validate
+			// UTF-8 strictly to match RFC 8259 and JsonWriter.
 			document.Parse<rapidjson::kParseDefaultFlags |
-				rapidjson::kParseIterativeFlag>(text, length);
+				rapidjson::kParseIterativeFlag |
+				rapidjson::kParseValidateEncodingFlag>(text, length);
 			if (document.HasParseError())
 			{
 				throw std::runtime_error(
@@ -84,10 +97,19 @@ namespace labrador
 
 		const std::filesystem::path native = path_from_utf8(path);
 		std::error_code status_error;
-		if (std::filesystem::is_directory(native, status_error))
+		const std::filesystem::file_status status =
+			std::filesystem::status(native, status_error);
+		if (!status_error && status.type() == std::filesystem::file_type::directory)
 		{
 			throw std::runtime_error(
 				std::string("read_json_file - '") + path + "' is a directory");
+		}
+		if (!status_error &&
+			status.type() != std::filesystem::file_type::not_found &&
+			status.type() != std::filesystem::file_type::regular)
+		{
+			throw std::runtime_error(
+				std::string("read_json_file - '") + path + "' is not a regular file");
 		}
 
 		// A path, not a narrow string, so the UTF-8 name reaches the platform
@@ -108,7 +130,14 @@ namespace labrador
 				static_cast<std::streamsize>(chunk.size())) ||
 			file.gcount() > 0)
 		{
-			text.append(chunk.data(), static_cast<size_t>(file.gcount()));
+			const size_t got = static_cast<size_t>(file.gcount());
+			if (got > max_json_bytes || text.size() > max_json_bytes - got)
+			{
+				throw std::runtime_error(
+					std::string("read_json_file - '") + path +
+					"' exceeds maximum JSON size limit.");
+			}
+			text.append(chunk.data(), got);
 		}
 		if (file.bad() || !file.eof())
 		{
@@ -315,6 +344,11 @@ namespace labrador
 		return value_of(this->value_).IsInt64();
 	}
 
+	bool JsonValue::is_uinteger64() const
+	{
+		return value_of(this->value_).IsUint64();
+	}
+
 	bool JsonValue::is_number() const
 	{
 		return value_of(this->value_).IsNumber();
@@ -507,6 +541,11 @@ namespace labrador
 
 	JsonValue JsonDocument::root() const
 	{
+		if (!this->impl_)
+		{
+			throw std::logic_error(
+				"JsonDocument::root - document has been moved from.");
+		}
 		// Upcast to the base before the pointer becomes a void*: Document is a
 		// GenericValue, but only the compiler may say by how much.
 		const rapidjson::Value* root = &this->impl_->document;
@@ -515,6 +554,11 @@ namespace labrador
 
 	const std::string& JsonDocument::source_path() const
 	{
+		if (!this->impl_)
+		{
+			throw std::logic_error(
+				"JsonDocument::source_path - document has been moved from.");
+		}
 		return this->impl_->source_path;
 	}
 }

@@ -41,6 +41,55 @@ namespace labrador
 					what + " must not contain embedded NUL characters.");
 			}
 		}
+
+		// Returns true when two asset kinds share the same underlying registry
+		// slot namespace (texture/sprite_sheet, font/truetype_font,
+		// sound_bank/wave).
+		bool is_font_kind(const std::string& kind)
+		{
+			return kind == "font" || kind == "truetype_font";
+		}
+
+		bool is_audio_bank_kind(const std::string& kind)
+		{
+			return kind == "sound_bank" || kind == "wave";
+		}
+
+		bool is_texture_sheet_kind(const std::string& kind)
+		{
+			return kind == "texture" || kind == "sprite_sheet";
+		}
+
+		bool is_interchangeable_override(const AssetEntry& a, const AssetEntry& b)
+		{
+			if (a.name != b.name)
+			{
+				return false;
+			}
+			return a.kind == b.kind ||
+				(is_font_kind(a.kind) && is_font_kind(b.kind)) ||
+				(is_audio_bank_kind(a.kind) && is_audio_bank_kind(b.kind));
+		}
+
+		struct WaveBankGuard
+		{
+			AudioDevice* device = nullptr;
+			AudioDevice::WaveBankHandle handle{};
+			bool active = true;
+			~WaveBankGuard() noexcept
+			{
+				if (this->active)
+				{
+					try
+					{
+						this->device->close_wave_bank(this->handle);
+					}
+					catch (...)
+					{
+					}
+				}
+			}
+		};
 	}
 	ResourceLoader::ResourceLoader(RenderResources* render_resources,
 		Renderer* renderer, AudioResources* audio_resources,
@@ -132,6 +181,41 @@ namespace labrador
 
 	void ResourceLoader::load_manifest(AssetManifest manifest)
 	{
+		// Reject intra-manifest cross-kind collisions on shared registry slots
+		// and cross-kind texture/sprite_sheet collisions against recorded
+		// entries before mutating any live store.
+		for (size_t i = 0; i < manifest.entries.size(); ++i)
+		{
+			const AssetEntry& entry = manifest.entries[i];
+			for (const AssetEntry& existing : this->manifest_.entries)
+			{
+				if (existing.name == entry.name && existing.kind != entry.kind &&
+					is_texture_sheet_kind(existing.kind) &&
+					is_texture_sheet_kind(entry.kind))
+				{
+					throw std::runtime_error("Asset '" + entry.name + "' in '" +
+						manifest.source_path + "' of kind '" + entry.kind +
+						"' collides with existing '" + existing.kind +
+						"' sharing the same texture slot.");
+				}
+			}
+			for (size_t j = 0; j < i; ++j)
+			{
+				const AssetEntry& earlier = manifest.entries[j];
+				if (earlier.name == entry.name && earlier.kind != entry.kind &&
+					((is_texture_sheet_kind(earlier.kind) && is_texture_sheet_kind(entry.kind)) ||
+					 (is_font_kind(earlier.kind) && is_font_kind(entry.kind)) ||
+					 (is_audio_bank_kind(earlier.kind) && is_audio_bank_kind(entry.kind))))
+				{
+					throw std::runtime_error("Asset '" + entry.name + "' in '" +
+						manifest.source_path + "' of kind '" + entry.kind +
+						"' collides with '" + earlier.kind +
+						"' sharing the same slot in the same manifest.");
+				}
+			}
+		}
+
+		std::vector<AssetEntry> new_entries;
 		for (const AssetEntry& entry : manifest.entries)
 		{
 			const std::map<std::string, AssetKind>::const_iterator kind =
@@ -143,28 +227,43 @@ namespace labrador
 					"', which nothing registered.");
 			}
 			kind->second.load(entry.directory, entry.name, entry.optional);
-		}
 
-		// Kept only once the walk has finished, so the loader never holds a
-		// manifest it did not load - a restore replaying a half-loaded one would
-		// reload assets that were never there. Matching (kind, name) entries
-		// replace their prior entry in place; new entries append in load order.
-		for (AssetEntry& entry : manifest.entries)
-		{
+			// Update an overridden recorded entry immediately so a later
+			// failure cannot leave the replay manifest out of sync with live
+			// stores. Non-overriding entries are appended only after the full
+			// manifest succeeds.
 			bool replaced = false;
 			for (AssetEntry& existing : this->manifest_.entries)
 			{
-				if (existing.kind == entry.kind && existing.name == entry.name)
+				if (is_interchangeable_override(existing, entry))
 				{
-					existing = std::move(entry);
+					existing = entry;
 					replaced = true;
 					break;
 				}
 			}
 			if (!replaced)
 			{
-				this->manifest_.entries.push_back(std::move(entry));
+				bool replaced_new = false;
+				for (AssetEntry& pending : new_entries)
+				{
+					if (is_interchangeable_override(pending, entry))
+					{
+						pending = entry;
+						replaced_new = true;
+						break;
+					}
+				}
+				if (!replaced_new)
+				{
+					new_entries.push_back(entry);
+				}
 			}
+		}
+
+		for (AssetEntry& entry : new_entries)
+		{
+			this->manifest_.entries.push_back(std::move(entry));
 		}
 	}
 
@@ -291,8 +390,11 @@ namespace labrador
 			return;
 		}
 
-		this->audio_resources_->add_sound_bank(name,
-			build_sound_bank(this->audio_device_, wave_bank, definition));
+		WaveBankGuard guard{ this->audio_device_, wave_bank, true };
+		std::unique_ptr<SoundBank> bank =
+			build_sound_bank(this->audio_device_, wave_bank, definition);
+		guard.active = false;
+		this->audio_resources_->add_sound_bank(name, std::move(bank));
 	}
 
 	void ResourceLoader::load_wave(bool optional,
@@ -348,8 +450,11 @@ namespace labrador
 			return;
 		}
 
-		this->audio_resources_->add_sound_bank(name,
-			build_sound_bank(this->audio_device_, wave_bank, definition));
+		WaveBankGuard guard{ this->audio_device_, wave_bank, true };
+		std::unique_ptr<SoundBank> bank =
+			build_sound_bank(this->audio_device_, wave_bank, definition);
+		guard.active = false;
+		this->audio_resources_->add_sound_bank(name, std::move(bank));
 	}
 
 	void ResourceLoader::load_music(bool optional,

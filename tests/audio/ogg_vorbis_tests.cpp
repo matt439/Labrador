@@ -7,7 +7,9 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -158,4 +160,110 @@ TEST_CASE("OggVorbisStream rewind after non-frame-aligned prefix replays bit-ide
 	const int replayed_frames = stream.read_interleaved_stereo_float(replayed.data(), 500);
 	REQUIRE(replayed_frames == 500);
 	CHECK(first == replayed);
+}
+
+namespace
+{
+	std::vector<unsigned char> build_ogg_page(
+		const std::vector<unsigned char>& body,
+		unsigned char header_type,
+		std::uint32_t serial,
+		std::uint32_t page_seq)
+	{
+		std::vector<unsigned char> page;
+		page.insert(page.end(), { 'O', 'g', 'g', 'S', 0, header_type });
+		for (int i = 0; i < 8; ++i) page.push_back(0); // granule_position
+		for (int i = 0; i < 4; ++i) page.push_back(static_cast<unsigned char>((serial >> (8 * i)) & 0xFFu));
+		for (int i = 0; i < 4; ++i) page.push_back(static_cast<unsigned char>((page_seq >> (8 * i)) & 0xFFu));
+		for (int i = 0; i < 4; ++i) page.push_back(0); // CRC (pre-parser checks structure/bounds)
+
+		std::vector<unsigned char> lacing;
+		std::size_t rem = body.size();
+		while (rem >= 255u)
+		{
+			lacing.push_back(255u);
+			rem -= 255u;
+		}
+		lacing.push_back(static_cast<unsigned char>(rem));
+		page.push_back(static_cast<unsigned char>(lacing.size()));
+		page.insert(page.end(), lacing.begin(), lacing.end());
+		page.insert(page.end(), body.begin(), body.end());
+		return page;
+	}
+
+	std::string write_temp_ogg(const char* name, const std::vector<unsigned char>& bytes)
+	{
+		const std::filesystem::path path = std::filesystem::temp_directory_path() / name;
+		std::ofstream out(path, std::ios::binary | std::ios::trunc);
+		out.write(reinterpret_cast<const char*>(bytes.data()),
+			static_cast<std::streamsize>(bytes.size()));
+		return path.string();
+	}
+
+	std::vector<unsigned char> valid_vorbis_id_packet()
+	{
+		std::vector<unsigned char> id(30, 0);
+		id[0] = 0x01;
+		id[1] = 'v'; id[2] = 'o'; id[3] = 'r'; id[4] = 'b'; id[5] = 'i'; id[6] = 's';
+		id[11] = 1; // mono
+		// 44100 = 0x0000AC44 LE
+		id[12] = 0x44; id[13] = 0xAC; id[14] = 0x00; id[15] = 0x00;
+		id[28] = 0xB8; // bs0 = 8 (256), bs1 = 11 (2048)
+		id[29] = 0x01; // framing
+		return id;
+	}
+}
+
+TEST_CASE("OggVorbisStream rejects crafted comment header overflows before stb_vorbis")
+{
+	const auto append_u32 = [](std::vector<unsigned char>& out, std::uint32_t v)
+	{
+		for (int i = 0; i < 4; ++i)
+		{
+			out.push_back(static_cast<unsigned char>((v >> (8 * i)) & 0xFFu));
+		}
+	};
+
+	const std::vector<unsigned char> p0 = build_ogg_page(valid_vorbis_id_packet(), 0x02, 1, 0);
+	const std::vector<unsigned char> p2 = build_ogg_page({ 0x05, 'v', 'o', 'r', 'b', 'i', 's', 0 }, 0x04, 1, 2);
+
+	SUBCASE("huge comment_list_length (0x20000001) rejected")
+	{
+		std::vector<unsigned char> comment = { 0x03, 'v', 'o', 'r', 'b', 'i', 's' };
+		append_u32(comment, 0);          // vendor_length
+		append_u32(comment, 0x20000001u); // integer truncation bomb in stb_vorbis
+		comment.push_back(1);
+		std::vector<unsigned char> bytes = p0;
+		const std::vector<unsigned char> p1 = build_ogg_page(comment, 0x00, 1, 1);
+		bytes.insert(bytes.end(), p1.begin(), p1.end());
+		bytes.insert(bytes.end(), p2.begin(), p2.end());
+		const std::string path = write_temp_ogg("labrador_bad_comment_count.ogg", bytes);
+		CHECK_THROWS_AS(OggVorbisStream::open_file(path), std::runtime_error);
+		std::error_code ignored;
+		std::filesystem::remove(path, ignored);
+	}
+
+	SUBCASE("huge vendor_length (0x7FFFFFFF) rejected")
+	{
+		std::vector<unsigned char> comment = { 0x03, 'v', 'o', 'r', 'b', 'i', 's' };
+		append_u32(comment, 0x7FFFFFFFu);
+		append_u32(comment, 0);
+		comment.push_back(1);
+		std::vector<unsigned char> bytes = p0;
+		const std::vector<unsigned char> p1 = build_ogg_page(comment, 0x00, 1, 1);
+		bytes.insert(bytes.end(), p1.begin(), p1.end());
+		bytes.insert(bytes.end(), p2.begin(), p2.end());
+		const std::string path = write_temp_ogg("labrador_bad_vendor_len.ogg", bytes);
+		CHECK_THROWS_AS(OggVorbisStream::open_file(path), std::runtime_error);
+		std::error_code ignored;
+		std::filesystem::remove(path, ignored);
+	}
+
+	SUBCASE("read_looping_stereo_float with zero max_frames or null buffer is a no-op")
+	{
+		OggVorbisStream stream = OggVorbisStream::open_file("./content/tone.ogg");
+		float buf[2] = {};
+		CHECK(stream.read_looping_stereo_float(buf, 0, true) == 0);
+		CHECK(stream.read_looping_stereo_float(nullptr, 10, true) == 0);
+	}
 }

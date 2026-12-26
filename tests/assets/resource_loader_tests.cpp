@@ -277,4 +277,27 @@ TEST_SUITE("ResourceLoaderTests")
 		CHECK(calls[1].kind == "second_owner");
 		CHECK(calls[1].restore);
 	}
+
+	TEST_CASE("cross-kind texture/sprite_sheet collisions are rejected and overridden entries stay synced on later failure")
+	{
+		std::vector<Call> calls;
+		ResourceLoader loader(nullptr, nullptr, nullptr, nullptr);
+		loader.register_kind("texture", device_kind(&calls, "texture"));
+		loader.register_kind("sprite_sheet", device_kind(&calls, "sprite_sheet"));
+
+		loader.load_manifest(manifest_of({ entry("texture", "hero") }));
+		CHECK_THROWS_AS(loader.load_manifest(manifest_of({ entry("sprite_sheet", "hero") })),
+			std::runtime_error);
+
+		AssetEntry override_hero = entry("texture", "hero");
+		override_hero.directory = "./new/";
+		CHECK_THROWS_AS(loader.load_manifest(manifest_of({
+			override_hero, entry("unregistered_kind", "boom") })), std::out_of_range);
+
+		calls.clear();
+		loader.reload_device_resources();
+		REQUIRE(calls.size() == 1);
+		CHECK(calls[0].name == "hero");
+		CHECK(calls[0].directory == "./new/");
+	}
 }

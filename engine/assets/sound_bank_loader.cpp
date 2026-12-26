@@ -54,7 +54,13 @@ namespace labrador
 		const JsonValue waves = root.array("waves");
 		for (size_t index = 0; index < waves.size(); ++index)
 		{
-			const std::string wave = waves.at(index).as_identifier();
+			const JsonValue wave_value = waves.at(index);
+			const std::string wave = wave_value.as_identifier();
+			if (wave.empty())
+			{
+				throw std::runtime_error(wave_value.where() +
+					": wave name must be non-empty.");
+			}
 			if (!holds(definition.waves, wave))
 			{
 				definition.waves.push_back(wave);
@@ -76,6 +82,11 @@ namespace labrador
 			const JsonValue effect = effects.at(index);
 			detail::reject_unknown_keys(effect, { "name", "wave" });
 			const std::string name = effect.identifier("name");
+			if (name.empty())
+			{
+				throw std::runtime_error(effect.where() +
+					": sound effect instance 'name' must be non-empty.");
+			}
 
 			// Two definitions claiming one name is a content bug rather than an
 			// overwrite, and this is the line that says so. Registry::add refills
@@ -89,6 +100,11 @@ namespace labrador
 			}
 
 			const std::string wave = effect.identifier("wave");
+			if (wave.empty())
+			{
+				throw std::runtime_error(effect.where() +
+					": sound effect instance 'wave' must be non-empty.");
+			}
 			definition.effects.push_back(
 				SoundBankDefinition::Effect{ name, wave });
 
@@ -142,17 +158,46 @@ namespace labrador
 			resolved_waves.push_back(wave);
 		}
 
+		struct CreatedVoicesGuard
+		{
+			AudioDevice* device = nullptr;
+			std::vector<AudioDevice::VoiceHandle> voices;
+			bool active = true;
+			~CreatedVoicesGuard() noexcept
+			{
+				if (this->active)
+				{
+					for (const AudioDevice::VoiceHandle voice : this->voices)
+					{
+						try
+						{
+							this->device->destroy_voice(voice);
+						}
+						catch (...)
+						{
+						}
+					}
+				}
+			}
+		};
+		CreatedVoicesGuard voice_guard{ device, {}, true };
+		voice_guard.voices.reserve(definition.effects.size());
+
 		Registry<SoundBank::SoundEffect> effects("SoundEffect");
 		for (size_t i = 0; i < definition.effects.size(); ++i)
 		{
 			const SoundBankDefinition::Effect& effect = definition.effects[i];
+			const AudioDevice::VoiceHandle voice =
+				device->create_voice(wave_bank, resolved_waves[i]);
+			voice_guard.voices.push_back(voice);
 			effects.add(effect.name,
 				std::make_unique<SoundBank::SoundEffect>(
-					SoundBank::SoundEffect{ device->create_voice(wave_bank,
-						resolved_waves[i]) }));
+					SoundBank::SoundEffect{ voice }));
 		}
 
-		return std::make_unique<SoundBank>(device, wave_bank,
-			std::move(effects));
+		std::unique_ptr<SoundBank> bank =
+			std::make_unique<SoundBank>(device, wave_bank, std::move(effects));
+		voice_guard.active = false;
+		return bank;
 	}
 }

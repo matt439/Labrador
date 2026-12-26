@@ -417,6 +417,8 @@ namespace labrador
 		// a worker.
 		mutable std::vector<std::pair<int, int>> draw_ranges_;
 
+		bool in_dispatch_ = false;
+
 #ifndef NDEBUG
 		// One-shot diagnostic guard when draw() runs with pending additions
 		// and zero admitted objects (missing Scene::end_tick() after init()).

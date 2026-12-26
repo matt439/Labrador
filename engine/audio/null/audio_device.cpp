@@ -4,6 +4,7 @@
 #include "engine/audio/wave_data_checks.h"
 #include "engine/audio/wave_tables.h"
 
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -100,8 +101,10 @@ namespace labrador
 		std::ignore = directory;
 		std::ignore = name;
 
+		std::vector<std::string> names = wave_names;
+		this->impl_->tables.reserve_bank();
 		this->impl_->memory_banks.reserve(this->impl_->memory_banks.size() + 1);
-		const WaveBankHandle handle = this->impl_->tables.add_bank(wave_names);
+		const WaveBankHandle handle = this->impl_->tables.add_bank(std::move(names));
 		this->impl_->memory_banks.push_back(nullptr);
 		return handle;
 	}
@@ -134,7 +137,7 @@ namespace labrador
 		return this->impl_->tables.wave_count(bank);
 	}
 
-	void AudioDevice::close_wave_bank(WaveBankHandle bank) const
+	void AudioDevice::close_wave_bank(WaveBankHandle bank)
 	{
 		if (this->impl_->tables.close_bank(bank))
 		{
@@ -151,13 +154,13 @@ namespace labrador
 			wave_index, SoundState::stopped, false }));
 	}
 
-	void AudioDevice::destroy_voice(VoiceHandle voice) const
+	void AudioDevice::destroy_voice(VoiceHandle voice)
 	{
 		static_cast<void>(this->impl_->tables.close_voice(voice));
 	}
 
 	void AudioDevice::play_wave(WaveBankHandle bank, int wave_index,
-		float volume, float pitch, float pan) const
+		float volume, float pitch, float pan)
 	{
 		// The seam's bounds check, which every backend makes with this throw
 		// rather than leaving it to its API. A wave index that came from
@@ -183,7 +186,7 @@ namespace labrador
 	}
 
 	void AudioDevice::play_voice(VoiceHandle voice, bool loop, float volume,
-		float pitch, float pan) const
+		float pitch, float pan)
 	{
 		detail::VoiceRecord& state = this->impl_->voice(voice);
 
@@ -214,7 +217,7 @@ namespace labrador
 		this->impl_->record(call);
 	}
 
-	void AudioDevice::stop_voice(VoiceHandle voice, bool immediate) const
+	void AudioDevice::stop_voice(VoiceHandle voice, bool immediate)
 	{
 		detail::VoiceRecord& state = this->impl_->voice(voice);
 
@@ -243,7 +246,7 @@ namespace labrador
 		this->impl_->record(call);
 	}
 
-	void AudioDevice::pause_voice(VoiceHandle voice) const
+	void AudioDevice::pause_voice(VoiceHandle voice)
 	{
 		detail::VoiceRecord& state = this->impl_->voice(voice);
 		if (state.state == SoundState::playing)
@@ -259,7 +262,7 @@ namespace labrador
 		this->impl_->record(call);
 	}
 
-	void AudioDevice::resume_voice(VoiceHandle voice) const
+	void AudioDevice::resume_voice(VoiceHandle voice)
 	{
 		detail::VoiceRecord& state = this->impl_->voice(voice);
 		if (state.state == SoundState::paused)
@@ -275,7 +278,7 @@ namespace labrador
 		this->impl_->record(call);
 	}
 
-	void AudioDevice::set_voice_volume(VoiceHandle voice, float volume) const
+	void AudioDevice::set_voice_volume(VoiceHandle voice, float volume)
 	{
 		const detail::VoiceRecord& state = this->impl_->voice(voice);
 
@@ -288,7 +291,7 @@ namespace labrador
 		this->impl_->record(call);
 	}
 
-	void AudioDevice::set_voice_pitch(VoiceHandle voice, float pitch) const
+	void AudioDevice::set_voice_pitch(VoiceHandle voice, float pitch)
 	{
 		const detail::VoiceRecord& state = this->impl_->voice(voice);
 
@@ -301,7 +304,7 @@ namespace labrador
 		this->impl_->record(call);
 	}
 
-	void AudioDevice::set_voice_pan(VoiceHandle voice, float pan) const
+	void AudioDevice::set_voice_pan(VoiceHandle voice, float pan)
 	{
 		const detail::VoiceRecord& state = this->impl_->voice(voice);
 
@@ -330,12 +333,18 @@ namespace labrador
 		// Validate the Ogg Vorbis file identically to raster/playback backends
 		// so missing or corrupt files fail consistently under null audio.
 		static_cast<void>(detail::OggVorbisStream::open_file(path));
+		if (this->impl_->streams.size() >=
+			static_cast<size_t>((std::numeric_limits<int>::max)()))
+		{
+			throw std::length_error(
+				"Audio stream table exceeds the handle index range.");
+		}
 		const int index = static_cast<int>(this->impl_->streams.size());
 		this->impl_->streams.push_back(Impl::StreamRecord{});
 		return StreamHandle(index);
 	}
 
-	void AudioDevice::close_music_stream(StreamHandle stream) const
+	void AudioDevice::close_music_stream(StreamHandle stream)
 	{
 		const size_t index = detail::check_stream_handle(stream,
 			this->impl_->streams.size());
@@ -346,7 +355,7 @@ namespace labrador
 	}
 
 	void AudioDevice::play_stream(StreamHandle stream, bool loop,
-		float volume) const
+		float volume)
 	{
 		Impl::StreamRecord& state = this->impl_->stream(stream);
 		if (state.state == SoundState::paused)
@@ -367,7 +376,7 @@ namespace labrador
 		this->impl_->record(call);
 	}
 
-	void AudioDevice::stop_stream(StreamHandle stream) const
+	void AudioDevice::stop_stream(StreamHandle stream)
 	{
 		Impl::StreamRecord& state = this->impl_->stream(stream);
 		state.state = SoundState::stopped;
@@ -379,7 +388,7 @@ namespace labrador
 		this->impl_->record(call);
 	}
 
-	void AudioDevice::pause_stream(StreamHandle stream) const
+	void AudioDevice::pause_stream(StreamHandle stream)
 	{
 		Impl::StreamRecord& state = this->impl_->stream(stream);
 		if (state.state == SoundState::playing)
@@ -393,7 +402,7 @@ namespace labrador
 		this->impl_->record(call);
 	}
 
-	void AudioDevice::resume_stream(StreamHandle stream) const
+	void AudioDevice::resume_stream(StreamHandle stream)
 	{
 		Impl::StreamRecord& state = this->impl_->stream(stream);
 		if (state.state == SoundState::paused)
@@ -407,7 +416,7 @@ namespace labrador
 		this->impl_->record(call);
 	}
 
-	void AudioDevice::set_stream_volume(StreamHandle stream, float volume) const
+	void AudioDevice::set_stream_volume(StreamHandle stream, float volume)
 	{
 		static_cast<void>(this->impl_->stream(stream));
 

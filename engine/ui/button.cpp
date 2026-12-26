@@ -10,6 +10,11 @@ namespace labrador
 	{
 	}
 
+	Button::Button(UiWidget* visual, std::nullptr_t) :
+		Button(visual, Action{})
+	{
+	}
+
 	Button::Button(UiWidget* visual, SlotAction on_slot_activate) :
 		visual_(visual), on_slot_activate_(on_slot_activate
 			? std::make_shared<SlotAction>(std::move(on_slot_activate)) : nullptr)

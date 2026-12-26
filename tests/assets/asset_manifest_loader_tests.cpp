@@ -193,6 +193,20 @@ TEST_SUITE("AssetManifestLoaderTests")
 			doctest::Contains("assets[0].names[0] contains an embedded NUL"), std::runtime_error);
 	}
 
+	TEST_CASE("manifest rejects empty identifiers and traversal segments")
+	{
+		CHECK_THROWS_AS(load(R"({"assets":[{"kind":"","directory":"./","names":["tile"]}]})"),
+			std::runtime_error);
+		CHECK_THROWS_AS(load(R"({"assets":[{"kind":"texture","directory":"./","names":[""]}]})"),
+			std::runtime_error);
+		CHECK_THROWS_AS(load(R"({"assets":[{"kind":"texture","directory":"./","names":["../secret"]}]})"),
+			std::runtime_error);
+		CHECK_THROWS_AS(load(R"({"assets":[{"kind":"texture","directory":"./","names":["sub/tile"]}]})"),
+			std::runtime_error);
+		CHECK_THROWS_AS(load(R"({"assets":[{"kind":"texture","directory":"../escape","names":["tile"]}]})"),
+			std::runtime_error);
+	}
+
 	TEST_CASE("manifest unknown keys name the file object and complete unexpected spelling")
 	{
 		struct Refusal

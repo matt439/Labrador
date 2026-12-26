@@ -38,7 +38,7 @@ namespace labrador
 		// all their children without testing each child's type.
 		virtual void set_colour(const Colour& colour);
 	private:
-		std::string name_ = "error_name";
+		std::string name_;
 		bool hidden_ = false;
 	};
 

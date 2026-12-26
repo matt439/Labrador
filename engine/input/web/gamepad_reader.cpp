@@ -7,6 +7,7 @@
 #include <emscripten/em_js.h>
 #include <emscripten/html5.h>
 
+#include <cstdint>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -27,7 +28,10 @@ EM_JS(int, labrador_play_dual_rumble, (int index, double strong, double weak,
 		}
 		const pads = navigator.getGamepads();
 		const pad = pads ? pads[index] : null;
-		const actuator = pad ? pad.vibrationActuator : null;
+		if (!pad || !pad.connected) {
+			return 0;
+		}
+		const actuator = pad.vibrationActuator;
 		if (!actuator || typeof actuator.playEffect !== "function") {
 			return 0;
 		}
@@ -54,7 +58,10 @@ EM_JS(void, labrador_reset_rumble, (int index), {
 		}
 		const pads = navigator.getGamepads();
 		const pad = pads ? pads[index] : null;
-		const actuator = pad ? pad.vibrationActuator : null;
+		if (!pad || !pad.connected) {
+			return 0;
+		}
+		const actuator = pad.vibrationActuator;
 		if (!actuator || typeof actuator.reset !== "function") {
 			return;
 		}
@@ -116,6 +123,8 @@ namespace labrador
 	struct GamepadReader::Impl
 	{
 		bool suspended = false;
+		bool unobserved_suspend = false;
+		std::uint64_t discontinuity_epoch = 0;
 
 		GamepadSlots slots = empty_slots();
 		GamepadState states[Gamepads::max_count];
@@ -186,6 +195,7 @@ namespace labrador
 		// page comes back is still the pad it was.
 		if (impl.suspended)
 		{
+			impl.unobserved_suspend = false;
 			return;
 		}
 
@@ -257,6 +267,10 @@ namespace labrador
 		}
 
 		this->impl_->vibration.suspend();
+		if (!this->impl_->suspended)
+		{
+			this->impl_->unobserved_suspend = true;
+		}
 		this->impl_->suspended = true;
 	}
 
@@ -268,8 +282,22 @@ namespace labrador
 			return;
 		}
 
+		if (this->impl_->unobserved_suspend)
+		{
+			++this->impl_->discontinuity_epoch;
+			this->impl_->unobserved_suspend = false;
+		}
 		this->impl_->suspended = false;
 		this->impl_->vibration.resume();
+	}
+
+	std::uint64_t GamepadReader::discontinuity_epoch() const
+	{
+		if (this->scripted_)
+		{
+			return this->scripted_->discontinuity_epoch();
+		}
+		return this->impl_->discontinuity_epoch;
 	}
 
 	bool GamepadReader::vibrate(int slot, const Vibration& vibration)

@@ -823,4 +823,22 @@ TEST_SUITE("ParseJsonTests")
 		CHECK_THROWS_AS(root.object("obj").reject_unknown_keys(wrong),
 			std::runtime_error);
 	}
+
+	TEST_CASE("is_uinteger64 matches values above INT64_MAX and strict UTF-8 rejects invalid bytes")
+	{
+		const JsonDocument big = parse_json(R"([18446744073709551615])", "big.json");
+		const JsonValue u = big.root().at(0);
+		CHECK_FALSE(u.is_integer());
+		CHECK(u.is_uinteger64());
+		CHECK(u.as_uinteger64() == 18446744073709551615ULL);
+
+		// Invalid UTF-8 continuation byte inside a JSON string.
+		CHECK_THROWS_AS(parse_json("{\"s\": \"\xFF\"}", "bad_utf8.json"), std::runtime_error);
+
+		// Moved-from JsonDocument throws std::logic_error instead of dereferencing null.
+		JsonDocument src = parse_json("{}", "move.json");
+		const JsonDocument dst = std::move(src);
+		CHECK_THROWS_AS(std::ignore = src.root(), std::logic_error);
+		CHECK_THROWS_AS(std::ignore = src.source_path(), std::logic_error);
+	}
 }

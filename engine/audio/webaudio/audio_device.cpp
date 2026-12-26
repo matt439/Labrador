@@ -374,7 +374,7 @@ namespace labrador
 		return this->impl_->tables.wave_count(bank);
 	}
 
-	void AudioDevice::close_wave_bank(WaveBankHandle bank) const
+	void AudioDevice::close_wave_bank(WaveBankHandle bank)
 	{
 		if (this->impl_->tables.close_bank(bank))
 		{
@@ -395,7 +395,7 @@ namespace labrador
 		return VoiceHandle(voice);
 	}
 
-	void AudioDevice::destroy_voice(VoiceHandle voice) const
+	void AudioDevice::destroy_voice(VoiceHandle voice)
 	{
 		if (this->impl_->tables.close_voice(voice))
 		{
@@ -404,7 +404,7 @@ namespace labrador
 	}
 
 	void AudioDevice::play_wave(WaveBankHandle bank, int wave_index,
-		float volume, float pitch, float pan) const
+		float volume, float pitch, float pan)
 	{
 		this->impl_->tables.check_played_wave(bank, wave_index);
 
@@ -413,7 +413,7 @@ namespace labrador
 	}
 
 	void AudioDevice::play_voice(VoiceHandle voice, bool loop, float volume,
-		float pitch, float pan) const
+		float pitch, float pan)
 	{
 		detail::VoiceRecord& state = this->impl_->settled(voice);
 		const int device = this->impl_->device;
@@ -440,7 +440,7 @@ namespace labrador
 		}
 	}
 
-	void AudioDevice::stop_voice(VoiceHandle voice, bool immediate) const
+	void AudioDevice::stop_voice(VoiceHandle voice, bool immediate)
 	{
 		detail::VoiceRecord& state = this->impl_->settled(voice);
 
@@ -458,7 +458,7 @@ namespace labrador
 		}
 	}
 
-	void AudioDevice::pause_voice(VoiceHandle voice) const
+	void AudioDevice::pause_voice(VoiceHandle voice)
 	{
 		detail::VoiceRecord& state = this->impl_->settled(voice);
 		if (state.state == SoundState::playing)
@@ -468,7 +468,7 @@ namespace labrador
 		}
 	}
 
-	void AudioDevice::resume_voice(VoiceHandle voice) const
+	void AudioDevice::resume_voice(VoiceHandle voice)
 	{
 		detail::VoiceRecord& state = this->impl_->settled(voice);
 		if (state.state == SoundState::paused)
@@ -478,20 +478,20 @@ namespace labrador
 		}
 	}
 
-	void AudioDevice::set_voice_volume(VoiceHandle voice, float volume) const
+	void AudioDevice::set_voice_volume(VoiceHandle voice, float volume)
 	{
 		std::ignore = this->impl_->voice(voice);
 		labrador_audio_voice_volume(this->impl_->device, voice.index(), volume);
 	}
 
-	void AudioDevice::set_voice_pitch(VoiceHandle voice, float pitch) const
+	void AudioDevice::set_voice_pitch(VoiceHandle voice, float pitch)
 	{
 		std::ignore = this->impl_->voice(voice);
 		labrador_audio_voice_rate(this->impl_->device, voice.index(),
 			playback_rate(pitch));
 	}
 
-	void AudioDevice::set_voice_pan(VoiceHandle voice, float pan) const
+	void AudioDevice::set_voice_pan(VoiceHandle voice, float pan)
 	{
 		std::ignore = this->impl_->voice(voice);
 		labrador_audio_voice_pan(this->impl_->device, voice.index(), pan);
@@ -533,7 +533,7 @@ namespace labrador
 		return StreamHandle(index);
 	}
 
-	void AudioDevice::close_music_stream(StreamHandle stream) const
+	void AudioDevice::close_music_stream(StreamHandle stream)
 	{
 		const size_t index = detail::check_stream_handle(stream,
 			this->impl_->streams.size());
@@ -550,7 +550,7 @@ namespace labrador
 	}
 
 	void AudioDevice::play_stream(StreamHandle stream, bool loop,
-		float volume) const
+		float volume)
 	{
 		Impl::WebStream& entry = this->impl_->settled_stream(stream);
 		if (entry.state == SoundState::paused)
@@ -582,7 +582,7 @@ namespace labrador
 		}
 	}
 
-	void AudioDevice::stop_stream(StreamHandle stream) const
+	void AudioDevice::stop_stream(StreamHandle stream)
 	{
 		Impl::WebStream& entry = this->impl_->settled_stream(stream);
 		entry.state = SoundState::stopped;
@@ -591,7 +591,7 @@ namespace labrador
 		labrador_audio_stream_stop(this->impl_->device, stream.index());
 	}
 
-	void AudioDevice::pause_stream(StreamHandle stream) const
+	void AudioDevice::pause_stream(StreamHandle stream)
 	{
 		Impl::WebStream& entry = this->impl_->settled_stream(stream);
 		if (entry.state == SoundState::playing)
@@ -607,7 +607,7 @@ namespace labrador
 		}
 	}
 
-	void AudioDevice::resume_stream(StreamHandle stream) const
+	void AudioDevice::resume_stream(StreamHandle stream)
 	{
 		Impl::WebStream& entry = this->impl_->settled_stream(stream);
 		if (entry.state == SoundState::paused)
@@ -618,7 +618,7 @@ namespace labrador
 		}
 	}
 
-	void AudioDevice::set_stream_volume(StreamHandle stream, float volume) const
+	void AudioDevice::set_stream_volume(StreamHandle stream, float volume)
 	{
 		std::ignore = this->impl_->stream(stream);
 		labrador_audio_stream_volume(this->impl_->device, stream.index(),
@@ -632,7 +632,7 @@ namespace labrador
 
 	bool AudioDevice::is_stream_looping(StreamHandle stream) const
 	{
-		return this->impl_->stream(stream).looping;
+		return this->impl_->settled_stream(stream).looping;
 	}
 
 	void AudioDevice::update()
