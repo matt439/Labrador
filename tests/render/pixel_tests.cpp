@@ -201,6 +201,27 @@ TEST_CASE("the renderer reports the presentation policy set_vsync configured")
 	{
 		CHECK(*again.requested_swap_interval == 1);
 	}
+
+	// Pre-create_device set_vsync(false) must survive device initialization.
+	render_tests::TestWindow fresh_window(buffer_side, buffer_side);
+	Renderer fresh;
+	fresh.set_vsync(false);
+	CHECK_FALSE(fresh.vsync());
+	fresh.create_device(fresh_window.handle(), buffer_side, buffer_side, 1);
+	CHECK_FALSE(fresh.vsync());
+	fresh.begin_frame();
+	fresh.submit();
+	fresh.end_frame();
+	const RenderDeviceInfo& fresh_info = fresh.device_info();
+	if (fresh_info.backend == "vulkan")
+	{
+		CHECK((fresh_info.present_mode == "mailbox" ||
+			fresh_info.present_mode == "immediate" || fresh_info.present_mode == "fifo"));
+	}
+	else if (fresh_info.requested_swap_interval.has_value())
+	{
+		CHECK(*fresh_info.requested_swap_interval == 0);
+	}
 }
 
 TEST_CASE("a frame nobody drew into is cleared to opaque black")
@@ -549,7 +570,26 @@ TEST_CASE("PIXEL: set_clear_colour fills empty direct and post-processed frames 
 
 	auto close_to = [](unsigned char actual, int expected)
 	{
-		return std::abs(static_cast<int>(actual) - expected) <= 2;
+		return std::abs(static_cast<int>(actual) - expected) <= 1;
+	};
+
+	auto check_all_clear = [&](const char* pass)
+	{
+		CAPTURE(pass);
+		int mismatches = 0;
+		for (int y = 0; y < buffer_side; ++y)
+		{
+			for (int x = 0; x < buffer_side; ++x)
+			{
+				const Pixel p = harness.at(x, y);
+				if (!close_to(p.r, 64) || !close_to(p.g, 128) ||
+					!close_to(p.b, 191) || p.a != 255)
+				{
+					++mismatches;
+				}
+			}
+		}
+		CHECK(mismatches == 0);
 	};
 
 	// Direct back-buffer clear + balanced and unbalanced markers.
@@ -561,11 +601,7 @@ TEST_CASE("PIXEL: set_clear_colour fills empty direct and post-processed frames 
 	renderer.begin_marker(L"inner_balanced");
 	renderer.end_marker();
 	harness.end_not_comparable();
-	const Pixel direct_pixel = harness.at(16, 16);
-	CHECK(close_to(direct_pixel.r, 64));
-	CHECK(close_to(direct_pixel.g, 128));
-	CHECK(close_to(direct_pixel.b, 191));
-	CHECK(close_to(direct_pixel.a, 255));
+	check_all_clear("direct");
 	renderer.end_frame();
 
 	// With a post chain active, the scene target clears to the same colour.
@@ -576,11 +612,7 @@ TEST_CASE("PIXEL: set_clear_colour fills empty direct and post-processed frames 
 	CHECK(post.filter() == TextureFilter::linear);
 	renderer.begin_marker(L"post_frame");
 	harness.end_not_comparable();
-	const Pixel post_pixel = harness.at(32, 32);
-	CHECK(close_to(post_pixel.r, 64));
-	CHECK(close_to(post_pixel.g, 128));
-	CHECK(close_to(post_pixel.b, 191));
-	CHECK(close_to(post_pixel.a, 255));
+	check_all_clear("post");
 	CHECK(renderer.frame_stats().views_submitted == 1u);
 	CHECK(renderer.frame_stats().filter_changes == 1u);
 	CHECK(renderer.frame_stats().draw_calls == 1u);

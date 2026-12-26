@@ -10,6 +10,7 @@
 #include "engine/render/resource_factory.h"
 #include "tests/render/pixel_test_harness.h"
 
+#include <cstdlib>
 #include <memory>
 #include <stdexcept>
 
@@ -43,15 +44,38 @@ TEST_CASE("Game render target draws top-row-first sprites and triangles and blit
 	// Analytic orientation assertion for game-owned render targets.
 	harness.end_not_comparable();
 
-	// Top-left of target (0..8, 0..8) lands at back-buffer (16..24, 16..24).
-	CHECK(harness.at(20, 20) == red_pixel);
-	// Bottom-right of target (24..32, 24..32) lands at (40..48, 40..48).
-	CHECK(harness.at(44, 44) == blue_pixel);
-	// Green triangle inside target (20, 12) lands at (36, 28).
-	CHECK(harness.at(36, 28) == green_pixel);
-	// Untouched corners of the target stay transparent -> black back buffer.
-	CHECK(harness.at(20, 44) == black_pixel);
-	CHECK(harness.at(4, 4) == black_pixel);
+	// Full-buffer check against exact analytic rects/triangle.
+	int mismatches = 0;
+	for (int y = 0; y < buffer_side; ++y)
+	{
+		for (int x = 0; x < buffer_side; ++x)
+		{
+			const int tx = x - 16;
+			const int ty = y - 16;
+			Pixel expected = black_pixel;
+			if (tx >= 0 && tx < 8 && ty >= 0 && ty < 8)
+			{
+				expected = red_pixel;
+			}
+			else if (tx >= 24 && tx < 32 && ty >= 24 && ty < 32)
+			{
+				expected = blue_pixel;
+			}
+			else if (tx >= 16 && tx < 28 && ty >= 4 && ty < 16 && (tx - 16) < (ty - 4))
+			{
+				expected = green_pixel;
+			}
+			else if (tx >= 16 && tx < 28 && ty >= 4 && ty < 16 && (tx - 16) == (ty - 4))
+			{
+				continue; // Diagonal edge tie-breaking varies slightly by backend.
+			}
+			if (!(harness.at(x, y) == expected))
+			{
+				++mismatches;
+			}
+		}
+	}
+	CHECK(mismatches == 0);
 }
 
 TEST_CASE("Game render target clears transparent each frame and blends cleanly over the back buffer")
@@ -74,8 +98,17 @@ TEST_CASE("Game render target clears transparent each frame and blends cleanly o
 	harness.end_not_comparable();
 
 	// Left half of blit is red; right half of target was transparent -> blue shows through.
-	CHECK(harness.at(20, 32) == red_pixel);
-	CHECK(harness.at(40, 32) == blue_pixel);
+	int m1 = 0;
+	for (int y = 0; y < buffer_side; ++y)
+	{
+		for (int x = 0; x < buffer_side; ++x)
+		{
+			const bool in_left = x >= 16 && x < 32 && y >= 16 && y < 48;
+			const Pixel expected = in_left ? red_pixel : blue_pixel;
+			if (!(harness.at(x, y) == expected)) { ++m1; }
+		}
+	}
+	CHECK(m1 == 0);
 
 	// Frame 2: draw nothing to the left half and a green square to the right half.
 	// Frame 1's red square must not leak across frames.
@@ -91,8 +124,17 @@ TEST_CASE("Game render target clears transparent each frame and blends cleanly o
 		RectangleF(16.0f, 16.0f, 32.0f, 32.0f), Colour::white);
 	harness.end_not_comparable();
 
-	CHECK(harness.at(20, 32) == blue_pixel);
-	CHECK(harness.at(40, 32) == green_pixel);
+	int m2 = 0;
+	for (int y = 0; y < buffer_side; ++y)
+	{
+		for (int x = 0; x < buffer_side; ++x)
+		{
+			const bool in_right = x >= 32 && x < 48 && y >= 16 && y < 48;
+			const Pixel expected = in_right ? green_pixel : blue_pixel;
+			if (!(harness.at(x, y) == expected)) { ++m2; }
+		}
+	}
+	CHECK(m2 == 0);
 }
 
 TEST_CASE("Game render targets can chain across views in a single frame")
@@ -119,9 +161,17 @@ TEST_CASE("Game render targets can chain across views in a single frame")
 	harness.end_not_comparable();
 
 	// target_a (16x16 red) at (8,8) inside target_b -> at (24..40, 24..40) on screen.
-	CHECK(harness.at(32, 32) == red_pixel);
-	CHECK(harness.at(20, 20) == black_pixel);
-	CHECK(harness.at(44, 44) == black_pixel);
+	int mismatches = 0;
+	for (int y = 0; y < buffer_side; ++y)
+	{
+		for (int x = 0; x < buffer_side; ++x)
+		{
+			const bool in_red = x >= 24 && x < 40 && y >= 24 && y < 40;
+			const Pixel expected = in_red ? red_pixel : black_pixel;
+			if (!(harness.at(x, y) == expected)) { ++mismatches; }
+		}
+	}
+	CHECK(mismatches == 0);
 }
 
 TEST_CASE("DrawList::set_clip_rect clips top-row-first coordinates inside a game render target")
@@ -143,12 +193,17 @@ TEST_CASE("DrawList::set_clip_rect clips top-row-first coordinates inside a game
 	harness.end_not_comparable();
 
 	// Clip [4, 16) x [2, 12) in target -> [20, 32) x [18, 28) on screen.
-	CHECK(harness.at(20, 18) == red_pixel);
-	CHECK(harness.at(31, 27) == red_pixel);
-	CHECK(harness.at(19, 18) == black_pixel);
-	CHECK(harness.at(32, 18) == black_pixel);
-	CHECK(harness.at(20, 17) == black_pixel);
-	CHECK(harness.at(20, 28) == black_pixel);
+	int mismatches = 0;
+	for (int y = 0; y < buffer_side; ++y)
+	{
+		for (int x = 0; x < buffer_side; ++x)
+		{
+			const bool in_red = x >= 20 && x < 32 && y >= 18 && y < 28;
+			const Pixel expected = in_red ? red_pixel : black_pixel;
+			if (!(harness.at(x, y) == expected)) { ++mismatches; }
+		}
+	}
+	CHECK(mismatches == 0);
 }
 
 TEST_CASE("Game render targets clear once when targeted out of order across views")
@@ -168,8 +223,18 @@ TEST_CASE("Game render targets clear once when targeted out of order across view
 		RectangleF(0.0f, 0.0f, 32.0f, 32.0f), Colour::white);
 	harness.end_not_comparable();
 
-	CHECK(harness.at(8, 16) == red_pixel);
-	CHECK(harness.at(24, 16) == blue_pixel);
+	int mismatches = 0;
+	for (int y = 0; y < buffer_side; ++y)
+	{
+		for (int x = 0; x < buffer_side; ++x)
+		{
+			Pixel expected = black_pixel;
+			if (x < 16 && y < 32) { expected = red_pixel; }
+			else if (x >= 16 && x < 32 && y < 32) { expected = blue_pixel; }
+			if (!(harness.at(x, y) == expected)) { ++mismatches; }
+		}
+	}
+	CHECK(mismatches == 0);
 }
 
 TEST_CASE("Failed set_view_target preserves the view clip_rect and drawability")
@@ -186,8 +251,17 @@ TEST_CASE("Failed set_view_target preserves the view clip_rect and drawability")
 		RectangleF(0.0f, 0.0f, 64.0f, 64.0f), Colour::lime);
 	harness.end_not_comparable();
 
-	CHECK(harness.at(12, 12) == green_pixel);
-	CHECK(harness.at(4, 4) == black_pixel);
+	int mismatches = 0;
+	for (int y = 0; y < buffer_side; ++y)
+	{
+		for (int x = 0; x < buffer_side; ++x)
+		{
+			const bool in_green = x >= 8 && x < 24 && y >= 8 && y < 24;
+			const Pixel expected = in_green ? green_pixel : black_pixel;
+			if (!(harness.at(x, y) == expected)) { ++mismatches; }
+		}
+	}
+	CHECK(mismatches == 0);
 }
 
 TEST_CASE("Sampling a freshly created render target before any draw reads transparent black")
@@ -203,7 +277,15 @@ TEST_CASE("Sampling a freshly created render target before any draw reads transp
 		RectangleF(16.0f, 16.0f, 32.0f, 32.0f), Colour::white);
 	harness.end_not_comparable();
 
-	CHECK(harness.at(32, 32) == blue_pixel);
+	int mismatches = 0;
+	for (int y = 0; y < buffer_side; ++y)
+	{
+		for (int x = 0; x < buffer_side; ++x)
+		{
+			if (!(harness.at(x, y) == blue_pixel)) { ++mismatches; }
+		}
+	}
+	CHECK(mismatches == 0);
 }
 
 TEST_CASE("Game render target composes with post effects and begin_overlay")
@@ -211,8 +293,15 @@ TEST_CASE("Game render target composes with post effects and begin_overlay")
 	Harness harness;
 	const TextureHandle target = add_render_target(
 		harness.renderer(), harness.resources(), "rt_post_overlay", 32, 32);
-	const PostEffect identity_chain[] = { PostEffect::identity };
-	harness.renderer().set_post_effects(identity_chain);
+	const PostEffect crt_chain[] = { PostEffect::crt };
+	CrtSettings half;
+	half.screen = RectangleF(0.0f, 0.0f, static_cast<float>(buffer_side),
+		static_cast<float>(buffer_side));
+	half.brightness = 0.5f;
+	harness.renderer().set_post_effects(crt_chain);
+	harness.renderer().set_post_values(PostEffect::crt,
+		crt_values(half, Vector2F(static_cast<float>(buffer_side),
+			static_cast<float>(buffer_side))));
 
 	harness.begin(2);
 	harness.renderer().set_view_target(0, target);
@@ -225,8 +314,59 @@ TEST_CASE("Game render target composes with post effects and begin_overlay")
 		RectangleF(0.0f, 0.0f, 16.0f, 16.0f), Colour::lime);
 	harness.end_not_comparable();
 
-	CHECK(harness.at(32, 32) == red_pixel);
-	CHECK(harness.at(8, 8) == green_pixel);
+	// View 1 (carrying view 0's RT) passes through brightness=0.5 ONCE (~128 red, not ~64);
+	// view 2 overlay bypasses post entirely (full 255 green).
+	int mismatches = 0;
+	for (int y = 0; y < buffer_side; ++y)
+	{
+		for (int x = 0; x < buffer_side; ++x)
+		{
+			const Pixel p = harness.at(x, y);
+			if (x < 16 && y < 16)
+			{
+				if (!(p == green_pixel)) { ++mismatches; }
+			}
+			else if (x >= 16 && x < 48 && y >= 16 && y < 48)
+			{
+				if (std::abs(static_cast<int>(p.r) - 128) > 2 || p.g != 0 || p.b != 0 || p.a != 255)
+				{
+					++mismatches;
+				}
+			}
+			else if (!(p == black_pixel))
+			{
+				++mismatches;
+			}
+		}
+	}
+	CHECK(mismatches == 0);
+}
+
+TEST_CASE("set_view_target unbinds, resets viewport/clip_rect, and rejects touched views, post-submit, and sprite self-sampling")
+{
+	Harness harness;
+	const TextureHandle target = add_render_target(
+		harness.renderer(), harness.resources(), "unbind_rt", 32, 32);
+
+	harness.begin(1);
+	DrawList view = harness.renderer().view(0);
+	view.set_clip_rect(RectangleI(2, 2, 4, 4));
+	harness.renderer().set_view_target(0, target);
+	CHECK(view.viewport() == Viewport(0.0f, 0.0f, 32.0f, 32.0f));
+	CHECK_FALSE(view.clip_rect().has_value());
+	// Unbind back to back buffer.
+	harness.renderer().set_view_target(0, TextureHandle{});
+	CHECK(view.viewport() == Viewport(0.0f, 0.0f, 64.0f, 64.0f));
+	// Bind again, touch view with sprite, then verify touched-view and self-sampling refusals.
+	harness.renderer().set_view_target(0, target);
+	CHECK_THROWS_AS(view.draw_sprite(target, RectangleI(0, 0, 32, 32),
+		RectangleF(0.0f, 0.0f, 32.0f, 32.0f), Colour::white), std::logic_error);
+	view.draw_sprite(harness.quad, Harness::white_texel(),
+		RectangleF(0.0f, 0.0f, 16.0f, 16.0f), Colour::red);
+	CHECK_THROWS_AS(harness.renderer().set_view_target(0, TextureHandle{}), std::logic_error);
+	harness.renderer().submit();
+	CHECK_THROWS_AS(harness.renderer().set_view_target(0, TextureHandle{}), std::logic_error);
+	harness.renderer().end_frame();
 }
 
 TEST_CASE("Zero-sized window resize with post effects active recovers cleanly")
@@ -244,7 +384,15 @@ TEST_CASE("Zero-sized window resize with post effects active recovers cleanly")
 		RectangleF(0.0f, 0.0f, 64.0f, 64.0f), Colour::blue);
 	harness.end_not_comparable();
 
-	CHECK(harness.at(32, 32) == blue_pixel);
+	int mismatches = 0;
+	for (int y = 0; y < buffer_side; ++y)
+	{
+		for (int x = 0; x < buffer_side; ++x)
+		{
+			if (!(harness.at(x, y) == blue_pixel)) { ++mismatches; }
+		}
+	}
+	CHECK(mismatches == 0);
 }
 
 TEST_CASE("DrawList::draw_text refuses to sample the view's own render target")
@@ -285,5 +433,15 @@ TEST_CASE("Render target survives release_device_resources and restore_render_ta
 	harness.renderer().view(1).draw_sprite(target, RectangleI(0, 0, 32, 32),
 		RectangleF(0.0f, 0.0f, 32.0f, 32.0f), Colour::white);
 	harness.end_not_comparable();
-	CHECK(harness.at(16, 16) == green_pixel);
+	int mismatches = 0;
+	for (int y = 0; y < buffer_side; ++y)
+	{
+		for (int x = 0; x < buffer_side; ++x)
+		{
+			const bool in_green = x < 32 && y < 32;
+			const Pixel expected = in_green ? green_pixel : black_pixel;
+			if (!(harness.at(x, y) == expected)) { ++mismatches; }
+		}
+	}
+	CHECK(mismatches == 0);
 }

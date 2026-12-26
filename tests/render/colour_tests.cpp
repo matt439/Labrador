@@ -38,6 +38,27 @@ TEST_SUITE("Colour")
 		summed += Colour::white;
 		summed *= 5.0f;
 		CHECK(summed == Colour(1.0f, 1.0f, 1.0f, 1.0f));
+		CHECK(summed != Colour::black);
+
+		const Colour sub_clamped = Colour(0.25f, 0.5f, 0.75f, 1.0f) - Colour(0.5f, 0.25f, 1.0f, 0.5f);
+		CHECK(sub_clamped.r == 0.0f);
+		CHECK(sub_clamped.g == doctest::Approx(0.25f));
+		CHECK(sub_clamped.b == 0.0f);
+		CHECK(sub_clamped.a == doctest::Approx(0.5f));
+		Colour sub_assign = Colour(0.25f, 0.5f, 0.75f, 1.0f);
+		sub_assign -= Colour(0.5f, 0.25f, 1.0f, 0.5f);
+		CHECK(sub_assign == sub_clamped);
+
+		const Colour prod = Colour(0.5f, 0.5f, 1.0f, 1.0f) * Colour(0.5f, 2.0f, 0.25f, 0.5f);
+		CHECK(prod.r == doctest::Approx(0.25f));
+		CHECK(prod.g == doctest::Approx(0.5f));
+		CHECK(prod.b == doctest::Approx(0.25f));
+		CHECK(prod.a == doctest::Approx(0.5f));
+		Colour prod_assign = Colour(0.5f, 0.5f, 1.0f, 1.0f);
+		prod_assign *= Colour(0.5f, 2.0f, 0.25f, 0.5f);
+		CHECK(prod_assign == prod);
+		CHECK(Colour(0.5f, 0.25f, 0.0f, 1.0f) * 2.0f == Colour(1.0f, 0.5f, 0.0f, 1.0f));
+		CHECK(2.0f * Colour(0.5f, 0.25f, 0.0f, 1.0f) == Colour(1.0f, 0.5f, 0.0f, 1.0f));
 	}
 
 	TEST_CASE("a NaN channel clamps to 0, so 0/0 stays in [0, 1]")
@@ -61,6 +82,10 @@ TEST_SUITE("Colour")
 		const Colour by_zero = Colour::black / zero;
 		CHECK(by_zero.r == 0.0f);
 		CHECK(by_zero.a == 1.0f);
+
+		Colour div_assign = Colour::black;
+		div_assign /= zero;
+		CHECK(div_assign == by_zero);
 
 		// The constructor is the same clamp, constexpr as the palette is.
 		constexpr Colour from_constants(0.5f, 2.0f, -3.0f, 0.25f);

@@ -9,10 +9,12 @@
 #include <vulkan/vulkan.h>
 #include <windows.h>
 
+#include <algorithm>
 #include <bit>
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -41,6 +43,8 @@ namespace
 		bool old_api = false;
 		bool no_presentation = false;
 		bool no_timeline = false;
+		bool hide_debug_utils = false;
+		bool force_debug_utils = false;
 		int selection_injections = 0;
 		int calls = 0;
 		int injected = 0;
@@ -281,6 +285,90 @@ extern "C" VKAPI_ATTR void VKAPI_CALL vkDestroyInstance(
 	real_destroy_instance()(instance, allocator);
 }
 
+extern "C" VKAPI_ATTR VkResult VKAPI_CALL vkEnumerateInstanceExtensionProperties(
+	const char* layer_name, uint32_t* property_count, VkExtensionProperties* properties)
+{
+	static const PFN_vkEnumerateInstanceExtensionProperties enumerate =
+		loader_function<PFN_vkEnumerateInstanceExtensionProperties>(
+			"vkEnumerateInstanceExtensionProperties");
+	if (active_probe != nullptr && layer_name == nullptr &&
+		(active_probe->hide_debug_utils || active_probe->force_debug_utils))
+	{
+		if (active_probe->hide_debug_utils)
+		{
+			uint32_t total = 0;
+			const VkResult size_result = enumerate(nullptr, &total, nullptr);
+			if (size_result != VK_SUCCESS)
+			{
+				return size_result;
+			}
+			std::vector<VkExtensionProperties> list(total);
+			const VkResult read_result = enumerate(nullptr, &total, list.data());
+			if (read_result != VK_SUCCESS)
+			{
+				return read_result;
+			}
+			list.erase(std::remove_if(list.begin(), list.end(),
+				[](const VkExtensionProperties& ext)
+				{
+					return std::strcmp(ext.extensionName,
+						VK_EXT_DEBUG_UTILS_EXTENSION_NAME) == 0;
+				}), list.end());
+			if (properties == nullptr)
+			{
+				*property_count = static_cast<uint32_t>(list.size());
+				return VK_SUCCESS;
+			}
+			const uint32_t copied = (std::min)(*property_count, static_cast<uint32_t>(list.size()));
+			std::memcpy(properties, list.data(), copied * sizeof(VkExtensionProperties));
+			*property_count = copied;
+			return copied < list.size() ? VK_INCOMPLETE : VK_SUCCESS;
+		}
+		if (active_probe->force_debug_utils)
+		{
+			uint32_t total = 0;
+			const VkResult size_result = enumerate(nullptr, &total, nullptr);
+			if (size_result != VK_SUCCESS)
+			{
+				return size_result;
+			}
+			std::vector<VkExtensionProperties> list(total);
+			const VkResult read_result = enumerate(nullptr, &total, list.data());
+			if (read_result != VK_SUCCESS)
+			{
+				return read_result;
+			}
+			bool has = false;
+			for (const VkExtensionProperties& ext : list)
+			{
+				if (std::strcmp(ext.extensionName, VK_EXT_DEBUG_UTILS_EXTENSION_NAME) == 0)
+				{
+					has = true;
+					break;
+				}
+			}
+			if (!has)
+			{
+				VkExtensionProperties fake = {};
+				constexpr char name[] = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
+				std::memcpy(fake.extensionName, name, sizeof(name));
+				fake.specVersion = 2;
+				list.push_back(fake);
+			}
+			if (properties == nullptr)
+			{
+				*property_count = static_cast<uint32_t>(list.size());
+				return VK_SUCCESS;
+			}
+			const uint32_t copied = (std::min)(*property_count, static_cast<uint32_t>(list.size()));
+			std::memcpy(properties, list.data(), copied * sizeof(VkExtensionProperties));
+			*property_count = copied;
+			return copied < list.size() ? VK_INCOMPLETE : VK_SUCCESS;
+		}
+	}
+	return enumerate(layer_name, property_count, properties);
+}
+
 TEST_CASE("Vulkan instance diagnostics cover creation and destruction without owner data")
 {
 	render_tests::TestWindow window(64, 64);
@@ -296,6 +384,43 @@ TEST_CASE("Vulkan instance diagnostics cover creation and destruction without ow
 	CHECK(probe.destruction_callbacks == (probe.validation_enabled ? 1 : 0));
 	CHECK(probe.destructions == 1);
 }
+
+#if defined(NDEBUG)
+TEST_CASE("Vulkan Release omits VK_EXT_debug_utils when absent and keeps markers as no-ops")
+{
+	render_tests::TestWindow window(64, 64);
+	InstanceProbe probe;
+	probe.inspect_callbacks = true;
+	probe.hide_debug_utils = true;
+	{
+		ProbeScope scope(probe);
+		labrador::Renderer renderer;
+		renderer.create_device(window.handle(), 64, 64, 1);
+		CHECK_NOTHROW(renderer.begin_marker(L"noop_begin"));
+		CHECK_NOTHROW(renderer.set_marker(L"noop_set"));
+		CHECK_NOTHROW(renderer.end_marker());
+	}
+	CHECK_FALSE(probe.validation_enabled);
+	CHECK_FALSE(probe.debug_utils_enabled);
+	CHECK(probe.callback == nullptr);
+}
+
+TEST_CASE("Vulkan Release enables VK_EXT_debug_utils without validation messenger when present")
+{
+	render_tests::TestWindow window(64, 64);
+	InstanceProbe probe;
+	probe.inspect_callbacks = true;
+	probe.force_debug_utils = true;
+	{
+		ProbeScope scope(probe);
+		labrador::Renderer renderer;
+		renderer.create_device(window.handle(), 64, 64, 1);
+	}
+	CHECK_FALSE(probe.validation_enabled);
+	CHECK(probe.callback == nullptr);
+	CHECK(probe.lifecycle_descriptions == 0);
+}
+#endif
 
 TEST_CASE("Vulkan initialization forwards instance creation without an injected failure")
 {

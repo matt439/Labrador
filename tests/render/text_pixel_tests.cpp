@@ -480,11 +480,16 @@ TEST_CASE("TrueType font baked at load time renders tinted glyphs cleanly on eve
 	harness.end_not_comparable();
 
 	const RectangleI bounds = harness.ink_bounds();
+	const Vector2F measured = harness.resources().measure_text(ttf_font, "Hi");
+	CHECK(h_bounds.width > 0);
+	CHECK(h_bounds.height > 0);
 	CHECK(bounds.width > h_bounds.width);
 	CHECK(bounds.right() > h_bounds.right());
 	CHECK(bounds.height > 8);
 	CHECK(bounds.left() >= 4);
 	CHECK(bounds.top() >= 10);
+	CHECK(static_cast<float>(bounds.right()) <= position.x + measured.x + 2.0f);
+	CHECK(static_cast<float>(bounds.bottom()) <= position.y + measured.y + 2.0f);
 
 	// Tinted pure red leaves green and blue channels zero everywhere.
 	const std::vector<Pixel> frame = harness.snapshot();

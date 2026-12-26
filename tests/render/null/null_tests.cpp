@@ -6,6 +6,8 @@
 #include "engine/render/animation_strip.h"
 #include "engine/render/camera.h"
 #include "engine/render/colour.h"
+#include "engine/render/font.h"
+#include "engine/render/label.h"
 #include "engine/render/null/recording.h"
 #include "engine/render/render_resources.h"
 #include "engine/render/renderer.h"
@@ -895,6 +897,26 @@ TEST_CASE("begin_overlay after submit throws std::logic_error and create_device 
 	renderer.create_device(nullptr, 64, 64, 1);
 	CHECK(renderer.frame_stats().sprite_quads == 0u);
 	CHECK(renderer.frame_stats().draw_calls == 0u);
+}
+
+TEST_CASE("Label::draw forwards through GameObject::draw into DrawList")
+{
+	Harness harness;
+	std::vector<Glyph> glyphs;
+	Glyph g;
+	g.character = U'A';
+	g.subrect = RectangleI(0, 0, 8, 8);
+	glyphs.push_back(g);
+	harness.resources().add_font("label_font",
+		std::make_unique<Font>(harness.quad, std::move(glyphs), 10.0f));
+	Label label(L"A", "label_font", Vector2F(4.0f, 6.0f), &harness.resources());
+	const labrador::GameObject& object = label;
+
+	DrawList draw = harness.begin(1);
+	object.draw(draw);
+	harness.renderer().submit();
+	CHECK(recorded_sprites(harness.renderer()).size() == 1u);
+	harness.renderer().end_frame();
 }
 
 

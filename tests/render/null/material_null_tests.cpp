@@ -6,6 +6,7 @@
 #include "tests/render/material_transition_scene.h"
 #include "tests/render/null/null_test_harness.h"
 
+#include <limits>
 #include <stdexcept>
 #include <tuple>
 #include <vector>
@@ -150,6 +151,17 @@ TEST_CASE("MATERIAL: null preserves the active material when an operation is ref
 	const MaterialHandle handle = renderer.add_material(source);
 	const MaterialHandle foreign = other.add_material(source);
 	renderer.set_post_material(handle);
+	const PostValues values;
+	CHECK_THROWS_AS(renderer.set_post_values(PostEffect::identity, values),
+		std::invalid_argument);
+	CHECK_THROWS_AS(renderer.set_post_values(foreign, values),
+		std::invalid_argument);
+	PostValues non_finite;
+	non_finite.values[0] = std::numeric_limits<float>::quiet_NaN();
+	CHECK_THROWS_AS(renderer.set_post_values(handle, non_finite),
+		std::invalid_argument);
+	CHECK_THROWS_AS(std::ignore = renderer.add_material(
+		{ MaterialKind::d3d11, {}, "wrong_kind" }), std::invalid_argument);
 	CHECK_THROWS_AS(renderer.set_post_material(foreign),
 		std::invalid_argument);
 	CHECK_THROWS_AS(renderer.set_post_material(MaterialHandle{}),

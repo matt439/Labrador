@@ -75,7 +75,7 @@ namespace render_tests::dxgi_factory
 				this->AddRef();
 				return S_OK;
 			}
-			return this->real_->QueryInterface(iid, object);
+			return E_NOINTERFACE;
 		}
 
 		ULONG STDMETHODCALLTYPE AddRef() override
@@ -360,6 +360,8 @@ namespace render_tests::dxgi_factory
 		{
 			if (active_probe != nullptr && FAILED(active_probe->warp_failure))
 			{
+				if (adapter == nullptr)
+					return E_POINTER;
 				active_probe->warp_interceptions++;
 				*adapter = nullptr;
 				return active_probe->warp_failure;

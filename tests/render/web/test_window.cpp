@@ -45,12 +45,29 @@ EM_JS(void, labrador_test_canvas_remove, (int number), {
 	if (!canvas) {
 		return;
 	}
-	var context = canvas.getContext("webgl2");
+	var context = canvas.__labradorWebGL2Context || null;
 	var release = context ? context.getExtension("WEBGL_lose_context") : null;
 	if (release) {
 		release.loseContext();
 	}
+	canvas.__labradorWebGL2Context = null;
 	canvas.remove();
+});
+
+EM_JS(void, labrador_test_canvas_track_context, (int number), {
+	var canvas = document.getElementById("labrador-test-canvas-" + number);
+	if (!canvas || canvas.__labradorGetContextWrapped) {
+		return;
+	}
+	canvas.__labradorGetContextWrapped = true;
+	var orig = canvas.getContext.bind(canvas);
+	canvas.getContext = function(type, attrs) {
+		var ctx = orig(type, attrs);
+		if (type === "webgl2" && ctx) {
+			canvas.__labradorWebGL2Context = ctx;
+		}
+		return ctx;
+	};
 });
 
 namespace render_tests
@@ -72,6 +89,7 @@ namespace render_tests
 			throw std::runtime_error(
 				"The render tests' canvas would not attach to the page.");
 		}
+		labrador_test_canvas_track_context(this->impl_->number);
 		this->impl_->target =
 			"#labrador-test-canvas-" + std::to_string(this->impl_->number);
 	}
