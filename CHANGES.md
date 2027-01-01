@@ -141,6 +141,11 @@ and build against the release.
 
 ## Unreleased
 
+### 2027-01-02 — Add -Wshadow parity to labrador_strict_warnings
+
+**Non-breaking (opt-in strict warnings).**
+- `cmake/settings.cmake`: `labrador_strict_warnings` now passes `-Wshadow` on Clang, AppleClang, and Emscripten and `-Wshadow=local` on GCC, matching MSVC `/W4`'s shadowing diagnostics (`C4456`–`C4459`) while continuing to permit constructor parameters matching data-member names. Default consumer targets linking `labrador_settings` alone are unaffected; external consumers opting into `labrador_strict_warnings` on Clang, AppleClang, Emscripten, or GCC may need to rename shadowing locals or parameters under `-Werror`.
+
 ### 2027-01-02 — Flush OS buffers and rename write-through in write_json_file
 
 **Non-breaking (reliability improvement).**
