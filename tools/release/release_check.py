@@ -45,7 +45,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import TextIO
+from typing import NamedTuple, TextIO
 
 for _tools_dir in ("lib", "checks"):
     _path = str(Path(__file__).resolve().parents[1] / _tools_dir)
@@ -63,13 +63,14 @@ VERSIONS_URL = "https://labradorengine.com/versions/"
 VERSION = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 RELEASE_HEADING = re.compile(r"## (v\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)")
 DATED_ENTRY = re.compile(r"### (\d{4}-\d{2}-\d{2})\b")
+NON_BREAKING_MARKER = re.compile(r"^\*\*Non-breaking\b[^*]*\*\*", re.IGNORECASE)
 MINIMAL_README = "samples/minimal/README.md"
 MINIMAL_LIST_HEADING = "## A copy is yours"
 MINIMAL_ENTRY = re.compile(r"- \*\*(\d{4}-\d{2}-\d{2})(?:, `([0-9a-f]{7,64})`)?\.\*\*\s*(.*)")
 PUBLIC_FACE_LEAD = "Releases are versioned, and before 1.0 a release promises a record, not compatibility."
 PUBLIC_FACE_SECOND = re.compile(r"A 0\.x tag promises one thing about the tag before it.*?\.(?=\s|$)")
 SETTLE_LEAD = re.compile(r"\*\*(The API settles after .*?\.)\*\*")
-# PHILOSOPHY's settle criterion: twelve weeks and two 0.x tags without an entry.
+# PHILOSOPHY's settle criterion: twelve weeks and two 0.x tags without a breaking entry.
 SETTLE_WEEKS = 12
 SETTLE_TAGS = 2
 VERSION_INPUTS = ("cmake/version.cmake", "cmake/source_revision.cmake",
@@ -90,15 +91,32 @@ def anchor(heading: str) -> str:
     return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
 
 
-def release_sections(changes: str) -> tuple[bool, list[tuple[str, str, list[str]]]]:
+class ReleaseSection(NamedTuple):
+    tag: str
+    date: str
+    entries: list[str]
+    breaking_entries: list[str]
+
+
+def release_sections(changes: str) -> tuple[bool, list[ReleaseSection]]:
     """Whether `## Unreleased` is present, and each release heading under
-    `## Entries` newest first: its tag, its date and its dated entries' dates."""
+    `## Entries` newest first: its tag, its date, all dated entries' dates,
+    and the subset considered breaking for the settle clock."""
     unreleased = False
-    sections: list[tuple[str, str, list[str]]] = []
+    sections: list[ReleaseSection] = []
     in_entries = False
-    current: list[str] | None = None
+    current: ReleaseSection | None = None
+    pending_entry_date: str | None = None
+
+    def finalize_pending() -> None:
+        nonlocal pending_entry_date
+        if current is not None and pending_entry_date is not None:
+            current.breaking_entries.append(pending_entry_date)
+        pending_entry_date = None
+
     for line in changes.splitlines():
         if line.startswith("## "):
+            finalize_pending()
             current = None
             if line.strip() == "## Entries":
                 in_entries = True
@@ -110,13 +128,27 @@ def release_sections(changes: str) -> tuple[bool, list[tuple[str, str, list[str]
                 continue
             match = RELEASE_HEADING.fullmatch(line.strip())
             if match is not None:
-                current = []
-                sections.append((match[1], match[2], current))
+                current = ReleaseSection(match[1], match[2], [], [])
+                sections.append(current)
             continue
-        if current is not None:
-            entry = DATED_ENTRY.match(line)
-            if entry is not None:
-                current.append(entry[1])
+        if current is None:
+            continue
+        entry = DATED_ENTRY.match(line)
+        if entry is not None:
+            finalize_pending()
+            current.entries.append(entry[1])
+            pending_entry_date = entry[1]
+            continue
+        if line.startswith("### "):
+            finalize_pending()
+            continue
+        if pending_entry_date is not None:
+            stripped = line.strip()
+            if stripped:
+                if NON_BREAKING_MARKER.match(stripped) is None:
+                    current.breaking_entries.append(pending_entry_date)
+                pending_entry_date = None
+    finalize_pending()
     return unreleased, sections
 
 
@@ -203,11 +235,13 @@ def check_changes(changes: str, release: str, base: str, head_date: str) -> tupl
     if unreleased:
         failures.append("CHANGES.md still has `## Unreleased`; the release commit renames it to "
                         f"`## {release} (date)` (step 2)")
-    if not sections or sections[0][0] != release:
-        newest = sections[0][0] if sections else "none"
+    if not sections or sections[0].tag != release:
+        newest = sections[0].tag if sections else "none"
         failures.append(f"CHANGES.md's newest release heading is {newest}, not `## {release} (date)`")
         return failures, None
-    _, date, entries = sections[0]
+    section = sections[0]
+    date = section.date
+    entries = section.entries
     try:
         datetime.date.fromisoformat(date)
     except ValueError:
@@ -220,7 +254,7 @@ def check_changes(changes: str, release: str, base: str, head_date: str) -> tupl
     if date != head_date:
         failures.append(f"CHANGES.md's `## {release} ({date})` is not dated with the head commit's "
                         f"author date, {head_date} (CHANGES.md, *Entries*)")
-    previous = sections[1][0] if len(sections) > 1 else "none"
+    previous = sections[1].tag if len(sections) > 1 else "none"
     if previous != base:
         failures.append(f"CHANGES.md's release heading after {release} is {previous}, not the base {base}")
     return failures, len(entries)
@@ -293,32 +327,32 @@ def supported_revisions(security: str) -> str | None:
     return " ".join(paragraph) or None
 
 
-def settle_status(sections: list[tuple[str, str, list[str]]], release: tuple[int, int, int]) -> str:
+def settle_status(sections: list[ReleaseSection], release: tuple[int, int, int]) -> str:
     if release[0] >= 1:
         return "The criterion has run: this is a tag from 1.0 on."
     since: list[str] = []
-    for tag, _, entries in sections:
-        if entries:
-            newest = max(entries)
+    for section in sections:
+        if section.breaking_entries:
+            newest = max(section.breaking_entries)
             break
-        since.append(tag)
+        since.append(section.tag)
     else:
-        return "Unmet: CHANGES.md has no dated entry to count from."
+        return "Unmet: CHANGES.md has no dated breaking entry to count from."
     try:
-        release_date = datetime.date.fromisoformat(sections[0][1])
+        release_date = datetime.date.fromisoformat(sections[0].date)
         newest_date = datetime.date.fromisoformat(newest)
     except ValueError as error:
         return f"Unmet: invalid calendar date in CHANGES.md ({error})."
     weeks = (release_date - newest_date).days // 7
     if not since:
-        return (f"Unmet: CHANGES.md's newest entry is dated {newest}, under this release, "
-                "so no tag without an entry has been cut since it.")
+        return (f"Unmet: CHANGES.md's newest breaking entry is dated {newest}, under this release, "
+                "so no tag without a breaking entry has been cut since it.")
     tags = ", ".join(reversed(since))
     count = "one 0.x tag" if len(since) == 1 else f"{len(since)} 0.x tags"
     verdict = "Both have run" if weeks >= SETTLE_WEEKS and len(since) >= SETTLE_TAGS else "Unmet"
-    return (f"{verdict}: CHANGES.md's newest entry is dated {newest}, {weeks} "
+    return (f"{verdict}: CHANGES.md's newest breaking entry is dated {newest}, {weeks} "
             f"week{'' if weeks == 1 else 's'} before this release, and {count} ({tags}) "
-            "with no entry have been cut since it.")
+            "with no breaking entry have been cut since it.")
 
 
 def notes(release: str, changes: str, philosophy: str, security: str) -> tuple[str | None, list[str]]:

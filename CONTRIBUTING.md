@@ -413,7 +413,7 @@ cut once PHILOSOPHY's settle criterion has run.
      release's own heading or, for `v0.1.0`, at
      `#moving-a-pin-from-4cefb68-in-short`;
    - the settle criterion, and what of it is unmet: the date of CHANGES.md's
-     newest entry, and the 0.x tags cut since it;
+     newest breaking entry, and the 0.x tags without a breaking entry cut since it;
    - the supported revisions, as [SECURITY.md](SECURITY.md) states them;
    - a link to PHILOSOPHY at the tag;
    - one line saying that `labrador-starter-vX.Y.Z.zip` is the Get Started
