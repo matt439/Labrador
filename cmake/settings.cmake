@@ -7,8 +7,9 @@
 # macros).
 #
 # `labrador_strict_warnings` carries the engine's warning-as-error policy
-# (`/W4 /WX /permissive- /sdl` on MSVC; `-Wall -Wextra -Wpedantic -Werror` on
-# Clang/GCC). Engine targets link it PRIVATE, and top-level Labrador builds
+# (`/W4 /WX /permissive- /sdl` on MSVC; `-Wall -Wextra -Wpedantic -Werror`
+# plus `-Wshadow` on Clang/AppleClang/Emscripten and `-Wshadow=local` on
+# GCC). Engine targets link it PRIVATE, and top-level Labrador builds
 # attach it to `labrador_settings` inside `if(PROJECT_IS_TOP_LEVEL)` so
 # samples, tests and benchmarks stay strict while external consumers are free
 # to choose their own warning policy.
@@ -60,13 +61,24 @@ if(MSVC)
     )
 else()
     # Clang and GCC across Linux, macOS, and Emscripten. The same strict
-    # warning-as-error policy on engine-authored sources.
+    # warning-as-error policy on engine-authored sources (T5).
+    #
+    # MSVC /W4 enables C4456-C4459 (variable shadowing) while permitting
+    # constructor parameters that match data-member names (such as
+    # Vector2I(int x, int y) : x(x), y(y) {}). Clang/AppleClang/Emscripten
+    # -Wshadow matches that contract; GCC -Wshadow flags those constructors,
+    # so GCC uses -Wshadow=local (which Clang rejects).
     target_compile_options(labrador_strict_warnings INTERFACE
         -Wall
         -Wextra
         -Wpedantic
         -Werror
     )
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
+        target_compile_options(labrador_strict_warnings INTERFACE -Wshadow)
+    elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_compile_options(labrador_strict_warnings INTERFACE -Wshadow=local)
+    endif()
     target_compile_options(labrador_base_settings INTERFACE
         # Strict ISO C++20 (without GNU extensions) for both engine and consumer
         # targets linking labrador_settings.

@@ -568,10 +568,10 @@ namespace labrador
 	void Window::Impl::report_fullscreen()
 	{
 		EmscriptenFullscreenChangeEvent status;
-		const bool fullscreen =
+		const bool is_fullscreen =
 			emscripten_get_fullscreen_status(&status) ==
 			EMSCRIPTEN_RESULT_SUCCESS && status.isFullscreen;
-		this->notify->on_fullscreen_changed(fullscreen);
+		this->notify->on_fullscreen_changed(is_fullscreen);
 	}
 
 	void Window::Impl::stop()
