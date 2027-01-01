@@ -10,7 +10,7 @@ import RepoLink from '~/components/RepoLink.astro';
 import SourceFile from '~/components/SourceFile.astro';
 
 <Aside type="tip" title="Built-in JsonWriter and atomic writes">
-Labrador provides `JsonWriter` and `write_json_file()` (atomic sibling temp-file rename) in
+Labrador provides `JsonWriter` and `write_json_file()` (OS-flushed atomic sibling temp-file replacement) in
 `engine/assets/json.h`, `JsonValue::*_or()` / `is_*()` / `reject_unknown_keys()`, and
 `user_save_directory()` / `sync_user_save_directory(callback)` / `save_sync_status()` in
 `engine/app/content_root.h`. See [Settings and saves](/docs/guides/settings-and-saves/) for the

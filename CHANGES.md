@@ -141,6 +141,11 @@ and build against the release.
 
 ## Unreleased
 
+### 2027-01-02 — Flush OS buffers and rename write-through in write_json_file
+
+**Non-breaking (reliability improvement).**
+- `engine/assets/json.h` & `engine/assets/json_writer.cpp`: `write_json_file()` now opens its salted sibling temporary file exclusively without following symlinks (`CreateFileW` with `CREATE_NEW | FILE_FLAG_OPEN_REPARSE_POINT` on Windows; `open` with `O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC` on POSIX/Emscripten), flushes OS file buffers before closing (`FlushFileBuffers` on Windows; `F_FULLFSYNC` with `fsync` fallback on macOS; `fsync` on other desktop POSIX), and publishes with write-through rename on Windows (`MoveFileExW` with `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH`) or `rename` plus parent-directory sync on desktop POSIX. Target symlink paths remain allowed and browser IndexedDB persistence still requires `sync_user_save_directory()`.
+
 ### 2026-12-26 — Harden CMake packaging, material diagnostics, and tooling checks
 
 - **`labrador_add_game(... INSTALL_RELEASE)` (`cmake/add_game.cmake`):** guards the vcpkg share copyright-file lookup on `NOT "${VCPKG_INSTALLED_DIR}" STREQUAL ""` so non-vcpkg Windows builds no longer probe empty `//share/.../copyright` paths, matching Linux and macOS.
