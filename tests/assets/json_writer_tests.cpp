@@ -4,6 +4,11 @@
 #include "engine/core/file_path.h"
 #include "tests/scratch_file.h"
 
+#if defined(_WIN32)
+#include <windows.h>
+#endif
+
+#include <filesystem>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -203,4 +208,152 @@ TEST_SUITE("JsonTests")
 		CHECK_THROWS_AS(write_json_file("dir/.", "{}"), std::invalid_argument);
 		CHECK_THROWS_AS(write_json_file("dir/..", "{}"), std::invalid_argument);
 	}
+
+	TEST_CASE("write_json_file handles empty, large, and repeated overwrites cleanly")
+	{
+		const labrador_tests::ScratchFolder scratch("json_write_payloads");
+		const std::filesystem::path target = scratch.path() / "payload.json";
+		const std::string utf8_path = labrador::path_to_utf8(target);
+
+		// Empty payload still creates a 0-byte file cleanly.
+		write_json_file(utf8_path.c_str(), "");
+		CHECK(std::filesystem::file_size(target) == 0u);
+
+		// Payload larger than 128 KiB round-trips intact.
+		const std::string large_value(160u * 1024u, 'x');
+		JsonWriter large_writer(false);
+		large_writer.begin_object();
+		large_writer.key("data");
+		large_writer.string(large_value);
+		large_writer.end_object();
+		write_json_file(utf8_path.c_str(), large_writer.finish());
+		const JsonDocument loaded_large = read_json_file(utf8_path.c_str());
+		CHECK(loaded_large.root().string("data") == large_value);
+
+		// Repeated overwrites leave only the final target file.
+		for (int iteration = 0; iteration < 5; ++iteration)
+		{
+			JsonWriter writer(false);
+			writer.begin_object();
+			writer.key("iteration");
+			writer.integer(iteration);
+			writer.end_object();
+			write_json_file(utf8_path.c_str(), writer.finish());
+		}
+		const JsonDocument loaded_final = read_json_file(utf8_path.c_str());
+		CHECK(loaded_final.root().integer("iteration") == 4);
+
+		size_t entry_count = 0;
+		for (const std::filesystem::directory_entry& entry :
+			std::filesystem::directory_iterator(scratch.path()))
+		{
+			CHECK(entry.path().filename().string().find(".tmp.") == std::string::npos);
+			++entry_count;
+		}
+		CHECK(entry_count == 1u);
+	}
+
+	TEST_CASE("write_json_file supports bare relative filenames")
+	{
+		const labrador_tests::ScratchFolder scratch("json_write_bare");
+		struct ScopedCurrentPath
+		{
+			std::filesystem::path previous;
+
+			~ScopedCurrentPath()
+			{
+				std::error_code ignored;
+				std::filesystem::current_path(this->previous, ignored);
+			}
+		};
+		ScopedCurrentPath restore_directory{ std::filesystem::current_path() };
+		std::filesystem::current_path(scratch.path());
+
+		write_json_file("bare_save.json", R"({"ok":true})");
+		const JsonDocument loaded = read_json_file("bare_save.json");
+		CHECK(loaded.root().boolean("ok"));
+
+		size_t entry_count = 0;
+		for (const std::filesystem::directory_entry& entry :
+			std::filesystem::directory_iterator(scratch.path()))
+		{
+			CHECK(entry.path().filename().string().find(".tmp.") == std::string::npos);
+			++entry_count;
+		}
+		CHECK(entry_count == 1u);
+	}
+
+#if defined(_WIN32)
+	TEST_CASE("write_json_file preserves original file and cleans temp file on Win32 sharing violation")
+	{
+		const labrador_tests::ScratchFolder scratch("json_write_lock");
+		const std::filesystem::path target = scratch.path() / "locked.json";
+		const std::string utf8_path = labrador::path_to_utf8(target);
+		write_json_file(utf8_path.c_str(), R"({"version":1})");
+
+		struct ScopedHandle
+		{
+			HANDLE handle = INVALID_HANDLE_VALUE;
+
+			~ScopedHandle()
+			{
+				if (this->handle != INVALID_HANDLE_VALUE)
+				{
+					CloseHandle(this->handle);
+				}
+			}
+		};
+		ScopedHandle lock{ CreateFileW(target.c_str(), GENERIC_READ,
+			FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+			nullptr) };
+		REQUIRE(lock.handle != INVALID_HANDLE_VALUE);
+
+		CHECK_THROWS_AS(write_json_file(utf8_path.c_str(), R"({"version":2})"),
+			std::runtime_error);
+		CloseHandle(lock.handle);
+		lock.handle = INVALID_HANDLE_VALUE;
+
+		const JsonDocument preserved = read_json_file(utf8_path.c_str());
+		CHECK(preserved.root().integer("version") == 1);
+
+		size_t entry_count = 0;
+		for (const std::filesystem::directory_entry& entry :
+			std::filesystem::directory_iterator(scratch.path()))
+		{
+			CHECK(entry.path().filename().string().find(".tmp.") == std::string::npos);
+			++entry_count;
+		}
+		CHECK(entry_count == 1u);
+
+		// Retry succeeds once the lock is released.
+		write_json_file(utf8_path.c_str(), R"({"version":2})");
+		const JsonDocument updated = read_json_file(utf8_path.c_str());
+		CHECK(updated.root().integer("version") == 2);
+	}
+#elif !defined(__EMSCRIPTEN__)
+	TEST_CASE("write_json_file succeeds through a symlinked parent directory")
+	{
+		const labrador_tests::ScratchFolder scratch("json_write_parent_symlink");
+		const std::filesystem::path real_directory = scratch.path() / "real";
+		const std::filesystem::path link_directory = scratch.path() / "link";
+		std::filesystem::create_directory(real_directory);
+		std::filesystem::create_directory_symlink(real_directory, link_directory);
+
+		const std::filesystem::path target = link_directory / "save.json";
+		const std::string utf8_path = labrador::path_to_utf8(target);
+		write_json_file(utf8_path.c_str(), R"({"via_link":true})");
+
+		const JsonDocument loaded = read_json_file(utf8_path.c_str());
+		CHECK(loaded.root().boolean("via_link"));
+
+		size_t entry_count = 0;
+		for (const std::filesystem::directory_entry& entry :
+			std::filesystem::directory_iterator(real_directory))
+		{
+			CHECK(entry.path().filename().string().find(".tmp.") == std::string::npos);
+			++entry_count;
+		}
+		CHECK(entry_count == 1u);
+	}
+#endif
 }

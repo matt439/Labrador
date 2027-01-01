@@ -222,12 +222,19 @@ namespace labrador
 	};
 
 	// Writes UTF-8 JSON text to `path`, creating missing parent directories.
-	// Writes to a salted sibling temporary file and atomically renames it into
-	// place so a failed write never truncates an existing file.
+	// Writes to a newly created salted sibling temporary file without
+	// following symlinks at the temporary path, flushes OS file buffers before
+	// closing, and atomically replaces `path` (write-through rename on Windows;
+	// rename plus parent-directory sync on desktop POSIX; macOS uses
+	// F_FULLFSYNC with fallback to fsync).
+	//
+	// This does not refuse symlinked target paths or provide multi-file
+	// power-loss transactions. In browser builds, callers must still call
+	// sync_user_save_directory() afterward to persist `/save` to IndexedDB.
 	//
 	// Throws std::invalid_argument for a null path, an empty path, or a path
-	// with no filename (for example, "dir/"). Throws std::runtime_error naming
-	// the path if parent directories cannot be created or the file cannot be
-	// written.
+	// with no valid filename (for example, "dir/", ".", or ".."). Throws
+	// std::runtime_error naming the path if parent directories cannot be
+	// created or the file cannot be written, flushed, or replaced.
 	void write_json_file(const char* path, std::string_view json);
 }

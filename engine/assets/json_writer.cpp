@@ -7,12 +7,20 @@
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <cerrno>
+#include <fcntl.h>
+#include <unistd.h>
+#endif
+
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <limits>
 #include <memory>
 #include <random>
@@ -338,6 +346,174 @@ namespace labrador
 			this->impl_->buffer.GetSize());
 	}
 
+	namespace
+	{
+		constexpr std::size_t write_chunk_limit = 16u * 1024u * 1024u;
+
+#if defined(_WIN32)
+		std::string format_win32_error(DWORD error_number)
+		{
+			std::string message = std::error_code(
+				static_cast<int>(error_number),
+				std::system_category()).message();
+			while (!message.empty() &&
+				(message.back() == '\r' || message.back() == '\n' ||
+					message.back() == ' '))
+			{
+				message.pop_back();
+			}
+			if (message.empty())
+			{
+				return "Win32 error " + std::to_string(error_number);
+			}
+			return message + " (Win32 error " + std::to_string(error_number) + ")";
+		}
+
+		struct ScopedWin32Handle
+		{
+			HANDLE handle = INVALID_HANDLE_VALUE;
+
+			~ScopedWin32Handle()
+			{
+				if (this->handle != INVALID_HANDLE_VALUE)
+				{
+					CloseHandle(this->handle);
+				}
+			}
+
+			bool close_checked(DWORD& out_error) noexcept
+			{
+				const HANDLE current = this->handle;
+				this->handle = INVALID_HANDLE_VALUE;
+				if (!CloseHandle(current))
+				{
+					out_error = GetLastError();
+					return false;
+				}
+				return true;
+			}
+		};
+#else
+		std::string format_errno(int error_number)
+		{
+			return std::error_code(
+				error_number, std::generic_category()).message() +
+				" (errno " + std::to_string(error_number) + ")";
+		}
+
+#if !defined(__EMSCRIPTEN__)
+		bool is_unsupported_file_sync_errno(int error_number) noexcept
+		{
+			return error_number == EINVAL || error_number == ENOSYS ||
+				error_number == ENOTSUP
+#if defined(EOPNOTSUPP) && EOPNOTSUPP != ENOTSUP
+				|| error_number == EOPNOTSUPP
+#endif
+				;
+		}
+
+		bool is_unsupported_directory_sync_errno(int error_number) noexcept
+		{
+			return is_unsupported_file_sync_errno(error_number) ||
+				error_number == EROFS || error_number == EBADF;
+		}
+
+		bool is_ignorable_directory_open_errno(int error_number) noexcept
+		{
+			return error_number == EACCES || error_number == EPERM ||
+				error_number == EINVAL || error_number == EISDIR ||
+				error_number == ENOSYS || error_number == ENOTSUP
+#if defined(EOPNOTSUPP) && EOPNOTSUPP != ENOTSUP
+				|| error_number == EOPNOTSUPP
+#endif
+				;
+		}
+
+		bool sync_file_descriptor(int descriptor, bool is_directory,
+			int& out_error) noexcept
+		{
+#if defined(__APPLE__)
+			int full_sync_result = -1;
+			do
+			{
+				full_sync_result = ::fcntl(descriptor, F_FULLFSYNC);
+			}
+			while (full_sync_result != 0 && errno == EINTR);
+			if (full_sync_result == 0)
+			{
+				return true;
+			}
+			const int full_sync_error = errno;
+			if (full_sync_error != ENOTSUP &&
+#if defined(EOPNOTSUPP) && EOPNOTSUPP != ENOTSUP
+				full_sync_error != EOPNOTSUPP &&
+#endif
+				full_sync_error != EINVAL && full_sync_error != ENOTTY)
+			{
+				const bool ignored = is_directory
+					? is_unsupported_directory_sync_errno(full_sync_error)
+					: is_unsupported_file_sync_errno(full_sync_error);
+				if (ignored)
+				{
+					return true;
+				}
+				out_error = full_sync_error;
+				return false;
+			}
+#endif
+			int sync_result = -1;
+			do
+			{
+				sync_result = ::fsync(descriptor);
+			}
+			while (sync_result != 0 && errno == EINTR);
+			if (sync_result == 0)
+			{
+				return true;
+			}
+			const int sync_error = errno;
+			const bool ignored = is_directory
+				? is_unsupported_directory_sync_errno(sync_error)
+				: is_unsupported_file_sync_errno(sync_error);
+			if (ignored)
+			{
+				return true;
+			}
+			out_error = sync_error;
+			return false;
+		}
+#endif
+
+		struct ScopedPosixDescriptor
+		{
+			int descriptor = -1;
+
+			~ScopedPosixDescriptor()
+			{
+				if (this->descriptor >= 0)
+				{
+					::close(this->descriptor);
+				}
+			}
+
+			bool close_checked(int& out_error) noexcept
+			{
+				// Never retry close() on EINTR: Linux releases the descriptor
+				// before returning EINTR, so retrying races with reuse on
+				// another thread.
+				const int current = this->descriptor;
+				this->descriptor = -1;
+				if (::close(current) != 0 && errno != EINTR)
+				{
+					out_error = errno;
+					return false;
+				}
+				return true;
+			}
+		};
+#endif
+	}
+
 	void write_json_file(const char* path, std::string_view json)
 	{
 		if (path == nullptr || *path == '\0')
@@ -366,10 +542,11 @@ namespace labrador
 			}
 		}
 
-		// Write to a sibling temporary file and rename into place so a failed
-		// or interrupted write never leaves a truncated target file behind.
-		// Include a per-process 64-bit random hex salt so concurrent processes
-		// writing the same target path do not collide on `.tmp.0`.
+		// Write to a sibling temporary file, flush OS buffers, and rename into
+		// place so a failed or interrupted write never leaves a truncated
+		// target file behind. Include a per-process 64-bit random hex salt so
+		// concurrent processes writing the same target path do not collide on
+		// `.tmp.0`.
 		static const std::string process_salt = []()
 		{
 			std::random_device device;
@@ -401,42 +578,183 @@ namespace labrador
 			{
 				if (this->active)
 				{
-					std::error_code ignored;
-					std::filesystem::remove(this->path, ignored);
+#if defined(_WIN32)
+					DeleteFileW(this->path.c_str());
+#else
+					::unlink(this->path.c_str());
+#endif
 				}
 			}
 		};
 		TempGuard guard{ temp, true };
 
-		std::ofstream output(temp, std::ios::binary | std::ios::trunc);
-		if (!output.is_open())
+#if defined(_WIN32)
+		// FILE_FLAG_OPEN_REPARSE_POINT ensures CREATE_NEW fails with
+		// ERROR_FILE_EXISTS if a dangling symlink sits at `temp` instead of
+		// following it and creating the target elsewhere.
+		const HANDLE opened = CreateFileW(temp.c_str(), GENERIC_WRITE, 0,
+			nullptr, CREATE_NEW,
+			FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+		if (opened == INVALID_HANDLE_VALUE)
 		{
+			const DWORD open_error = GetLastError();
+			guard.active = false;
 			throw std::runtime_error(
-				std::string("write_json_file - could not open temporary file for '") +
-				path + "'.");
+				std::string("write_json_file - could not create temporary file for '") +
+				path + "': " + format_win32_error(open_error));
 		}
-		if (!json.empty())
-		{
-			output.write(json.data(), static_cast<std::streamsize>(json.size()));
-		}
-		output.flush();
-		const bool flushed = output.good();
-		output.close();
-		if (!flushed || !output || output.fail())
-		{
-			throw std::runtime_error(
-				std::string("write_json_file - failed while writing '") + path +
-				"'.");
-		}
+		ScopedWin32Handle file{ opened };
 
-		std::error_code rename_error;
-		std::filesystem::rename(temp, target, rename_error);
-		if (rename_error)
+		std::size_t total_written = 0;
+		while (total_written < json.size())
 		{
+			const std::size_t remaining = json.size() - total_written;
+			const DWORD chunk_size = static_cast<DWORD>(
+				std::min<std::size_t>(remaining, write_chunk_limit));
+			DWORD written_now = 0;
+			if (!WriteFile(file.handle, json.data() + total_written, chunk_size,
+					&written_now, nullptr))
+			{
+				const DWORD write_error = GetLastError();
+				throw std::runtime_error(
+					std::string("write_json_file - failed while writing '") +
+					path + "': " + format_win32_error(write_error));
+			}
+			if (written_now == 0)
+			{
+				throw std::runtime_error(
+					std::string("write_json_file - write made no progress for '") +
+					path + "'.");
+			}
+			total_written += written_now;
+		}
+		if (!FlushFileBuffers(file.handle))
+		{
+			const DWORD flush_error = GetLastError();
+			throw std::runtime_error(
+				std::string("write_json_file - failed while flushing '") +
+				path + "': " + format_win32_error(flush_error));
+		}
+		DWORD close_error = 0;
+		if (!file.close_checked(close_error))
+		{
+			throw std::runtime_error(
+				std::string("write_json_file - failed while closing temporary file for '") +
+				path + "': " + format_win32_error(close_error));
+		}
+		// Omit MOVEFILE_COPY_ALLOWED so cross-volume copies cannot break
+		// atomicity.
+		if (!MoveFileExW(temp.c_str(), target.c_str(),
+				MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+		{
+			const DWORD move_error = GetLastError();
 			throw std::runtime_error(
 				std::string("write_json_file - could not replace '") + path +
-				"': " + rename_error.message());
+				"': " + format_win32_error(move_error));
 		}
 		guard.active = false;
+#else
+		int opened = -1;
+		do
+		{
+			opened = ::open(temp.c_str(),
+				O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0666);
+		}
+		while (opened < 0 && errno == EINTR);
+		if (opened < 0)
+		{
+			const int open_error = errno;
+			guard.active = false;
+			throw std::runtime_error(
+				std::string("write_json_file - could not create temporary file for '") +
+				path + "': " + format_errno(open_error));
+		}
+		ScopedPosixDescriptor file{ opened };
+
+		std::size_t total_written = 0;
+		while (total_written < json.size())
+		{
+			const std::size_t remaining = json.size() - total_written;
+			const std::size_t chunk_size =
+				std::min<std::size_t>(remaining, write_chunk_limit);
+			const ssize_t written_now = ::write(
+				file.descriptor, json.data() + total_written, chunk_size);
+			if (written_now < 0)
+			{
+				if (errno == EINTR)
+				{
+					continue;
+				}
+				const int write_error = errno;
+				throw std::runtime_error(
+					std::string("write_json_file - failed while writing '") +
+					path + "': " + format_errno(write_error));
+			}
+			if (written_now == 0)
+			{
+				throw std::runtime_error(
+					std::string("write_json_file - write made no progress for '") +
+					path + "'.");
+			}
+			total_written += static_cast<std::size_t>(written_now);
+		}
+#if !defined(__EMSCRIPTEN__)
+		int sync_error = 0;
+		if (!sync_file_descriptor(file.descriptor, false, sync_error))
+		{
+			throw std::runtime_error(
+				std::string("write_json_file - failed while flushing '") +
+				path + "': " + format_errno(sync_error));
+		}
+#endif
+		int close_error = 0;
+		if (!file.close_checked(close_error))
+		{
+			throw std::runtime_error(
+				std::string("write_json_file - failed while closing temporary file for '") +
+				path + "': " + format_errno(close_error));
+		}
+		if (::rename(temp.c_str(), target.c_str()) != 0)
+		{
+			const int rename_error = errno;
+			throw std::runtime_error(
+				std::string("write_json_file - could not replace '") + path +
+				"': " + format_errno(rename_error));
+		}
+		guard.active = false;
+#if !defined(__EMSCRIPTEN__)
+		const std::filesystem::path directory_path =
+			parent.empty() ? std::filesystem::path(".") : parent;
+		int opened_directory = -1;
+		do
+		{
+			opened_directory = ::open(directory_path.c_str(),
+				O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+		}
+		while (opened_directory < 0 && errno == EINTR);
+		if (opened_directory < 0)
+		{
+			const int open_error = errno;
+			if (!is_ignorable_directory_open_errno(open_error))
+			{
+				throw std::runtime_error(
+					std::string("write_json_file - could not open directory for '") +
+					path + "': " + format_errno(open_error));
+			}
+		}
+		else
+		{
+			ScopedPosixDescriptor directory_handle{ opened_directory };
+			int directory_sync_error = 0;
+			if (!sync_file_descriptor(
+					directory_handle.descriptor, true, directory_sync_error))
+			{
+				throw std::runtime_error(
+					std::string("write_json_file - failed while flushing directory for '") +
+					path + "': " + format_errno(directory_sync_error));
+			}
+		}
+#endif
+#endif
 	}
 }

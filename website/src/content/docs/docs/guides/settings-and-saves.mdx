@@ -23,7 +23,7 @@ For version migration, retained previous files and explicit retry after a failur
 [Recover a failed save](/docs/guides/save-recovery/).
 
 <Aside type="note" title="Browser IDBFS persistence and sync status">
-`write_json_file()` writes to a salted sibling temporary file and atomically renames it into place.
+`write_json_file()` writes to a salted sibling temporary file, flushes OS file buffers, and atomically replaces the target (write-through rename on Windows; rename plus parent-directory sync on desktop POSIX).
 In browser builds, enable persistent `/save` storage with `-DLABRADOR_WEB_IDBFS_SAVES=ON` or
 `labrador_add_game(... WEB_IDBFS_SAVES)` (`cmake/add_game.cmake`), then observe completion with
 `sync_user_save_directory(callback)` and `save_sync_status()`.
