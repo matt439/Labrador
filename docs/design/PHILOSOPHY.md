@@ -856,7 +856,7 @@ engine API to depend on.
   number carries no source break, no removed or retyped name, no moved header
   and no change to what `labrador_settings` gives the game. Until a `v1` tag
   exists the criterion is unmet, and what is unmet is read from the date of
-  CHANGES.md's newest entry.
+  CHANGES.md's newest breaking entry.
 - **A public name is deleted with a caller count that says which
   repositories were counted.** The clients live in their own repositories;
   that is what the split is for. So `git grep` here answers "does anything

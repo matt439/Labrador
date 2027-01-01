@@ -28,7 +28,7 @@ PHILOSOPHY = """# Philosophy
   consumer-visible change between the two is an entry in CHANGES.md, with its
   migration where it has one. Breaking changes are deliberate.
 - **The API settles after twelve weeks and two 0.x tags in which CHANGES.md
-  gains no entry.** The weeks are counted on CHANGES.md's own dates.
+  gains no breaking entry.** The weeks are counted on CHANGES.md's own dates.
 """
 
 SECURITY = """# Security policy
@@ -73,12 +73,35 @@ class TextTests(unittest.TestCase):
 
     def test_release_sections_read_headings_and_dated_entries_under_entries_only(self):
         text = changes("## Unreleased\n\n### 2026-11-13 - New\n\n",
-                       "## v0.2.0 (2026-10-25)\n\nA note.\n\n### 2026-10-20 - A\n\n### 2026-10-19 - B\n\n",
+                       "## v0.2.0 (2026-10-25)\n\nA note.\n\n### 2026-10-20 - A\n\nBody.\n\n### 2026-10-19 - B\n\n",
                        "## v0.1.0 (2026-10-13)\n\n### Backfill: from a to b\n\n").decode("utf-8")
         unreleased, sections = release_check.release_sections(text)
         self.assertTrue(unreleased)
-        self.assertEqual(sections, [("v0.2.0", "2026-10-25", ["2026-10-20", "2026-10-19"]),
-                                    ("v0.1.0", "2026-10-13", [])])
+        self.assertEqual(sections, [
+            release_check.ReleaseSection("v0.2.0", "2026-10-25", ["2026-10-20", "2026-10-19"], ["2026-10-20", "2026-10-19"]),
+            release_check.ReleaseSection("v0.1.0", "2026-10-13", [], []),
+        ])
+
+    def test_release_sections_classify_non_breaking_marker_on_first_body_line_only(self):
+        text = changes(
+            "## v0.3.0 (2027-01-05)\n\n"
+            "### 2027-01-02 - Flush\n\n"
+            "**Non-breaking.** Details.\n\n"
+            "### 2027-01-03 - Warnings\n\n"
+            "**Non-breaking (opt-in strict warnings).**\n- Detail.\n\n"
+            "### 2027-01-04 - Late marker\n\n"
+            "First line without marker.\n**Non-breaking.**\n\n"
+            "### 2027-01-05 - Empty body\n\n",
+            "## v0.2.0 (2026-12-20)\n\n"
+            "### 2026-12-19 - Unmarked\n\n"
+            "Change details.\n",
+        ).decode("utf-8")
+        unreleased, sections = release_check.release_sections(text)
+        self.assertFalse(unreleased)
+        self.assertEqual(sections[0].entries, ["2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05"])
+        self.assertEqual(sections[0].breaking_entries, ["2027-01-04", "2027-01-05"])
+        self.assertEqual(sections[1].entries, ["2026-12-19"])
+        self.assertEqual(sections[1].breaking_entries, ["2026-12-19"])
 
     def test_the_number_moves_by_whether_the_release_has_an_entry(self):
         self.assertEqual(release_check.check_number((0, 4, 0), (0, 3, 0), 2), [])
@@ -91,24 +114,57 @@ class TextTests(unittest.TestCase):
         self.assertEqual(release_check.check_number((1, 0, 0), (0, 9, 0), 3), [])
         self.assertEqual(release_check.check_number((2, 0, 0), (1, 4, 2), 3), [])
 
-    def test_the_settle_status_counts_tags_without_an_entry_since_the_newest(self):
-        sections = [("v0.6.0", "2026-12-30", []), ("v0.5.0", "2026-12-01", []),
-                    ("v0.4.0", "2026-11-20", ["2026-11-15"])]
+    def test_the_settle_status_counts_tags_without_a_breaking_entry_since_the_newest(self):
+        sections = [
+            release_check.ReleaseSection("v0.6.0", "2026-12-30", ["2026-12-28"], []),
+            release_check.ReleaseSection("v0.5.0", "2026-12-01", [], []),
+            release_check.ReleaseSection("v0.4.0", "2026-11-20", ["2026-11-19", "2026-11-15"], ["2026-11-15"]),
+        ]
         status = release_check.settle_status(sections, (0, 6, 0))
         self.assertIn("2026-11-15, 6 weeks before this release", status)
-        self.assertIn("2 0.x tags (v0.5.0, v0.6.0)", status)
+        self.assertIn("2 0.x tags (v0.5.0, v0.6.0) with no breaking entry", status)
         self.assertTrue(status.startswith("Unmet:"))
         own = release_check.settle_status(sections[2:], (0, 4, 0))
-        self.assertIn("under this release", own)
+        self.assertIn("newest breaking entry is dated 2026-11-15, under this release", own)
 
     def test_the_settle_status_says_both_have_run_after_twelve_weeks_and_two_tags(self):
-        sections = [("v0.6.0", "2027-02-07", []), ("v0.5.0", "2027-01-10", []),
-                    ("v0.4.0", "2026-11-20", ["2026-11-15"])]
+        sections = [
+            release_check.ReleaseSection("v0.6.0", "2027-02-07", [], []),
+            release_check.ReleaseSection("v0.5.0", "2027-01-10", ["2027-01-02"], []),
+            release_check.ReleaseSection("v0.4.0", "2026-11-20", ["2026-11-15"], ["2026-11-15"]),
+        ]
         status = release_check.settle_status(sections, (0, 6, 0))
-        self.assertTrue(status.startswith("Both have run: CHANGES.md's newest entry is dated 2026-11-15, "
+        self.assertTrue(status.startswith("Both have run: CHANGES.md's newest breaking entry is dated 2026-11-15, "
                                           "12 weeks before this release"), status)
+        self.assertIn("2 0.x tags (v0.5.0, v0.6.0) with no breaking entry", status)
         one_tag = release_check.settle_status(sections[1:], (0, 5, 0))
         self.assertTrue(one_tag.startswith("Unmet:"), one_tag)
+
+    def test_check_changes_counts_and_validates_non_breaking_entries_for_version_bump(self):
+        text = changes(
+            "## v0.2.0 (2026-11-20)\n\n"
+            "### 2026-11-01 - Non-breaking fix\n\n"
+            "**Non-breaking.** Text.\n",
+            "## v0.1.0 (2026-10-13)\n\n"
+            "### 2026-10-12 - Start\n\n"
+            "Text.\n",
+        ).decode("utf-8")
+        failures, count = release_check.check_changes(text, "v0.2.0", "v0.1.0", "2026-11-20")
+        self.assertEqual(failures, [])
+        self.assertEqual(count, 1)
+        self.assertEqual(release_check.check_number((0, 2, 0), (0, 1, 0), count), [])
+        self.assertEqual(len(release_check.check_number((0, 1, 1), (0, 1, 0), count)), 1)
+
+        bad_date = changes(
+            "## v0.2.0 (2026-11-20)\n\n"
+            "### 2026-02-30 - Bad date\n\n"
+            "**Non-breaking.** Text.\n",
+            "## v0.1.0 (2026-10-13)\n\n"
+            "### 2026-10-12 - Start\n\n"
+            "Text.\n",
+        ).decode("utf-8")
+        bad_failures, _ = release_check.check_changes(bad_date, "v0.2.0", "v0.1.0", "2026-11-20")
+        self.assertTrue(any("2026-02-30" in line and "not a valid calendar date" in line for line in bad_failures))
 
     def test_the_minimal_change_list_is_the_one_under_a_copy_is_yours(self):
         readme = minimal("- **2026-11-10.** Something new,", "- **2026-10-31, `4bc1aa2`.** Older.").decode()
@@ -212,8 +268,8 @@ class GitFixtureTests(unittest.TestCase):
         self.assertIn("<https://labradorengine.com/versions/v0.2.0/>; a reader does not need to download it.",
                       output)
         self.assertIn("https://github.com/matt439/Labrador/blob/v0.2.0/CHANGES.md#v020-2026-11-20", output)
-        self.assertIn("The API settles after twelve weeks and two 0.x tags in which CHANGES.md gains no entry. "
-                      "Unmet: CHANGES.md's newest entry is dated 2026-11-01, under this release", output)
+        self.assertIn("The API settles after twelve weeks and two 0.x tags in which CHANGES.md gains no breaking entry. "
+                      "Unmet: CHANGES.md's newest breaking entry is dated 2026-11-01, under this release", output)
         self.assertIn("Supported revisions: The latest tag and `master` are supported; a fix ships as a new tag.",
                       output)
         self.assertIn("blob/v0.2.0/docs/design/PHILOSOPHY.md#the-public-face", output)
@@ -333,6 +389,27 @@ class GitFixtureTests(unittest.TestCase):
         code, _, errors = self.run_check("--release", "v0.2.0", "--base", "v0.1.0", "--notes")
         self.assertEqual(code, 1)
         self.assertIn("not a valid calendar date", errors)
+
+    def test_non_breaking_only_release_bumps_minor_without_resetting_settle_clock(self):
+        self.commit("Prepare v0.2.0\n\nnot consumer-visible: the version-string.", {
+            "vcpkg.json": vcpkg("0.2.0"),
+            "CHANGES.md": changes(
+                "## v0.2.0 (2026-11-20)\n\n"
+                "### 2026-11-01 - Non-breaking change\n\n"
+                "**Non-breaking.** Text.\n",
+                "## v0.1.0 (2026-10-13)\n\n"
+                "### 2026-10-12 - Start\n\n"
+                "Text.\n",
+            ),
+            "samples/minimal/README.md": minimal(
+                f"- **2026-11-01, `{self.change[:7]}`.** The copy renames a thing.",
+                f"- **2026-10-12, `{self.base[:7]}`.** Start.",
+            ),
+        }, date="2026-11-20T12:00:00+00:00")
+        code, output, errors = self.run_check("--release", "v0.2.0", "--base", "v0.1.0", "--notes")
+        self.assertEqual(code, 0, errors)
+        self.assertIn("CHANGES.md's newest breaking entry is dated 2026-10-12", output)
+        self.assertIn("one 0.x tag (v0.2.0) with no breaking entry have been cut since it.", output)
 
 
 if __name__ == "__main__":

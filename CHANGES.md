@@ -122,9 +122,13 @@ including the one moved to.
 An entry is a heading under a release that names the one commit it describes,
 with that commit's subject and date in its first line. Only breaking
 consumer-visible entries restart the 12-week 1.0 settle criterion in
-PHILOSOPHY; purely additive APIs and non-breaking fixes do not. Prose under a
-release heading that is not under an entry, such as the classification of a
-commit that needs none, is a note: it is not an entry and restarts nothing.
+PHILOSOPHY; purely additive APIs and non-breaking fixes do not. A non-breaking
+entry begins its first body line with `**Non-breaking...**` (for example,
+`**Non-breaking.**` or `**Non-breaking (additive API).**`); entries without
+that opening marker count as breaking for `tools/release/release_check.py`'s
+settle-clock check. Prose under a release heading that is not under an entry,
+such as the classification of a commit that needs none, is a note: it is not an
+entry and restarts nothing.
 
 From `v0.1.0` on, a change confined to a browser build is an entry like any
 other. The backfill leaves such changes out because a game on `4cefb68` has no
